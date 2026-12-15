@@ -1,0 +1,28 @@
+<Project>
+
+  <PropertyGroup>
+    <Authors>Marvin Perez</Authors>
+    <Product>AccountGo</Product>
+    <Description>Modern, Cloud-Native, Multi-Tenant Accounting &amp; ERP Platform</Description>
+    <Copyright>Copyright © AccountGo</Copyright>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <PackageLicenseUrl>https://www.gnu.org/licenses/agpl-3.0.html</PackageLicenseUrl>
+    <PackageProjectUrl>https://github.com/AccountGo/accountgo</PackageProjectUrl>
+    <AccountGoSkiaSharpVersion>2.88.9</AccountGoSkiaSharpVersion>
+    <RepositoryUrl>https://github.com/AccountGo/accountgo.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <DebugType>embedded</DebugType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);NU5105;NU1901;NU1903;NU1904</NoWarn>
+
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <UseAppHost>false</UseAppHost>
+    <GenerateFullPaths Condition="'$(VSCODE_PID)' != ''">true</GenerateFullPaths>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).build\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory).build\bin\$(MSBuildProjectName)\</BaseOutputPath>
+  </PropertyGroup>
+
+</Project>
