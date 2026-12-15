@@ -208,7 +208,98 @@ Healthcare also carries **patient-data privacy** rules (encryption, access loggi
 
 ---
 
-## 7. Proposed repo layout
+## 7. Backend architecture (.NET first, same shape in Java)
+
+### Is "model, dto, interfaces, repository, services, controllers, shared" a good structure?
+
+**The layers are right. Two adjustments make it modern and suited to this project:**
+
+1. **Group by module first, then by layer inside each module.** A single global `Models/`, `Services/` and `Controllers/` folder for the whole app turns into a junk drawer of hundreds of files. It also fights module licensing (section 6), because you can't cleanly lock "Payroll" when its pieces are spread across every folder. This approach is called a **modular monolith** with **clean architecture** inside each module.
+2. **Keep "shared" small and strict.** A `Utils` folder becomes a dumping ground. Name it **SharedKernel**: it holds only technical building blocks with no business meaning. If something has business meaning, it belongs in a module.
+
+Interfaces also move: **repository interfaces belong next to the services that use them**, and the implementations sit in infrastructure. This is what makes the database adapters in section 5 swappable (EF Core vs stored procedures).
+
+### Layers inside each module (your list, placed correctly)
+
+| Layer | Contains (your names) | Depends on |
+|---|---|---|
+| **Domain** | **Models**: entities, value objects (Money, AccountCode), enums, domain events, business rules on the entity itself | Nothing (no EF, no ASP.NET) |
+| **Application** | **DTOs** (request/response), **Interfaces** (`IJournalRepository`, `IClock`, ...), **Services** (use cases: `PostJournal`, `RunPayroll`), validators, mapping | Domain, SharedKernel |
+| **Infrastructure** | **Repositories** (EF Core adapter, stored-procedure adapter), EF configurations, module migrations, external API clients | Application, Domain |
+| **Api** | **Controllers** (thin): HTTP ↔ DTO ↔ service call. No business logic | Application |
+
+Dependencies point **inwards only**: Api → Application → Domain, and Infrastructure → Application.
+
+### Folder layout
+
+```
+backends/dotnet/
+  Zen36.sln
+  src/
+    Zen36.Host/                     <- Program.cs, DI wiring, auth, middleware, ProblemDetails, module + licence loading
+    Zen36.SharedKernel/             <- base Entity, Result/Error, Money, paging, guard clauses, IClock, domain-event base
+    Zen36.Infrastructure.Common/    <- base DbContext setup, Npgsql config, outbox, logging, caching, file storage
+    Modules/
+      Zen36.Modules.Ledger/         <- core: chart of accounts, journals, posting engine, periods
+        Domain/        (Models)
+        Application/   (Dtos/, Interfaces/, Services/, Validators/)
+        Infrastructure/(Repositories/Ef/, Repositories/StoredProc/, Configurations/, Migrations/)
+        Api/           (Controllers/)
+        LedgerModule.cs   <- registers this module's services/routes if licensed
+        Contracts/        <- the ONLY public surface other modules may use (interfaces + integration events)
+      Zen36.Modules.Hr/
+      Zen36.Modules.Payroll/
+      Zen36.Modules.Procurement/
+      Zen36.Modules.Education/       (later)
+      Zen36.Modules.Healthcare/      (later)
+  tests/
+    Zen36.UnitTests/
+    Zen36.IntegrationTests/         <- real PostgreSQL via Testcontainers
+    Zen36.ArchitectureTests/        <- enforce the dependency rules below
+```
+
+Start with **one project per module** (folders for the layers). Split a module into separate projects per layer only if it grows big.
+
+### Rules
+
+- **Controllers are thin.** They validate input, call one service, and return a DTO. They never touch a repository or DbContext.
+- **Never return entities from the API.** Always map to DTOs, because the DTOs *are* the OpenAPI contract.
+- **Modules don't reach into each other.** Payroll may not use Ledger's repositories or tables. It calls Ledger through `Ledger.Contracts` (e.g. `IPostingService`) or publishes an event. **Each module owns its own PostgreSQL schema.**
+- **Only the Ledger posting engine writes journal entries.** Other modules ask it to post.
+- **Errors:** services return `Result`/`Error`. The Host turns these into standard **ProblemDetails** responses, so the Java backend can return exactly the same thing.
+- **Money** is a value object backed by `decimal` / `numeric(19,4)`. Never `double`.
+- **Architecture tests** (NetArchTest or ArchUnitNET) fail the build if a rule is broken, e.g. Domain referencing EF Core or one module referencing another module's internals.
+
+### Suggested .NET libraries
+
+| Need | Choice |
+|---|---|
+| ORM | EF Core + `Npgsql.EntityFrameworkCore.PostgreSQL` |
+| Raw SQL / procedures | Dapper (inside the StoredProc repositories) |
+| Validation | FluentValidation |
+| Mapping | Hand-written mapping or Mapperly (source generated). Avoid AutoMapper, which moved to a commercial licence |
+| Use-case dispatch | Plain service classes. Skip MediatR (also commercial now, and not needed) |
+| Logging / tracing | Serilog + OpenTelemetry |
+| API docs | OpenAPI, checked against `contracts/openapi` |
+| Tests | xUnit, Testcontainers (PostgreSQL), NetArchTest |
+
+### Same shape in Java (for the shell)
+
+| .NET | Java (Spring Boot) |
+|---|---|
+| Module project | Maven/Gradle module (or Spring Modulith module) |
+| Domain models | Plain Java classes/records (no JPA annotations in domain if possible) |
+| DTOs | Java `record`s |
+| Interfaces (ports) | Java interfaces in `application` package |
+| Repositories | Spring Data JPA / JdbcTemplate adapters in `infrastructure` |
+| Services | `@Service` classes |
+| Controllers | `@RestController` |
+| SharedKernel | `shared-kernel` module |
+| Architecture tests | ArchUnit |
+
+---
+
+## 8. Proposed repo layout
 
 ```
 ZEN36/
@@ -228,7 +319,7 @@ ZEN36/
 
 ---
 
-## 8. Phases
+## 9. Phases
 
 1. **References:** clone, fill in `SOURCES.md`, remove `.git`. Study and write `docs/` notes on GL, posting rules, chart of accounts and the module list.
 2. **Domain and contract:** define the accounting core (accounts, journals, periods, posting, reversal) and the first modules in the OpenAPI spec.
@@ -242,7 +333,7 @@ ZEN36/
 
 ---
 
-## 9. Open decisions
+## 10. Open decisions
 
 - [ ] Which ERP modules are in scope first (GL, AR, AP, inventory, procurement, payroll, ...)?
 - [x] Default database for development: **PostgreSQL** (see section 0).
