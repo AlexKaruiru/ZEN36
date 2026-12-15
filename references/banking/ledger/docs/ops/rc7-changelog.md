@@ -1,0 +1,35 @@
+# Ledger v3.0.0-rc.7 changelog
+
+## Backup and restore compatibility
+
+- RC.7 backup writes checkpoint manifests with `formatVersion: 1`. Restore
+  rejects earlier unversioned checkpoint manifests and manifests with legacy
+  exports or policy sidecars.
+- RC.7 removes the legacy incremental Raft backup order and cannot replay
+  histories containing it. The [RC.7 backup cutover](upgrades.md#rc7-backup-cutover)
+  starts on fresh data and Raft WAL volumes. RC.6 business data, audit history,
+  and cluster state stay on the retained source volumes. RC.7 uses consecutive
+  field numbers for internal backup jobs and Raft completion orders. Use fresh
+  volumes when replacing an earlier RC.7 development build with this layout.
+- Fresh RC.7 volumes use storage schema 4. Startup refuses schema 2 and 3
+  volumes, including an RC.6 Pod restarted with an unchanged mutable image tag.
+- The operator requires a fresh PVC-backed Cluster when no StatefulSet or
+  matching Pod can establish the image of a hostPath workload.
+- The operator rejects unverifiable image tags such as `latest` when an
+  RC.1–RC.6 StatefulSet or orphaned PVC could otherwise be opened by an RC.7
+  binary. For hostPath storage without workload objects, use fresh directories.
+- RC.7 removes the `ClusterService.IncrementalBackup` RPC and its request
+  and response types. Older clients receive `Unimplemented`. Switch to
+  `Backup`, or use `StartBackup` and poll `GetBackupStatus`. In scripts,
+  replace `ledgerctl store incremental-backup` and its `ibk` alias with
+  `ledgerctl store backup --sync` to wait for completion.
+- Backup status and history omit `kind` and `segmentsUploaded`. Clients built
+  against the earlier RC.7 development schema must regenerate their bindings.
+  Each backup publishes
+  a complete checkpoint and reuses content-addressed objects already present.
+- `ledgerctl store backup` now acknowledges a committed Start and exits with
+  the backup ID. Use `ledgerctl backup status <id>` to inspect the job or
+  `ledgerctl store backup --sync` to wait for completion. Automation that
+  previously treated command success as a completed backup must add `--sync`
+  or poll status. The operator's BackupRun Jobs use `--sync`.
+- The gRPC protocol revision stays at 40.

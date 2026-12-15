@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json.schemastore.org/ide.host",
+  "order": 0,
+  "icon": "icon.png",
+  "symbolInfo": [
+    {
+      "id": "Framework",
+      "name": {
+        "text": "Framework"
+      },
+      "description": {
+        "text": "Select the target framework."
+      },
+      "isVisible": true
+    },
+    {
+      "id": "ClientFramework",
+      "name": {
+        "text": "Client Framework"
+      },
+      "description": {
+        "text": "Select the Client Framework type, or select None for Web API only."
+      },
+      "isVisible": true
+    },
+    {
+      "id": "Database",
+      "name": {
+        "text": "Database"
+      },
+      "description": {
+        "text": "Select the database type."
+      },
+      "isVisible": true
+    }
+  ]
+}

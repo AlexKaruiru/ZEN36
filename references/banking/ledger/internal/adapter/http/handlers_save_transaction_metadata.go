@@ -1,0 +1,56 @@
+package http
+
+import (
+	"net/http"
+
+	"github.com/formancehq/ledger/v3/internal/proto/commonpb"
+	"github.com/formancehq/ledger/v3/internal/proto/servicepb"
+)
+
+// handleSaveTransactionMetadata handles POST /{ledgerName}/transactions/{transactionId}/metadata to save transaction metadata.
+func (s *Server) handleSaveTransactionMetadata(w http.ResponseWriter, r *http.Request) {
+	ledgerName, ok := requireLedgerName(w, r)
+	if !ok {
+		return
+	}
+
+	transactionID, ok := requireTransactionID(w, r)
+	if !ok {
+		return
+	}
+
+	ms, ok := parseMetadataBody(w, r)
+	if !ok {
+		return
+	}
+
+	_, err := s.applyRequests(r.Context(), r.Header.Get("Idempotency-Key"), &servicepb.Request{
+		Type: &servicepb.Request_Apply{
+			Apply: &servicepb.LedgerApplyRequest{
+				Ledger: ledgerName,
+				Action: &servicepb.LedgerAction{
+					Data: &servicepb.LedgerAction_AddMetadata{
+						AddMetadata: &commonpb.SaveMetadataCommand{
+							Target: &commonpb.Target{
+								Target: &commonpb.Target_TransactionId{TransactionId: transactionID},
+							},
+							Metadata: ms,
+						},
+					},
+				},
+			},
+		},
+	})
+	if err != nil {
+		s.logger.WithFields(map[string]any{
+			"ledger":         ledgerName,
+			"transaction_id": transactionID,
+			"error":          err,
+		}).Errorf("Failed to save transaction metadata")
+		handleError(w, r, err)
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -1,0 +1,8 @@
+.git
+build/
+misc/
+!tests/antithesis/workload/
+docs/
+*.md
+.claude/
+.github/

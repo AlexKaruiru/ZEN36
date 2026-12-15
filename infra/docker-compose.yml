@@ -1,0 +1,29 @@
+# Local dev services. Run from the repo root on a PC with Docker:
+#   docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
+# Copy infra/.env.example to infra/.env first (infra/.env is gitignored).
+name: zen36
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-zen36}
+      POSTGRES_USER: ${POSTGRES_USER:-zen36}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zen36_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ../db/postgres/000_bootstrap.sql:/docker-entrypoint-initdb.d/000_bootstrap.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zen36} -d ${POSTGRES_DB:-zen36}"]
+      interval: 5s
+      retries: 10
+
+  # Added when reporting starts (plan.md §11):
+  # gotenberg:
+  #   image: gotenberg/gotenberg:8
+  #   ports: ["3100:3000"]
+
+volumes:
+  pgdata:

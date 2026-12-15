@@ -1,0 +1,7 @@
+apiVersion: ledger.formance.com/v1alpha1
+kind: Backup
+metadata:
+  name: bad-sched
+status:
+  phase: Failed
+  (contains(message, 'invalid backup schedule')): true

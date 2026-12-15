@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (C) 2007 Ashley G Ramdass.
+-->
+<?page style="height:100%"?>
+<?init class="org.adempiere.webui.theme.ThemeInitiator" ?>
+<?meta http-equiv="X-UA-Compatible" content="IE=edge" ?>
+<?meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" ?>
+<?meta name="apple-mobile-web-app-capable" content="yes"?>
+<?meta name="mobile-web-app-capable" content="yes"?>
+<?link rel="icon" type="image/png" href="${browserIcon}"?>
+<?link rel="stylesheet" type="text/css" href="${themeStyleSheet}"?>
+<?link rel="stylesheet" type="text/css" href="${themeStyleSheetByBrowser}"?>
+<?link rel="stylesheet" type="text/css" href="css/PAPanel.css"?>
+<?link rel="manifest" href="manifest.json"?>
+<?style content="
+.z-grid-header > table > tbody > tr.z-columns > th.z-column.hiddencol > .z-column-content {
+  white-space: nowrap !important;
+  text-overflow: unset !important;
+}
+"?>
+<zk>
+<script><![CDATA[
+  zk.load("jawwa.atmosphere");
+  zk.load("org.idempiere.websocket");
+  zk.load("adempiere.local.storage");
+  zk.load("html2canvaspro");
+  zk.load("org.idempiere.commons");
+  zk.load("jquery.maskedinput");
+  zk.load("photobooth");
+
+  zk.afterLoad(function() {
+    zk._Erbx.push = function(msg) {
+      if (console) console.log(msg);
+    };
+  });
+]]>
+</script>
+<include src="${themePreference}"/>
+<window use="org.adempiere.webui.AdempiereWebUI"/>
+</zk>

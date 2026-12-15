@@ -1,0 +1,394 @@
+package processing
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"math/big"
+	"slices"
+
+	"github.com/holiman/uint256"
+
+	numscriptlib "github.com/formancehq/numscript"
+
+	"github.com/formancehq/ledger/v3/internal/domain"
+	"github.com/formancehq/ledger/v3/internal/domain/processing/numscript"
+	"github.com/formancehq/ledger/v3/internal/proto/commonpb"
+)
+
+type numscriptPostingProducer struct {
+	cache      *numscript.NumscriptCache
+	ledgerName string
+	assetCache map[string]cachedAssetPrecision
+	// inputsResolutionHash is the admission-derived hash for this order (from
+	// OrderTechnical, staged on Context by the dispatcher) — the baseline the
+	// stale-inputs check re-resolves against. Empty means nothing to check.
+	inputsResolutionHash []byte
+	inputCheckpoints     [][]byte
+}
+
+func (p *numscriptPostingProducer) produceExecution(s Scope, ledgerName string, force bool, script *commonpb.Script) (*produceResult, domain.Describable) {
+	if script == nil || script.GetPlain() == "" {
+		return nil, domain.ErrScriptRequired
+	}
+
+	// Re-resolve against the coverage-gated Scope (preloaded cache values only).
+	// New orders compare their cumulative distinct-input digest after each query
+	// batch and before the next dependent
+	// query; older orders compare their aggregate hash after resolution. A
+	// mismatch is retryable so admission can rebuild the dependency coverage.
+	if expected := p.inputsResolutionHash; len(expected) > 0 || len(p.inputCheckpoints) > 0 {
+		// Parse the script (uses cache to avoid re-parsing): dependency
+		// re-resolution walks the AST; execution below runs the VM.
+		parsed, err := p.cache.GetOrParse(script.GetPlain())
+		if err != nil {
+			return nil, err
+		}
+
+		vars := make(numscriptlib.VariablesMap)
+		maps.Copy(vars, script.GetVars())
+
+		valueSource := &scopeValueSource{store: s, ledgerName: ledgerName}
+		var recording *numscript.RecordingStore
+
+		// SafeResolveDependencies recovers panics from the numscript library so a
+		// crafted input can never escape onto the deterministic Raft apply loop
+		// (which has no recover of its own) — an escaped panic would crash and
+		// could diverge nodes. Not every resolve error is a stale input, so the
+		// three failure classes are triaged below.
+		var resolver numscriptlib.Store
+		var checkpointing *numscript.CheckpointStore
+		if len(p.inputCheckpoints) > 0 {
+			checkpointing = numscript.NewCheckpointStore(numscript.NewStore(valueSource, force), p.inputCheckpoints, force)
+			resolver = checkpointing
+		} else {
+			recording = numscript.NewRecordingStore(numscript.NewStore(valueSource, force), force)
+			resolver = recording
+		}
+		if _, resolveErr := numscript.SafeResolveDependencies(parsed, context.Background(), vars, resolver); resolveErr != nil {
+			if errors.Is(resolveErr, domain.ErrStaleInputsResolution) {
+				return nil, domain.ErrStaleInputsResolution
+			}
+			// (1) A recovered panic is a "should not happen" (invariant #7) and
+			// must surface loudly, NOT be softened to stale.
+			if numscript.IsPanic(resolveErr) {
+				return nil, resolveErr
+			}
+
+			// (2) A coverage-contract violation is an admission BUG: the
+			// resolution derived a key admission never declared, so the gated
+			// Scope refused the read (*state.ErrCoverageMiss) or the plan was
+			// structurally inconsistent (*domain.ErrInvalidExecutionPlan). Both
+			// arrive here as a domain.Describable whose typed error survives the
+			// numscript library's error path (the library's QueryBalanceError /
+			// QueryMetadataError implement Unwrap, and convertNumscriptError
+			// returns the Describable as-is). Softening this to retryable stale
+			// would hide the bug and spin the client in an infinite re-admit loop
+			// against the same missing declaration — surface it loudly (invariant
+			// #7). Matched by domain Reason via domain.CoverageContractViolation
+			// so this file need not import internal/infra/state (which imports
+			// processing — import cycle).
+			//
+			// New orders check each completed query batch before another dependent
+			// query, so a changed value has already returned retryable stale. A
+			// coverage miss here is an under-declaration. Older entries retain their
+			// historical classification during replay.
+			// Return the extracted violation rather than resolveErr: today
+			// convertNumscriptError has already flattened the chain to the bare
+			// Describable, so the two are the same value — but that flattening
+			// lives two packages away and nothing pins it here. Returning what
+			// the discriminator found keeps the reason intact regardless.
+			if violation := domain.CoverageContractViolation(resolveErr); violation != nil {
+				return nil, violation
+			}
+
+			// (3) Otherwise it is a genuine input-shift (a var origin now points
+			// at a missing/changed value) on a script admission already resolved,
+			// not a client script bug — surface it as stale so the client
+			// re-admits against fresh state.
+			return nil, domain.ErrStaleInputsResolution
+		}
+
+		if checkpointing != nil {
+			if err := checkpointing.Complete(); err != nil {
+				return nil, domain.ErrStaleInputsResolution
+			}
+		} else if !bytes.Equal(expected, recording.Hash()) {
+			return nil, domain.ErrStaleInputsResolution
+		}
+	}
+
+	// Execute the script on the VM, the only execution engine. When Force is
+	// true, the store returns unlimited balances to bypass balance checks.
+	vmStore := numscript.NewVMStore(&scopeValueSource{store: s, ledgerName: ledgerName}, force)
+
+	result, execErr := numscript.SafeExecFromText(p.cache, script.GetPlain(), script.GetVars(), vmStore)
+	if execErr != nil {
+		return nil, execErr
+	}
+
+	// Convert numscript postings to commonpb postings and update buffer
+	postings := make([]*commonpb.Posting, len(result.Postings))
+
+	var (
+		scratch    uint256.Int // reused across all postings
+		sum        uint256.Int
+		u256Amount uint256.Int
+	)
+
+	for i, posting := range result.Postings {
+		// Authoritative rejection of scope-qualified postings. Color IS modelled —
+		// posting.Color flows into the commonpb.Posting and NewVolumeKey below, so
+		// a colored posting materialises its own segregated volume bucket. Scope is
+		// NOT modelled: building a commonpb.Posting would silently drop the scope
+		// qualifier and collapse onto the unscoped volume — a silent semantic loss.
+		// Reject deterministically so every node produces the same definitive
+		// failure. Mirrors admission's discover-side rejection.
+		if posting.SourceScope != "" || posting.DestinationScope != "" {
+			return nil, domain.ErrScopedBalanceUnsupported
+		}
+
+		if posting.Amount.Sign() < 0 {
+			index, amount := uint64(i), posting.Amount.String()
+
+			return nil, domain.NewNumscriptExecution(
+				fmt.Sprintf("posting %d has negative amount %s", i, posting.Amount),
+				&commonpb.FailureDetails{Kind: &commonpb.FailureDetails_NumscriptPostingNegativeAmount{
+					NumscriptPostingNegativeAmount: &commonpb.NumscriptPostingNegativeAmountDetails{
+						PostingIndex: &index, Amount: &amount,
+					},
+				}},
+			)
+		}
+
+		if overflow := u256Amount.SetFromBig(posting.Amount); overflow {
+			index, amount := uint64(i), posting.Amount.String()
+
+			return nil, domain.NewNumscriptExecution(
+				fmt.Sprintf("posting %d amount %s exceeds 256 bits", i, posting.Amount),
+				&commonpb.FailureDetails{Kind: &commonpb.FailureDetails_NumscriptPostingAmountOverflow{
+					NumscriptPostingAmountOverflow: &commonpb.NumscriptPostingAmountOverflowDetails{
+						PostingIndex: &index, Amount: &amount,
+					},
+				}},
+			)
+		}
+
+		postings[i] = &commonpb.Posting{
+			Source:      posting.Source,
+			Destination: posting.Destination,
+			Amount:      commonpb.NewUint256(&u256Amount),
+			Asset:       posting.Asset,
+			Color:       posting.Color,
+		}
+
+		// Update source output (money going out)
+		sourceKey := domain.NewVolumeKey(ledgerName, posting.Source, posting.Asset, posting.Color)
+
+		sourceReader, err := readVolumeOrZero(s, sourceKey)
+		if err != nil {
+			return nil, domain.StoreFailure(
+				fmt.Sprintf("source volume %s/%s color=%q", posting.Source, posting.Asset, posting.Color), err)
+		}
+		if sourceReader == nil || sourceReader.GetInput() == nil || sourceReader.GetOutput() == nil {
+			return nil, &domain.ErrVolumeNotMaterialized{
+				Account: posting.Source,
+				Asset:   posting.Asset,
+				Color:   posting.Color,
+				Side:    "source",
+			}
+		}
+
+		sourceVol := sourceReader.Mutate()
+		sourceVol.GetOutput().IntoUint256(&scratch)
+
+		// AddOverflow: plain Add would wrap silently and let extreme
+		// Numscript-driven postings silently destroy funds. See #321.
+		if _, overflow := sum.AddOverflow(&scratch, &u256Amount); overflow {
+			return nil, &domain.ErrVolumeOverflow{
+				Account: posting.Source,
+				Asset:   posting.Asset,
+				Color:   posting.Color,
+				Side:    "output",
+				Amount:  u256Amount.Dec(),
+				Current: scratch.Dec(),
+			}
+		}
+
+		sourceVol.GetOutput().SetFromUint256(&sum)
+		s.Volumes().Put(sourceKey, sourceVol)
+
+		// Update destination input (money coming in)
+		destKey := domain.NewVolumeKey(ledgerName, posting.Destination, posting.Asset, posting.Color)
+
+		destReader, err := readVolumeOrZero(s, destKey)
+		if err != nil {
+			return nil, domain.StoreFailure(
+				fmt.Sprintf("destination volume %s/%s color=%q", posting.Destination, posting.Asset, posting.Color), err)
+		}
+		if destReader == nil || destReader.GetInput() == nil || destReader.GetOutput() == nil {
+			return nil, &domain.ErrVolumeNotMaterialized{
+				Account: posting.Destination,
+				Asset:   posting.Asset,
+				Color:   posting.Color,
+				Side:    "destination",
+			}
+		}
+
+		destVol := destReader.Mutate()
+		destVol.GetInput().IntoUint256(&scratch)
+
+		if _, overflow := sum.AddOverflow(&scratch, &u256Amount); overflow {
+			return nil, &domain.ErrVolumeOverflow{
+				Account: posting.Destination,
+				Asset:   posting.Asset,
+				Color:   posting.Color,
+				Side:    "input",
+				Amount:  u256Amount.Dec(),
+				Current: scratch.Dec(),
+			}
+		}
+
+		destVol.GetInput().SetFromUint256(&sum)
+		s.Volumes().Put(destKey, destVol)
+	}
+
+	// Collect account metadata from script execution for return. The caller
+	// (processCreateTransaction) is responsible for capturing previous values
+	// and writing the new ones — writing here would clobber the previous
+	// value before the caller's GetAccountMetadata sees it, so the log's
+	// PreviousAccountMetadata would equal the new metadata and the
+	// indexbuilder could not remove stale index entries (#186).
+	// Validate Numscript-produced metadata keys before they reach the
+	// canonical Pebble key layout. set_account_meta / set_tx_meta keys
+	// never pass through admission's ValidateMetadataKey, so an empty or
+	// NUL-bearing key from a Numscript program would otherwise corrupt
+	// read-index entries (#322).
+	var accountsMeta map[string]map[string]*commonpb.MetadataValue
+	if len(result.AccountsMetadata) > 0 {
+		accountsMeta = make(map[string]map[string]*commonpb.MetadataValue, len(result.AccountsMetadata))
+		for _, row := range result.AccountsMetadata {
+			// Ledger account metadata has no scope dimension; a scoped write would
+			// silently collapse onto the unscoped key. Reject deterministically,
+			// mirroring the posting and discover-side scope rejections.
+			if row.Scope != "" {
+				return nil, domain.ErrScopedBalanceUnsupported
+			}
+
+			if err := domain.ValidateMetadataKey(row.Key); err != nil {
+				return nil, &domain.ErrAccountValidation{Account: row.Account, Cause: err}
+			}
+
+			// The library renders metadata values to their stored string form.
+			value := row.Value
+
+			if err := domain.ValidateMetadataString(row.Key, value); err != nil {
+				return nil, &domain.ErrAccountValidation{Account: row.Account, Cause: err}
+			}
+
+			mdMap := accountsMeta[row.Account]
+			if mdMap == nil {
+				mdMap = make(map[string]*commonpb.MetadataValue)
+				accountsMeta[row.Account] = mdMap
+			}
+
+			mdMap[row.Key] = commonpb.NewStringValue(value)
+		}
+	}
+
+	// Transaction metadata arrives already rendered to strings by the library.
+	var txMeta map[string]*commonpb.MetadataValue
+	if len(result.Metadata) > 0 {
+		txMeta = make(map[string]*commonpb.MetadataValue, len(result.Metadata))
+		// A validation failure becomes hash-chained audit state. Select the
+		// first invalid key canonically on every replica.
+		keys := slices.Sorted(maps.Keys(result.Metadata))
+		for _, key := range keys {
+			value := result.Metadata[key]
+			if err := domain.ValidateMetadataKey(key); err != nil {
+				return nil, err
+			}
+
+			if err := domain.ValidateMetadataString(key, value); err != nil {
+				return nil, err
+			}
+
+			txMeta[key] = commonpb.NewStringValue(value)
+		}
+	}
+
+	return &produceResult{
+		Postings:            postings,
+		TransactionMetadata: txMeta,
+		AccountsMetadata:    accountsMeta,
+	}, nil
+}
+
+// scopeValueSource reads balances and metadata through the FSM apply Scope.
+// Every read passes through the coverage gate (invariant #9) and touches only
+// preloaded cache values, never Pebble (invariant #3). It backs both the
+// force-free execution store and the FSM-time stale-inputs re-resolution.
+type scopeValueSource struct {
+	store      Scope
+	ledgerName string
+}
+
+func (s *scopeValueSource) Balance(account, asset, color string) (*big.Int, error) {
+	// #1560 (EN-1406) resolves dependencies through the upstream
+	// ResolveDependencies API, which threads color: a colored balance read
+	// resolves its own segregated (account, asset, color) bucket through the
+	// coverage-gated Scope (scope-qualified reads are still rejected earlier via
+	// domain.ErrScopedBalanceUnsupported).
+	volumeKey := domain.NewVolumeKey(s.ledgerName, account, asset, color)
+
+	vol, err := readVolumeOrZero(s.store, volumeKey)
+	if err != nil {
+		return nil, err
+	}
+
+	if vol == nil || vol.GetInput() == nil || vol.GetOutput() == nil {
+		return nil, &domain.ErrBalanceNotPreloaded{Account: account, Asset: asset}
+	}
+
+	var inputVal, outputVal uint256.Int
+	vol.GetInput().IntoUint256(&inputVal)
+	vol.GetOutput().IntoUint256(&outputVal)
+
+	// Convert to *big.Int at the numscript boundary (numscript uses *big.Int).
+	return new(big.Int).Sub(inputVal.ToBig(), outputVal.ToBig()), nil
+}
+
+func (s *scopeValueSource) Metadata(account, key string) (string, bool, error) {
+	metaKey := domain.MetadataKey{
+		AccountKey: domain.AccountKey{
+			LedgerName: s.ledgerName,
+			Account:    account,
+		},
+		Key: key,
+	}
+
+	valueReader, err := s.store.AccountMetadata().Get(metaKey)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return "", false, err
+	}
+
+	if valueReader == nil {
+		// Absent key: Scope returns ErrNotFound → nil reader above.
+		return "", false, nil
+	}
+
+	// Present key. Numscript sees the verbatim client write — declared_type is an
+	// index hint only and MUST NOT influence script behaviour. A previous version
+	// coerced "030" under a UINT64 declaration to "30" here, which broke the
+	// lossless contract and let a retype silently change transaction outcomes.
+	//
+	// Presence is driven ONLY by nil-ness: an empty string is a valid stored
+	// metadata value, and MetadataValueToString returns "" for both a real
+	// StringValue("") and an untyped/nil value. Returning present=false on
+	// str=="" would make a valid meta() read of an empty string resolve as
+	// absent, diverging from the admission-side admissionValueSource and
+	// poisoning the resolution hash with the absent sentinel.
+	return commonpb.MetadataValueToString(valueReader.Mutate()), true, nil
+}

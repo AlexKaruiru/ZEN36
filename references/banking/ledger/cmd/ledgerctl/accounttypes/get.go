@@ -1,0 +1,67 @@
+package accounttypes
+
+import (
+	"fmt"
+
+	"github.com/pterm/pterm"
+	"github.com/spf13/cobra"
+
+	"github.com/formancehq/ledger/v3/cmd/ledgerctl/cmdutil"
+)
+
+// NewGetCommand creates the account-types get command.
+func NewGetCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "get <name>",
+		Short: "Get details of an account type",
+		Long: `Get detailed information about a specific account type.
+
+Examples:
+  ledgerctl account-types get user-checking --ledger my-ledger
+  ledgerctl at get bank-main --ledger my-ledger`,
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: cobra.NoFileCompletions,
+		RunE:              runGet,
+	}
+
+	cmdutil.AddLedgerFlag(cmd)
+	cmd.Flags().Duration("timeout", cmdutil.DefaultTimeout, "Request timeout")
+
+	return cmd
+}
+
+func runGet(cmd *cobra.Command, args []string) error {
+	typeName := args[0]
+
+	client, conn, err := cmdutil.GetClient(cmd)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ledgerName, _ := cmd.Flags().GetString(cmdutil.LedgerFlagName)
+
+	ctx, cancel := cmdutil.GetContext(cmd)
+	defer cancel()
+
+	ledgers, err := cmdutil.GetAllLedgersInfo(ctx, client)
+	if err != nil {
+		return cmdutil.FormatGRPCError("failed to list ledgers", err)
+	}
+
+	info, ok := ledgers[ledgerName]
+	if !ok {
+		return fmt.Errorf("ledger %q not found", ledgerName)
+	}
+
+	at, exists := info.GetAccountTypes()[typeName]
+	if !exists {
+		return fmt.Errorf("account type %q not found on ledger %q", typeName, ledgerName)
+	}
+
+	pterm.Printf("Name:      %s\n", pterm.Cyan(at.GetName()))
+	pterm.Printf("Pattern:   %s\n", at.GetPattern())
+	pterm.Printf("Persistence: %s\n", FormatPersistence(at.GetPersistence()))
+
+	return nil
+}

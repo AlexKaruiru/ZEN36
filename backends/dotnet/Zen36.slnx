@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Zen36.Host/Zen36.Host.csproj" />
+    <Project Path="src/Zen36.Infrastructure.Common/Zen36.Infrastructure.Common.csproj" />
+    <Project Path="src/Zen36.SharedKernel/Zen36.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Zen36.Modules.Ledger/Zen36.Modules.Ledger.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Zen36.ArchitectureTests/Zen36.ArchitectureTests.csproj" />
+    <Project Path="tests/Zen36.IntegrationTests/Zen36.IntegrationTests.csproj" />
+    <Project Path="tests/Zen36.UnitTests/Zen36.UnitTests.csproj" />
+  </Folder>
+</Solution>

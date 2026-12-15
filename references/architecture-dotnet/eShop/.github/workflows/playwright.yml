@@ -1,0 +1,44 @@
+name: Playwright Tests for eShop
+
+# Pull requests run this via verify.yml, which gates on its result.
+on:
+  workflow_call:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'src/ClientApp/**'
+      - 'tests/ClientApp.UnitTests/**'
+      - '.github/workflows/pr-validation-maui.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  playwright:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+    - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+      with:
+        dotnet-version: '11.0.x'
+    - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      with:
+        node-version: lts/*
+    - name: Install dependencies
+      run: npm ci
+    - name: Install Playwright Browsers
+      run: npx playwright install --with-deps chromium
+    - name: Run Playwright tests
+      run: npm run test:e2e
+      env:
+        ESHOP_USE_HTTP_ENDPOINTS: 1
+        USERNAME1: bob
+        PASSWORD: Pass123$
+    - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      if: always()
+      with:
+        name: playwright-report
+        path: playwright-report/
+        retention-days: 30

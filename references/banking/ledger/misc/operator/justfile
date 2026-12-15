@@ -1,0 +1,159 @@
+controller-gen := "go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.21.0"
+
+generate:
+    {{controller-gen}} object:headerFile="" paths=./api/... \
+        crd output:crd:dir=config/crd/bases \
+        rbac:roleName=ledger-operator output:rbac:dir=config/rbac paths=./...
+    go run ./scripts/generate-json-schemas
+    @just _sync-chart
+
+# Sync generated RBAC rules into the Helm chart ClusterRole template.
+# controller-gen produces config/rbac/role.yaml from kubebuilder annotations;
+# this script injects those rules into the chart and appends static extras.
+_sync-chart:
+    ./scripts/sync-chart-rbac.sh
+    cp config/crd/bases/*.yaml helm/crds/templates/
+
+build:
+    go build -o build/operator ./cmd/operator
+
+test:
+    go test ./...
+
+build-plugin:
+    go build -o build/kubectl-ledger ./cmd/kubectl-ledger
+
+install-plugin:
+    go build -o $(go env GOPATH)/bin/kubectl-ledger ./cmd/kubectl-ledger
+    mkdir -p ~/.kubectl-completions
+    $(go env GOPATH)/bin/kubectl-ledger completion zsh > ~/.kubectl-completions/_kubectl-ledger
+    @echo ""
+    @echo "Completion installed to ~/.kubectl-completions/_kubectl-ledger"
+    @echo "Add this to your ~/.zshrc if not already present:"
+    @echo '  fpath=(~/.kubectl-completions $fpath)'
+    @echo '  autoload -Uz compinit && compinit'
+
+pre-commit: generate
+    go mod tidy
+    go build ./...
+
+# E2E test infrastructure — requires kind and Docker.
+#
+# The ledger image is built from the local checkout that contains this operator
+# module (../.. by default — the operator lives at misc/operator/ inside the
+# ledger repo). Override LEDGER_V3_PATH to build against a different
+# local working tree.
+
+ledger-v3-path := env("LEDGER_V3_PATH", "../..")
+
+e2e-cluster-up: _e2e-build-ledger
+    kind create cluster --name ledger-e2e --config e2e/manifests/kind-config.yaml 2>/dev/null || true
+    docker build -t ledger-operator:e2e .
+    docker build -t ledger-operator:rc5-e2e --build-arg OPERATOR_VERSION=v3.0.0-rc.5 .
+    docker pull ghcr.io/formancehq/minio:RELEASE.2025-10-15T17-29-55Z
+    docker pull nats:2.12.14-alpine
+    docker pull natsio/nats-box:0.19.2
+    kind load docker-image ledger-operator:e2e --name ledger-e2e
+    kind load docker-image ledger-operator:rc5-e2e --name ledger-e2e
+    kind load docker-image ledger:e2e --name ledger-e2e
+    docker pull ghcr.io/formancehq/ledger:v3.0.0-rc.4
+    docker tag ledger:e2e ledger:v3.0.0-rc.5
+    kind load docker-image ghcr.io/formancehq/ledger:v3.0.0-rc.4 --name ledger-e2e
+    kind load docker-image ledger:v3.0.0-rc.5 --name ledger-e2e
+    kind load docker-image ghcr.io/formancehq/minio:RELEASE.2025-10-15T17-29-55Z --name ledger-e2e
+    kind load docker-image nats:2.12.14-alpine --name ledger-e2e
+    kind load docker-image natsio/nats-box:0.19.2 --name ledger-e2e
+    kubectl apply -f e2e/manifests/minio.yaml --context kind-ledger-e2e
+    kubectl wait --for=condition=available deployment/minio -n minio --context kind-ledger-e2e --timeout=300s
+    helm dependency update ./helm/operator
+    just _e2e-install-operator e2e
+
+_e2e-install-operator tag:
+    helm upgrade --install ledger-operator ./helm/operator \
+        --set image.repository=ledger-operator \
+        --set image.tag={{tag}} \
+        --set ledgerImage.tag=e2e \
+        --set image.pullPolicy=Never \
+        --set leaderElection=false \
+        --set pvcProtection.enabled=true \
+        --kube-context kind-ledger-e2e --wait --timeout 120s
+
+# Build the ledger image from the local working tree with the optional features
+# exercised by the operator E2E scenarios.
+_e2e-build-ledger:
+    docker build -t ledger:e2e --build-arg BUILD_TAGS=s3,azure,nats {{ledger-v3-path}}
+
+e2e-cluster-down:
+    kind delete cluster --name ledger-e2e
+
+_ensure-chainsaw:
+    @[ "${LEDGER_UPGRADE_SHELL:-}" = 1 ] && [ -n "${LEDGER_CHAINSAW_BIN:-}" ] && [ "${LEDGER_CHAINSAW_BIN#/}" != "$LEDGER_CHAINSAW_BIN" ] && [ -x "$LEDGER_CHAINSAW_BIN" ] || { printf '%s\n' 'pinned chainsaw is required; from the repository root, run nix develop .#upgrade, then cd misc/operator and retry.' >&2; exit 1; }
+
+test-e2e: _ensure-chainsaw e2e-cluster-up
+    just _e2e-run-tests
+
+# Run E2E tests without rebuilding the cluster (for rapid iteration).
+test-e2e-only: _ensure-chainsaw
+    just _e2e-run-tests
+
+# Keep opaque-tag development scenarios separate from the semantic RC upgrade.
+# The release-versioned Operator can admit both rc.4 and rc.5 in the upgrade test.
+_e2e-run-tests:
+    #!/bin/bash
+    set -euo pipefail
+    just _e2e-install-operator e2e
+    "$LEDGER_CHAINSAW_BIN" test --config e2e/chainsaw-test.yaml --test-dir e2e/tests/ \
+        --exclude-test-regex stopped-rc-upgrade --kube-context kind-ledger-e2e
+    just _e2e-install-operator rc5-e2e
+    "$LEDGER_CHAINSAW_BIN" test --config e2e/chainsaw-test.yaml \
+        --test-dir e2e/tests/stopped-rc-upgrade/ --kube-context kind-ledger-e2e
+
+# Verify the volume-protection policy renders only when the cluster supports
+# ValidatingAdmissionPolicy (K8s >= 1.30). Guards the default pvcProtection.enabled=true
+# against breaking helm install/upgrade on older clusters. No cluster required.
+test-helm-render:
+    #!/bin/bash
+    set -euo pipefail
+    helm dependency build helm/operator >/dev/null
+    vap="admissionregistration.k8s.io/v1/ValidatingAdmissionPolicy"
+    # Old cluster (capability absent): the policy must be skipped so the install succeeds.
+    old=$(helm template t helm/operator --set pvcProtection.enabled=true \
+        | grep -c "^kind: ValidatingAdmissionPolicy" || true)
+    # New cluster (capability present): 2 policies + 2 bindings.
+    new=$(helm template t helm/operator --set pvcProtection.enabled=true --api-versions "$vap" \
+        | grep -c "^kind: ValidatingAdmissionPolicy" || true)
+    rm -rf helm/operator/charts
+    if [ "$old" -ne 0 ]; then echo "FAIL: expected 0 VAP objects on a pre-1.30 cluster, got $old"; exit 1; fi
+    if [ "$new" -ne 4 ]; then echo "FAIL: expected 4 VAP objects on a >=1.30 cluster, got $new"; exit 1; fi
+    echo "OK: VAP gated by ValidatingAdmissionPolicy capability (old=$old, new=$new)"
+
+helm-package version='' suffix='':
+    #!/bin/bash
+    set -euo pipefail
+    helm dependency update helm/operator
+    for dir in helm/crds helm/operator; do
+        chart_version="{{ version }}"
+        if [ -z "$chart_version" ]; then
+            chart_version=$(grep '^version:' "$dir/Chart.yaml" | awk '{print $2}' | tr -d '"')
+            if [ -n "{{ suffix }}" ]; then
+                chart_version="${chart_version}-{{ suffix }}"
+            fi
+        fi
+        (cd "$dir" && helm package . --version "${chart_version}" --app-version "v${chart_version}")
+    done
+
+helm-publish version='' suffix='': (helm-package version suffix)
+    #!/bin/bash
+    set -euo pipefail
+    echo $GITHUB_TOKEN | docker login ghcr.io -u NumaryBot --password-stdin
+    for path in helm/*/*.tgz; do
+        for attempt in 1 2 3; do
+            if helm push "$path" oci://ghcr.io/formancehq/helm; then
+                continue 2
+            fi
+            echo "helm push $path failed (attempt $attempt/3), retrying in 5s..." >&2
+            sleep 5
+        done
+        echo "helm push $path failed after 3 attempts" >&2
+        exit 1
+    done

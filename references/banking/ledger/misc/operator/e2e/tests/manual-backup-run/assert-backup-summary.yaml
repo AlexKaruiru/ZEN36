@@ -1,0 +1,12 @@
+apiVersion: ledger.formance.com/v1alpha1
+kind: Backup
+metadata:
+  name: manual-bk
+status:
+  phase: Ready
+  lastBackup:
+    (time != null): true
+    (totalFiles >= `0`): true
+  conditions:
+    - type: BackupHealthy
+      status: "True"

@@ -1,0 +1,289 @@
+# yaml-language-server: $schema=https://golangci-lint.run/jsonschema/golangci.jsonschema.json
+---
+version: "2"
+
+formatters:
+  enable:
+  - gci
+  - gofmt
+  - goimports
+  settings:
+    gci:
+      sections:
+      - standard
+      - default
+      - prefix(github.com/formancehq/)
+      - localmodule
+      custom-order: true
+
+linters:
+  default: none
+  enable:
+  - arangolint
+  - asasalint
+  - asciicheck
+  - bidichk
+  - bodyclose
+  - canonicalheader
+  - copyloopvar
+  - decorder
+  - dupword
+  - durationcheck
+  - embeddedstructfieldcheck
+  - errcheck
+  - errchkjson
+  - errorlint
+  - exhaustive
+  - exptostd
+  - fatcontext
+  - forbidigo
+  - ginkgolinter
+  - gocheckcompilerdirectives
+  - gochecksumtype
+  - gocritic
+  - godot
+  - goheader
+  - gomoddirectives
+  - gomodguard_v2
+  - goprintffuncname
+  - gosec
+  - gosmopolitan
+  - govet
+  - grouper
+  - iface
+  - importas
+  - ineffassign
+  - intrange
+  - iotamixing
+  - loggercheck
+  - mirror
+  - misspell
+  - modernize
+  - nakedret
+  - nilnesserr
+  - nlreturn
+  - nolintlint
+  - nosprintfhostport
+  - perfsprint
+  - predeclared
+  - promlinter
+  - protogetter
+  - reassign
+  - revive
+  - rowserrcheck
+  - sloglint
+  - sqlclosecheck
+  - staticcheck
+  - tagalign
+  - testableexamples
+  - unconvert
+  - unqueryvet
+  - unused
+  - usestdlibvars
+  - usetesting
+  - wastedassign
+  - whitespace
+  - zerologlint
+  settings:
+    modernize:
+      # Defer the optional Go 1.27 embedded-literal rewrite to a separate cleanup.
+      disable: [embedlit]
+    lll:
+      line-length: 180
+    gomoddirectives:
+      replace-local: true
+      replace-allow-list:
+      - github.com/expr-lang/expr
+      # The Antithesis SDK is pinned to the Formance fork, which keeps the
+      # upstream module path, so a replace is the only way to select it.
+      # See docs/technical/contributing/antithesis-assertions.md.
+      - github.com/antithesishq/antithesis-sdk-go
+      # Pebble's Formance fork retains the upstream module path.
+      - github.com/cockroachdb/pebble/v2
+    revive:
+      rules:
+      - name: package-comments
+        disabled: true
+    exhaustruct:
+      exclude:
+      - '.+/cobra\.Command$'
+    exhaustive:
+      # Only flag switches explicitly tagged with //exhaustive:enforce. This
+      # is opt-in to avoid disturbing the existing codebase; the structural
+      # guarantee for ErrorKind comes from tagging the two transport
+      # switches in adapter/grpc/errors.go and adapter/http/error_handler.go.
+      explicit-exhaustive: true
+      default-signifies-exhaustive: false
+    forbidigo:
+      analyze-types: true
+      forbid:
+      # I2 invariant: writes to the main Pebble store outside the hot path are
+      # only allowed from declared lifecycle paths (see capabilities.go).
+      # New call sites must be added to the exclusions block below with a
+      # justification, never silently introduced.
+      - pattern: '\.OpenWriteSession\b'
+        msg: |
+          OpenWriteSession opens a write session on the main Pebble store. Outside the FSM
+          hot path (internal/infra/state/machine.go), it is only allowed from declared
+          lifecycle paths (bootstrap, backup, attributes/prepare). New call sites must be
+          added to the .golangci.yaml exclusions block with a justification.
+      # NewWriteSessionFromDB is a back door that takes a raw *pebble.DB. It
+      # bypasses *Store and therefore the OpenWriteSession check above. Only
+      # the readstore (which owns a separate Pebble instance) may use it.
+      - pattern: '\bNewWriteSessionFromDB\b'
+        msg: |
+          NewWriteSessionFromDB takes a raw *pebble.DB and bypasses the main-store
+          OpenWriteSession check. It is reserved for subsystems that manage their own
+          Pebble instance (currently: internal/storage/readstore). New call sites must
+          be added to the .golangci.yaml exclusions block with a justification.
+      # EN-1379: a bare ErrStorageOperation swallows the reason of an
+      # admission-contract violation. buildAuditFailure reads Reason()/Metadata()
+      # off the OUTERMOST Describable and never unwraps, so wrapping a
+      # *ErrCoverageMiss permanently records an admission bug in the
+      # hash-chained audit as STORAGE_OPERATION_FAILED with the identifying key
+      # stripped. domain.StoreFailure propagates the violation verbatim.
+      - pattern: '\bErrStorageOperation\b'
+        msg: |
+          Do not construct domain.ErrStorageOperation directly. Use
+          domain.StoreFailure(operation, err), which propagates an admission-contract
+          violation (coverage miss / invalid execution plan) verbatim so the audit chain
+          records COVERAGE_MISS, and wraps everything else as a storage fault. See
+          docs/technical/architecture/subsystems/fsm/coverage-gate.md.
+
+          analyze-types is on, so this rule fires on ANY reference whose type resolves
+          to ErrStorageOperation outside domain.StoreFailure — not only a composite
+          literal. An errors.As target declaration, a field read off such a target and
+          a type-switch case are all flagged. A construction-only pattern is not
+          expressible here: forbidigo renders the type expression and never the brace.
+          If you are legitimately CONSUMING a storage fault (reading Operation for a
+          log line, distinguishing an IO fault from a business outcome), the rule has
+          no alternative to offer — add //nolint:forbidigo with a justification.
+      # EN-1781: pterm's SpinnerPrinter.Start always spawns an animation
+      # goroutine, and its Stop cannot terminate it while pterm.RawOutput is
+      # set, so the goroutine outlives the command and races with any later
+      # write to pterm's package-level configuration.
+      - pattern: '\bpterm\.DefaultSpinner\b'
+        msg: |
+          pterm.DefaultSpinner leaks an animation goroutine that cannot be stopped while
+          pterm.RawOutput is set (see EN-1781). Use cmdutil.StartSpinner, which creates no
+          pterm spinner when output is non-interactive. The only allowed direct use is
+          cmd/ledgerctl/cmdutil/spinner.go.
+      # pterm's ProgressbarPrinter.Start spawns an elapsed-time redraw goroutine
+      # that reads Title, Total and Current without synchronisation, so every
+      # update from the caller races with it.
+      - pattern: '\bpterm\.DefaultProgressbar\b'
+        msg: |
+          pterm.DefaultProgressbar spawns a redraw goroutine that races with every update
+          to the bar. Use cmdutil.StartProgressBar, which never runs a goroutine. The only
+          allowed direct use is cmd/ledgerctl/cmdutil/progressbar.go.
+  exclusions:
+    rules:
+    # Root-module tests build synthetic data, use intentionally varied file
+    # modes in disposable fixtures, and re-execute test-owned commands. Keep
+    # taint analysis, slice bounds checks, and embedded-credential detection on.
+    - path: '^(?:(?:cmd|internal|pkg|scripts|tests/(?:e2e|oracle|scenarios))/.*|tests/antithesis/[^/]+|[^/]+)_test\.go$'
+      linters: [gosec]
+      text: '^G(115|204|301|302|304|306|404):'
+    # These packages provide fixture generation and subprocess helpers only.
+    - path: '^(?:pkg/(?:scenario|testserver)|scripts/internal/testenv|tests/(?:e2e|numscriptgen|oracle))/'
+      linters: [gosec]
+      text: '^G(115|204|304|404):'
+    # Released Raft fields remain the wire/audit representation and the
+    # mandatory RC.1 replay path during proposal payload expansion.
+    # Permit only these generated legacy members, not other deprecated APIs.
+    - path: '^(internal|tests)/'
+      linters: [staticcheck]
+      text: 'SA1019: \(\*?github\.com/formancehq/ledger/v3/internal/proto/raftcmdpb\.(Proposal\)\.(GetOrders|Orders|GetTechnicalUpdates|TechnicalUpdates)|SystemScopedOrder\)\.GetSetClusterPolicy|SystemScopedOrder_SetClusterPolicy\)\.SetClusterPolicy) is deprecated:'
+    # I2 exceptions for OpenWriteSession / NewWriteSessionFromDB.
+    # Each path here is part of the declared "may write to a Pebble store" set.
+    - path: internal/storage/dal/
+      linters: [forbidigo]
+    # Hot-path apply opens the write session via the WriteSessionFactory it
+    # receives in PrepareEntries. Pin the allow rule to the exact call in the
+    # exact file: forbidigo combines path + source with AND, so a stray call
+    # outside machine.go (or with a different receiver name) is still flagged.
+    - path: internal/infra/state/machine\.go
+      linters: [forbidigo]
+      source: 'sessions\.OpenWriteSession\(\)'
+    # The checker audit replayer owns an isolated temporary Pebble store. It
+    # uses a WriteSet to reproduce canonical FSM output and commits only into
+    # that disposable store; it has no handle to the live main store.
+    - path: internal/infra/state/audit_replay\.go
+      linters: [forbidigo]
+      source: 'r\.store\.OpenWriteSession\(\)'
+    # Account incarnation verification reconstructs expected rows in a
+    # disposable checker-owned Pebble store, never in the live main store.
+    - path: internal/infra/incarnationprojection/verify\.go$
+      linters: [forbidigo]
+      source: 'store\.OpenWriteSession\(\)'
+    - path: internal/infra/attributes/prepare\.go
+      linters: [forbidigo]
+    - path: internal/infra/backup/
+      linters: [forbidigo]
+    - path: internal/bootstrap/config_validation\.go
+      linters: [forbidigo]
+    # peer_store.go persists Raft cluster membership in Pebble. Writes
+    # happen at two declared call sites: the ConfChange apply path
+    # (finishReady, hot path triggered by Raft) and the bootstrap
+    # module's initial-peer registration (before the Raft loop starts).
+    # Both go through *Membership methods that wrap *PeerStore — never
+    # via a raw OpenWriteSession outside this file. (EN-1413)
+    - path: internal/infra/membership/peer_store\.go
+      linters: [forbidigo]
+    # membership.go owns the ForceRemoveNode atomic batch (peer row
+    # delete + RemovedMemberEntry write) via m.store.OpenWriteSession()
+    # — cluster-topology lifecycle path, EN-1045. See
+    # docs/technical/architecture/subsystems/consensus/removed-member-registry.md.
+    - path: internal/infra/membership/membership\.go
+      linters: [forbidigo]
+    # The readstore manages its own Pebble DB and uses NewWriteSessionFromDB
+    # (not OpenWriteSession on the main store).
+    - path: internal/storage/readstore/
+      linters: [forbidigo]
+    # The usagestore is a peer secondary store to readstore, dedicated to the
+    # usagebuilder projections. It manages its own Pebble DB and uses
+    # NewWriteSessionFromDB by the same rationale.
+    - path: internal/storage/usagestore/
+      linters: [forbidigo]
+    # coverage.go owns the single legitimate ErrStorageOperation construction:
+    # domain.StoreFailure is the wrapper every other site must go through, and
+    # it is the one place allowed to build the fallback. Pinned by source to that
+    # one construction — symmetric with the errors.go rule below — so a second,
+    # unintended reference in this file is still caught. (EN-1379)
+    - path: internal/domain/coverage\.go
+      linters: [forbidigo]
+      source: 'ErrStorageOperation\{'
+    # ErrStorageOperation's own methods read its fields; with analyze-types the
+    # receiver resolves to the forbidden type, so e.Operation / e.Cause are
+    # flagged inside the declaration itself. Pinned to those field reads via
+    # source so a bare &ErrStorageOperation{...} in errors.go is still caught.
+    # (EN-1379)
+    - path: internal/domain/errors\.go
+      linters: [forbidigo]
+      source: 'e\.(Operation|Cause)'
+    # EN-1781 does not reach the kubectl-ledger plugin. misc/operator is a
+    # separate Go module that cannot import cmd/ledgerctl/cmdutil, it never
+    # writes pterm's package-level configuration (no DisableStyling /
+    # DisableColor / RawOutput / SetDefaultOutput anywhere in the module), and
+    # it is a short-lived plugin process. With no concurrent writer there is no
+    # race, only pterm's inherent pattern. Tracked separately rather than
+    # duplicating the wrapper across the module boundary.
+    #
+    # Match paths from the repository root or the nested operator module.
+    # Cross-worktree cache hits are rebased to the consuming checkout.
+    - path: (^|/)misc/operator/
+      linters: [forbidigo]
+    # spinner.go is the sanctioned cmdutil.StartSpinner wrapper for EN-1781 —
+    # the one place allowed to touch pterm.DefaultSpinner. spinner_test.go
+    # drives the raw printer as the reference implementation in the
+    # output-equivalence test.
+    - path: cmd/ledgerctl/cmdutil/spinner(_test)?\.go$
+      linters: [forbidigo]
+    # progressbar.go is the sanctioned cmdutil.StartProgressBar wrapper — the
+    # one place allowed to touch pterm.DefaultProgressbar.
+    - path: cmd/ledgerctl/cmdutil/progressbar\.go$
+      linters: [forbidigo]
+    # Tests use OpenWriteSession to seed data; the structural guarantee is on
+    # production paths.
+    - path: _test\.go$
+      linters: [forbidigo]

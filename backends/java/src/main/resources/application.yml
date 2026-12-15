@@ -1,0 +1,8 @@
+server:
+  port: 5081
+spring:
+  application:
+    name: zen36
+zen36:
+  licensing:
+    enabled-modules: [fin]

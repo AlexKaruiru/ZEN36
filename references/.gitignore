@@ -1,0 +1,16 @@
+# Keep the reference repos exactly as cloned: undo the root ignore rules inside references/.
+!bin/
+!obj/
+!out/
+!build/
+!target/
+!artifacts/
+!coverage/
+!.env
+!.env.*
+!*.log
+!*.key
+!*.pfx
+!.vscode/
+!.idea/
+!*.user

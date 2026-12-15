@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/agent-cache-contract"
+if [[ -z "${VALIDATION_RUN_DIR:-}" ]]; then
+    exec bash "$SCRIPT_DIR/agent-validation-env" --ephemeral bash "$0" "$@"
+fi
+
+# Canonical agent validation must run in the repository-pinned Nix environment.
+# Reuse the caller's devShell when its flake.lock SHA matches this worktree and
+# core tools resolve from /nix/store; otherwise re-exec once under `nix develop`.
+if [[ "${LEDGER_AGENT_CHECK_IN_NIX:-}" != "1" ]]; then
+    repo_root=$(git rev-parse --show-toplevel)
+    if current_nix_shell_matches_lock "$repo_root"; then
+        export LEDGER_AGENT_CHECK_IN_NIX=1
+    else
+        exec env -u GOROOT nix develop --command \
+            env LEDGER_AGENT_CHECK_IN_NIX=1 TMPDIR="$TMPDIR" bash "$0" "$@"
+    fi
+fi
+
+# Never inherit a host GOROOT into pinned Go commands.
+unset GOROOT || true
+
+echo "==> agent-check: mechanical repository invariants"
+bash "$SCRIPT_DIR/check-repo-invariants"
+
+echo "==> agent-check: compile all root-module packages"
+# `go list -export` compiles and type-checks every package through GOCACHE but
+# skips linking. `go build ./...` re-links every main package on each run
+# because links are never cached; CI's Build job still links the binaries.
+go list -export ./... >/dev/null
+
+echo "==> agent-check: verify tracked/staged diff whitespace"
+git --no-pager diff --check HEAD --
+
+echo "==> agent-check: verify untracked file whitespace"
+untracked_failed=0
+while IFS= read -r -d '' file; do
+    # `git diff --no-index` returns 1 whenever files differ, even when there are
+    # no whitespace errors. Treat output from --check as the failure signal;
+    # reserve exit statuses >1 for actual command errors.
+    output=""
+    status=0
+    output=$(git diff --no-index --check -- /dev/null "$file" 2>&1) || status=$?
+    if [[ -n "$output" ]]; then
+        printf '%s\n' "$output"
+        untracked_failed=1
+    elif (( status > 1 )); then
+        echo "agent-check: failed to inspect untracked file: $file" >&2
+        exit "$status"
+    fi
+done < <(git ls-files --others --exclude-standard -z)
+
+if (( untracked_failed != 0 )); then
+    echo "agent-check: whitespace errors found in untracked files" >&2
+    exit 1
+fi
+
+echo "==> agent-check: PASS"

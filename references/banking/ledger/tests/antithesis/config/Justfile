@@ -1,0 +1,17 @@
+tag := "antithesis"
+ledger_image_name := env_var_or_default("LEDGER_IMAGE_NAME", "ledger")
+
+build-config output:
+	sed 's/__TAG__/{{tag}}/g; s/__IMAGE_NAME__/{{ledger_image_name}}/g' docker-compose.yaml > '{{output}}'
+
+push *ARGS:
+	#!/usr/bin/env bash
+
+	set -euxo pipefail
+	tmpdir=$(mktemp -d)
+	trap 'rm -rf $tmpdir' EXIT
+
+	just build-config "$tmpdir/docker-compose.yaml"
+
+	env -u SOURCE_DATE_EPOCH docker build --platform linux/amd64 -f Dockerfile.config -t $ANTITHESIS_REPOSITORY/antithesis-config-ledger-v3:{{tag}} $tmpdir
+	docker push $ANTITHESIS_REPOSITORY/antithesis-config-ledger-v3:{{tag}}

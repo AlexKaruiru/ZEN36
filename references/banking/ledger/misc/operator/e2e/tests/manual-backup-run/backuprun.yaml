@@ -1,0 +1,8 @@
+apiVersion: ledger.formance.com/v1alpha1
+kind: BackupRun
+metadata:
+  name: manual-bk-run-1
+  labels:
+    ledger.formance.com/backup: manual-bk
+spec:
+  backupRef: manual-bk

@@ -1,0 +1,17 @@
+apiVersion: ledger.formance.com/v1alpha1
+kind: Ledger
+metadata:
+  name: test-ledger
+spec:
+  name: my-ledger
+  clusterRef: crd-cluster
+  indexes:
+    transaction:
+      - reference
+      - address
+    account:
+      - asset
+    metadata:
+      - target: account
+        key: category
+        type: string

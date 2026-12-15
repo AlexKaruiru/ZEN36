@@ -1,0 +1,38 @@
+name: Setup Env
+description: Setup Nix environment with Go caching
+inputs:
+  token:
+    description: 'A Github PAT'
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    # Restore the Nix store from the Namespace cache volume BEFORE installing
+    # Nix, so `nix develop .#ci` reuses the CI dev-shell closure instead of re-fetching
+    # it from cache.nixos.org on every run. Must run before Install Nix.
+    - name: Set up Nix store cache
+      uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+      with:
+        path: /nix
+    - name: Install Nix
+      uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+    - name: go env
+      id: go-env
+      shell: bash
+      run: |
+        nix develop .#ci --command bash -c "go env | sed -E \"s/^([^=]+)='(.*)'\$/\1=\2/\"" >> "$GITHUB_OUTPUT"
+    # Dirty uses the linter's default cache directory; keep it aligned with this path.
+    - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+      with:
+        path: |
+          ${{ steps.go-env.outputs.GOCACHE }}
+          ${{ steps.go-env.outputs.GOMODCACHE }}
+          ~/.cache/golangci-lint
+    # Namespace keeps the last commit per node and never merges commits, so a
+    # job that only needs a few modules would drop the modules other jobs need.
+    # Downloading every module here makes each commit carry the full set; on a
+    # warm cache this is a no-op. Must run after the cache mount above.
+    - name: Download Go modules
+      shell: bash
+      run: nix develop .#ci --command just go-mod-download

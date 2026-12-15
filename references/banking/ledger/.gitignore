@@ -1,0 +1,75 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Dependency directories
+vendor/
+
+# Go workspace file
+go.work
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Data directories
+*.db
+
+# Environment files
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Binaries
+performance
+
+# PProf
+cmd/bench/cpu.prof
+*.prof
+*.pprof
+
+# Build directory (generated files, benchmark results, etc.)
+build/
+
+# K6 outputs
+summary.json
+
+# K6 archives (generated files)
+misc/k6/archives/
+
+# Test artifacts (Pebble data, WAL)
+tests/e2e/data/
+tests/e2e/wal/
+
+# Local cluster runtime artifacts (Pebble data, WAL) created at repo root
+/data/
+/wal/
+
+worktrees
+/ledgerctl
+misc/operator/kubectl-ledger
+misc/devenv/devenv
+
+# Python
+.venv/
+.hypothesis/
+misc/devenv/operator/operator
+tests/antithesis/workload/parallel_driver_*
+tests/antithesis/workload/singleton_driver_*
+tests/antithesis/k8s/manifests/
+misc/operator/helm/operator/charts/

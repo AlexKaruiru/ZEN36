@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- The one executable: wiring, middleware, licensing and module loading. No business logic here. -->
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+    <ProjectReference Include="..\Modules\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
+  </ItemGroup>
+</Project>

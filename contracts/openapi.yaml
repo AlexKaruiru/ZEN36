@@ -1,0 +1,215 @@
+openapi: 3.1.0
+info:
+  title: ZEN36 API
+  version: 0.1.0
+  description: >
+    The single contract every ZEN36 backend (.NET first, Java later) must implement and the frontend is
+    generated from. Change this file first, then the backends and the frontend.
+    Errors are always RFC 9457 ProblemDetails. Money is a JSON number with up to 4 decimals; the browser
+    formats it but never calculates with it.
+servers:
+  - url: http://localhost:5080
+    description: Local .NET backend
+tags:
+  - name: system
+  - name: ledger
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      responses:
+        "200":
+          description: The backend is up.
+  /api/v1/system/modules:
+    get:
+      tags: [system]
+      operationId: listModules
+      summary: Modules this installation is licensed for. The frontend builds its menu from this.
+      responses:
+        "200":
+          description: Licensed modules.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ModuleEntitlementDto" }
+  /api/v1/ledger/accounts:
+    get:
+      tags: [ledger]
+      operationId: listAccounts
+      responses:
+        "200":
+          description: Chart of accounts, ordered by code.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AccountDto" }
+        "404": { $ref: "#/components/responses/ModuleNotLicensed" }
+    post:
+      tags: [ledger]
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAccountRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/journals:
+    post:
+      tags: [ledger]
+      operationId: postJournal
+      summary: Post a balanced journal entry. Total debits must equal total credits.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostJournalRequest" }
+      responses:
+        "201":
+          description: Posted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JournalEntryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/journals/{id}:
+    get:
+      tags: [ledger]
+      operationId: getJournal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The journal entry.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JournalEntryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/journals/{id}/reverse:
+    post:
+      tags: [ledger]
+      operationId: reverseJournal
+      summary: Posted journals are never edited or deleted. This posts an equal and opposite journal.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReverseJournalRequest" }
+      responses:
+        "201":
+          description: The reversing journal.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JournalEntryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+components:
+  responses:
+    Problem:
+      description: Error as ProblemDetails.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+    ModuleNotLicensed:
+      description: The module is not licensed for this installation, so its routes do not exist.
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { type: string, description: "Stable ZEN36 error code, e.g. ledger.journal_unbalanced" }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    ModuleEntitlementDto:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, examples: [fin] }
+        name: { type: string, examples: [Finance and accounting] }
+    AccountType:
+      type: string
+      enum: [Asset, Liability, Equity, Income, Expense]
+    AccountDto:
+      type: object
+      required: [id, code, name, type, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, examples: ["1000"] }
+        name: { type: string, examples: [Cash at bank] }
+        type: { $ref: "#/components/schemas/AccountType" }
+        isActive: { type: boolean }
+    CreateAccountRequest:
+      type: object
+      required: [code, name, type]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        type: { $ref: "#/components/schemas/AccountType" }
+    JournalLineRequest:
+      type: object
+      required: [accountId, debit, credit]
+      properties:
+        accountId: { type: string, format: uuid }
+        debit: { type: number, minimum: 0, description: "Exactly one of debit/credit is above zero." }
+        credit: { type: number, minimum: 0 }
+        memo: { type: [string, "null"], maxLength: 500 }
+    PostJournalRequest:
+      type: object
+      required: [entryDate, description, lines]
+      properties:
+        entryDate: { type: string, format: date }
+        reference: { type: [string, "null"], maxLength: 50 }
+        description: { type: string, minLength: 1, maxLength: 500 }
+        lines:
+          type: array
+          minItems: 2
+          items: { $ref: "#/components/schemas/JournalLineRequest" }
+    ReverseJournalRequest:
+      type: object
+      required: [entryDate]
+      properties:
+        entryDate: { type: string, format: date }
+        description: { type: [string, "null"], maxLength: 500 }
+    JournalLineDto:
+      type: object
+      required: [accountId, accountCode, debit, credit]
+      properties:
+        accountId: { type: string, format: uuid }
+        accountCode: { type: string }
+        debit: { type: number }
+        credit: { type: number }
+        memo: { type: [string, "null"] }
+    JournalEntryDto:
+      type: object
+      required: [id, number, entryDate, description, status, totalDebit, totalCredit, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64, description: "Gap-free sequence per installation." }
+        entryDate: { type: string, format: date }
+        reference: { type: [string, "null"] }
+        description: { type: string }
+        status: { type: string, enum: [Posted, Reversed] }
+        reversesJournalId: { type: [string, "null"], format: uuid }
+        totalDebit: { type: number }
+        totalCredit: { type: number }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/JournalLineDto" }

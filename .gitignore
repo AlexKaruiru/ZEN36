@@ -1,0 +1,75 @@
+# references/ is committed on purpose (shared across PCs). See references/.gitignore.
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.user
+*.suo
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+appsettings.*.local.json
+secrets.json
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.turbo/
+.vercel/
+coverage/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+
+# .NET
+bin/
+obj/
+TestResults/
+*.nupkg
+artifacts/
+
+# Java
+target/
+build/
+.gradle/
+*.class
+hs_err_pid*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Docker / local data
+docker-data/
+*.log
+
+# Claude Code: personal machine settings (shared ones are in .claude/settings.json)
+.claude/settings.local.json
+
+# Frontend generated files
+frontend/next-env.d.ts
+frontend/src/lib/api/schema.d.ts
+.pnpm-store/
+playwright-report/
+test-results/
+blob-report/
+*.iml

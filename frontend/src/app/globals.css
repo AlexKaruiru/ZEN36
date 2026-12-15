@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Design tokens. Tailwind v4 reads these from CSS (there is no tailwind.config file). */
+@theme {
+  --color-brand-50: oklch(0.97 0.02 250);
+  --color-brand-600: oklch(0.52 0.16 255);
+  --color-brand-700: oklch(0.45 0.15 255);
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}

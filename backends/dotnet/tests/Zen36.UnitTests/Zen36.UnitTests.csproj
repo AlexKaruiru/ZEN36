@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
+  </ItemGroup>
+</Project>

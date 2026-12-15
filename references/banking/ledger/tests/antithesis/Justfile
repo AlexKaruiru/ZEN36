@@ -1,0 +1,225 @@
+
+mod config
+mod workload
+mod k8s
+
+tag := "antithesis"
+
+# Ledger Docker image name (sans registry). Override via LEDGER_IMAGE_NAME
+# to cohabit with other forks pushed under the same Antithesis registry.
+ledger_image_name := env_var_or_default("LEDGER_IMAGE_NAME", "ledger")
+
+# Set MODEL_DUMP_BATCHES=1 to make the singleton_driver_model dump every
+# committed ApplyRequest (base64) into the workload logs, for exact
+# deterministic replay through the oracle (see tests/oracle/cmd/replay).
+# e.g.  MODEL_DUMP_BATCHES=1 just k8s-run 1
+
+# Validate Hegel's native loader in the workload runtime without a cloud run.
+hegel-smoke:
+    bash run_hegel_smoke.sh
+
+# Build every instrumented driver without registry credentials or publication.
+workload-build-check image_tag='ledger-antithesis-workload-ci:local':
+    env -u SOURCE_DATE_EPOCH docker build --target workload \
+        --file workload/Dockerfile --tag {{quote(image_tag)}} ../..
+
+# --- Docker Compose mode (legacy) ---
+
+# include: optional comma-separated list of <template>/<driver> paths to ship
+# in the workload image. Empty ships every driver (the default). Use the
+# filtered mode for dev-loop runs where the Antithesis composer should focus
+# on a specific subset (e.g. "main/parallel_driver_bulk,main/first_default_ledger").
+run duration_minutes description='ledger-v3 manual run' include='' test_templates='' *ARGS:
+    just tag={{tag}} push-images {{quote(include)}} {{ARGS}}
+    curl --fail --silent --show-error \
+        --header "Authorization: Bearer $ANTITHESIS_API_KEY" \
+        --header "Content-Type: application/json" \
+        -X POST "https://$ANTITHESIS_TENANT.antithesis.com/api/v1/launch/basic_test" -d '{ \
+            "params": { \
+                "antithesis.duration": "{{duration_minutes}}", \
+                "custom.test_templates": "{{test_templates}}", \
+                "custom.containers_to_exclude_from_network_faults":"etcd-0 etcd-1 etcd-2 workload", \
+                "antithesis.report.recipients": "'"$ANTITHESIS_REPORT_RECIPIENT"'", \
+                "antithesis.config_image": "'"antithesis-config-ledger-v3:{{tag}}"'", \
+                "antithesis.description": "{{description}}", \
+                "antithesis.images": "'"workload-ledger-v3:{{tag}};{{ledger_image_name}}:{{tag}};etcd:v3.5.9"'" \
+            } \
+        }'
+
+build-images:
+    # etcd (tag from public registry for Antithesis)
+    docker pull --platform linux/amd64 quay.io/coreos/etcd:v3.5.9
+    docker tag quay.io/coreos/etcd:v3.5.9 "$ANTITHESIS_REPOSITORY/etcd:v3.5.9"
+
+    # ledger (instrumented for Antithesis)
+    env -u SOURCE_DATE_EPOCH docker build \
+        --platform linux/amd64 \
+        -f ../../Dockerfile.antithesis \
+        --progress=plain \
+        -t "$ANTITHESIS_REPOSITORY/{{ledger_image_name}}:{{tag}}" \
+        ../../
+
+push-images include='' *ARGS:
+    just tag={{tag}} build-images
+    just --justfile config/Justfile -d config tag={{tag}} push {{ARGS}}
+    just --justfile workload/Justfile -d workload tag={{tag}} push {{quote(include)}}
+    docker push $ANTITHESIS_REPOSITORY/{{ledger_image_name}}:{{tag}}
+    docker push $ANTITHESIS_REPOSITORY/etcd:v3.5.9
+
+deploy-local: build-images
+    #!/usr/bin/env bash
+
+    set -euo pipefail
+    tmpdir=$(mktemp -d)
+    trap 'rm -rf $tmpdir' EXIT
+
+    just config/build-config "$tmpdir/docker-compose.yaml"
+    just workload/build
+
+    docker compose -f "$tmpdir/docker-compose.yaml" up
+
+# --- Kubernetes mode (uses operator) ---
+
+# Launch a test run on Antithesis using the k8s environment.
+# Duration is in hours (converted to minutes for the Antithesis API).
+# include: optional comma-separated list of <template>/<driver> paths to ship
+# in the workload image. Empty ships every driver. Use the filtered mode for
+# dev-loop runs where the composer should focus on a specific subset (e.g.
+# "main/parallel_driver_bulk,main/first_default_ledger").
+k8s-run duration_hours description='ledger-v3 k8s run' include='' test_templates='' *ARGS:
+    just tag={{tag}} k8s-push-images {{quote(include)}} {{ARGS}}
+    just tag={{tag}} check-k8s-image-freshness
+    just tag={{tag}} k8s-launch-minutes "$(echo "{{duration_hours}} * 60" | bc | cut -d. -f1)" {{quote(description)}} {{quote(test_templates)}}
+
+# Launch an already-built k8s suite with a duration expressed in minutes.
+# This is the convenient entrypoint for short validation runs such as 20m.
+k8s-run-minutes duration_minutes description='ledger-v3 k8s run' include='' test_templates='' *ARGS:
+    just tag={{tag}} k8s-push-images {{quote(include)}} {{ARGS}}
+    just tag={{tag}} check-k8s-image-freshness
+    just tag={{tag}} k8s-launch-minutes {{quote(duration_minutes)}} {{quote(description)}} {{quote(test_templates)}}
+
+# Launch an already-published k8s suite. The request returns as soon as
+# Antithesis accepts it; the platform run continues independently.
+k8s-launch-minutes duration_minutes description test_templates='':
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    : "${ANTITHESIS_API_KEY:?ANTITHESIS_API_KEY is required}"
+    : "${ANTITHESIS_TENANT:?ANTITHESIS_TENANT is required}"
+    : "${ANTITHESIS_REPORT_RECIPIENT:?ANTITHESIS_REPORT_RECIPIENT is required}"
+
+    if ! [[ {{quote(duration_minutes)}} =~ ^[1-9][0-9]*$ ]]; then
+        printf 'duration_minutes must be a positive integer, got: %s\n' {{quote(duration_minutes)}} >&2
+        exit 1
+    fi
+
+    payload="$(jq -n \
+        --arg duration {{quote(duration_minutes)}} \
+        --arg recipients "$ANTITHESIS_REPORT_RECIPIENT" \
+        --arg config_image "antithesis-config-ledger-v3-k8s:{{tag}}" \
+        --arg description {{quote(description)}} \
+        --arg images "workload-ledger-v3:{{tag}};{{ledger_image_name}}:{{tag}};ledger-operator:{{tag}};minio:{{tag}}" \
+        --arg test_templates {{quote(test_templates)}} \
+        '{params: {
+            "antithesis.duration": $duration,
+            "antithesis.report.recipients": $recipients,
+            "antithesis.config_image": $config_image,
+            "antithesis.description": $description,
+            "antithesis.images": $images,
+            "custom.test_templates": $test_templates
+        }}')"
+
+    curl --fail --silent --show-error \
+        --header "Authorization: Bearer $ANTITHESIS_API_KEY" \
+        --header "Content-Type: application/json" \
+        --request POST \
+        --data "$payload" \
+        "https://$ANTITHESIS_TENANT.antithesis.com/api/v1/launch/basic_k8s_test"
+
+# Build all images needed for k8s mode.
+k8s-build-images:
+    # MinIO server and mc client for bucket initialization.
+    env -u SOURCE_DATE_EPOCH docker build \
+        --platform linux/amd64 \
+        -f k8s/Dockerfile.minio \
+        -t "$ANTITHESIS_REPOSITORY/minio:{{tag}}" \
+        k8s
+
+    # ledger (instrumented for Antithesis)
+    env -u SOURCE_DATE_EPOCH docker build \
+        --platform linux/amd64 \
+        -f ../../Dockerfile.antithesis \
+        --progress=plain \
+        -t "$ANTITHESIS_REPOSITORY/{{ledger_image_name}}:{{tag}}" \
+        ../../
+
+    # operator
+    env -u SOURCE_DATE_EPOCH docker build \
+        --platform linux/amd64 \
+        -t "$ANTITHESIS_REPOSITORY/ledger-operator:{{tag}}" \
+        ../../misc/operator
+
+# Push all images for k8s mode.
+k8s-push-images include='' *ARGS:
+    just tag={{tag}} k8s-build-images
+    just --justfile k8s/Justfile -d k8s tag={{tag}} push {{ARGS}}
+    just --justfile workload/Justfile -d workload tag={{tag}} push {{quote(include)}}
+    docker push $ANTITHESIS_REPOSITORY/{{ledger_image_name}}:{{tag}}
+    docker push $ANTITHESIS_REPOSITORY/ledger-operator:{{tag}}
+    docker push $ANTITHESIS_REPOSITORY/minio:{{tag}}
+
+# Exit non-zero while a completed run still contains failing properties.
+check-run run_id:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    : "${ANTITHESIS_API_KEY:?ANTITHESIS_API_KEY is required}"
+    : "${ANTITHESIS_TENANT:?ANTITHESIS_TENANT is required}"
+
+    response="$({ curl --fail --silent --show-error --get \
+        --header "Authorization: Bearer $ANTITHESIS_API_KEY" \
+        --data-urlencode 'limit=100' \
+        --data-urlencode 'status=Failing' \
+        "https://$ANTITHESIS_TENANT.antithesis.com/api/v0/runs/{{run_id}}/properties"; } 2>&1)" || {
+        printf '%s\n' "$response" >&2
+        exit 1
+    }
+
+    count="$(jq '.data | length' <<<"$response")"
+    if (( count > 0 )); then
+        printf 'Antithesis run {{run_id}} has %d failing properties:\n' "$count" >&2
+        jq -r '.data[].name | "- \(.)"' <<<"$response" >&2
+        exit 1
+    fi
+
+    printf 'Antithesis run {{run_id}} has no failing properties.\n'
+
+# Ensure the locally built k8s images carry a creation time Antithesis accepts.
+check-k8s-image-freshness:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    : "${ANTITHESIS_REPOSITORY:?ANTITHESIS_REPOSITORY is required}"
+
+    now="$(date +%s)"
+    max_age_seconds="$((72 * 60 * 60))"
+    images=(
+        "antithesis-config-ledger-v3-k8s"
+        "{{ledger_image_name}}"
+        "ledger-operator"
+        "minio"
+        "workload-ledger-v3"
+        "workload-ledger-v3-sidecar"
+    )
+
+    for name in "${images[@]}"; do
+        image="$ANTITHESIS_REPOSITORY/$name:{{tag}}"
+        created="$(docker image inspect "$image" | jq -r '.[0].Created')"
+        created_epoch="$(date -d "$created" +%s)"
+        age="$((now - created_epoch))"
+        if (( age < 0 || age > max_age_seconds )); then
+            printf '%s is not fresh: created=%s age=%ss\n' "$image" "$created" "$age" >&2
+            exit 1
+        fi
+        printf '%s is fresh: created=%s\n' "$image" "$created"
+    done

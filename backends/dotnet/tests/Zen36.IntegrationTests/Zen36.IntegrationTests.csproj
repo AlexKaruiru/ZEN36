@@ -1,0 +1,11 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Needs Docker (Testcontainers starts a real PostgreSQL). Skipped on PCs without Docker:
+       dotnet test with filter Category!=Integration (see STARTING.md) -->
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Zen36.Host\Zen36.Host.csproj" />
+  </ItemGroup>
+</Project>

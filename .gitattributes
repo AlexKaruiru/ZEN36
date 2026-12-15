@@ -1,0 +1,22 @@
+# Same line endings on every PC: files are stored with LF in git and checked out with LF.
+# (Windows tools, PowerShell and .NET all read LF fine; SQL migration checksums normalise anyway.)
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary files: never touch
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.jar binary
+*.dll binary
+*.exe binary
+*.woff binary
+*.woff2 binary
+*.ttf binary

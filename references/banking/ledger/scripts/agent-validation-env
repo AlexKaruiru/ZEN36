@@ -1,0 +1,373 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/agent-cache-contract"
+
+clean_cache=false
+ephemeral=false
+while [[ "${1:-}" == --* ]]; do
+    case "$1" in
+        --clean-cache) clean_cache=true ;;
+        --ephemeral) ephemeral=true ;;
+        --) shift; break ;;
+        *) echo "agent-validation-env: unknown option: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+candidate_root=$(git rev-parse --show-toplevel 2>/dev/null || true)
+if [[ -n "$candidate_root" ]]; then
+    candidate_root=$(cd "$candidate_root" && pwd -P)
+fi
+
+# TMPDIR is inherited unchanged. Go keys a cached test result on the
+# environment the test read, and t.TempDir reads TMPDIR, so a per-run path
+# would re-execute every TempDir-using package on each run. Temporary entries
+# are uniquely named, so concurrent runs can share the directory. It is checked
+# before the ephemeral run directory is created inside it.
+TMPDIR=${TMPDIR:-/tmp}
+validation_tmpdir_valid "$TMPDIR" "$candidate_root" || {
+    echo "agent-validation-env: TMPDIR must be an absolute existing directory outside the candidate worktree: $TMPDIR" >&2
+    exit 2
+}
+export TMPDIR
+
+if [[ "$ephemeral" == true ]]; then
+    [[ $# -ge 1 ]] || { echo "Usage: agent-validation-env [--clean-cache] --ephemeral COMMAND [ARGS...]" >&2; exit 2; }
+    run_dir=$(mktemp -d "$TMPDIR/ledger-agent-validation.XXXXXX")
+else
+    [[ $# -ge 2 ]] || { echo "Usage: agent-validation-env [--clean-cache] RUN_DIR COMMAND [ARGS...]" >&2; exit 2; }
+    run_dir=$1
+    shift
+fi
+
+if [[ $# -lt 1 ]]; then
+    echo "agent-validation-env: command is required" >&2
+    exit 2
+fi
+
+run_id=${VALIDATION_RUN_ID:-$(basename "$run_dir")}
+
+mkdir -p "$run_dir"
+run_dir=$(cd "$run_dir" && pwd -P)
+
+# Cooperative local runs share stable caches. They remain outside every Git
+# worktree and outside the disposable run directory, which holds only per-run
+# state. Set LEDGER_AI_CACHE_ROOT to select another external location.
+cache_root=${LEDGER_AI_CACHE_ROOT:-${HOME:?HOME must be set}/.cache/ledger-ai}
+[[ "$cache_root" = /* ]] || {
+    echo "agent-validation-env: LEDGER_AI_CACHE_ROOT must be absolute" >&2
+    exit 2
+}
+[[ "$cache_root" != "/" && "$cache_root" != "$HOME" ]] || {
+    echo "agent-validation-env: refusing broad shared cache root: $cache_root" >&2
+    exit 2
+}
+mkdir -p "$cache_root"
+cache_root=$(cd "$cache_root" && pwd -P)
+if cache_worktree=$(git -C "$cache_root" rev-parse --show-toplevel 2>/dev/null); then
+    cache_worktree=$(cd "$cache_worktree" && pwd -P)
+    echo "agent-validation-env: shared cache is inside Git worktree $cache_worktree" >&2
+    exit 1
+fi
+
+reject_contained_cache() {
+    local root=$1
+    local label=$2
+    case "$cache_root/" in
+        "$root/"*)
+            echo "agent-validation-env: shared cache must be outside $label: $cache_root" >&2
+            exit 1
+            ;;
+    esac
+}
+
+reject_contained_cache "$run_dir" "VALIDATION_RUN_DIR"
+if [[ -n "$candidate_root" ]]; then
+    reject_contained_cache "$candidate_root" "candidate worktree"
+fi
+cache_marker="$cache_root/.ledger-ai-cache"
+if [[ "$clean_cache" == true ]]; then
+    [[ -f "$cache_marker" && "$(<"$cache_marker")" == "ledger-ai-cache-v1" ]] || {
+        echo "agent-validation-env: refusing to clear an unmarked cache root: $cache_root" >&2
+        exit 1
+    }
+    lint_cache="$cache_root/golangci-lint"
+    chmod -R u+w -- "$lint_cache" >/dev/null 2>&1 || true
+    rm -rf -- "$lint_cache"
+fi
+printf '%s\n' "ledger-ai-cache-v1" >"$cache_marker.$$"
+mv -f -- "$cache_marker.$$" "$cache_marker"
+
+for name in go-mod go-path golangci-lint xdg; do
+    mkdir -p "$cache_root/$name"
+done
+
+# GOCACHE has much higher cardinality than the module and tool caches: build
+# tags, race instrumentation, coverage and changing candidate SHAs all produce
+# distinct entries. Keep its cross-worktree warm reuse, but rotate it once the
+# current generation crosses a soft budget. Existing processes remain pinned
+# to their generation through a process-identity lease; only retired
+# generations with no live lease are removed.
+go_cache_max_mib=${LEDGER_AI_GOCACHE_MAX_MIB:-32768}
+go_cache_check_interval=${LEDGER_AI_GOCACHE_CHECK_INTERVAL_SECONDS:-300}
+[[ "$go_cache_max_mib" =~ ^[1-9][0-9]*$ ]] || {
+    echo "agent-validation-env: LEDGER_AI_GOCACHE_MAX_MIB must be a positive integer" >&2
+    exit 2
+}
+[[ "$go_cache_check_interval" =~ ^[0-9]+$ ]] || {
+    echo "agent-validation-env: LEDGER_AI_GOCACHE_CHECK_INTERVAL_SECONDS must be a non-negative integer" >&2
+    exit 2
+}
+
+go_cache_namespace="$cache_root/go-build-generations"
+go_cache_generations="$go_cache_namespace/generations"
+go_cache_current_file="$go_cache_namespace/current"
+go_cache_check_file="$go_cache_namespace/check-timestamp"
+go_cache_lock="$go_cache_namespace/lock"
+[[ ! -L "$go_cache_namespace" ]] || {
+    echo "agent-validation-env: refusing symlinked Go cache namespace: $go_cache_namespace" >&2
+    exit 1
+}
+mkdir -p "$go_cache_generations"
+[[ ! -L "$go_cache_generations" ]] || {
+    echo "agent-validation-env: refusing symlinked Go cache generations directory" >&2
+    exit 1
+}
+go_cache_namespace_marker="$go_cache_namespace/.ledger-ai-go-build"
+
+acquire_go_cache_lock() {
+    local attempt
+    for ((attempt = 0; attempt < 200; attempt++)); do
+        [[ ! -L "$go_cache_lock" ]] || {
+            echo "agent-validation-env: refusing symlinked Go cache generation lock" >&2
+            exit 1
+        }
+        if mkdir "$go_cache_lock" 2>/dev/null; then
+            # A delayed creator can lose its empty directory to stale-lock
+            # recovery. Anchor publication to the directory we enter, and
+            # claim without replacing an owner another creator published.
+            if claim_go_cache_lock; then
+                return
+            fi
+            continue
+        fi
+        if [[ -L "$go_cache_lock/owner" ]]; then
+            echo "agent-validation-env: refusing symlinked Go cache generation lock owner" >&2
+            exit 1
+        fi
+        # Keep stale-owner reads and removal relative to one directory inode.
+        # Another cleaner may remove it and a successor may acquire the public
+        # path while we are checking the departed owner's process identity.
+        if reap_go_cache_lock; then
+            continue
+        fi
+        # A creator can be between mkdir and the owner write. Only reap an
+        # ownerless lock after a grace period, and only if it is still empty.
+        if ((attempt >= 20)) && [[ ! -e "$go_cache_lock/owner" ]]; then
+            rmdir -- "$go_cache_lock" 2>/dev/null || true
+            continue
+        fi
+        sleep 0.05
+    done
+    echo "agent-validation-env: timed out acquiring Go cache generation lock" >&2
+    exit 1
+}
+
+new_go_cache_generation() {
+    local now=$1 generation generation_root temporary_current attempt created=false
+    for ((attempt = 0; attempt < 20; attempt++)); do
+        generation="gen-${now}-$$-${RANDOM}"
+        generation_root="$go_cache_generations/$generation"
+        if mkdir "$generation_root" 2>/dev/null; then
+            created=true
+            break
+        fi
+    done
+    [[ "$created" == true ]] || {
+        echo "agent-validation-env: could not allocate a Go cache generation" >&2
+        exit 1
+    }
+    mkdir -p "$generation_root/cache" "$generation_root/leases"
+    printf '%s\n' "$go_cache_generation_marker" >"$generation_root/.ledger-ai-go-cache-generation"
+    temporary_current="$go_cache_current_file.$$"
+    printf '%s\n' "$generation" >"$temporary_current"
+    mv -f -- "$temporary_current" "$go_cache_current_file"
+    go_cache_generation=$generation
+    go_cache_generation_root=$generation_root
+    go_cache_path="$generation_root/cache"
+}
+
+retired_go_cache_paths=()
+prune_retired_go_cache_generations() {
+    local generation_path generation lease live
+    # Resume interrupted deletion without competing with another live cleaner.
+    # The marker and owner sit outside the payload, surviving partial deletion.
+    local retired_path
+    for retired_path in "$go_cache_namespace"/retired-gen-*; do
+        [[ -d "$retired_path" && ! -L "$retired_path" ]] || continue
+        [[ -f "$retired_path/marker" && ! -L "$retired_path/marker" && "$(<"$retired_path/marker")" == "$go_cache_generation_marker" ]] || continue
+        [[ -f "$retired_path/owner" && ! -L "$retired_path/owner" ]] || continue
+        if ! lease_is_live "$retired_path/owner"; then
+            write_process_identity "$retired_path/owner"
+            retired_go_cache_paths+=("$retired_path")
+        fi
+    done
+    for generation_path in "$go_cache_generations"/gen-*; do
+        [[ -d "$generation_path" && ! -L "$generation_path" ]] || continue
+        generation=${generation_path##*/}
+        [[ "$generation" != "$go_cache_generation" ]] || continue
+        [[ -f "$generation_path/.ledger-ai-go-cache-generation" && ! -L "$generation_path/.ledger-ai-go-cache-generation" ]] || continue
+        [[ "$(<"$generation_path/.ledger-ai-go-cache-generation")" == "$go_cache_generation_marker" ]] || continue
+
+        live=false
+        for lease in "$generation_path/leases"/*; do
+            [[ -f "$lease" ]] || continue
+            if [[ -L "$lease" ]]; then
+                rm -f -- "$lease"
+                continue
+            fi
+            if lease_is_live "$lease"; then
+                live=true
+            else
+                rm -f -- "$lease"
+            fi
+        done
+        if [[ "$live" == false ]]; then
+            # Detach under the selection lock; potentially slow deletion runs
+            # after releasing it so other validators can acquire their leases.
+            retired_path="$go_cache_namespace/retired-$generation-$$"
+            mkdir "$retired_path"
+            printf '%s\n' "$go_cache_generation_marker" >"$retired_path/marker"
+            write_process_identity "$retired_path/owner"
+            mv -- "$generation_path" "$retired_path/payload"
+            retired_go_cache_paths+=("$retired_path")
+        fi
+    done
+}
+
+# Measuring a large cache must not hold the generation-selection lock. The
+# result is used only if the current pointer still names the measured cache.
+measured_generation=
+measured_size_kib=0
+measurement_failed=false
+measurement_now=$(date +%s)
+measurement_last=0
+if [[ -f "$go_cache_check_file" && ! -L "$go_cache_check_file" ]]; then
+    measurement_last=$(<"$go_cache_check_file")
+    [[ "$measurement_last" =~ ^[0-9]+$ ]] || measurement_last=0
+fi
+if ((measurement_last > measurement_now || measurement_now - measurement_last >= go_cache_check_interval)); then
+    if [[ -f "$go_cache_current_file" && ! -L "$go_cache_current_file" ]]; then
+        measured_generation=$(<"$go_cache_current_file")
+    fi
+    if [[ "$measured_generation" =~ $go_cache_generation_pattern ]]; then
+        measured_cache="$go_cache_generations/$measured_generation/cache"
+        if [[ ! -L "$go_cache_generations/$measured_generation" && ! -L "$measured_cache" ]]; then
+            # Rotation may detach this directory during measurement. Defer
+            # handling failure until the pointer is checked under the lock.
+            measured_size_kib=$(du -sk "$measured_cache" 2>/dev/null | awk '{print $1}') || measurement_failed=true
+        fi
+    fi
+fi
+
+acquire_go_cache_lock
+trap release_go_cache_lock EXIT
+# Publish the namespace marker under the selection lock: otherwise another
+# initializer can observe the file after truncation but before its contents.
+if [[ -e "$go_cache_namespace_marker" ]]; then
+    [[ -f "$go_cache_namespace_marker" && ! -L "$go_cache_namespace_marker" && "$(<"$go_cache_namespace_marker")" == "ledger-ai-go-build-v1" ]] || {
+        echo "agent-validation-env: invalid Go cache namespace marker" >&2
+        exit 1
+    }
+else
+    printf '%s\n' "ledger-ai-go-build-v1" >"$go_cache_namespace_marker.$$"
+    mv -f -- "$go_cache_namespace_marker.$$" "$go_cache_namespace_marker"
+fi
+now=$(date +%s)
+go_cache_generation=
+if [[ -f "$go_cache_current_file" && ! -L "$go_cache_current_file" ]]; then
+    go_cache_generation=$(<"$go_cache_current_file")
+fi
+go_cache_generation_valid=false
+if [[ "$go_cache_generation" =~ $go_cache_generation_pattern ]]; then
+    go_cache_generation_root="$go_cache_generations/$go_cache_generation"
+    if managed_go_cache_valid "$cache_root" "$go_cache_generation_root/cache" && [[ -d "$go_cache_generation_root/leases" && ! -L "$go_cache_generation_root/leases" ]]; then
+        go_cache_generation_valid=true
+    fi
+fi
+if [[ "$go_cache_generation_valid" == false ]]; then
+    new_go_cache_generation "$now"
+else
+    go_cache_path="$go_cache_generation_root/cache"
+fi
+
+last_check=0
+if [[ -f "$go_cache_check_file" ]]; then
+    last_check=$(<"$go_cache_check_file")
+    [[ "$last_check" =~ ^[0-9]+$ ]] || last_check=0
+fi
+if ((last_check > now || now - last_check >= go_cache_check_interval)); then
+    go_cache_size_kib=0
+    if [[ "$go_cache_generation" == "$measured_generation" ]]; then
+        [[ "$measurement_failed" == false && "$measured_size_kib" =~ ^[0-9]+$ ]] || {
+            echo "agent-validation-env: could not measure current Go cache generation" >&2
+            exit 1
+        }
+        go_cache_size_kib=$measured_size_kib
+    fi
+    temporary_check="$go_cache_check_file.$$"
+    printf '%s\n' "$now" >"$temporary_check"
+    mv -f -- "$temporary_check" "$go_cache_check_file"
+    if ((go_cache_size_kib > go_cache_max_mib * 1024)); then
+        new_go_cache_generation "$now"
+    fi
+fi
+
+prune_retired_go_cache_generations
+go_cache_lease="$go_cache_generation_root/leases/lease-$$-${RANDOM}"
+write_process_identity "$go_cache_lease"
+release_go_cache_lock
+trap - EXIT
+
+for retired_path in ${retired_go_cache_paths[@]+"${retired_go_cache_paths[@]}"}; do
+    if [[ -e "$retired_path/payload" ]]; then
+        find "$retired_path/payload" -depth -delete
+    fi
+    rm -f -- "$retired_path/marker" "$retired_path/owner"
+    rmdir -- "$retired_path"
+done
+
+# Without -trimpath, Go hashes each workspace package's absolute directory into
+# its compile action ID, so every new worktree path recompiles the whole module
+# and golangci-lint reloads its export data cold. -trimpath keys those entries
+# by import path, letting identical packages hit across worktrees.
+case " ${GOFLAGS:-} " in
+    *" -trimpath "*|*" -trimpath=true "*) ;;
+    *) GOFLAGS="${GOFLAGS:+$GOFLAGS }-trimpath" ;;
+esac
+
+export VALIDATION_RUN_ID="$run_id"
+export GOFLAGS
+export VALIDATION_RUN_DIR="$run_dir"
+export LEDGER_AI_CACHE_ROOT="$cache_root"
+export GOCACHE="$go_cache_path"
+export GOMODCACHE="$cache_root/go-mod"
+export GOPATH="$cache_root/go-path"
+export XDG_CACHE_HOME="$cache_root/xdg"
+export GOLANGCI_LINT_CACHE="$cache_root/golangci-lint"
+
+if [[ "$ephemeral" == true ]]; then
+    cleanup() {
+        rm -f -- "$go_cache_lease"
+        case "$run_dir" in
+            */ledger-agent-validation.??????) find "$run_dir" -depth -delete >/dev/null 2>&1 || true ;;
+        esac
+    }
+    trap cleanup EXIT
+    # The inner non-ephemeral wrapper execs the workload, giving it its own
+    # PID lease even if this cleanup supervisor is killed with SIGKILL.
+    bash "$0" "$run_dir" "$@"
+    exit $?
+fi
+
+exec "$@"

@@ -1,0 +1,12 @@
+apiVersion: ledger.formance.com/v1alpha1
+kind: Backup
+metadata:
+  name: bad-sched
+spec:
+  clusterRef: sched-cluster
+  destination:
+    driver: s3
+    s3:
+      bucket: unused
+      region: us-east-1
+  schedule: "not a cron expression"

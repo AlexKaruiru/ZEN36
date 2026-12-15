@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "additionalProperties": false,
+  "description": "Spec is required so removing it cannot bypass parent immutability.",
+  "properties": {
+    "backupRef": {
+      "description": "BackupRef is the name of the parent Backup in the same namespace, immutable from creation.\nDestination and clusterRef are inherited from the parent.",
+      "type": "string",
+      "x-kubernetes-validations": [
+        {
+          "message": "backupRef is immutable",
+          "rule": "self == oldSelf"
+        }
+      ]
+    }
+  },
+  "required": [
+    "backupRef"
+  ],
+  "type": "object"
+}

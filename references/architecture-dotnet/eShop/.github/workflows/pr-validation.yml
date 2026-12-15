@@ -1,0 +1,28 @@
+name: eShop Pull Request Validation
+
+# Pull requests run this via verify.yml, which gates on its result.
+on:
+  workflow_call:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - 'src/ClientApp/**'
+      - 'tests/ClientApp.UnitTests/**'
+      - '.github/workflows/pr-validation-maui.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Setup .NET (global.json)
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+      - name: Build 
+        run: dotnet build eShop.Web.slnf
+      - name: Test
+        run: dotnet test --solution eShop.Web.slnf --no-build --no-progress --output detailed

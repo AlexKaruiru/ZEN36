@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure C#: no EF Core, no ASP.NET. Shared by every module and both directions of the contract. -->
+</Project>

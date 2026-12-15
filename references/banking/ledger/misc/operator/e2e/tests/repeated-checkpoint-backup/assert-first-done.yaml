@@ -1,0 +1,7 @@
+apiVersion: ledger.formance.com/v1alpha1
+kind: Backup
+metadata:
+  name: incr-bk
+status:
+  lastBackup:
+    (time != null): true

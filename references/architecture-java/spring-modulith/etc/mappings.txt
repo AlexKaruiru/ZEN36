@@ -1,0 +1,15 @@
+aptk=APTK
+archunit=ArchUnit
+cute=Cute
+flapdoodle-mongodb=Flapdoodle MongoDB
+jgit=jGit
+jmolecules-bom=jMolecules
+jobrunr=JobRunr
+json-unit-assertj=JSON Unit AssertJ
+lombok=Lombok
+micrometer-tracing=Micrometer Tracing
+mongodb=MongoDB
+namastack-outbox=Namastack Outbox
+spring-framework=Spring Framework
+structurizr=Structurizr
+testcontainers=Testcontainers

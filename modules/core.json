@@ -1,0 +1,8 @@
+{
+  "code": "core",
+  "name": "Core",
+  "alwaysOn": true,
+  "dependsOn": [],
+  "permissions": ["core.settings.view", "core.settings.edit", "core.users.manage"],
+  "menus": [{ "id": "core.settings", "label": "menu.core.settings", "route": "/settings" }]
+}

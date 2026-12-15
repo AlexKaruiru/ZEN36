@@ -1,0 +1,184 @@
+//go:build scenario
+
+package stressinvariants
+
+import (
+	"fmt"
+	"math/big"
+	"testing"
+
+	"github.com/formancehq/ledger/v3/internal/proto/servicepb"
+	"github.com/formancehq/ledger/v3/pkg/actions"
+	"github.com/formancehq/ledger/v3/pkg/scenario"
+	"github.com/stretchr/testify/require"
+
+	"github.com/formancehq/ledger/v3/tests/scenarios/scenariotest"
+)
+
+// TestStressInvariants is a pure stress test focusing on cache eviction and
+// invariant verification under high transaction volume.
+// 100 bulk deposits + 400 trading iterations = ~530 Apply calls.
+// With cache-rotation-threshold=50: ~10 rotations, ~53 snapshots (threshold=10).
+func TestStressInvariants(t *testing.T) {
+	const (
+		ledger      = scenario.StressInvariantsLedger
+		numAccounts = 100
+		numTrades   = 400
+		depositAmt  = 1_000_000 // USD/2 per account
+	)
+
+	sc := scenariotest.SetupSingleNode(t)
+	ctx, client := sc.Ctx(), sc.Client
+
+	// Track reverted trade indices to avoid double-revert
+	tradeTxIDs := make([]uint64, 0, numTrades)
+	revertedTrades := make(map[int]bool)
+
+	// --- Phase 1: Setup ---
+	t.Run("Setup", func(t *testing.T) {
+		scenariotest.ApplyActions(t, ctx, client, scenario.StressInvariantsSetupActions()...)
+	})
+
+	// --- Phase 2: Bulk Deposits (100 Apply calls) ---
+	t.Run("BulkDeposits", func(t *testing.T) {
+		reqs := make([]*servicepb.Request, 0, numAccounts)
+		for i := 1; i <= numAccounts; i++ {
+			reqs = append(reqs, actions.CreateScriptRefTransactionAction(ledger, "deposit", "1.0.0", map[string]string{
+				"account": fmt.Sprintf("trader:%d", i),
+				"amount":  fmt.Sprintf("USD/2 %d", depositAmt),
+			}, nil))
+		}
+		scenariotest.ApplyActions(t, ctx, client, reqs...)
+
+		// Spot check a few accounts
+		for _, i := range []int{1, 25, 50, 75, 100} {
+			scenariotest.CheckAccountBalance(t, ctx, client, ledger,
+				fmt.Sprintf("trader:%d", i), "USD/2", big.NewInt(depositAmt))
+		}
+	})
+
+	// --- Phase 3: Trading Loop (400 Apply calls + periodic reads/reverts/closes) ---
+	t.Run("TradingLoop", func(t *testing.T) {
+		for i := 0; i < numTrades; i++ {
+			buyer := 1 + i%numAccounts
+			seller := 1 + (i+numAccounts/2)%numAccounts
+			if seller == buyer {
+				seller = 1 + (seller)%numAccounts
+			}
+			amount := int64(100 + (i%50)*10)
+
+			resp := scenariotest.ApplyActions(t, ctx, client,
+				actions.CreateScriptRefTransactionAction(ledger, "trade", "1.0.0", map[string]string{
+					"buyer":  fmt.Sprintf("trader:%d", buyer),
+					"seller": fmt.Sprintf("trader:%d", seller),
+					"amount": fmt.Sprintf("USD/2 %d", amount),
+				}, nil),
+			)
+			tradeTxIDs = append(tradeTxIDs, scenariotest.GetCreatedTransactionID(t, resp))
+
+			// Every 20 trades: read 5 random-ish accounts (cache hit/miss exercise)
+			if (i+1)%20 == 0 {
+				for j := 0; j < 5; j++ {
+					acctIdx := 1 + (i*7+j*13)%numAccounts
+					_, err := actions.GetAccount(ctx, client, ledger, fmt.Sprintf("trader:%d", acctIdx))
+					require.NoError(t, err, "failed to read trader:%d at trade %d", acctIdx, i)
+				}
+			}
+
+			// Every 40 trades: revert a recent trade
+			if (i+1)%40 == 0 && len(tradeTxIDs) > 10 {
+				revertIdx := len(tradeTxIDs) - 10
+				if !revertedTrades[revertIdx] {
+					scenariotest.ApplyActions(t, ctx, client,
+						actions.RevertTransactionAction(ledger, tradeTxIDs[revertIdx], true, false, nil),
+					)
+					revertedTrades[revertIdx] = true
+				}
+			}
+
+			// Every 80 trades: check double-entry
+			if (i+1)%80 == 0 {
+				scenariotest.CheckDoubleEntryBalance(t, ctx, client, ledger)
+			}
+		}
+	})
+
+	// --- Phase 3b: Audit Entries after Trading ---
+	t.Run("AuditEntriesAfterTrading", func(t *testing.T) {
+		entries, err := actions.ListAuditEntries(ctx, client, false)
+		require.NoError(t, err, "ListAuditEntries RPC should succeed")
+		t.Logf("Audit entries after trading: %d total", len(entries))
+	})
+
+	// --- Phase 4: Final Invariants ---
+	t.Run("FinalInvariants", func(t *testing.T) {
+		scenariotest.CheckDoubleEntryBalance(t, ctx, client, ledger)
+		scenariotest.CheckNoNegativeBalances(t, ctx, client, ledger, []string{"world"})
+		scenariotest.CheckPositiveBalance(t, ctx, client, ledger, "exchange:fees", "USD/2")
+
+		// GetLedgerStats: verify counts
+		stats, err := actions.GetLedgerStats(ctx, client, ledger)
+		require.NoError(t, err, "GetLedgerStats failed")
+		require.Greater(t, stats.GetVolumeCount(), uint64(0), "should have volumes")
+		require.Greater(t, stats.GetTransactionCount(), uint64(0), "should have transactions")
+		t.Logf("LedgerStats: %d volumes, %d transactions",
+			stats.GetVolumeCount(), stats.GetTransactionCount())
+	})
+
+	// --- Phase 4b: Monitoring RPCs ---
+	t.Run("MonitoringRPCs", func(t *testing.T) {
+		// GetPrimaryMetrics
+		storeMetrics, err := actions.GetPrimaryMetrics(ctx, client)
+		require.NoError(t, err, "GetPrimaryMetrics failed")
+		require.True(t, storeMetrics.GetAvailable(), "primary metrics should be available")
+		require.NotNil(t, storeMetrics.GetMetrics(), "primary metrics should not be nil")
+		t.Logf("PrimaryMetrics: available=%v", storeMetrics.GetAvailable())
+
+		// GetSecondaryMetrics
+		readMetrics, err := actions.GetSecondaryMetrics(ctx, client)
+		require.NoError(t, err, "GetSecondaryMetrics failed")
+		require.True(t, readMetrics.GetAvailable(), "secondary metrics should be available")
+		t.Logf("SecondaryMetrics: available=%v", readMetrics.GetAvailable())
+
+		// GetIndexStatus
+		indexStatus, err := actions.GetIndexStatus(ctx, client)
+		require.NoError(t, err, "GetIndexStatus failed")
+		require.Greater(t, indexStatus.GetLastIndexedSequence(), uint64(0),
+			"last indexed sequence should be > 0")
+		t.Logf("IndexStatus: lastIndexed=%d, lastLog=%d, lag=%d",
+			indexStatus.GetLastIndexedSequence(), indexStatus.GetLastLogSequence(), indexStatus.GetLag())
+	})
+
+	// --- Phase 4c: Discovery ---
+	t.Run("Discovery", func(t *testing.T) {
+		resp, err := actions.Discovery(ctx, client)
+		require.NoError(t, err, "Discovery failed")
+		require.NotNil(t, resp, "Discovery response should not be nil")
+		// The list is empty when response signing is not configured.
+		t.Logf("Discovery: responseSigningKeys=%d", len(resp.GetResponseSigningKeys()))
+	})
+
+	// --- Phase 5: Audit Trail ---
+	numRevertedTrades := len(revertedTrades)
+	t.Run("AuditTrail", func(t *testing.T) {
+		// 100 deposits + 400 trades + revert txs
+		scenariotest.CheckAuditTrail(t, ctx, client, []scenariotest.AuditExpectation{{
+			Ledger:           ledger,
+			MinTransactions:  numAccounts + numTrades + numRevertedTrades,
+			ExpectedReverted: numRevertedTrades,
+		}})
+	})
+
+	// --- Tail phases: StoreCheck, Backup, Restart+Verify, BackupRestore+Verify ---
+	scenariotest.RunPostTestPhases(t, sc, func(t *testing.T, client servicepb.BucketServiceClient) {
+		scenariotest.CheckDoubleEntryBalance(t, ctx, client, ledger)
+		scenariotest.CheckNoNegativeBalances(t, ctx, client, ledger, []string{"world"})
+		scenariotest.CheckPositiveBalance(t, ctx, client, ledger, "exchange:fees", "USD/2")
+
+		scenariotest.CheckAuditTrail(t, ctx, client, []scenariotest.AuditExpectation{{
+			Ledger:           ledger,
+			MinTransactions:  numAccounts + numTrades + numRevertedTrades,
+			ExpectedReverted: numRevertedTrades,
+		}})
+	})
+}

@@ -1,0 +1,14 @@
+﻿<!-- See https://aka.ms/dotnet/msbuild/customize for more details on customizing your build -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!--#if (UsePostgreSQL && UseNet11)-->
+    <!-- Suppress NU1608 until Npgsql.EntityFrameworkCore.PostgreSQL 11.0.0 is released -->
+    <WarningsNotAsErrors>NU1608</WarningsNotAsErrors>
+    <!--#endif-->
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>

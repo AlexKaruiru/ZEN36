@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?init class="org.adempiere.webui.theme.ThemePreferenceInitiator" zkTheme="breeze"?>
+<zk>
+<script defer="true">
+<![CDATA[
+    adempiere.set("zkTimeoutURL", "sessiontimeout.zul");
+]]>	
+</script>
+<!-- To control the browser title in the theme, add a zscript (or your own initiator) with: -->
+<!-- AEnv.getDesktop().getWebApp().setAppName("iDempiere"); -->
+</zk>

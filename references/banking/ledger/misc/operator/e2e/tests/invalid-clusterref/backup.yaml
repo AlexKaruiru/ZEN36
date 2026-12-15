@@ -1,0 +1,12 @@
+apiVersion: ledger.formance.com/v1alpha1
+kind: Backup
+metadata:
+  name: bad-ref
+spec:
+  clusterRef: nonexistent-cluster
+  destination:
+    driver: s3
+    s3:
+      bucket: unused
+      region: us-east-1
+  schedule: "0 2 * * 0"

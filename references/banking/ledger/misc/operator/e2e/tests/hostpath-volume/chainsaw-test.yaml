@@ -1,0 +1,42 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: hostpath-volume
+spec:
+  timeouts:
+    assert: 2m
+  steps:
+    - name: Deploy Cluster with data volume on hostPath
+      try:
+        - apply:
+            file: cluster.yaml
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: ledger-hp-test
+
+    - name: Verify StatefulSet has only 1 VolumeClaimTemplate (wal)
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: ledger-hp-test
+              spec:
+                volumeClaimTemplates:
+                  - metadata:
+                      name: wal
+
+    - name: Verify ConfigValid condition is True
+      try:
+        - assert:
+            resource:
+              apiVersion: ledger.formance.com/v1alpha1
+              kind: Cluster
+              metadata:
+                name: hp-test
+              status:
+                (conditions[?type == 'ConfigValid'].status): ['True']
