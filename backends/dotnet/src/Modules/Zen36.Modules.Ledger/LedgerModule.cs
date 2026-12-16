@@ -24,9 +24,13 @@ public sealed class LedgerModule : IModule
 
         services.AddScoped<IAccountRepository, EfAccountRepository>();
         services.AddScoped<IJournalRepository, EfJournalRepository>();
+        services.AddScoped<IFiscalPeriodRepository, EfFiscalPeriodRepository>();
+        services.AddScoped<IPostingRuleRepository, EfPostingRuleRepository>();
         services.AddScoped<ILedgerUnitOfWork, EfLedgerUnitOfWork>();
 
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IFiscalPeriodService, FiscalPeriodService>();
+        services.AddScoped<IPostingRuleService, PostingRuleService>();
         services.AddScoped<JournalService>();
         services.AddScoped<IJournalService>(sp => sp.GetRequiredService<JournalService>());
         services.AddScoped<IPostingService>(sp => sp.GetRequiredService<JournalService>());

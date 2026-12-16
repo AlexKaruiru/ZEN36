@@ -9,7 +9,21 @@ namespace Zen36.Modules.Ledger.Contracts;
 public interface IPostingService
 {
     Task<Result<PostedJournal>> PostAsync(PostJournalCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Preferred: post a business event through an approved posting rule; the module never picks accounts.</summary>
+    Task<Result<PostedJournal>> PostByRuleAsync(PostByRuleCommand command, CancellationToken cancellationToken);
 }
+
+/// <param name="RuleCode">e.g. "sales.invoice".</param>
+/// <param name="Amounts">Amount per key the rule uses, e.g. net / tax / gross. Zero skips that line.</param>
+/// <param name="SourceModule">Licence code of the caller, e.g. "sales".</param>
+public sealed record PostByRuleCommand(
+    string RuleCode,
+    DateOnly EntryDate,
+    string? Reference,
+    string Description,
+    IReadOnlyDictionary<string, decimal> Amounts,
+    string SourceModule);
 
 /// <param name="SourceModule">Licence code of the caller, e.g. "hr".</param>
 public sealed record PostJournalCommand(

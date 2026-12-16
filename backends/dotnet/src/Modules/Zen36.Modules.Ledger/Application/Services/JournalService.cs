@@ -15,9 +15,12 @@ namespace Zen36.Modules.Ledger.Application.Services;
 public sealed class JournalService(
     IAccountRepository accounts,
     IJournalRepository journals,
+    IFiscalPeriodRepository periods,
+    IPostingRuleRepository rules,
     ILedgerUnitOfWork unitOfWork,
     IValidator<PostJournalRequest> postValidator,
-    IValidator<ReverseJournalRequest> reverseValidator) : IJournalService, IPostingService
+    IValidator<ReverseJournalRequest> reverseValidator,
+    IValidator<PostByRuleRequest> byRuleValidator) : IJournalService, IPostingService
 {
     private const string LedgerModuleCode = "fin";
 
@@ -54,26 +57,33 @@ public sealed class JournalService(
 
     async Task<Result<PostedJournal>> IPostingService.PostAsync(PostJournalCommand command, CancellationToken cancellationToken)
     {
-        var codes = command.Lines.Select(l => l.AccountCode).Distinct().ToList();
-        var found = (await accounts.GetByCodesAsync(codes, cancellationToken)).ToDictionary(a => a.Code);
-
-        var specs = new List<JournalLineSpec>();
-        foreach (var line in command.Lines)
+        var specs = await ResolveByCodesAsync(command.Lines, cancellationToken);
+        if (specs.IsFailure)
         {
-            if (!found.TryGetValue(line.AccountCode, out var account))
-            {
-                return LedgerErrors.AccountNotFound(line.AccountCode);
-            }
-
-            if (!account.IsActive)
-            {
-                return LedgerErrors.AccountInactive(account.Code);
-            }
-
-            specs.Add(new JournalLineSpec(account.Id, account.Code, line.Debit, line.Credit, line.Memo));
+            return specs.Error;
         }
 
-        var posted = await PostResolvedAsync(command.EntryDate, command.Reference, command.Description, specs, command.SourceModule, cancellationToken);
+        var posted = await PostResolvedAsync(command.EntryDate, command.Reference, command.Description, specs.Value, command.SourceModule, cancellationToken);
+        return posted.IsSuccess ? new PostedJournal(posted.Value.Id, posted.Value.Number) : posted.Error;
+    }
+
+    public async Task<Result<JournalEntryDto>> PostByRuleAsync(PostByRuleRequest request, CancellationToken cancellationToken)
+    {
+        var validation = await byRuleValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return validation.ToError();
+        }
+
+        var posted = await PostByRuleCoreAsync(
+            request.RuleCode, request.EntryDate, request.Reference, request.Description, request.Amounts, LedgerModuleCode, cancellationToken);
+        return posted.IsSuccess ? posted.Value.ToDto() : posted.Error;
+    }
+
+    async Task<Result<PostedJournal>> IPostingService.PostByRuleAsync(PostByRuleCommand command, CancellationToken cancellationToken)
+    {
+        var posted = await PostByRuleCoreAsync(
+            command.RuleCode, command.EntryDate, command.Reference, command.Description, command.Amounts, command.SourceModule, cancellationToken);
         return posted.IsSuccess ? new PostedJournal(posted.Value.Id, posted.Value.Number) : posted.Error;
     }
 
@@ -100,6 +110,12 @@ public sealed class JournalService(
                     return LedgerErrors.JournalNotFound;
                 }
 
+                var open = await EnsurePeriodOpenAsync(request.EntryDate, ct);
+                if (open.IsFailure)
+                {
+                    return open.Error;
+                }
+
                 var number = await journals.NextNumberAsync(ct);
                 var result = original.Reverse(number, request.EntryDate, request.Description);
                 if (result.IsFailure)
@@ -116,6 +132,66 @@ public sealed class JournalService(
         return reversal.IsSuccess ? reversal.Value.ToDto() : reversal.Error;
     }
 
+    private async Task<Result<JournalEntry>> PostByRuleCoreAsync(
+        string ruleCode,
+        DateOnly entryDate,
+        string? reference,
+        string description,
+        IReadOnlyDictionary<string, decimal> amounts,
+        string sourceModule,
+        CancellationToken cancellationToken)
+    {
+        var rule = await rules.GetAsync(ruleCode.Trim().ToLowerInvariant(), track: false, cancellationToken);
+        if (rule is null)
+        {
+            return LedgerErrors.RuleNotFound(ruleCode);
+        }
+
+        var applied = rule.Apply(amounts);
+        if (applied.IsFailure)
+        {
+            return applied.Error;
+        }
+
+        var lines = applied.Value.Select(l => new PostingLine(l.AccountCode, l.Debit, l.Credit, l.Memo)).ToList();
+        var specs = await ResolveByCodesAsync(lines, cancellationToken);
+        if (specs.IsFailure)
+        {
+            return specs.Error;
+        }
+
+        // Balance, line count and the closed-period check are the same as for any other journal.
+        return await PostResolvedAsync(entryDate, reference, description, specs.Value, sourceModule, cancellationToken);
+    }
+
+    private async Task<Result<IReadOnlyList<JournalLineSpec>>> ResolveByCodesAsync(IReadOnlyList<PostingLine> lines, CancellationToken cancellationToken)
+    {
+        var codes = lines.Select(l => l.AccountCode).Distinct().ToList();
+        var found = (await accounts.GetByCodesAsync(codes, cancellationToken)).ToDictionary(a => a.Code);
+
+        var specs = new List<JournalLineSpec>();
+        foreach (var line in lines)
+        {
+            if (!found.TryGetValue(line.AccountCode, out var account))
+            {
+                return LedgerErrors.AccountNotFound(line.AccountCode);
+            }
+
+            if (!account.IsActive)
+            {
+                return LedgerErrors.AccountInactive(account.Code);
+            }
+
+            specs.Add(new JournalLineSpec(account.Id, account.Code, line.Debit, line.Credit, line.Memo));
+        }
+
+        return specs;
+    }
+
+    /// <summary>Checked before a number is taken, so a refused journal never burns a number.</summary>
+    private async Task<Result> EnsurePeriodOpenAsync(DateOnly date, CancellationToken ct) =>
+        FiscalPeriod.EnsureCanPost(await periods.GetForPostingAsync(date, ct), date);
+
     private Task<Result<JournalEntry>> PostResolvedAsync(
         DateOnly entryDate,
         string? reference,
@@ -126,6 +202,12 @@ public sealed class JournalService(
         unitOfWork.InTransactionAsync<JournalEntry>(
             async ct =>
             {
+                var open = await EnsurePeriodOpenAsync(entryDate, ct);
+                if (open.IsFailure)
+                {
+                    return open.Error;
+                }
+
                 var number = await journals.NextNumberAsync(ct);
                 var result = JournalEntry.Post(number, entryDate, reference, description, specs, sourceModule);
                 if (result.IsFailure)

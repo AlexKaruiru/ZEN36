@@ -22,6 +22,55 @@ internal sealed class EfAccountRepository(LedgerDbContext db) : IAccountReposito
     public void Add(Account account) => db.Accounts.Add(account);
 }
 
+internal sealed class EfPostingRuleRepository(LedgerDbContext db) : IPostingRuleRepository
+{
+    public async Task<IReadOnlyList<PostingRule>> ListAsync(CancellationToken cancellationToken) =>
+        await db.PostingRules.AsNoTracking().Include(r => r.Lines).OrderBy(r => r.Code).ToListAsync(cancellationToken);
+
+    public Task<PostingRule?> GetAsync(string code, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.PostingRules.Include(r => r.Lines).Where(r => r.Code == code);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.PostingRules.IgnoreQueryFilters().AnyAsync(r => r.Code == code, cancellationToken);
+
+    public void Add(PostingRule rule) => db.PostingRules.Add(rule);
+}
+
+internal sealed class EfFiscalPeriodRepository(LedgerDbContext db) : IFiscalPeriodRepository
+{
+    public async Task<IReadOnlyList<FiscalPeriod>> ListAsync(CancellationToken cancellationToken) =>
+        await db.FiscalPeriods.AsNoTracking().OrderBy(p => p.StartDate).ToListAsync(cancellationToken);
+
+    public async Task<FiscalPeriod?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
+        (await db.FiscalPeriods
+            .FromSql($"SELECT * FROM ledger.fiscal_periods WHERE id = {id} FOR UPDATE")
+            .ToListAsync(cancellationToken)).SingleOrDefault();
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.FiscalPeriods.AnyAsync(p => p.Code == code, cancellationToken);
+
+    public Task<FiscalPeriod?> FindOverlappingAsync(DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken) =>
+        db.FiscalPeriods.AsNoTracking()
+            .Where(p => p.StartDate <= endDate && p.EndDate >= startDate)
+            .OrderBy(p => p.StartDate)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<FiscalPeriod?> GetForPostingAsync(DateOnly date, CancellationToken cancellationToken)
+    {
+        // FOR SHARE: a concurrent close (UPDATE) waits until this posting commits. Not composed further by EF.
+        var rows = await db.FiscalPeriods
+            .FromSql($"SELECT * FROM ledger.fiscal_periods WHERE start_date <= {date} AND end_date >= {date} FOR SHARE")
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        return rows.SingleOrDefault();
+    }
+
+    public void Add(FiscalPeriod period) => db.FiscalPeriods.Add(period);
+}
+
 internal sealed class EfJournalRepository(LedgerDbContext db) : IJournalRepository
 {
     public Task<JournalEntry?> GetAsync(Guid id, CancellationToken cancellationToken) =>
@@ -42,6 +91,23 @@ internal sealed class EfJournalRepository(LedgerDbContext db) : IJournalReposito
 internal sealed class EfLedgerUnitOfWork(LedgerDbContext db) : ILedgerUnitOfWork
 {
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+        {
+            SqlState: Npgsql.PostgresErrorCodes.UniqueViolation or Npgsql.PostgresErrorCodes.ExclusionViolation,
+        })
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
 
     public async Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken)
     {

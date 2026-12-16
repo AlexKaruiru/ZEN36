@@ -17,6 +17,53 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
     }
 }
 
+internal sealed class PostingRuleConfiguration : IEntityTypeConfiguration<PostingRule>
+{
+    public void Configure(EntityTypeBuilder<PostingRule> b)
+    {
+        b.ToTable("posting_rules");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(PostingRule.CodeMaxLength).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+        b.HasIndex(x => x.Code).IsUnique(); // includes soft-deleted rules: a code is never reused
+
+        b.HasMany(x => x.Lines)
+            .WithOne()
+            .HasForeignKey(l => l.PostingRuleId)
+            .OnDelete(DeleteBehavior.Cascade); // lines live and die with their rule (replaced on update)
+        b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class PostingRuleLineConfiguration : IEntityTypeConfiguration<PostingRuleLine>
+{
+    public void Configure(EntityTypeBuilder<PostingRuleLine> b)
+    {
+        b.ToTable("posting_rule_lines");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Side).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.AccountCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.AmountKey).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Memo).HasMaxLength(200);
+        b.HasIndex(x => new { x.PostingRuleId, x.LineNo }).IsUnique();
+    }
+}
+
+internal sealed class FiscalPeriodConfiguration : IEntityTypeConfiguration<FiscalPeriod>
+{
+    public void Configure(EntityTypeBuilder<FiscalPeriod> b)
+    {
+        // No-overlap exclusion constraint and the closed-period trigger are hand-written SQL
+        // (db/postgres/migrations/ledger/004_fiscal_period_guards.sql).
+        b.ToTable("fiscal_periods", t => t.HasCheckConstraint("ck_fiscal_periods_dates", "end_date >= start_date"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(x => x.Code).IsUnique();
+        b.HasIndex(x => x.StartDate);
+    }
+}
+
 internal sealed class JournalEntryConfiguration : IEntityTypeConfiguration<JournalEntry>
 {
     public void Configure(EntityTypeBuilder<JournalEntry> b)

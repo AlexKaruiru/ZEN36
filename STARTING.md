@@ -62,6 +62,8 @@ Run `.\tools\zen.ps1 check` on any PC to see what it can do. Record every run on
 
 ## Runbook for a full dev PC (do in order, tick in TEST_LOG)
 
+0. **New PC, before the first clone:** `git config --global core.longpaths true` (some `references/` paths pass
+   Windows' 260-character limit; without it the clone or `git add` fails with "Filename too long").
 1. `git pull`, then `.\tools\zen.ps1 check`.
 2. **Database:** `copy infra\.env.example infra\.env`, then
    `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d`

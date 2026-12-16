@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215132119_Baseline";
+    public override string LastMigrationId => "20261216065311_AddPostingRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -84,6 +84,68 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_accounts_code");
 
                 b.ToTable("accounts", "ledger");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.FiscalPeriod", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("EndDate")
+                    .HasColumnType("date")
+                    .HasColumnName("end_date");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<DateOnly>("StartDate")
+                    .HasColumnType("date")
+                    .HasColumnName("start_date");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.HasKey("Id")
+                    .HasName("pk_fiscal_periods");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_fiscal_periods_code");
+
+                b.HasIndex("StartDate")
+                    .HasDatabaseName("ix_fiscal_periods_start_date");
+
+                b.ToTable("fiscal_periods", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_fiscal_periods_dates", "end_date >= start_date");
+                    });
             });
 
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.JournalEntry", b =>
@@ -220,6 +282,135 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.PostingRule", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_posting_rules");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_posting_rules_code");
+
+                b.ToTable("posting_rules", "ledger");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.PostingRuleLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("account_code");
+
+                b.Property<string>("AmountKey")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("amount_key");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.Property<string>("Memo")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("memo");
+
+                b.Property<Guid>("PostingRuleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("posting_rule_id");
+
+                b.Property<string>("Side")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("side");
+
+                b.HasKey("Id")
+                    .HasName("pk_posting_rule_lines");
+
+                b.HasIndex("PostingRuleId", "LineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_posting_rule_lines_posting_rule_id_line_no");
+
+                b.ToTable("posting_rule_lines", "ledger");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Ledger.Infrastructure.JournalCounter", b =>
             {
                 b.Property<int>("Id")
@@ -318,7 +509,22 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_journal_lines_journal_entries_journal_entry_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.PostingRuleLine", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.PostingRule", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("PostingRuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_posting_rule_lines_posting_rules_posting_rule_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.JournalEntry", b =>
+            {
+                b.Navigation("Lines");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.PostingRule", b =>
             {
                 b.Navigation("Lines");
             });

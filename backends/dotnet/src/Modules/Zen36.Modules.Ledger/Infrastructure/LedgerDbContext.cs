@@ -12,6 +12,10 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options) :
 
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
 
+    public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
+
+    public DbSet<PostingRule> PostingRules => Set<PostingRule>();
+
     internal DbSet<JournalCounter> JournalCounters => Set<JournalCounter>();
 
     protected override string Schema => SchemaName;

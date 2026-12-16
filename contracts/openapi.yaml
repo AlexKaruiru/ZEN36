@@ -114,6 +114,210 @@ paths:
               schema: { $ref: "#/components/schemas/JournalEntryDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/journals/by-rule:
+    post:
+      tags: [ledger]
+      operationId: postJournalByRule
+      summary: Posts a journal from an approved posting rule and named amounts (e.g. net, tax, gross). Zero amounts skip their line.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostByRuleRequest" }
+      responses:
+        "201":
+          description: Posted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JournalEntryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/posting-rules:
+    get:
+      tags: [ledger]
+      operationId: listPostingRules
+      responses:
+        "200":
+          description: Posting rules, ordered by code.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PostingRuleDto" }
+        "404": { $ref: "#/components/responses/ModuleNotLicensed" }
+    post:
+      tags: [ledger]
+      operationId: createPostingRule
+      summary: New rules start Pending; a different user must approve before the rule can post (maker-checker).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePostingRuleRequest" }
+      responses:
+        "201":
+          description: Created (Pending).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingRuleDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/posting-rules/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ledger]
+      operationId: getPostingRule
+      responses:
+        "200":
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingRuleDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: updatePostingRule
+      summary: Replaces description and lines. The rule goes back to Pending and can't post until approved again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdatePostingRuleRequest" }
+      responses:
+        "200":
+          description: Updated (Pending).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingRuleDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/posting-rules/{code}/approve:
+    post:
+      tags: [ledger]
+      operationId: approvePostingRule
+      summary: Checker decision on a Pending rule. The checker may not be the user who last changed it.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostingRuleDecisionRequest" }
+      responses:
+        "200":
+          description: The rule after the decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingRuleDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/posting-rules/{code}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectPostingRule
+      summary: Checker decision on a Pending rule. The checker may not be the user who last changed it.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostingRuleDecisionRequest" }
+      responses:
+        "200":
+          description: The rule after the decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingRuleDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/posting-rules/{code}/return:
+    post:
+      tags: [ledger]
+      operationId: returnPostingRule
+      summary: Checker decision on a Pending rule. The checker may not be the user who last changed it.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostingRuleDecisionRequest" }
+      responses:
+        "200":
+          description: The rule after the decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingRuleDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/periods:
+    get:
+      tags: [ledger]
+      operationId: listFiscalPeriods
+      responses:
+        "200":
+          description: Fiscal periods, ordered by start date.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/FiscalPeriodDto" }
+        "404": { $ref: "#/components/responses/ModuleNotLicensed" }
+    post:
+      tags: [ledger]
+      operationId: createFiscalPeriod
+      summary: Opens a new period. Periods may not overlap (409 ledger.period_overlaps).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateFiscalPeriodRequest" }
+      responses:
+        "201":
+          description: Created (status Open).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FiscalPeriodDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/periods/{id}/close:
+    post:
+      tags: [ledger]
+      operationId: closeFiscalPeriod
+      summary: After this, journals dated in the period are refused (422 ledger.period_closed).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The closed period.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FiscalPeriodDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/periods/{id}/reopen:
+    post:
+      tags: [ledger]
+      operationId: reopenFiscalPeriod
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The reopened period.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FiscalPeriodDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -163,6 +367,89 @@ components:
         code: { type: string, minLength: 1, maxLength: 20 }
         name: { type: string, minLength: 1, maxLength: 200 }
         type: { $ref: "#/components/schemas/AccountType" }
+    ApprovalStatus:
+      type: string
+      enum: [Draft, Pending, Approved, Rejected, Returned]
+    PostingSide:
+      type: string
+      enum: [Debit, Credit]
+    PostingRuleLineRequest:
+      type: object
+      required: [side, accountCode, amountKey]
+      properties:
+        side: { $ref: "#/components/schemas/PostingSide" }
+        accountCode: { type: string, minLength: 1, maxLength: 20 }
+        amountKey: { type: string, pattern: "^[a-z][a-z0-9_]*$", maxLength: 30, examples: [net] }
+        memo: { type: [string, "null"], maxLength: 200 }
+    PostingRuleLineDto:
+      type: object
+      required: [lineNo, side, accountCode, amountKey]
+      properties:
+        lineNo: { type: integer }
+        side: { $ref: "#/components/schemas/PostingSide" }
+        accountCode: { type: string }
+        amountKey: { type: string }
+        memo: { type: [string, "null"] }
+    CreatePostingRuleRequest:
+      type: object
+      required: [code, description, lines]
+      properties:
+        code: { type: string, pattern: "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$", maxLength: 50, examples: [sales.invoice] }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        lines: { type: array, minItems: 2, items: { $ref: "#/components/schemas/PostingRuleLineRequest" } }
+    UpdatePostingRuleRequest:
+      type: object
+      required: [description, lines]
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        lines: { type: array, minItems: 2, items: { $ref: "#/components/schemas/PostingRuleLineRequest" } }
+    PostingRuleDecisionRequest:
+      type: object
+      properties:
+        remarks: { type: [string, "null"], maxLength: 500 }
+    PostingRuleDto:
+      type: object
+      required: [id, code, description, status, lines]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/PostingRuleLineDto" } }
+    PostByRuleRequest:
+      type: object
+      required: [ruleCode, entryDate, description, amounts]
+      properties:
+        ruleCode: { type: string, minLength: 1, maxLength: 50 }
+        entryDate: { type: string, format: date }
+        reference: { type: [string, "null"], maxLength: 50 }
+        description: { type: string, minLength: 1, maxLength: 500 }
+        amounts:
+          type: object
+          description: Amount per key the rule uses, e.g. {"gross":116,"net":100,"tax":16}. Unknown keys are refused.
+          additionalProperties: { type: number, minimum: 0 }
+    FiscalPeriodStatus:
+      type: string
+      enum: [Open, Closed]
+    FiscalPeriodDto:
+      type: object
+      required: [id, code, startDate, endDate, status]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, examples: ["2026-12"] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        status: { $ref: "#/components/schemas/FiscalPeriodStatus" }
+    CreateFiscalPeriodRequest:
+      type: object
+      required: [code, startDate, endDate]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, description: Inclusive; not before startDate. }
     JournalLineRequest:
       type: object
       required: [accountId, debit, credit]

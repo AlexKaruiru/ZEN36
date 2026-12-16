@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Zen36.Infrastructure.Common.Api;
 using Zen36.Modules.Ledger.Application.Dtos;
@@ -20,6 +21,13 @@ public sealed class JournalsController(IJournalService journals) : ApiController
     {
         var result = await journals.GetAsync(id, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+    }
+
+    [HttpPost("by-rule")]
+    public async Task<ActionResult<JournalEntryDto>> PostByRule(PostByRuleRequest request, CancellationToken cancellationToken)
+    {
+        var result = await journals.PostByRuleAsync(request, cancellationToken);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
     [HttpPost("{id:guid}/reverse")]

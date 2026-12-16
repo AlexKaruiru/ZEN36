@@ -16,6 +16,59 @@ public sealed class CreateAccountRequestValidator : AbstractValidator<CreateAcco
     }
 }
 
+public sealed class CreateFiscalPeriodRequestValidator : AbstractValidator<CreateFiscalPeriodRequest>
+{
+    public CreateFiscalPeriodRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.StartDate).NotEmpty();
+        RuleFor(x => x.EndDate).NotEmpty();
+    }
+}
+
+public sealed class CreatePostingRuleRequestValidator : AbstractValidator<CreatePostingRuleRequest>
+{
+    public CreatePostingRuleRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).SetValidator(new PostingRuleLineRequestValidator());
+    }
+}
+
+public sealed class UpdatePostingRuleRequestValidator : AbstractValidator<UpdatePostingRuleRequest>
+{
+    public UpdatePostingRuleRequestValidator()
+    {
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).SetValidator(new PostingRuleLineRequestValidator());
+    }
+}
+
+public sealed class PostingRuleLineRequestValidator : AbstractValidator<PostingRuleLineRequest>
+{
+    public PostingRuleLineRequestValidator()
+    {
+        RuleFor(x => x.Side).IsInEnum();
+        RuleFor(x => x.AccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.AmountKey).NotEmpty().MaximumLength(30);
+        RuleFor(x => x.Memo).MaximumLength(200);
+    }
+}
+
+public sealed class PostByRuleRequestValidator : AbstractValidator<PostByRuleRequest>
+{
+    public PostByRuleRequestValidator()
+    {
+        RuleFor(x => x.RuleCode).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(500);
+        RuleFor(x => x.Reference).MaximumLength(50);
+        RuleFor(x => x.Amounts).NotNull();
+    }
+}
+
 public sealed class PostJournalRequestValidator : AbstractValidator<PostJournalRequest>
 {
     public PostJournalRequestValidator()
