@@ -6,7 +6,7 @@ using Zen36.Modules.Ledger.Application.Interfaces;
 
 namespace Zen36.Modules.Ledger.Api.Controllers;
 
-[Route("api/v1/ledger/periods")]
+[Route("ledger/periods")]
 public sealed class FiscalPeriodsController(IFiscalPeriodService periods) : ApiControllerBase
 {
     [HttpGet]

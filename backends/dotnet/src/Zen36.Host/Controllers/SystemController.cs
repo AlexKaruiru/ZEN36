@@ -6,7 +6,7 @@ namespace Zen36.Host.Controllers;
 
 public sealed record ModuleEntitlementDto(string Code, string Name);
 
-[Route("api/v1/system")]
+[Route("system")]
 public sealed class SystemController(ModuleRegistry modules) : ApiControllerBase
 {
     /// <summary>Licensed modules. The frontend builds its menu from this; the backend enforces it.</summary>

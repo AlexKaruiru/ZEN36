@@ -32,7 +32,7 @@ public static class ModuleHostExtensions
         var disabledAssemblies = allModules.Select(m => m.GetType().Assembly).Where(a => !enabledAssemblies.Contains(a)).ToHashSet();
 
         return builder.Services
-            .AddControllers()
+            .AddControllers(o => o.Conventions.Add(new ApiPrefixConvention(ApiRoutes.Prefix)))
             .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
             .ConfigureApplicationPartManager(apm =>
             {

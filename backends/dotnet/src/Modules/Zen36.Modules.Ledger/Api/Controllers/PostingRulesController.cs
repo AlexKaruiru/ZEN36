@@ -7,7 +7,7 @@ using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Ledger.Api.Controllers;
 
-[Route("api/v1/ledger/posting-rules")]
+[Route("ledger/posting-rules")]
 public sealed class PostingRulesController(IPostingRuleService rules) : ApiControllerBase
 {
     [HttpGet]

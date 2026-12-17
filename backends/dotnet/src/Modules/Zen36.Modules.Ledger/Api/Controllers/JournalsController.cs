@@ -6,7 +6,7 @@ using Zen36.Modules.Ledger.Application.Interfaces;
 
 namespace Zen36.Modules.Ledger.Api.Controllers;
 
-[Route("api/v1/ledger/journals")]
+[Route("ledger/journals")]
 public sealed class JournalsController(IJournalService journals) : ApiControllerBase
 {
     [HttpPost]

@@ -14,6 +14,9 @@ One row per check, newest first. Name the PC (e.g. `office-laptop`, `home-deskto
 | Date | PC | Area | Command / step | Result | Notes |
 |---|---|---|---|---|---|
 | 2026-12-16 | office | .NET | Ledger posting rules (maker-checker rules API, `POST /journals/by-rule`, `IPostingService.PostByRuleAsync`); migration `005_add_posting_rules.sql`; `zen.ps1 build` | PASS (build only) | Tests NOT RUN on purpose (token budget); no new tests written yet |
+| 2026-12-18 | office | .NET | One API prefix: `ApiRoutes.Prefix` + `ApiPrefixConvention` (Infrastructure.Common); controllers now use relative routes (`ledger/...`, `system`); `zen.ps1 build` | PASS (build only) | Tests NOT RUN; URLs unchanged (`/api/v1/...`), integration tests will confirm |
+| 2026-12-18 | office | .NET | `PostingRuleTests` (19 unit cases: create/validate, apply mapping, zero/unknown/missing/negative amounts, maker cannot approve, update re-pends); `zen.ps1 test` | PASS 57/57, model vs SQL in sync | Posting-rules integration tests still NOT WRITTEN/RUN (need Docker + dev second user) |
+| 2026-12-18 | office | .NET | Development-only `X-Dev-User` header (`HttpCurrentUser`) for maker-checker; `PostingRuleApiTests` (3 integration tests: approve by other user then post-by-rule balanced, maker self-approve 422, PUT replaces lines + re-pends, unknown account 422, duplicate code 409); `zen.ps1 build` + `test` | PASS build, unit 57/57 | `PostingRuleApiTests` NOT RUN (no Docker) |
 | 2026-12-16 | office | .NET/DB | Ledger fiscal periods (open/close/reopen API, posting refused in closed periods); migrations `003_add_fiscal_period.sql` (generated) + `004_fiscal_period_guards.sql`; `zen.ps1 build`, `zen.ps1 test` | PASS | 38/38 (+12 unit); model vs SQL in sync |
 | 2026-12-16 | office | DB | `FiscalPeriodApiTests` (3 integration tests), migrations 003/004 on PostgreSQL | NOT RUN | needs Docker/PostgreSQL |
 | 2026-12-15 | office | .NET/DB | Switched schema to plain SQL migrations (`db/postgres/migrations`) + `SqlMigrator`; `zen.ps1 build`, `zen.ps1 test` | PASS | 26/26; model vs SQL in sync. Dry run: added a field → `zen.ps1 test` flagged drift → `zen.ps1 migration` wrote `ALTER TABLE ledger.accounts ADD notes text;` → in sync; then reverted |
@@ -29,8 +32,8 @@ One row per check, newest first. Name the PC (e.g. `office-laptop`, `home-deskto
 
 ## Open checks (move to Runs when done)
 - [ ] Integration tests pass against real PostgreSQL (8 tests: Ledger API incl. DB guard, plus `SchemaTests`: SQL matches EF model, re-run is a no-op, edited migration refused).
-- [ ] `.\tools\zen.ps1 migrate` on an empty database creates the ledger schema and 4 rows in `ledger.schema_migrations`.
-- [ ] **Posting rules: write + run tests.** Unit: `PostingRule.Create` (code pattern, both sides, key pattern), `Update` → Pending, `Apply` (not approved, unknown/missing/negative key, zero skips line). Integration: create rule (Pending) → approve as a *different* user (needs a way to switch dev user) → post by rule → balanced journal; maker can't approve own rule (422); PUT replaces lines (check EF deletes old lines before inserting, unique (rule, line_no)). Then `zen.ps1 test`.
+- [ ] `.\tools\zen.ps1 migrate` on an empty database creates the ledger schema and 5 rows (001–005) in `ledger.schema_migrations`.
+- [ ] **Posting rules: run `PostingRuleApiTests`** with `zen.ps1 test-all` on a Docker PC (written + compiled 2026-12-18). Watch the PUT test: EF must delete old lines before inserting (unique (rule, line_no)).
 - [ ] `FiscalPeriodApiTests` pass (closed period → 422 `ledger.period_closed`; overlap → 409; DB trigger refuses a raw INSERT into a closed period).
 - [ ] App migrates on startup; Scalar UI at /scalar; manual Ledger checks (runbook step 4).
 - [ ] Trial balance view sums to 0; audit_log rows written (runbook step 5).

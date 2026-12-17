@@ -25,9 +25,18 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor, IHostEnvironm
                 return principal.FindFirstValue(ClaimTypes.Name) ?? principal.FindFirstValue("sub");
             }
 
-            return environment.IsDevelopment() ? configuration["Auth:DevUserName"] : null;
+            if (!environment.IsDevelopment())
+            {
+                return null;
+            }
+
+            // Development only: act as another user to try maker-checker (header ignored in every other environment).
+            var devUser = accessor.HttpContext?.Request.Headers[DevUserHeader].ToString().Trim();
+            return string.IsNullOrEmpty(devUser) ? configuration["Auth:DevUserName"] : devUser[..Math.Min(devUser.Length, 100)];
         }
     }
+
+    public const string DevUserHeader = "X-Dev-User";
 
     public bool HasPermission(string permission) =>
         accessor.HttpContext?.User.HasClaim(PermissionClaim, permission) == true;
