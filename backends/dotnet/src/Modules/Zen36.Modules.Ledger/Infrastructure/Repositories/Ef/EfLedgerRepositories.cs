@@ -130,3 +130,421 @@ internal sealed class EfLedgerUnitOfWork(LedgerDbContext db) : ILedgerUnitOfWork
         return result;
     }
 }
+
+internal sealed class EfTaxCodeRepository(LedgerDbContext db) : ITaxCodeRepository
+{
+    public async Task<IReadOnlyList<TaxCode>> ListAsync(CancellationToken cancellationToken) =>
+        await db.TaxCodes.AsNoTracking().OrderBy(t => t.Code).ToListAsync(cancellationToken);
+
+    public Task<TaxCode?> GetAsync(string code, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.TaxCodes.Where(t => t.Code == code);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.TaxCodes.IgnoreQueryFilters().AnyAsync(t => t.Code == code, cancellationToken);
+
+    public void Add(TaxCode taxCode) => db.TaxCodes.Add(taxCode);
+}
+
+internal sealed class EfCurrencyRepository(LedgerDbContext db) : ICurrencyRepository
+{
+    public async Task<IReadOnlyList<Currency>> ListAsync(CancellationToken cancellationToken) =>
+        await db.Currencies.AsNoTracking().OrderByDescending(c => c.IsBase).ThenBy(c => c.Code).ToListAsync(cancellationToken);
+
+    public Task<Currency?> GetAsync(string code, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.Currencies.Where(c => c.Code == code);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<Currency?> GetBaseAsync(CancellationToken cancellationToken) =>
+        db.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBase, cancellationToken);
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.Currencies.AnyAsync(c => c.Code == code, cancellationToken);
+
+    public void Add(Currency currency) => db.Currencies.Add(currency);
+}
+
+internal sealed class EfExchangeRateRepository(LedgerDbContext db) : IExchangeRateRepository
+{
+    public async Task<IReadOnlyList<ExchangeRate>> ListAsync(string? currencyCode, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
+    {
+        var query = db.ExchangeRates.AsNoTracking();
+        if (currencyCode is not null)
+        {
+            query = query.Where(r => r.CurrencyCode == currencyCode);
+        }
+
+        if (from is { } f)
+        {
+            query = query.Where(r => r.RateDate >= f);
+        }
+
+        if (to is { } t)
+        {
+            query = query.Where(r => r.RateDate <= t);
+        }
+
+        return await query.OrderBy(r => r.CurrencyCode).ThenByDescending(r => r.RateDate).Take(1000).ToListAsync(cancellationToken);
+    }
+
+    public Task<ExchangeRate?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.ExchangeRates.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public Task<bool> ExistsAsync(string currencyCode, DateOnly rateDate, CancellationToken cancellationToken) =>
+        db.ExchangeRates.IgnoreQueryFilters().AnyAsync(r => r.CurrencyCode == currencyCode && r.RateDate == rateDate, cancellationToken);
+
+    public Task<ExchangeRate?> GetEffectiveAsync(string currencyCode, DateOnly date, CancellationToken cancellationToken) =>
+        db.ExchangeRates.AsNoTracking()
+            .Where(r => r.CurrencyCode == currencyCode && r.RateDate <= date && r.Status == SharedKernel.Auditing.ApprovalStatus.Approved)
+            .OrderByDescending(r => r.RateDate)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public void Add(ExchangeRate rate) => db.ExchangeRates.Add(rate);
+}
+
+internal sealed class EfCustomerRepository(LedgerDbContext db) : ICustomerRepository
+{
+    public async Task<IReadOnlyList<Customer>> ListAsync(CancellationToken cancellationToken) =>
+        await db.Customers.AsNoTracking().OrderBy(c => c.Code).ToListAsync(cancellationToken);
+
+    public Task<Customer?> GetAsync(string code, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.Customers.Where(c => c.Code == code);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.Customers.AnyAsync(c => c.Code == code, cancellationToken);
+
+    public void Add(Customer customer) => db.Customers.Add(customer);
+}
+
+internal sealed class EfArInvoiceRepository(LedgerDbContext db) : IArInvoiceRepository
+{
+    public async Task<IReadOnlyList<ArInvoice>> ListAsync(string? customerCode, bool openOnly, CancellationToken cancellationToken)
+    {
+        var query = db.ArInvoices.AsNoTracking().Include(i => i.Lines).AsQueryable();
+        if (customerCode is not null)
+        {
+            query = query.Where(i => i.CustomerCode == customerCode);
+        }
+
+        if (openOnly)
+        {
+            query = query.Where(i => i.JournalId != null && i.AmountPaid < i.GrossTotal);
+        }
+
+        return await query.OrderByDescending(i => i.InvoiceDate).ThenByDescending(i => i.Number).Take(1000).ToListAsync(cancellationToken);
+    }
+
+    public Task<ArInvoice?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.ArInvoices.Include(i => i.Lines).Where(i => i.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ArInvoice>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await db.ArInvoices.AsNoTracking().Where(i => ids.Contains(i.Id)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ArInvoice>> LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var array = ids.ToArray();
+        return await db.ArInvoices
+            .FromSql($"SELECT * FROM ledger.ar_invoices WHERE id = ANY({array}) ORDER BY id FOR UPDATE")
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<decimal> ExposureAsync(Guid customerId, CancellationToken cancellationToken) =>
+        await db.ArInvoices
+            .Where(i => i.CustomerId == customerId
+                && (i.Status == SharedKernel.Auditing.ApprovalStatus.Pending || i.Status == SharedKernel.Auditing.ApprovalStatus.Approved))
+            .SumAsync(i => i.GrossTotal - i.AmountPaid, cancellationToken);
+
+    public void Add(ArInvoice invoice) => db.ArInvoices.Add(invoice);
+}
+
+internal sealed class EfArReceiptRepository(LedgerDbContext db) : IArReceiptRepository
+{
+    public async Task<IReadOnlyList<ArReceipt>> ListAsync(string? customerCode, CancellationToken cancellationToken)
+    {
+        var query = db.ArReceipts.AsNoTracking().Include(r => r.Allocations).AsQueryable();
+        if (customerCode is not null)
+        {
+            query = query.Where(r => r.CustomerCode == customerCode);
+        }
+
+        return await query.OrderByDescending(r => r.ReceiptDate).ThenByDescending(r => r.Number).Take(1000).ToListAsync(cancellationToken);
+    }
+
+    public Task<ArReceipt?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.ArReceipts.Include(r => r.Allocations).Where(r => r.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public void Add(ArReceipt receipt) => db.ArReceipts.Add(receipt);
+}
+
+internal sealed class EfDocumentNumbers(LedgerDbContext db) : IDocumentNumbers
+{
+    public async Task<long> NextAsync(string series, CancellationToken cancellationToken)
+    {
+        // Row lock held until the surrounding transaction ends: gap-free, never repeated.
+        var numbers = await db.Database.SqlQuery<long>($"""
+            INSERT INTO ledger.document_counters (series, last_number) VALUES ({series}, 1)
+            ON CONFLICT (series) DO UPDATE SET last_number = ledger.document_counters.last_number + 1
+            RETURNING last_number AS "Value"
+            """).ToListAsync(cancellationToken);
+        return numbers.Single();
+    }
+}
+
+internal sealed class EfSupplierRepository(LedgerDbContext db) : ISupplierRepository
+{
+    public async Task<IReadOnlyList<Supplier>> ListAsync(CancellationToken cancellationToken) =>
+        await db.Suppliers.AsNoTracking().OrderBy(c => c.Code).ToListAsync(cancellationToken);
+
+    public Task<Supplier?> GetAsync(string code, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.Suppliers.Where(c => c.Code == code);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.Suppliers.AnyAsync(c => c.Code == code, cancellationToken);
+
+    public void Add(Supplier supplier) => db.Suppliers.Add(supplier);
+}
+
+internal sealed class EfApBillRepository(LedgerDbContext db) : IApBillRepository
+{
+    public async Task<IReadOnlyList<ApBill>> ListAsync(string? supplierCode, bool openOnly, CancellationToken cancellationToken)
+    {
+        var query = db.ApBills.AsNoTracking().Include(i => i.Lines).AsQueryable();
+        if (supplierCode is not null)
+        {
+            query = query.Where(i => i.SupplierCode == supplierCode);
+        }
+
+        if (openOnly)
+        {
+            query = query.Where(i => i.JournalId != null && i.AmountPaid < i.GrossTotal);
+        }
+
+        return await query.OrderByDescending(i => i.BillDate).ThenByDescending(i => i.Number).Take(1000).ToListAsync(cancellationToken);
+    }
+
+    public Task<ApBill?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.ApBills.Include(i => i.Lines).Where(i => i.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ApBill>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await db.ApBills.AsNoTracking().Where(i => ids.Contains(i.Id)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ApBill>> LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var array = ids.ToArray();
+        return await db.ApBills
+            .FromSql($"SELECT * FROM ledger.ap_bills WHERE id = ANY({array}) ORDER BY id FOR UPDATE")
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<bool> SupplierInvoiceExistsAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken) =>
+        db.ApBills.IgnoreQueryFilters().AnyAsync(b => b.SupplierId == supplierId && b.SupplierInvoiceNumber == supplierInvoiceNumber, cancellationToken);
+
+    public void Add(ApBill bill) => db.ApBills.Add(bill);
+}
+
+internal sealed class EfApPaymentRepository(LedgerDbContext db) : IApPaymentRepository
+{
+    public async Task<IReadOnlyList<ApPayment>> ListAsync(string? supplierCode, CancellationToken cancellationToken)
+    {
+        var query = db.ApPayments.AsNoTracking().Include(r => r.Allocations).AsQueryable();
+        if (supplierCode is not null)
+        {
+            query = query.Where(r => r.SupplierCode == supplierCode);
+        }
+
+        return await query.OrderByDescending(r => r.PaymentDate).ThenByDescending(r => r.Number).Take(1000).ToListAsync(cancellationToken);
+    }
+
+    public Task<ApPayment?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.ApPayments.Include(r => r.Allocations).Where(r => r.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public void Add(ApPayment payment) => db.ApPayments.Add(payment);
+}
+
+internal sealed class EfBankAccountRepository(LedgerDbContext db) : IBankAccountRepository
+{
+    public async Task<IReadOnlyList<BankAccount>> ListAsync(CancellationToken cancellationToken) =>
+        await db.BankAccounts.AsNoTracking().OrderBy(b => b.Code).ToListAsync(cancellationToken);
+
+    public Task<BankAccount?> GetAsync(string code, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.BankAccounts.Where(b => b.Code == code);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<BankAccount?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        db.BankAccounts.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.BankAccounts.AnyAsync(b => b.Code == code, cancellationToken);
+
+    public Task<bool> GlInUseAsync(string glAccountCode, CancellationToken cancellationToken) =>
+        db.BankAccounts.AnyAsync(b => b.GlAccountCode == glAccountCode, cancellationToken);
+
+    public void Add(BankAccount bank) => db.BankAccounts.Add(bank);
+}
+
+internal sealed class EfBankEntryRepository(LedgerDbContext db) : IBankEntryRepository
+{
+    public async Task<IReadOnlyList<BankEntry>> ListAsync(string? bankAccountCode, CancellationToken cancellationToken)
+    {
+        var query = db.BankEntries.AsNoTracking();
+        if (bankAccountCode is not null)
+        {
+            query = query.Where(e => e.BankAccountCode == bankAccountCode);
+        }
+
+        return await query.OrderByDescending(e => e.EntryDate).ThenByDescending(e => e.Number).Take(1000).ToListAsync(cancellationToken);
+    }
+
+    public Task<BankEntry?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.BankEntries.Where(e => e.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public void Add(BankEntry entry) => db.BankEntries.Add(entry);
+}
+
+internal sealed class EfBankStatementRepository(LedgerDbContext db) : IBankStatementRepository
+{
+    public async Task<IReadOnlyList<BankStatementLine>> ListAsync(Guid bankAccountId, DateOnly? asOf, bool unmatchedOnly, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.BankStatementLines.Where(l => l.BankAccountId == bankAccountId);
+        if (asOf is { } day)
+        {
+            query = query.Where(l => l.LineDate <= day);
+        }
+
+        if (unmatchedOnly)
+        {
+            query = query.Where(l => l.MatchedJournalLineId == null);
+        }
+
+        return await (track ? query : query.AsNoTracking()).OrderBy(l => l.LineDate).ThenBy(l => l.Id).ToListAsync(cancellationToken);
+    }
+
+    public Task<BankStatementLine?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.BankStatementLines.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
+
+    public async Task<decimal> BalanceAsync(Guid bankAccountId, DateOnly asOf, CancellationToken cancellationToken) =>
+        await db.BankStatementLines.Where(l => l.BankAccountId == bankAccountId && l.LineDate <= asOf).SumAsync(l => l.Amount, cancellationToken);
+
+    public Task<bool> JournalLineMatchedAsync(Guid journalLineId, CancellationToken cancellationToken) =>
+        db.BankStatementLines.AnyAsync(l => l.MatchedJournalLineId == journalLineId, cancellationToken);
+
+    public void AddRange(IEnumerable<BankStatementLine> lines) => db.BankStatementLines.AddRange(lines);
+
+    public void Remove(BankStatementLine line) => db.BankStatementLines.Remove(line);
+}
+
+internal sealed class EfBookLineQueries(LedgerDbContext db) : IBookLineQueries
+{
+    public async Task<IReadOnlyList<BookLine>> UnmatchedAsync(string glAccountCode, DateOnly? asOf, CancellationToken cancellationToken)
+    {
+        var accountId = await AccountIdAsync(glAccountCode, cancellationToken);
+        var query =
+            from e in db.JournalEntries.AsNoTracking()
+            from l in e.Lines
+            where l.AccountId == accountId && !db.BankStatementLines.Any(s => s.MatchedJournalLineId == l.Id)
+            select new { l.Id, e.Number, e.EntryDate, e.Description, Amount = l.Debit - l.Credit };
+        if (asOf is { } day)
+        {
+            query = query.Where(x => x.EntryDate <= day);
+        }
+
+        var rows = await query.OrderBy(x => x.EntryDate).ThenBy(x => x.Number).ToListAsync(cancellationToken);
+        return rows.Select(x => new BookLine(x.Id, x.Number, x.EntryDate, x.Description, x.Amount)).ToList();
+    }
+
+    public async Task<(BookLine Line, string AccountCode)?> GetAsync(Guid journalLineId, CancellationToken cancellationToken)
+    {
+        var row = await (
+            from e in db.JournalEntries.AsNoTracking()
+            from l in e.Lines
+            where l.Id == journalLineId
+            select new { l.Id, e.Number, e.EntryDate, e.Description, Amount = l.Debit - l.Credit, l.AccountCode })
+            .FirstOrDefaultAsync(cancellationToken);
+        return row is null ? null : (new BookLine(row.Id, row.Number, row.EntryDate, row.Description, row.Amount), row.AccountCode);
+    }
+
+    public async Task<decimal> BalanceAsync(string glAccountCode, DateOnly asOf, CancellationToken cancellationToken)
+    {
+        var accountId = await AccountIdAsync(glAccountCode, cancellationToken);
+        return await (
+            from e in db.JournalEntries
+            from l in e.Lines
+            where l.AccountId == accountId && e.EntryDate <= asOf
+            select l.Debit - l.Credit).SumAsync(cancellationToken);
+    }
+
+    /// <summary>Filter by account id: journal_lines is indexed on account_id, not on the code.</summary>
+    private Task<Guid> AccountIdAsync(string code, CancellationToken cancellationToken) =>
+        db.Accounts.Where(a => a.Code == code).Select(a => a.Id).FirstOrDefaultAsync(cancellationToken);
+}
+
+internal sealed class EfBudgetRepository(LedgerDbContext db) : IBudgetRepository
+{
+    public async Task<IReadOnlyList<Budget>> ListAsync(CancellationToken cancellationToken) =>
+        await db.Budgets.AsNoTracking().Include(b => b.Lines).OrderByDescending(b => b.StartMonth).ThenBy(b => b.Code).ToListAsync(cancellationToken);
+
+    public Task<Budget?> GetAsync(string code, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.Budgets.Include(b => b.Lines).Where(b => b.Code == code);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.Budgets.IgnoreQueryFilters().AnyAsync(b => b.Code == code, cancellationToken);
+
+    public void Add(Budget budget) => db.Budgets.Add(budget);
+}
+
+internal sealed class EfActualsQuery(LedgerDbContext db) : IActualsQuery
+{
+    public async Task<IReadOnlyDictionary<Guid, (decimal Debit, decimal Credit)>> TotalsAsync(
+        IReadOnlyCollection<Guid> accountIds, DateOnly start, DateOnly end, CancellationToken cancellationToken)
+    {
+        var ids = accountIds.ToArray();
+        var rows = await (
+            from e in db.JournalEntries.AsNoTracking()
+            from l in e.Lines
+            where ids.Contains(l.AccountId) && e.EntryDate >= start && e.EntryDate <= end
+            group l by l.AccountId into g
+            select new { AccountId = g.Key, Debit = g.Sum(x => x.Debit), Credit = g.Sum(x => x.Credit) })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(r => r.AccountId, r => (r.Debit, r.Credit));
+    }
+}

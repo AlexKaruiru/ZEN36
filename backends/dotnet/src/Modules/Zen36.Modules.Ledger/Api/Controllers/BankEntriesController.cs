@@ -1,0 +1,36 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Zen36.Infrastructure.Common.Api;
+using Zen36.Modules.Ledger.Application.Dtos;
+using Zen36.Modules.Ledger.Application.Interfaces;
+
+namespace Zen36.Modules.Ledger.Api.Controllers;
+
+[Route("ledger/bank/entries")]
+public sealed class BankEntriesController(IBankService bank) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<BankEntryDto>>> List([FromQuery] string? bankAccount, CancellationToken cancellationToken) =>
+        Ok(await bank.ListEntriesAsync(bankAccount, cancellationToken));
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<BankEntryDto>> Get(Guid id, CancellationToken cancellationToken) =>
+        Respond(await bank.GetEntryAsync(id, cancellationToken));
+
+    [HttpPost]
+    public async Task<ActionResult<BankEntryDto>> Create(CreateBankEntryRequest request, CancellationToken cancellationToken)
+    {
+        var result = await bank.CreateEntryAsync(request, cancellationToken);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
+    }
+
+    [HttpPost("{id:guid}/approve")]
+    public async Task<ActionResult<BankEntryDto>> Approve(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        Respond(await bank.ApproveEntryAsync(id, request, cancellationToken));
+
+    [HttpPost("{id:guid}/reject")]
+    public async Task<ActionResult<BankEntryDto>> Reject(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        Respond(await bank.RejectEntryAsync(id, request, cancellationToken));
+
+    private ActionResult<T> Respond<T>(SharedKernel.Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+}

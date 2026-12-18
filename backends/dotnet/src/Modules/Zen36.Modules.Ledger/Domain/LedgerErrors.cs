@@ -60,4 +60,237 @@ public static class LedgerErrors
     public static Error AccountNotFound(string key) => Error.Rule("ledger.account_not_found", $"Account '{key}' does not exist.");
 
     public static Error AccountInactive(string code) => Error.Rule("ledger.account_inactive", $"Account '{code}' is inactive.");
+
+    public static readonly Error TaxCodeInvalid = Error.Validation("ledger.tax_code_invalid", "Tax code is required (max 20 characters).");
+
+    public static readonly Error TaxNameRequired = Error.Validation("ledger.tax_name_required", "Tax code name is required.");
+
+    public static readonly Error TaxRateInvalid = Error.Validation("ledger.tax_rate_invalid", "Tax rate must be a percent from 0 to 100 with at most 4 decimals.");
+
+    public static readonly Error TaxAccountsRequired = Error.Validation("ledger.tax_accounts_required", "A tax code with a rate above 0 needs an output and an input account.");
+
+    public static readonly Error TaxAmountInvalid = Error.Validation("ledger.tax_amount_invalid", "Amount must be 0 or more with at most 2 decimals.");
+
+    public static Error TaxCodeNotFound(string code) => Error.NotFound("ledger.tax_code_not_found", $"Tax code '{code}' not found.");
+
+    public static Error TaxCodeTaken(string code) => Error.Conflict("ledger.tax_code_taken", $"Tax code '{code}' already exists.");
+
+    public static Error TaxCodeAlreadyInState(string code, bool active) =>
+        Error.Conflict(active ? "ledger.tax_code_already_active" : "ledger.tax_code_already_inactive", $"Tax code '{code}' is already {(active ? "active" : "inactive")}.");
+
+    public static Error TaxCodeNotApproved(string code, SharedKernel.Auditing.ApprovalStatus status) =>
+        Error.Rule("ledger.tax_code_not_approved", $"Tax code '{code}' is {status}; only approved codes can be used.");
+
+    public static Error TaxCodeInactive(string code) => Error.Rule("ledger.tax_code_inactive", $"Tax code '{code}' is inactive.");
+
+    public static Error TaxAccountWrongType(string code, string role) =>
+        Error.Rule("ledger.tax_account_wrong_type", $"Account '{code}' cannot be the tax {role} account (output: Liability; input: Asset or Liability).");
+
+    public static readonly Error CurrencyCodeInvalid = Error.Validation("ledger.currency_code_invalid", "Currency code must be 3 letters (ISO 4217), e.g. KES.");
+
+    public static readonly Error CurrencyNameRequired = Error.Validation("ledger.currency_name_required", "Currency name is required.");
+
+    public static readonly Error CurrencyDecimalsInvalid = Error.Validation("ledger.currency_decimals_invalid", "Decimal places must be 0 to 4.");
+
+    public static readonly Error RateInvalid = Error.Validation("ledger.rate_invalid", "Rate must be above 0 with at most 8 decimals.");
+
+    public static readonly Error BaseCurrencyMissing = Error.Rule("ledger.base_currency_missing", "No base currency is set up yet. Create one with isBase = true first.");
+
+    public static readonly Error BaseCurrencyExists = Error.Conflict("ledger.base_currency_exists", "A base currency already exists; it never changes.");
+
+    public static Error CurrencyNotFound(string code) => Error.NotFound("ledger.currency_not_found", $"Currency '{code}' not found.");
+
+    public static Error CurrencyCodeTaken(string code) => Error.Conflict("ledger.currency_code_taken", $"Currency '{code}' already exists.");
+
+    public static Error CurrencyAlreadyInState(string code, bool active) =>
+        Error.Conflict(active ? "ledger.currency_already_active" : "ledger.currency_already_inactive", $"Currency '{code}' is already {(active ? "active" : "inactive")}.");
+
+    public static Error BaseCurrencyCannotDeactivate(string code) => Error.Rule("ledger.base_currency_locked", $"Base currency '{code}' cannot be deactivated.");
+
+    public static Error CurrencyInactive(string code) => Error.Rule("ledger.currency_inactive", $"Currency '{code}' is inactive.");
+
+    public static Error CurrencyAmountInvalid(string code, int decimals) =>
+        Error.Validation("ledger.currency_amount_invalid", $"Amount in {code} must be 0 or more with at most {decimals} decimals.");
+
+    public static Error RateForBaseCurrency(string code) => Error.Rule("ledger.rate_for_base", $"'{code}' is the base currency; its rate is always 1.");
+
+    public static Error RateNotFound(Guid id) => Error.NotFound("ledger.rate_not_found", $"Exchange rate '{id}' not found.");
+
+    public static Error RateExists(string code, DateOnly date) => Error.Conflict("ledger.rate_exists", $"{code} already has a rate on {date:yyyy-MM-dd}; correct that one instead.");
+
+    public static Error RateNotApproved(string code, DateOnly date) => Error.Rule("ledger.rate_not_approved", $"The {code} rate of {date:yyyy-MM-dd} is not approved.");
+
+    public static Error NoRateOnOrBefore(string code, DateOnly date) =>
+        Error.Rule("ledger.rate_missing", $"No approved {code} rate on or before {date:yyyy-MM-dd}.");
+
+    public static readonly Error CustomerCodeInvalid = Error.Validation("ledger.customer_code_invalid", "Customer code is required (max 20 characters).");
+
+    public static readonly Error CustomerNameRequired = Error.Validation("ledger.customer_name_required", "Customer name is required.");
+
+    public static readonly Error CustomerSetupInvalid = Error.Validation("ledger.customer_setup_invalid", "Customer needs a currency and a receivable account; terms 0 to 365 days; credit limit 0 or more.");
+
+    public static readonly Error InvoiceDescriptionRequired = Error.Validation("ledger.invoice_description_required", "Invoice description is required.");
+
+    public static readonly Error InvoiceNeedsLines = Error.Validation("ledger.invoice_needs_lines", "An invoice needs at least one line.");
+
+    public static readonly Error InvoiceZero = Error.Validation("ledger.invoice_zero", "Invoice total must be above 0.");
+
+    public static readonly Error ReceiptBankRequired = Error.Validation("ledger.receipt_bank_required", "Bank or cash account is required.");
+
+    public static readonly Error AllocationsInvalid = Error.Validation("ledger.allocations_invalid", "Each allocation needs a positive amount in the currency's decimals, one per invoice.");
+
+    public static readonly Error AllocationsExceedReceipt = Error.Validation("ledger.allocations_exceed_receipt", "Allocations add up to more than the receipt or payment.");
+
+    public static readonly Error FxAccountMissing = Error.Rule("ledger.fx_account_missing", "This receipt has a realised exchange difference; set Ledger:RealizedFxAccountCode in the configuration.");
+
+    public static Error CustomerNotFound(string code) => Error.NotFound("ledger.customer_not_found", $"Customer '{code}' not found.");
+
+    public static Error CustomerCodeTaken(string code) => Error.Conflict("ledger.customer_code_taken", $"Customer '{code}' already exists.");
+
+    public static Error CustomerAlreadyInState(string code, bool active) =>
+        Error.Conflict(active ? "ledger.customer_already_active" : "ledger.customer_already_inactive", $"Customer '{code}' is already {(active ? "active" : "inactive")}.");
+
+    public static Error CustomerInactive(string code) => Error.Rule("ledger.customer_inactive", $"Customer '{code}' is inactive.");
+
+    public static Error AccountWrongType(string code, string expected) => Error.Rule("ledger.account_wrong_type", $"Account '{code}' must be of type {expected}.");
+
+    public static Error CreditLimitExceeded(string code, decimal limit, decimal wouldOwe) =>
+        Error.Rule("ledger.credit_limit_exceeded", $"Customer '{code}' would owe {wouldOwe}, above its credit limit of {limit}.");
+
+    public static Error InvoiceLineInvalid(int lineNo) =>
+        Error.Validation("ledger.invoice_line_invalid", $"Invoice line {lineNo}: description and income account are required, quantity above 0, price 0 or more.");
+
+    public static Error InvoiceNotFound(Guid id) => Error.NotFound("ledger.invoice_not_found", $"Invoice '{id}' not found.");
+
+    public static Error InvoiceNotPostable(string number) => Error.Conflict("ledger.invoice_not_postable", $"Invoice {number} is not approved or is already posted.");
+
+    public static Error InvoiceNotPosted(string number) => Error.Rule("ledger.invoice_not_posted", $"Invoice {number} is not posted yet.");
+
+    public static Error AllocationTooLarge(string number, decimal outstanding) =>
+        Error.Rule("ledger.allocation_too_large", $"Document {number} has {outstanding} outstanding; allocate that or less.");
+
+    public static Error AllocationWrongCustomer(Guid invoiceId) => Error.Rule("ledger.allocation_wrong_customer", $"Invoice '{invoiceId}' is not this customer's.");
+
+    public static Error ReceiptNotFound(Guid id) => Error.NotFound("ledger.receipt_not_found", $"Receipt '{id}' not found.");
+
+    public static Error ReceiptNotPostable(string number) => Error.Conflict("ledger.receipt_not_postable", $"Receipt {number} is not approved or is already posted.");
+
+    public static readonly Error SupplierCodeInvalid = Error.Validation("ledger.supplier_code_invalid", "Supplier code is required (max 20 characters).");
+
+    public static readonly Error SupplierNameRequired = Error.Validation("ledger.supplier_name_required", "Supplier name is required.");
+
+    public static readonly Error SupplierSetupInvalid = Error.Validation("ledger.supplier_setup_invalid", "Supplier needs a currency and a payable account; terms 0 to 365 days; credit limit 0 or more.");
+
+    public static readonly Error BillDescriptionRequired = Error.Validation("ledger.bill_description_required", "Bill description is required.");
+
+    public static readonly Error BillNeedsLines = Error.Validation("ledger.bill_needs_lines", "An bill needs at least one line.");
+
+    public static readonly Error BillZero = Error.Validation("ledger.bill_zero", "Bill total must be above 0.");
+
+    public static readonly Error PaymentBankRequired = Error.Validation("ledger.payment_bank_required", "Bank or cash account is required.");
+
+    public static Error SupplierNotFound(string code) => Error.NotFound("ledger.supplier_not_found", $"Supplier '{code}' not found.");
+
+    public static Error SupplierCodeTaken(string code) => Error.Conflict("ledger.supplier_code_taken", $"Supplier '{code}' already exists.");
+
+    public static Error SupplierAlreadyInState(string code, bool active) =>
+        Error.Conflict(active ? "ledger.supplier_already_active" : "ledger.supplier_already_inactive", $"Supplier '{code}' is already {(active ? "active" : "inactive")}.");
+
+    public static Error SupplierInactive(string code) => Error.Rule("ledger.supplier_inactive", $"Supplier '{code}' is inactive.");
+
+    public static Error BillLineInvalid(int lineNo) =>
+        Error.Validation("ledger.bill_line_invalid", $"Bill line {lineNo}: description and expense account are required, quantity above 0, price 0 or more.");
+
+    public static Error BillNotFound(Guid id) => Error.NotFound("ledger.bill_not_found", $"Bill '{id}' not found.");
+
+    public static Error BillNotPostable(string number) => Error.Conflict("ledger.bill_not_postable", $"Bill {number} is not approved or is already posted.");
+
+    public static Error BillNotPosted(string number) => Error.Rule("ledger.bill_not_posted", $"Bill {number} is not posted yet.");
+
+    public static Error AllocationWrongSupplier(Guid billId) => Error.Rule("ledger.allocation_wrong_supplier", $"Bill '{billId}' is not this supplier's.");
+
+    public static Error PaymentNotFound(Guid id) => Error.NotFound("ledger.payment_not_found", $"Payment '{id}' not found.");
+
+    public static Error PaymentNotPostable(string number) => Error.Conflict("ledger.payment_not_postable", $"Payment {number} is not approved or is already posted.");
+
+    public static readonly Error SupplierInvoiceNumberRequired =
+        Error.Validation("ledger.supplier_invoice_number_required", "The supplier's invoice number is required (max 50).");
+
+    public static Error BillDuplicate(string supplier, string supplierInvoiceNumber) =>
+        Error.Conflict("ledger.bill_duplicate", $"Supplier '{supplier}' invoice '{supplierInvoiceNumber}' is already booked.");
+
+    public static readonly Error BankCodeInvalid = Error.Validation("ledger.bank_code_invalid", "Bank account code is required (max 20 characters).");
+
+    public static readonly Error BankSetupInvalid = Error.Validation("ledger.bank_setup_invalid", "Bank account needs a currency and a GL account.");
+
+    public static readonly Error BankNameRequired = Error.Validation("ledger.bank_name_required", "Bank account name is required.");
+
+    public static readonly Error BankLast4Invalid = Error.Validation("ledger.bank_last4_invalid", "Account number: give only the last 4 digits.");
+
+    public static readonly Error BankEntryDescriptionRequired = Error.Validation("ledger.bank_entry_description_required", "Description is required.");
+
+    public static readonly Error BankEntryCounterRequired = Error.Validation("ledger.bank_entry_counter_required", "A receipt or payment needs the other side's GL account.");
+
+    public static readonly Error TransferNeedsTargetBank = Error.Validation("ledger.transfer_needs_target", "A transfer needs the bank account it goes to.");
+
+    public static readonly Error TransferSameBank = Error.Validation("ledger.transfer_same_bank", "The other side cannot be this bank account itself.");
+
+    public static readonly Error TransferCurrencyMismatch = Error.Rule("ledger.transfer_currency_mismatch", "Both bank accounts must be in the same currency.");
+
+    public static readonly Error StatementAmountInvalid = Error.Validation("ledger.statement_amount_invalid", "Statement amount must not be 0 (in positive, out negative) and fit the currency's decimals.");
+
+    public static readonly Error StatementDescriptionRequired = Error.Validation("ledger.statement_description_required", "Statement line description is required.");
+
+    public static readonly Error StatementLineAlreadyMatched = Error.Conflict("ledger.statement_line_matched", "This statement line is already matched; unmatch it first.");
+
+    public static readonly Error StatementLineNotMatched = Error.Conflict("ledger.statement_line_not_matched", "This statement line is not matched.");
+
+    public static readonly Error JournalLineAlreadyMatched = Error.Conflict("ledger.journal_line_matched", "That journal line is already matched to another statement line.");
+
+    public static Error BankNotFound(string code) => Error.NotFound("ledger.bank_not_found", $"Bank account '{code}' not found.");
+
+    public static Error BankCodeTaken(string code) => Error.Conflict("ledger.bank_code_taken", $"Bank account '{code}' already exists.");
+
+    public static Error BankGlTaken(string gl) => Error.Conflict("ledger.bank_gl_taken", $"GL account '{gl}' already belongs to another bank account.");
+
+    public static Error BankNotBaseCurrency(string code) =>
+        Error.Rule("ledger.bank_not_base", $"Bank accounts must be in the base currency ({code}) for now; foreign bank accounts come later.");
+
+    public static Error BankAlreadyInState(string code, bool active) =>
+        Error.Conflict(active ? "ledger.bank_already_active" : "ledger.bank_already_inactive", $"Bank account '{code}' is already {(active ? "active" : "inactive")}.");
+
+    public static Error BankInactive(string code) => Error.Rule("ledger.bank_inactive", $"Bank account '{code}' is inactive.");
+
+    public static Error BankEntryNotFound(Guid id) => Error.NotFound("ledger.bank_entry_not_found", $"Bank entry '{id}' not found.");
+
+    public static Error BankEntryNotPostable(string number) => Error.Conflict("ledger.bank_entry_not_postable", $"Bank entry {number} is not approved or is already posted.");
+
+    public static Error StatementLineNotFound(Guid id) => Error.NotFound("ledger.statement_line_not_found", $"Statement line '{id}' not found.");
+
+    public static Error JournalLineNotOnBank(Guid id, string gl) => Error.Rule("ledger.journal_line_not_on_bank", $"Journal line '{id}' is not on GL account {gl}.");
+
+    public static Error MatchAmountDiffers(decimal statement, decimal book) =>
+        Error.Rule("ledger.match_amount_differs", $"Statement amount {statement} differs from the journal line's {book}.");
+
+    public static readonly Error BudgetCodeInvalid = Error.Validation("ledger.budget_code_invalid", "Budget code: letters, digits, '.', '_' or '-', max 20.");
+
+    public static readonly Error BudgetPeriodInvalid = Error.Validation("ledger.budget_period_invalid", "A budget starts on the 1st of a month and runs 1 to 24 months.");
+
+    public static readonly Error BudgetNameRequired = Error.Validation("ledger.budget_name_required", "Budget name is required.");
+
+    public static readonly Error BudgetNeedsLines = Error.Validation("ledger.budget_needs_lines", "A budget needs at least one account line.");
+
+    public static readonly Error BudgetRangeInvalid = Error.Validation("ledger.budget_range_invalid", "'from' must be on or before 'to'.");
+
+    public static Error BudgetLineInvalid(string account) =>
+        Error.Validation("ledger.budget_line_invalid", $"Budget line '{account}': account code is required and may appear once.");
+
+    public static Error BudgetAmountsInvalid(string account, int months) =>
+        Error.Validation("ledger.budget_amounts_invalid", $"Budget line '{account}': give {months} monthly amounts (0 or more, max 4 decimals) or one total.");
+
+    public static Error BudgetNotFound(string code) => Error.NotFound("ledger.budget_not_found", $"Budget '{code}' not found.");
+
+    public static Error BudgetCodeTaken(string code) => Error.Conflict("ledger.budget_code_taken", $"Budget '{code}' already exists.");
+
+    public static Error BudgetNotApproved(string code) => Error.Rule("ledger.budget_not_approved", $"Budget '{code}' is not approved.");
 }

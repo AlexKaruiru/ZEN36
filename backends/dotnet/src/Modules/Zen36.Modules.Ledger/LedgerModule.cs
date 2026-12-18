@@ -21,16 +21,55 @@ public sealed class LedgerModule : IModule
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<LedgerDbContext>(configuration);
+        services.Configure<LedgerOptions>(configuration.GetSection(LedgerOptions.SectionName));
 
         services.AddScoped<IAccountRepository, EfAccountRepository>();
         services.AddScoped<IJournalRepository, EfJournalRepository>();
         services.AddScoped<IFiscalPeriodRepository, EfFiscalPeriodRepository>();
         services.AddScoped<IPostingRuleRepository, EfPostingRuleRepository>();
+        services.AddScoped<ITaxCodeRepository, EfTaxCodeRepository>();
+        services.AddScoped<ICurrencyRepository, EfCurrencyRepository>();
+        services.AddScoped<IExchangeRateRepository, EfExchangeRateRepository>();
+        services.AddScoped<ICustomerRepository, EfCustomerRepository>();
+        services.AddScoped<IArInvoiceRepository, EfArInvoiceRepository>();
+        services.AddScoped<IArReceiptRepository, EfArReceiptRepository>();
+        services.AddScoped<IDocumentNumbers, EfDocumentNumbers>();
+        services.AddScoped<ISupplierRepository, EfSupplierRepository>();
+        services.AddScoped<IApBillRepository, EfApBillRepository>();
+        services.AddScoped<IApPaymentRepository, EfApPaymentRepository>();
+        services.AddScoped<IBankAccountRepository, EfBankAccountRepository>();
+        services.AddScoped<IBankEntryRepository, EfBankEntryRepository>();
+        services.AddScoped<IBankStatementRepository, EfBankStatementRepository>();
+        services.AddScoped<IBookLineQueries, EfBookLineQueries>();
+        services.AddScoped<IBudgetRepository, EfBudgetRepository>();
+        services.AddScoped<IActualsQuery, EfActualsQuery>();
         services.AddScoped<ILedgerUnitOfWork, EfLedgerUnitOfWork>();
 
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IFiscalPeriodService, FiscalPeriodService>();
         services.AddScoped<IPostingRuleService, PostingRuleService>();
+        services.AddScoped<TaxCodeService>();
+        services.AddScoped<ITaxCodeService>(sp => sp.GetRequiredService<TaxCodeService>());
+        services.AddScoped<ITaxService>(sp => sp.GetRequiredService<TaxCodeService>());
+        services.AddScoped<ICurrencyService, CurrencyService>();
+        services.AddScoped<ExchangeRateService>();
+        services.AddScoped<IExchangeRateAdminService>(sp => sp.GetRequiredService<ExchangeRateService>());
+        services.AddScoped<IExchangeRateService>(sp => sp.GetRequiredService<ExchangeRateService>());
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<ArInvoiceService>();
+        services.AddScoped<IArInvoiceService>(sp => sp.GetRequiredService<ArInvoiceService>());
+        services.AddScoped<IReceivablesService>(sp => sp.GetRequiredService<ArInvoiceService>());
+        services.AddScoped<IArReceiptService, ArReceiptService>();
+        services.AddScoped<ISupplierService, SupplierService>();
+        services.AddScoped<ApBillService>();
+        services.AddScoped<IApBillService>(sp => sp.GetRequiredService<ApBillService>());
+        services.AddScoped<IPayablesService>(sp => sp.GetRequiredService<ApBillService>());
+        services.AddScoped<IApPaymentService, ApPaymentService>();
+        services.AddScoped<IBankService, BankService>();
+        services.AddScoped<IBankReconciliationService, BankReconciliationService>();
+        services.AddScoped<BudgetService>();
+        services.AddScoped<IBudgetAdminService>(sp => sp.GetRequiredService<BudgetService>());
+        services.AddScoped<IBudgetService>(sp => sp.GetRequiredService<BudgetService>());
         services.AddScoped<JournalService>();
         services.AddScoped<IJournalService>(sp => sp.GetRequiredService<JournalService>());
         services.AddScoped<IPostingService>(sp => sp.GetRequiredService<JournalService>());

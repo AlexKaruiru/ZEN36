@@ -30,15 +30,15 @@ public sealed class PostingRulesController(IPostingRuleService rules) : ApiContr
         Reply(await rules.UpdateAsync(code, request, cancellationToken));
 
     [HttpPost("{code}/approve")]
-    public async Task<ActionResult<PostingRuleDto>> Approve(string code, PostingRuleDecisionRequest? request, CancellationToken cancellationToken) =>
+    public async Task<ActionResult<PostingRuleDto>> Approve(string code, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         Reply(await rules.ApproveAsync(code, request, cancellationToken));
 
     [HttpPost("{code}/reject")]
-    public async Task<ActionResult<PostingRuleDto>> Reject(string code, PostingRuleDecisionRequest? request, CancellationToken cancellationToken) =>
+    public async Task<ActionResult<PostingRuleDto>> Reject(string code, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         Reply(await rules.RejectAsync(code, request, cancellationToken));
 
     [HttpPost("{code}/return")]
-    public async Task<ActionResult<PostingRuleDto>> Return(string code, PostingRuleDecisionRequest? request, CancellationToken cancellationToken) =>
+    public async Task<ActionResult<PostingRuleDto>> Return(string code, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         Reply(await rules.ReturnAsync(code, request, cancellationToken));
 
     private ActionResult<PostingRuleDto> Reply(Result<PostingRuleDto> result) =>

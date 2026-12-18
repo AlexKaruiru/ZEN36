@@ -10,7 +10,7 @@ public sealed record CreatePostingRuleRequest(string Code, string Description, I
 
 public sealed record UpdatePostingRuleRequest(string Description, IReadOnlyList<PostingRuleLineRequest> Lines);
 
-public sealed record PostingRuleDecisionRequest(string? Remarks);
+public sealed record ApprovalDecisionRequest(string? Remarks);
 
 public sealed record PostingRuleLineDto(int LineNo, PostingSide Side, string AccountCode, string AmountKey, string? Memo);
 

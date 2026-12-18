@@ -91,6 +91,233 @@ public sealed class ReverseJournalRequestValidator : AbstractValidator<ReverseJo
     public ReverseJournalRequestValidator() => RuleFor(x => x.Description).MaximumLength(500);
 }
 
+public sealed class CreateTaxCodeRequestValidator : AbstractValidator<CreateTaxCodeRequest>
+{
+    public CreateTaxCodeRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Rate).InclusiveBetween(0m, 100m);
+        RuleFor(x => x.OutputAccountCode).MaximumLength(20);
+        RuleFor(x => x.InputAccountCode).MaximumLength(20);
+    }
+}
+
+public sealed class UpdateTaxCodeRequestValidator : AbstractValidator<UpdateTaxCodeRequest>
+{
+    public UpdateTaxCodeRequestValidator() => RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+}
+
+public sealed class CreateCurrencyRequestValidator : AbstractValidator<CreateCurrencyRequest>
+{
+    public CreateCurrencyRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().Length(3);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.DecimalPlaces).InclusiveBetween(0, 4);
+    }
+}
+
+public sealed class CreateExchangeRateRequestValidator : AbstractValidator<CreateExchangeRateRequest>
+{
+    public CreateExchangeRateRequestValidator()
+    {
+        RuleFor(x => x.CurrencyCode).NotEmpty().Length(3);
+        RuleFor(x => x.Rate).GreaterThan(0m);
+    }
+}
+
+public sealed class CreateCustomerRequestValidator : AbstractValidator<CreateCustomerRequest>
+{
+    public CreateCustomerRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.CurrencyCode).NotEmpty().Length(3);
+        RuleFor(x => x.ReceivableAccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.PaymentTermsDays).InclusiveBetween(0, 365);
+        RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0m);
+        RuleFor(x => x.TaxNumber).MaximumLength(30);
+    }
+}
+
+public sealed class UpdateCustomerRequestValidator : AbstractValidator<UpdateCustomerRequest>
+{
+    public UpdateCustomerRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.PaymentTermsDays).InclusiveBetween(0, 365);
+        RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0m);
+        RuleFor(x => x.TaxNumber).MaximumLength(30);
+    }
+}
+
+public sealed class CreateInvoiceRequestValidator : AbstractValidator<CreateInvoiceRequest>
+{
+    public CreateInvoiceRequestValidator()
+    {
+        RuleFor(x => x.CustomerCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Reference).MaximumLength(50);
+        RuleFor(x => x.Lines).NotEmpty();
+        RuleForEach(x => x.Lines).ChildRules(l =>
+        {
+            l.RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+            l.RuleFor(x => x.IncomeAccountCode).NotEmpty().MaximumLength(20);
+            l.RuleFor(x => x.Quantity).GreaterThan(0m);
+            l.RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0m);
+            l.RuleFor(x => x.TaxCode).MaximumLength(20);
+        });
+    }
+}
+
+public sealed class CreateReceiptRequestValidator : AbstractValidator<CreateReceiptRequest>
+{
+    public CreateReceiptRequestValidator()
+    {
+        RuleFor(x => x.CustomerCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Amount).GreaterThan(0m);
+        RuleFor(x => x.BankAccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Reference).MaximumLength(50);
+    }
+}
+
+public sealed class CreateSupplierRequestValidator : AbstractValidator<CreateSupplierRequest>
+{
+    public CreateSupplierRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.CurrencyCode).NotEmpty().Length(3);
+        RuleFor(x => x.PayableAccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.PaymentTermsDays).InclusiveBetween(0, 365);
+        RuleFor(x => x.TaxNumber).MaximumLength(30);
+    }
+}
+
+public sealed class UpdateSupplierRequestValidator : AbstractValidator<UpdateSupplierRequest>
+{
+    public UpdateSupplierRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.PaymentTermsDays).InclusiveBetween(0, 365);
+        RuleFor(x => x.TaxNumber).MaximumLength(30);
+    }
+}
+
+public sealed class CreateBillRequestValidator : AbstractValidator<CreateBillRequest>
+{
+    public CreateBillRequestValidator()
+    {
+        RuleFor(x => x.SupplierCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.SupplierInvoiceNumber).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Reference).MaximumLength(50);
+        RuleFor(x => x.Lines).NotEmpty();
+        RuleForEach(x => x.Lines).ChildRules(l =>
+        {
+            l.RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+            l.RuleFor(x => x.ExpenseAccountCode).NotEmpty().MaximumLength(20);
+            l.RuleFor(x => x.Quantity).GreaterThan(0m);
+            l.RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0m);
+            l.RuleFor(x => x.TaxCode).MaximumLength(20);
+        });
+    }
+}
+
+public sealed class CreatePaymentRequestValidator : AbstractValidator<CreatePaymentRequest>
+{
+    public CreatePaymentRequestValidator()
+    {
+        RuleFor(x => x.SupplierCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Amount).GreaterThan(0m);
+        RuleFor(x => x.BankAccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Reference).MaximumLength(50);
+    }
+}
+
+public sealed class CreateBankAccountRequestValidator : AbstractValidator<CreateBankAccountRequest>
+{
+    public CreateBankAccountRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.BankName).MaximumLength(100);
+        RuleFor(x => x.AccountNumberLast4).MaximumLength(4);
+        RuleFor(x => x.GlAccountCode).NotEmpty().MaximumLength(20);
+    }
+}
+
+public sealed class UpdateBankAccountRequestValidator : AbstractValidator<UpdateBankAccountRequest>
+{
+    public UpdateBankAccountRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.BankName).MaximumLength(100);
+        RuleFor(x => x.AccountNumberLast4).MaximumLength(4);
+    }
+}
+
+public sealed class CreateBankEntryRequestValidator : AbstractValidator<CreateBankEntryRequest>
+{
+    public CreateBankEntryRequestValidator()
+    {
+        RuleFor(x => x.BankAccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Kind).IsInEnum();
+        RuleFor(x => x.Amount).GreaterThan(0m);
+        RuleFor(x => x.CounterAccountCode).MaximumLength(20);
+        RuleFor(x => x.ToBankAccountCode).MaximumLength(20);
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Reference).MaximumLength(50);
+    }
+}
+
+public sealed class ImportStatementRequestValidator : AbstractValidator<ImportStatementRequest>
+{
+    public ImportStatementRequestValidator()
+    {
+        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 5000).WithMessage("At most 5000 lines per import.");
+        RuleForEach(x => x.Lines).ChildRules(l =>
+        {
+            l.RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+            l.RuleFor(x => x.Reference).MaximumLength(50);
+            l.RuleFor(x => x.Amount).NotEqual(0m);
+        });
+    }
+}
+
+public sealed class CreateBudgetRequestValidator : AbstractValidator<CreateBudgetRequest>
+{
+    public CreateBudgetRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Months).InclusiveBetween(1, 24);
+        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 2000).WithMessage("At most 2000 account lines.");
+        RuleForEach(x => x.Lines).SetValidator(new BudgetLineRequestValidator());
+    }
+}
+
+public sealed class UpdateBudgetRequestValidator : AbstractValidator<UpdateBudgetRequest>
+{
+    public UpdateBudgetRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 2000).WithMessage("At most 2000 account lines.");
+        RuleForEach(x => x.Lines).SetValidator(new BudgetLineRequestValidator());
+    }
+}
+
+public sealed class BudgetLineRequestValidator : AbstractValidator<BudgetLineRequest>
+{
+    public BudgetLineRequestValidator()
+    {
+        RuleFor(x => x.AccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x).Must(l => (l.Amounts is null) != (l.Total is null)).WithMessage("Give either amounts or total, not both.");
+        RuleFor(x => x.Total).GreaterThanOrEqualTo(0m);
+    }
+}
+
 internal static class ValidationExtensions
 {
     public static Error ToError(this ValidationResult result) =>

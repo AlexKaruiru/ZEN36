@@ -73,3 +73,188 @@ public interface ILedgerUnitOfWork
     /// <summary>Runs the work in one database transaction; commits only if the result is a success.</summary>
     Task<SharedKernel.Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<SharedKernel.Result<T>>> work, CancellationToken cancellationToken);
 }
+
+public interface ITaxCodeRepository
+{
+    Task<IReadOnlyList<TaxCode>> ListAsync(CancellationToken cancellationToken);
+
+    Task<TaxCode?> GetAsync(string code, bool track, CancellationToken cancellationToken);
+
+    Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
+
+    void Add(TaxCode taxCode);
+}
+
+public interface ICurrencyRepository
+{
+    Task<IReadOnlyList<Currency>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Currency?> GetAsync(string code, bool track, CancellationToken cancellationToken);
+
+    Task<Currency?> GetBaseAsync(CancellationToken cancellationToken);
+
+    Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
+
+    void Add(Currency currency);
+}
+
+public interface IExchangeRateRepository
+{
+    Task<IReadOnlyList<ExchangeRate>> ListAsync(string? currencyCode, DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
+
+    Task<ExchangeRate?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Soft-deleted rows included: (currency, date) is unique in the table.</summary>
+    Task<bool> ExistsAsync(string currencyCode, DateOnly rateDate, CancellationToken cancellationToken);
+
+    /// <summary>Latest Approved rate on or before the date.</summary>
+    Task<ExchangeRate?> GetEffectiveAsync(string currencyCode, DateOnly date, CancellationToken cancellationToken);
+
+    void Add(ExchangeRate rate);
+}
+
+public interface ICustomerRepository
+{
+    Task<IReadOnlyList<Customer>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Customer?> GetAsync(string code, bool track, CancellationToken cancellationToken);
+
+    Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
+
+    void Add(Customer customer);
+}
+
+public interface IArInvoiceRepository
+{
+    Task<IReadOnlyList<ArInvoice>> ListAsync(string? customerCode, bool openOnly, CancellationToken cancellationToken);
+
+    Task<ArInvoice?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ArInvoice>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Row-locks the invoices (FOR UPDATE) so two receipts can't over-settle one. Call inside InTransactionAsync.</summary>
+    Task<IReadOnlyList<ArInvoice>> LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>What the customer owes or will owe: unpaid posted invoices plus pending ones.</summary>
+    Task<decimal> ExposureAsync(Guid customerId, CancellationToken cancellationToken);
+
+    void Add(ArInvoice invoice);
+}
+
+public interface IArReceiptRepository
+{
+    Task<IReadOnlyList<ArReceipt>> ListAsync(string? customerCode, CancellationToken cancellationToken);
+
+    Task<ArReceipt?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    void Add(ArReceipt receipt);
+}
+
+public interface IDocumentNumbers
+{
+    /// <summary>Next gap-free number for a series ("ar_invoice", "ar_receipt"). Call inside InTransactionAsync.</summary>
+    Task<long> NextAsync(string series, CancellationToken cancellationToken);
+}
+
+public interface ISupplierRepository
+{
+    Task<IReadOnlyList<Supplier>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Supplier?> GetAsync(string code, bool track, CancellationToken cancellationToken);
+
+    Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
+
+    void Add(Supplier supplier);
+}
+
+public interface IApBillRepository
+{
+    Task<IReadOnlyList<ApBill>> ListAsync(string? supplierCode, bool openOnly, CancellationToken cancellationToken);
+
+    Task<ApBill?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ApBill>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Row-locks the bills (FOR UPDATE) so two payments can't over-settle one. Call inside InTransactionAsync.</summary>
+    Task<IReadOnlyList<ApBill>> LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    Task<bool> SupplierInvoiceExistsAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken);
+
+    void Add(ApBill bill);
+}
+
+public interface IApPaymentRepository
+{
+    Task<IReadOnlyList<ApPayment>> ListAsync(string? supplierCode, CancellationToken cancellationToken);
+
+    Task<ApPayment?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    void Add(ApPayment payment);
+}
+
+public interface IBankAccountRepository
+{
+    Task<IReadOnlyList<BankAccount>> ListAsync(CancellationToken cancellationToken);
+
+    Task<BankAccount?> GetAsync(string code, bool track, CancellationToken cancellationToken);
+
+    Task<BankAccount?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
+
+    Task<bool> GlInUseAsync(string glAccountCode, CancellationToken cancellationToken);
+
+    void Add(BankAccount bank);
+}
+
+public interface IBankEntryRepository
+{
+    Task<IReadOnlyList<BankEntry>> ListAsync(string? bankAccountCode, CancellationToken cancellationToken);
+
+    Task<BankEntry?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    void Add(BankEntry entry);
+}
+
+public interface IBankStatementRepository
+{
+    Task<IReadOnlyList<BankStatementLine>> ListAsync(Guid bankAccountId, DateOnly? asOf, bool unmatchedOnly, bool track, CancellationToken cancellationToken);
+
+    Task<BankStatementLine?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<decimal> BalanceAsync(Guid bankAccountId, DateOnly asOf, CancellationToken cancellationToken);
+
+    Task<bool> JournalLineMatchedAsync(Guid journalLineId, CancellationToken cancellationToken);
+
+    void AddRange(IEnumerable<BankStatementLine> lines);
+
+    void Remove(BankStatementLine line);
+}
+
+/// <summary>Read side over journal lines on one GL account, for bank reconciliation.</summary>
+public interface IBookLineQueries
+{
+    /// <summary>Lines on the account dated on or before <paramref name="asOf"/> (all dates when null) not matched to any statement line.</summary>
+    Task<IReadOnlyList<BookLine>> UnmatchedAsync(string glAccountCode, DateOnly? asOf, CancellationToken cancellationToken);
+
+    Task<(BookLine Line, string AccountCode)?> GetAsync(Guid journalLineId, CancellationToken cancellationToken);
+
+    Task<decimal> BalanceAsync(string glAccountCode, DateOnly asOf, CancellationToken cancellationToken);
+}
+
+public interface IBudgetRepository
+{
+    Task<IReadOnlyList<Budget>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Budget?> GetAsync(string code, bool track, CancellationToken cancellationToken);
+
+    Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
+
+    void Add(Budget budget);
+}
+
+/// <summary>Debit and credit totals per account over a date range, from posted journal lines.</summary>
+public interface IActualsQuery
+{
+    Task<IReadOnlyDictionary<Guid, (decimal Debit, decimal Credit)>> TotalsAsync(IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+}

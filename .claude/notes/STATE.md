@@ -24,9 +24,55 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 - **2026-12-16: Ledger posting rules** (build only, tests pending): `PostingRule` is an `ApprovableEntity` (maker-checker,
   edits go back to Pending), lines map amount keys (net/tax/gross) to account + side; `/api/v1/ledger/posting-rules`
   (+ approve/reject/return), `POST /api/v1/ledger/journals/by-rule`, `IPostingService.PostByRuleAsync` for other modules.
-  SQL `005_add_posting_rules.sql`. **Next session:** write + run the tests listed in TEST_LOG open checks; dev needs a
-  second user to approve (e.g. an `X-Dev-User` header in Development only).
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 26/26 (on .NET 11); migration generator dry run OK.
+  SQL `005_add_posting_rules.sql`. 2026-12-18: unit tests PASS; `PostingRuleApiTests` written, NOT RUN (Docker).
+- **2026-12-18:** one API prefix (`ApiRoutes.Prefix` + convention; controllers use `ledger/...`); Development-only
+  `X-Dev-User` header acts as another user (maker-checker testing).
+- **2026-12-18: Ledger tax codes:** `TaxCode` (code upper-case; rate, code and accounts fixed once created: new rate =
+  new code + deactivate old; output account Liability, input Asset/Liability; rate 0 needs no accounts),
+  `/api/v1/ledger/tax-codes` (+ activate/deactivate/calculate), `ITaxService.CalculateAsync` contract for Sales/Procurement.
+  SQL 006 + 007 guards (terms-fixed + no-delete triggers).
+- **2026-12-18: approval is configurable per client, per module:** appsettings `Approvals` = `RequiredByDefault` +
+  `Modules.<licence code>.Required` + `Modules.<code>.Records.<record>` overrides (record types like `fin.tax_code`,
+  `fin.posting_rule`). Not required → `ApplyApprovalPolicy` auto-approves by the maker with a remark. Every new
+  approvable entity: add `RecordType` const and call `ApplyApprovalPolicy` after create/edit. Tax codes now maker-checker.
+  Later, when the core module has a settings screen, this can move from appsettings to the DB. 79/79 unit here.
+- **2026-12-18: Ledger currencies + exchange rates:** one base currency (chosen once, never changes, can't be
+  deactivated); rate = base units per 1 foreign, one per currency per day, maker-checker per policy (`fin.exchange_rate`);
+  lookup = latest Approved rate on or before the date; `IExchangeRateService.ConvertToBaseAsync` for other modules
+  (documents must store the rate + rate date they used). SQL 008 + 009 guards. Journals are still base-only: foreign
+  amounts on journal lines come with AR/AP. 91/91 unit here. Docker/integration tests: later (user's call).
+- **2026-12-18: Accounts receivable v1** (inside Ledger, `fin`): customers (currency + Asset receivable account fixed),
+  AR invoices (lines with tax codes, credit limit counts pending too, gap-free `INV-nnnnnn` via `document_counters`,
+  posts on approval: Dr receivable / Cr income / Cr tax output in base at the invoice-date rate, stored on the invoice),
+  receipts (`RCT-nnnnnn`, allocations re-checked under FOR UPDATE, rest stays as customer credit, realised FX to
+  `Ledger:RealizedFxAccountCode`), aging report, `IReceivablesService` for Sales/Education/Healthcare. Policies
+  `fin.ar_invoice`, `fin.ar_receipt`. SQL 010 + 011 guards. 100/100 unit here.
+  **Not yet (AR v2):** credit notes, void/cancel invoice (reverse journal), edit of Returned invoices (no return endpoint
+  for now), allocating customer credit later + its FX, refunds, customer statement, unrealised FX revaluation,
+  aging as of a past date (uses current paid amounts).
+- **2026-12-18: Accounts payable v1** mirrors AR (generated from the AR code, then the AP differences applied):
+  suppliers (Liability payable account), bills `BILL-nnnnnn` with the supplier's own invoice number unique per supplier
+  (blocks double booking), post on approval Dr expense + input tax / Cr payable; payments `PAY-nnnnnn` Dr payable at
+  each bill's rate / Cr bank, realised FX (positive difference = loss); AP aging; `IPayablesService` for Procurement.
+  AR and AP share `SettlementPosting` + `AllocationSpec(DocumentId, Amount)`. Policies `fin.ap_bill`, `fin.ap_payment`.
+  SQL 012 + 013 guards. 106/106 unit here.
+  **Not yet (AP v2):** debit notes, void bill, withholding tax (VAT/income tax, Kenya), payment runs/batches, applying
+  supplier advances later, supplier bank details (sensitive: encrypt + approval), 3-way match (comes with Procurement).
+  AR + AP are near-copies: if a third ledger-like document appears, extract the shared invoice/settlement base.
+- **2026-12-18: Cash and bank v1:** bank accounts (base currency only for now, one per Asset GL, only last 4 digits of
+  the real number), bank entries `BNK-nnnnnn` (Receipt / Payment / Transfer, policy `fin.bank_entry`, post on approval),
+  statement lines (JSON import), match/unmatch, auto-match (same signed amount within 3 days, only when exactly one
+  candidate each way), reconciliation (book vs statement + unmatched both sides, difference 0 when reconciled).
+  SQL 014 + 015 guards. 114/114 unit here.
+  **Not yet:** foreign-currency bank accounts (journal lines need foreign amounts), CSV/MT940/CAMT import + duplicate
+  import detection, many-to-one matching, saved reconciliation sign-off per period, cheque register.
+- **2026-12-18: Budgets v1:** `ledger/budgets`: monthly amounts per GL account over 1-24 months from the 1st of a month
+  (base currency; per line amounts or a total spread evenly), policy `fin.budget` (edit re-pends), vs-actual report
+  (actuals in each account's natural direction, variance = budget - actual), `Contracts/IBudgetService.AvailableAsync`
+  for Procurement/HR (approved budgets only). SQL 016 + 017 guards. 122/122 unit here.
+  **Not yet:** budget per cost centre/department (needs dimensions on journal lines), commitments (open POs) in
+  available, hard control (refuse postings over budget), copy from last year's actuals, budget versions/locking by period.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 122/122 (2026-12-18); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?

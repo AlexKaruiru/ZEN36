@@ -27,6 +27,8 @@ public static class ModuleHostExtensions
 
         builder.Services.AddSingleton(new ModuleRegistry(enabled));
         builder.Services.AddSingleton<Persistence.SqlMigrator>();
+        builder.Services.Configure<Auditing.ApprovalOptions>(builder.Configuration.GetSection(Auditing.ApprovalOptions.SectionName));
+        builder.Services.AddSingleton<SharedKernel.Auditing.IApprovalPolicy, Auditing.ConfigApprovalPolicy>();
 
         var enabledAssemblies = enabled.Select(m => m.GetType().Assembly).ToHashSet();
         var disabledAssemblies = allModules.Select(m => m.GetType().Assembly).Where(a => !enabledAssemblies.Contains(a)).ToHashSet();

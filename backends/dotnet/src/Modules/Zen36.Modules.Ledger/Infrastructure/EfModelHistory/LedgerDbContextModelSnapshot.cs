@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216065311_AddPostingRules";
+    public override string LastMigrationId => "20261218130039_AddBudgets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -84,6 +84,1445 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_accounts_code");
 
                 b.ToTable("accounts", "ledger");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApBill", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("AmountPaid")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount_paid");
+
+                b.Property<DateOnly>("BillDate")
+                    .HasColumnType("date")
+                    .HasColumnName("bill_date");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency_code");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<DateOnly>("DueDate")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date");
+
+                b.Property<decimal?>("ExchangeRate")
+                    .HasPrecision(18, 8)
+                    .HasColumnType("numeric(18,8)")
+                    .HasColumnName("exchange_rate");
+
+                b.Property<decimal>("GrossTotal")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("gross_total");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<Guid?>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<decimal>("NetTotal")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("net_total");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<DateOnly?>("RateDate")
+                    .HasColumnType("date")
+                    .HasColumnName("rate_date");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("reference");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<string>("SupplierCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("supplier_code");
+
+                b.Property<Guid>("SupplierId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_id");
+
+                b.Property<string>("SupplierInvoiceNumber")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("supplier_invoice_number");
+
+                b.Property<decimal>("TaxTotal")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("tax_total");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_ap_bills");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ap_bills_number");
+
+                b.HasIndex("SupplierId", "BillDate")
+                    .HasDatabaseName("ix_ap_bills_supplier_id_bill_date");
+
+                b.HasIndex("SupplierId", "SupplierInvoiceNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ap_bills_supplier_id_supplier_invoice_number");
+
+                b.ToTable("ap_bills", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_ap_bills_due", "due_date >= bill_date");
+
+                        t.HasCheckConstraint("ck_ap_bills_paid", "amount_paid >= 0 AND amount_paid <= gross_total");
+
+                        t.HasCheckConstraint("ck_ap_bills_totals", "gross_total = net_total + tax_total AND gross_total > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApBillLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ApBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ap_bill_id");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<string>("ExpenseAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("expense_account_code");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.Property<decimal>("Net")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("net");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.Property<decimal>("Tax")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("tax");
+
+                b.Property<string>("TaxCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("tax_code");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("unit_price");
+
+                b.HasKey("Id")
+                    .HasName("pk_ap_bill_lines");
+
+                b.HasIndex("ApBillId", "LineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ap_bill_lines_ap_bill_id_line_no");
+
+                b.ToTable("ap_bill_lines", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_ap_bill_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApPayment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<string>("BankAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("bank_account_code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency_code");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<decimal?>("ExchangeRate")
+                    .HasPrecision(18, 8)
+                    .HasColumnType("numeric(18,8)")
+                    .HasColumnName("exchange_rate");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<Guid?>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<DateOnly>("PaymentDate")
+                    .HasColumnType("date")
+                    .HasColumnName("payment_date");
+
+                b.Property<DateOnly?>("RateDate")
+                    .HasColumnType("date")
+                    .HasColumnName("rate_date");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("reference");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<string>("SupplierCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("supplier_code");
+
+                b.Property<Guid>("SupplierId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_id");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_ap_payments");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ap_payments_number");
+
+                b.HasIndex("SupplierId", "PaymentDate")
+                    .HasDatabaseName("ix_ap_payments_supplier_id_payment_date");
+
+                b.ToTable("ap_payments", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_ap_payments_amount", "amount > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApPaymentAllocation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("ApBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ap_bill_id");
+
+                b.Property<Guid>("ApPaymentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ap_payment_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_ap_payment_allocations");
+
+                b.HasIndex("ApBillId")
+                    .HasDatabaseName("ix_ap_payment_allocations_ap_bill_id");
+
+                b.HasIndex("ApPaymentId", "ApBillId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ap_payment_allocations_ap_payment_id_ap_bill_id");
+
+                b.ToTable("ap_payment_allocations", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_ap_payment_allocations_amount", "amount > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArInvoice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("AmountPaid")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount_paid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency_code");
+
+                b.Property<string>("CustomerCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("customer_code");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<DateOnly>("DueDate")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date");
+
+                b.Property<decimal?>("ExchangeRate")
+                    .HasPrecision(18, 8)
+                    .HasColumnType("numeric(18,8)")
+                    .HasColumnName("exchange_rate");
+
+                b.Property<decimal>("GrossTotal")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("gross_total");
+
+                b.Property<DateOnly>("InvoiceDate")
+                    .HasColumnType("date")
+                    .HasColumnName("invoice_date");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<Guid?>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<decimal>("NetTotal")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("net_total");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<DateOnly?>("RateDate")
+                    .HasColumnType("date")
+                    .HasColumnName("rate_date");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("reference");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<decimal>("TaxTotal")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("tax_total");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_ar_invoices");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ar_invoices_number");
+
+                b.HasIndex("CustomerId", "InvoiceDate")
+                    .HasDatabaseName("ix_ar_invoices_customer_id_invoice_date");
+
+                b.ToTable("ar_invoices", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_ar_invoices_due", "due_date >= invoice_date");
+
+                        t.HasCheckConstraint("ck_ar_invoices_paid", "amount_paid >= 0 AND amount_paid <= gross_total");
+
+                        t.HasCheckConstraint("ck_ar_invoices_totals", "gross_total = net_total + tax_total AND gross_total > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArInvoiceLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ArInvoiceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ar_invoice_id");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<string>("IncomeAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("income_account_code");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.Property<decimal>("Net")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("net");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.Property<decimal>("Tax")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("tax");
+
+                b.Property<string>("TaxCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("tax_code");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("unit_price");
+
+                b.HasKey("Id")
+                    .HasName("pk_ar_invoice_lines");
+
+                b.HasIndex("ArInvoiceId", "LineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ar_invoice_lines_ar_invoice_id_line_no");
+
+                b.ToTable("ar_invoice_lines", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_ar_invoice_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArReceipt", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<string>("BankAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("bank_account_code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency_code");
+
+                b.Property<string>("CustomerCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("customer_code");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<decimal?>("ExchangeRate")
+                    .HasPrecision(18, 8)
+                    .HasColumnType("numeric(18,8)")
+                    .HasColumnName("exchange_rate");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<Guid?>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<DateOnly?>("RateDate")
+                    .HasColumnType("date")
+                    .HasColumnName("rate_date");
+
+                b.Property<DateOnly>("ReceiptDate")
+                    .HasColumnType("date")
+                    .HasColumnName("receipt_date");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("reference");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_ar_receipts");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ar_receipts_number");
+
+                b.HasIndex("CustomerId", "ReceiptDate")
+                    .HasDatabaseName("ix_ar_receipts_customer_id_receipt_date");
+
+                b.ToTable("ar_receipts", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_ar_receipts_amount", "amount > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArReceiptAllocation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("ArInvoiceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ar_invoice_id");
+
+                b.Property<Guid>("ArReceiptId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ar_receipt_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_ar_receipt_allocations");
+
+                b.HasIndex("ArInvoiceId")
+                    .HasDatabaseName("ix_ar_receipt_allocations_ar_invoice_id");
+
+                b.HasIndex("ArReceiptId", "ArInvoiceId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ar_receipt_allocations_ar_receipt_id_ar_invoice_id");
+
+                b.ToTable("ar_receipt_allocations", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_ar_receipt_allocations_amount", "amount > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BankAccount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AccountNumberLast4")
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)")
+                    .HasColumnName("account_number_last4");
+
+                b.Property<string>("BankName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("bank_name");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency_code");
+
+                b.Property<string>("GlAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("gl_account_code");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_bank_accounts");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_bank_accounts_code");
+
+                b.HasIndex("CurrencyCode")
+                    .HasDatabaseName("ix_bank_accounts_currency_code");
+
+                b.HasIndex("GlAccountCode")
+                    .IsUnique()
+                    .HasDatabaseName("ix_bank_accounts_gl_account_code");
+
+                b.ToTable("bank_accounts", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_bank_accounts_last4", "account_number_last4 IS NULL OR account_number_last4 ~ '^[0-9]{4}$'");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BankEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<string>("BankAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("bank_account_code");
+
+                b.Property<Guid>("BankAccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("bank_account_id");
+
+                b.Property<string>("CounterAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("counter_account_code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<DateOnly>("EntryDate")
+                    .HasColumnType("date")
+                    .HasColumnName("entry_date");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<Guid?>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("reference");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<string>("ToBankAccountCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("to_bank_account_code");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_bank_entries");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_bank_entries_number");
+
+                b.HasIndex("BankAccountId", "EntryDate")
+                    .HasDatabaseName("ix_bank_entries_bank_account_id_entry_date");
+
+                b.ToTable("bank_entries", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_bank_entries_amount", "amount > 0");
+
+                        t.HasCheckConstraint("ck_bank_entries_kind", "kind IN ('Receipt','Payment','Transfer') AND (kind = 'Transfer') = (to_bank_account_code IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BankStatementLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("BankAccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("bank_account_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<DateOnly>("LineDate")
+                    .HasColumnType("date")
+                    .HasColumnName("line_date");
+
+                b.Property<Guid?>("MatchedJournalLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("matched_journal_line_id");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("reference");
+
+                b.HasKey("Id")
+                    .HasName("pk_bank_statement_lines");
+
+                b.HasIndex("MatchedJournalLineId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_bank_statement_lines_matched_journal_line_id")
+                    .HasFilter("matched_journal_line_id IS NOT NULL");
+
+                b.HasIndex("BankAccountId", "LineDate")
+                    .HasDatabaseName("ix_bank_statement_lines_bank_account_id_line_date");
+
+                b.ToTable("bank_statement_lines", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_bank_statement_lines_amount", "amount <> 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.Budget", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<int>("Months")
+                    .HasColumnType("integer")
+                    .HasColumnName("months");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<DateOnly>("StartMonth")
+                    .HasColumnType("date")
+                    .HasColumnName("start_month");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_budgets");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_budgets_code");
+
+                b.ToTable("budgets", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_budgets_period", "months BETWEEN 1 AND 24 AND EXTRACT(DAY FROM start_month) = 1");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BudgetLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("account_code");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("BudgetId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("budget_id");
+
+                b.Property<int>("MonthIndex")
+                    .HasColumnType("integer")
+                    .HasColumnName("month_index");
+
+                b.HasKey("Id")
+                    .HasName("pk_budget_lines");
+
+                b.HasIndex("BudgetId", "AccountCode", "MonthIndex")
+                    .IsUnique()
+                    .HasDatabaseName("ix_budget_lines_budget_id_account_code_month_index");
+
+                b.ToTable("budget_lines", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_budget_lines_values", "month_index BETWEEN 0 AND 23 AND amount >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.Currency", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("code")
+                    .IsFixedLength(false);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<int>("DecimalPlaces")
+                    .HasColumnType("integer")
+                    .HasColumnName("decimal_places");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<bool>("IsBase")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_base");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_currencies");
+
+                b.HasAlternateKey("Code")
+                    .HasName("ak_currencies_code");
+
+                b.HasIndex("IsBase")
+                    .IsUnique()
+                    .HasDatabaseName("ux_currencies_one_base")
+                    .HasFilter("is_base");
+
+                b.ToTable("currencies", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_currencies_code", "code ~ '^[A-Z]{3}$'");
+
+                        t.HasCheckConstraint("ck_currencies_decimals", "decimal_places BETWEEN 0 AND 4");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.Customer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<decimal?>("CreditLimit")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("credit_limit");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency_code");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<int>("PaymentTermsDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("payment_terms_days");
+
+                b.Property<string>("ReceivableAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("receivable_account_code");
+
+                b.Property<string>("TaxNumber")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("tax_number");
+
+                b.HasKey("Id")
+                    .HasName("pk_customers");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_customers_code");
+
+                b.HasIndex("CurrencyCode")
+                    .HasDatabaseName("ix_customers_currency_code");
+
+                b.ToTable("customers", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_customers_terms", "payment_terms_days BETWEEN 0 AND 365 AND (credit_limit IS NULL OR credit_limit >= 0)");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ExchangeRate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency_code");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<decimal>("Rate")
+                    .HasPrecision(18, 8)
+                    .HasColumnType("numeric(18,8)")
+                    .HasColumnName("rate");
+
+                b.Property<DateOnly>("RateDate")
+                    .HasColumnType("date")
+                    .HasColumnName("rate_date");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_exchange_rates");
+
+                b.HasIndex("CurrencyCode", "RateDate")
+                    .IsUnique()
+                    .HasDatabaseName("ix_exchange_rates_currency_code_rate_date");
+
+                b.ToTable("exchange_rates", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_exchange_rates_rate", "rate > 0");
+                    });
             });
 
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.FiscalPeriod", b =>
@@ -411,6 +1850,205 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("posting_rule_lines", "ledger");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.Supplier", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency_code");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<string>("PayableAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("payable_account_code");
+
+                b.Property<int>("PaymentTermsDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("payment_terms_days");
+
+                b.Property<string>("TaxNumber")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("tax_number");
+
+                b.HasKey("Id")
+                    .HasName("pk_suppliers");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_suppliers_code");
+
+                b.HasIndex("CurrencyCode")
+                    .HasDatabaseName("ix_suppliers_currency_code");
+
+                b.ToTable("suppliers", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_suppliers_terms", "payment_terms_days BETWEEN 0 AND 365");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.TaxCode", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<string>("InputAccountCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("input_account_code");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<string>("OutputAccountCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("output_account_code");
+
+                b.Property<decimal>("Rate")
+                    .HasPrecision(7, 4)
+                    .HasColumnType("numeric(7,4)")
+                    .HasColumnName("rate");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_tax_codes");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_tax_codes_code");
+
+                b.ToTable("tax_codes", "ledger", t =>
+                    {
+                        t.HasCheckConstraint("ck_tax_codes_rate", "rate >= 0 AND rate <= 100");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Infrastructure.DocumentCounter", b =>
+            {
+                b.Property<string>("Series")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("series");
+
+                b.Property<long>("LastNumber")
+                    .HasColumnType("bigint")
+                    .HasColumnName("last_number");
+
+                b.HasKey("Series")
+                    .HasName("pk_document_counters");
+
+                b.ToTable("document_counters", "ledger");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Ledger.Infrastructure.JournalCounter", b =>
             {
                 b.Property<int>("Id")
@@ -492,6 +2130,169 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "ledger");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApBill", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Supplier", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_ap_bills_suppliers_supplier_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApBillLine", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.ApBill", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("ApBillId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ap_bill_lines_ap_bills_ap_bill_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApPayment", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Supplier", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_ap_payments_suppliers_supplier_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApPaymentAllocation", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.ApBill", null)
+                    .WithMany()
+                    .HasForeignKey("ApBillId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_ap_payment_allocations_ap_bills_ap_bill_id");
+
+                b.HasOne("Zen36.Modules.Ledger.Domain.ApPayment", null)
+                    .WithMany("Allocations")
+                    .HasForeignKey("ApPaymentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ap_payment_allocations_ap_payments_ap_payment_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArInvoice", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_ar_invoices_customers_customer_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArInvoiceLine", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.ArInvoice", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("ArInvoiceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ar_invoice_lines_ar_invoices_ar_invoice_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArReceipt", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_ar_receipts_customers_customer_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArReceiptAllocation", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.ArInvoice", null)
+                    .WithMany()
+                    .HasForeignKey("ArInvoiceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_ar_receipt_allocations_ar_invoices_ar_invoice_id");
+
+                b.HasOne("Zen36.Modules.Ledger.Domain.ArReceipt", null)
+                    .WithMany("Allocations")
+                    .HasForeignKey("ArReceiptId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ar_receipt_allocations_ar_receipts_ar_receipt_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BankAccount", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Currency", null)
+                    .WithMany()
+                    .HasForeignKey("CurrencyCode")
+                    .HasPrincipalKey("Code")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_bank_accounts_currencies_currency_code");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BankEntry", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.BankAccount", null)
+                    .WithMany()
+                    .HasForeignKey("BankAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_bank_entries_bank_accounts_bank_account_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BankStatementLine", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.BankAccount", null)
+                    .WithMany()
+                    .HasForeignKey("BankAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_bank_statement_lines_bank_accounts_bank_account_id");
+
+                b.HasOne("Zen36.Modules.Ledger.Domain.JournalLine", null)
+                    .WithMany()
+                    .HasForeignKey("MatchedJournalLineId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_bank_statement_lines_journal_line_matched_journal_line_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BudgetLine", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Budget", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("BudgetId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_budget_lines_budgets_budget_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.Customer", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Currency", null)
+                    .WithMany()
+                    .HasForeignKey("CurrencyCode")
+                    .HasPrincipalKey("Code")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_customers_currencies_currency_code");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ExchangeRate", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Currency", null)
+                    .WithMany()
+                    .HasForeignKey("CurrencyCode")
+                    .HasPrincipalKey("Code")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_exchange_rates_currencies_currency_code");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.JournalLine", b =>
             {
                 b.HasOne("Zen36.Modules.Ledger.Domain.Account", null)
@@ -517,6 +2318,42 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_posting_rule_lines_posting_rules_posting_rule_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.Supplier", b =>
+            {
+                b.HasOne("Zen36.Modules.Ledger.Domain.Currency", null)
+                    .WithMany()
+                    .HasForeignKey("CurrencyCode")
+                    .HasPrincipalKey("Code")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_suppliers_currencies_currency_code");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApBill", b =>
+            {
+                b.Navigation("Lines");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApPayment", b =>
+            {
+                b.Navigation("Allocations");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArInvoice", b =>
+            {
+                b.Navigation("Lines");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArReceipt", b =>
+            {
+                b.Navigation("Allocations");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Ledger.Domain.Budget", b =>
+            {
+                b.Navigation("Lines");
             });
 
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.JournalEntry", b =>

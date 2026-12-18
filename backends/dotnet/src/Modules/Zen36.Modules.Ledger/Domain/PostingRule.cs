@@ -23,6 +23,8 @@ public sealed record RuleOutputLine(string AccountCode, decimal Debit, decimal C
 /// </summary>
 public sealed partial class PostingRule : ApprovableEntity
 {
+    public const string RecordType = "fin.posting_rule";
+
     public const int CodeMaxLength = 50;
 
     private readonly List<PostingRuleLine> _lines = [];

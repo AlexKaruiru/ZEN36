@@ -12,8 +12,12 @@ Don't read the whole module first. Open only the files named here, and copy the 
    - child row of an audited parent, or immutable → `Entity`;
    - normal business record → `AuditableEntity` (default);
    - users may delete it → `SoftDeletableEntity`;
-   - a second person must approve it → `ApprovableEntity` (edits call `MarkEdited()`; auto-approved
-     entities call `AutoApprove(...)` and override `BlockDeleteWhenApproved => false`).
+   - a second person may need to approve it → `ApprovableEntity` (edits call `MarkEdited()`). Whether approval is
+     needed is the client's choice per module: add `public const string RecordType = "<licence code>.<record>";` and
+     have the service call `entity.ApplyApprovalPolicy(IApprovalPolicy, RecordType, currentUser, clock.UtcNow)` after
+     create and after each edit (config section `Approvals`, see `ConfigApprovalPolicy`). Add approve/reject/return
+     endpoints taking `ApprovalDecisionRequest`. Entities that never need approval: `AutoApprove(...)` and override
+     `BlockDeleteWhenApproved => false`.
 2. **Domain** `src/Modules/Zen36.Modules.<Module>/Domain/<EntityName>.cs`: private setters, private
    parameterless ctor for EF, a static `Create(...)` returning `Result<T>`, errors in `<Module>Errors`.
    Never set CreatedBy/ModifiedBy/Deleted*/Verified* stamps by hand: the interceptor does it.

@@ -207,7 +207,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/PostingRuleDecisionRequest" }
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
       responses:
         "200":
           description: The rule after the decision.
@@ -228,7 +228,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/PostingRuleDecisionRequest" }
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
       responses:
         "200":
           description: The rule after the decision.
@@ -249,7 +249,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/PostingRuleDecisionRequest" }
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
       responses:
         "200":
           description: The rule after the decision.
@@ -318,6 +318,1326 @@ paths:
               schema: { $ref: "#/components/schemas/FiscalPeriodDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/tax-codes:
+    get:
+      tags: [ledger]
+      operationId: listTaxCodes
+      responses:
+        "200":
+          description: All tax codes, by code.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TaxCodeDto" } }
+    post:
+      tags: [ledger]
+      operationId: createTaxCode
+      summary: >-
+        Code, rate and accounts are fixed once created; a new rate means a new code. Starts Pending when the
+        installation's approval policy requires approval for fin.tax_code (config "Approvals"), else Approved at once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTaxCodeRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCodeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/tax-codes/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ledger]
+      operationId: getTaxCode
+      responses:
+        "200":
+          description: The tax code.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCodeDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: updateTaxCode
+      summary: Rename only. Needs approval again when the policy requires it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTaxCodeRequest" }
+      responses:
+        "200":
+          description: The tax code.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCodeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/tax-codes/{code}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveTaxCode
+      summary: Checker approves a Pending code. The checker may not be the user who last changed it.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: The tax code after the decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCodeDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/tax-codes/{code}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectTaxCode
+      summary: Checker rejects a Pending code.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: The tax code after the decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCodeDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/tax-codes/{code}/return:
+    post:
+      tags: [ledger]
+      operationId: returnTaxCode
+      summary: Checker sends a Pending code back to the maker.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: The tax code after the decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCodeDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/tax-codes/{code}/activate:
+    post:
+      tags: [ledger]
+      operationId: activateTaxCode
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The tax code.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCodeDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/tax-codes/{code}/deactivate:
+    post:
+      tags: [ledger]
+      operationId: deactivateTaxCode
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The tax code.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCodeDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/tax-codes/{code}/calculate:
+    post:
+      tags: [ledger]
+      operationId: calculateTax
+      summary: Split an amount into net, tax and gross (rounded to cents, half away from zero; net + tax = gross).
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CalculateTaxRequest" }
+      responses:
+        "200":
+          description: The split.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCalculationDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/currencies:
+    get:
+      tags: [ledger]
+      operationId: listCurrencies
+      summary: All currencies, base first.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CurrencyDto" } }
+    post:
+      tags: [ledger]
+      operationId: createCurrency
+      summary: Exactly one base currency, chosen once. Code, decimals and base flag never change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCurrencyRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrencyDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/currencies/{code}/activate:
+    post:
+      tags: [ledger]
+      operationId: activateCurrency
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrencyDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/currencies/{code}/deactivate:
+    post:
+      tags: [ledger]
+      operationId: deactivateCurrency
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrencyDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/exchange-rates:
+    get:
+      tags: [ledger]
+      operationId: listExchangeRates
+      summary: Newest first per currency, at most 1000.
+      parameters:
+        - { name: currency, in: query, required: false, schema: { type: string } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ExchangeRateDto" } }
+    post:
+      tags: [ledger]
+      operationId: createExchangeRate
+      summary: One rate per currency per day. Pending or Approved per the approval policy (fin.exchange_rate).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateExchangeRateRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangeRateDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/exchange-rates/{id}:
+    put:
+      tags: [ledger]
+      operationId: correctExchangeRate
+      summary: Correct the rate; needs approval again when the policy requires it. Posted documents keep their own rate.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorrectExchangeRateRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangeRateDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/exchange-rates/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveExchangeRate
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangeRateDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/exchange-rates/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectExchangeRate
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangeRateDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/exchange-rates/{id}/return:
+    post:
+      tags: [ledger]
+      operationId: returnExchangeRate
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangeRateDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/exchange-rates/convert:
+    post:
+      tags: [ledger]
+      operationId: convertToBase
+      summary: Latest approved rate on or before the date; base currency converts at 1 (rateDate null). Rounded to base decimals.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConvertRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversionDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/customers:
+    get:
+      tags: [ledger]
+      operationId: listCustomers
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CustomerDto" } }
+    post:
+      tags: [ledger]
+      operationId: createCustomer
+      summary: Currency and receivable account (an Asset) never change once created.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCustomerRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/customers/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ledger]
+      operationId: getCustomer
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: updateCustomer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateCustomerRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/customers/{code}/activate:
+    post:
+      tags: [ledger]
+      operationId: activateCustomer
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/customers/{code}/deactivate:
+    post:
+      tags: [ledger]
+      operationId: deactivateCustomer
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/invoices:
+    get:
+      tags: [ledger]
+      operationId: listArInvoices
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: customer, in: query, required: false, schema: { type: string } }
+        - { name: openOnly, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/InvoiceDto" } }
+    post:
+      tags: [ledger]
+      operationId: createArInvoice
+      summary: Number INV-nnnnnn is gap-free. Pending or Approved per the approval policy (fin.ar_invoice); posts to the ledger as soon as it is Approved, at the invoice date's exchange rate. Credit limit includes pending invoices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateInvoiceRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/invoices/{id}:
+    get:
+      tags: [ledger]
+      operationId: getArInvoice
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/invoices/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveArInvoice
+      summary: Approving posts the invoice (Dr receivable, Cr income and tax output) in one transaction.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/invoices/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectArInvoice
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/receipts:
+    get:
+      tags: [ledger]
+      operationId: listArReceipts
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: customer, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReceiptDto" } }
+    post:
+      tags: [ledger]
+      operationId: createArReceipt
+      summary: Number RCT-nnnnnn. Allocations settle posted invoices of the same customer; the rest stays as customer credit. Posts when Approved (policy fin.ar_receipt): Dr bank, Cr receivable at each invoice's own rate, realised FX difference to Ledger:RealizedFxAccountCode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateReceiptRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/receipts/{id}:
+    get:
+      tags: [ledger]
+      operationId: getArReceipt
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/receipts/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveArReceipt
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/receipts/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectArReceipt
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/aging:
+    get:
+      tags: [ledger]
+      operationId: arAging
+      summary: Unpaid posted invoices by days past due, per customer and currency. asOf defaults to today.
+      parameters:
+        - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AgingRowDto" } }
+  /api/v1/ledger/ap/suppliers:
+    get:
+      tags: [ledger]
+      operationId: listSuppliers
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SupplierDto" } }
+    post:
+      tags: [ledger]
+      operationId: createSupplier
+      summary: Currency and payable account (a Liability) never change once created.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSupplierRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/suppliers/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ledger]
+      operationId: getSupplier
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: updateSupplier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateSupplierRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/suppliers/{code}/activate:
+    post:
+      tags: [ledger]
+      operationId: activateSupplier
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/suppliers/{code}/deactivate:
+    post:
+      tags: [ledger]
+      operationId: deactivateSupplier
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/bills:
+    get:
+      tags: [ledger]
+      operationId: listApBills
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: supplier, in: query, required: false, schema: { type: string } }
+        - { name: openOnly, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BillDto" } }
+    post:
+      tags: [ledger]
+      operationId: createApBill
+      summary: Number BILL-nnnnnn is gap-free. Pending or Approved per the approval policy (fin.ap_bill); posts to the ledger as soon as it is Approved, at the bill date's exchange rate. The supplier's invoice number may be booked only once per supplier (409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateBillRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/bills/{id}:
+    get:
+      tags: [ledger]
+      operationId: getApBill
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/bills/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveApBill
+      summary: Approving posts the bill (Dr expense and input tax, Cr payable) in one transaction.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/bills/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectApBill
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/payments:
+    get:
+      tags: [ledger]
+      operationId: listApPayments
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: supplier, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PaymentDto" } }
+    post:
+      tags: [ledger]
+      operationId: createApPayment
+      summary: Number PAY-nnnnnn. Allocations settle posted bills of the same supplier; the rest is an advance to the supplier. Posts when Approved (policy fin.ap_payment): Dr payable at each bill's own rate, Cr bank, realised FX difference to Ledger:RealizedFxAccountCode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePaymentRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/payments/{id}:
+    get:
+      tags: [ledger]
+      operationId: getApPayment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/payments/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveApPayment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/payments/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectApPayment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/aging:
+    get:
+      tags: [ledger]
+      operationId: apAging
+      summary: Unpaid posted bills by days past due, per supplier and currency. asOf defaults to today.
+      parameters:
+        - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AgingRowDto" } }
+  /api/v1/ledger/bank/accounts:
+    get:
+      tags: [ledger]
+      operationId: listBankAccounts
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BankAccountDto" } }
+    post:
+      tags: [ledger]
+      operationId: createBankAccount
+      summary: Base currency only for now. One bank account per Asset GL account. Keep only the last 4 digits of the real account number.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateBankAccountRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankAccountDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/accounts/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ledger]
+      operationId: getBankAccount
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankAccountDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: updateBankAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateBankAccountRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankAccountDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/accounts/{code}/activate:
+    post:
+      tags: [ledger]
+      operationId: activateBankAccount
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankAccountDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/accounts/{code}/deactivate:
+    post:
+      tags: [ledger]
+      operationId: deactivateBankAccount
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankAccountDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/accounts/{code}/statement-lines:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ledger]
+      operationId: listStatementLines
+      parameters:
+        - { name: unmatchedOnly, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StatementLineDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [ledger]
+      operationId: importStatementLines
+      summary: Add the bank's statement lines (money in positive, out negative), at most 5000 per call.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportStatementRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StatementLineDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/accounts/{code}/auto-match:
+    post:
+      tags: [ledger]
+      operationId: autoMatchBank
+      summary: Matches unmatched statement lines to unmatched journal lines on the bank's GL account with the same amount within 3 days, only where exactly one candidate fits.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoMatchDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/accounts/{code}/reconciliation:
+    get:
+      tags: [ledger]
+      operationId: bankReconciliation
+      summary: Book balance vs statement balance as of a date (default today), with the unmatched items on both sides.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReconciliationDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/entries:
+    get:
+      tags: [ledger]
+      operationId: listBankEntries
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: bankAccount, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BankEntryDto" } }
+    post:
+      tags: [ledger]
+      operationId: createBankEntry
+      summary: Number BNK-nnnnnn. Receipt: Dr bank, Cr counter account. Payment: Dr counter account, Cr bank. Transfer: Dr the other bank, Cr this bank (same currency). Posts when Approved (policy fin.bank_entry).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateBankEntryRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankEntryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/entries/{id}:
+    get:
+      tags: [ledger]
+      operationId: getBankEntry
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankEntryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/entries/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveBankEntry
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankEntryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/entries/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectBankEntry
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankEntryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/statement-lines/{id}/match:
+    post:
+      tags: [ledger]
+      operationId: matchStatementLine
+      summary: Same signed amount as the journal line (debit minus credit); one journal line per statement line.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MatchRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatementLineDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/statement-lines/{id}/unmatch:
+    post:
+      tags: [ledger]
+      operationId: unmatchStatementLine
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatementLineDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/bank/statement-lines/{id}:
+    delete:
+      tags: [ledger]
+      operationId: deleteStatementLine
+      summary: Only unmatched lines can be deleted.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted. }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/budgets:
+    get:
+      tags: [ledger]
+      operationId: listBudgets
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BudgetDto" } }
+    post:
+      tags: [ledger]
+      operationId: createBudget
+      summary: Monthly amounts per GL account, base currency, 1-24 months from the 1st of a month. Per line give amounts (one per month) or a total (spread evenly). Approval per policy fin.budget.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateBudgetRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/budgets/{code}:
+    get:
+      tags: [ledger]
+      operationId: getBudget
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: updateBudget
+      summary: Replaces name and lines; needs approval again.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateBudgetRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/budgets/{code}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveBudget
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/budgets/{code}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectBudget
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/budgets/{code}/return:
+    post:
+      tags: [ledger]
+      operationId: returnBudget
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/budgets/{code}/vs-actual:
+    get:
+      tags: [ledger]
+      operationId: budgetVsActual
+      summary: Budget vs posted actuals per budgeted account, in each account's natural direction. Default range: the whole budget.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetVsActualDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -403,7 +1723,7 @@ components:
       properties:
         description: { type: string, minLength: 1, maxLength: 200 }
         lines: { type: array, minItems: 2, items: { $ref: "#/components/schemas/PostingRuleLineRequest" } }
-    PostingRuleDecisionRequest:
+    ApprovalDecisionRequest:
       type: object
       properties:
         remarks: { type: [string, "null"], maxLength: 500 }
@@ -500,3 +1820,574 @@ components:
         lines:
           type: array
           items: { $ref: "#/components/schemas/JournalLineDto" }
+    TaxCodeDto:
+      type: object
+      required: [id, code, name, rate, outputAccountCode, inputAccountCode, isActive, status, verifiedBy, verifiedAt, verifierRemarks]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, examples: [VAT16] }
+        name: { type: string, examples: [VAT 16%] }
+        rate: { type: number, description: "Percent, e.g. 16." }
+        outputAccountCode: { type: [string, "null"], description: "Liability account for tax on sales." }
+        inputAccountCode: { type: [string, "null"], description: "Asset or Liability account for tax on purchases." }
+        isActive: { type: boolean }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+    CreateTaxCodeRequest:
+      type: object
+      required: [code, name, rate]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20, description: "Stored upper-case." }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        rate: { type: number, minimum: 0, maximum: 100, description: "Percent, at most 4 decimals." }
+        outputAccountCode: { type: [string, "null"], maxLength: 20, description: "Required when rate > 0." }
+        inputAccountCode: { type: [string, "null"], maxLength: 20, description: "Required when rate > 0." }
+    UpdateTaxCodeRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+    CalculateTaxRequest:
+      type: object
+      required: [amount, inclusive]
+      properties:
+        amount: { type: number, minimum: 0, description: "At most 2 decimals." }
+        inclusive: { type: boolean, description: "true: amount is gross (tax inside); false: amount is net." }
+    TaxCalculationDto:
+      type: object
+      required: [taxCode, rate, net, tax, gross]
+      properties:
+        taxCode: { type: string }
+        rate: { type: number }
+        net: { type: number }
+        tax: { type: number }
+        gross: { type: number }
+    CurrencyDto:
+      type: object
+      required: [id, code, name, decimalPlaces, isBase, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, examples: [KES] }
+        name: { type: string, examples: [Kenya shilling] }
+        decimalPlaces: { type: integer, minimum: 0, maximum: 4 }
+        isBase: { type: boolean }
+        isActive: { type: boolean }
+    CreateCurrencyRequest:
+      type: object
+      required: [code, name, decimalPlaces, isBase]
+      properties:
+        code: { type: string, pattern: "^[A-Za-z]{3}$", description: "ISO 4217; stored upper-case." }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        decimalPlaces: { type: integer, minimum: 0, maximum: 4 }
+        isBase: { type: boolean }
+    ExchangeRateDto:
+      type: object
+      required: [id, currencyCode, rateDate, rate, status, verifiedBy, verifiedAt, verifierRemarks]
+      properties:
+        id: { type: string, format: uuid }
+        currencyCode: { type: string }
+        rateDate: { type: string, format: date }
+        rate: { type: number, description: "Base units per 1 unit of currencyCode, up to 8 decimals." }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+    CreateExchangeRateRequest:
+      type: object
+      required: [currencyCode, rateDate, rate]
+      properties:
+        currencyCode: { type: string, minLength: 3, maxLength: 3 }
+        rateDate: { type: string, format: date }
+        rate: { type: number, exclusiveMinimum: 0 }
+    CorrectExchangeRateRequest:
+      type: object
+      required: [rate]
+      properties:
+        rate: { type: number, exclusiveMinimum: 0 }
+    ConvertRequest:
+      type: object
+      required: [currencyCode, amount, date]
+      properties:
+        currencyCode: { type: string }
+        amount: { type: number, minimum: 0, description: "At most the currency's decimal places." }
+        date: { type: string, format: date }
+    ConversionDto:
+      type: object
+      required: [currencyCode, amount, baseCurrencyCode, rate, rateDate, baseAmount]
+      properties:
+        currencyCode: { type: string }
+        amount: { type: number }
+        baseCurrencyCode: { type: string }
+        rate: { type: number }
+        rateDate: { type: [string, "null"], format: date }
+        baseAmount: { type: number }
+    CustomerDto:
+      type: object
+      required: [id, code, name, currencyCode, receivableAccountCode, paymentTermsDays, creditLimit, taxNumber, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        currencyCode: { type: string }
+        receivableAccountCode: { type: string }
+        paymentTermsDays: { type: integer }
+        creditLimit: { type: [number, "null"] }
+        taxNumber: { type: [string, "null"] }
+        isActive: { type: boolean }
+    CreateCustomerRequest:
+      type: object
+      required: [code, name, currencyCode, receivableAccountCode, paymentTermsDays]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20, description: "Stored upper-case." }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        currencyCode: { type: string, minLength: 3, maxLength: 3 }
+        receivableAccountCode: { type: string, maxLength: 20, description: "An Asset account." }
+        paymentTermsDays: { type: integer, minimum: 0, maximum: 365 }
+        creditLimit: { type: [number, "null"], minimum: 0, description: "Null: no limit. In the customer's currency." }
+        taxNumber: { type: [string, "null"], maxLength: 30 }
+    UpdateCustomerRequest:
+      type: object
+      required: [name, paymentTermsDays]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        paymentTermsDays: { type: integer, minimum: 0, maximum: 365 }
+        creditLimit: { type: [number, "null"], minimum: 0 }
+        taxNumber: { type: [string, "null"], maxLength: 30 }
+    InvoiceLineRequest:
+      type: object
+      required: [description, incomeAccountCode, quantity, unitPrice]
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        incomeAccountCode: { type: string, maxLength: 20 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitPrice: { type: number, minimum: 0 }
+        taxCode: { type: [string, "null"], maxLength: 20, description: "Tax added on top of quantity x price." }
+    CreateInvoiceRequest:
+      type: object
+      required: [customerCode, invoiceDate, description, lines]
+      properties:
+        customerCode: { type: string }
+        invoiceDate: { type: string, format: date }
+        reference: { type: [string, "null"], maxLength: 50 }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/InvoiceLineRequest" } }
+    InvoiceLineDto:
+      type: object
+      required: [lineNo, description, incomeAccountCode, quantity, unitPrice, taxCode, net, tax]
+      properties:
+        lineNo: { type: integer }
+        description: { type: string }
+        incomeAccountCode: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        taxCode: { type: [string, "null"] }
+        net: { type: number }
+        tax: { type: number }
+    InvoiceDto:
+      type: object
+      required: [id, number, customerCode, invoiceDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [INV-000001] }
+        customerCode: { type: string }
+        invoiceDate: { type: string, format: date }
+        dueDate: { type: string, format: date }
+        currencyCode: { type: string }
+        reference: { type: [string, "null"] }
+        description: { type: string }
+        netTotal: { type: number }
+        taxTotal: { type: number }
+        grossTotal: { type: number }
+        amountPaid: { type: number }
+        outstanding: { type: number }
+        exchangeRate: { type: [number, "null"], description: "Set when posted." }
+        rateDate: { type: [string, "null"], format: date }
+        journalId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/InvoiceLineDto" } }
+    AllocationRequest:
+      type: object
+      required: [invoiceId, amount]
+      properties:
+        invoiceId: { type: string, format: uuid }
+        amount: { type: number, exclusiveMinimum: 0 }
+    CreateReceiptRequest:
+      type: object
+      required: [customerCode, receiptDate, amount, bankAccountCode]
+      properties:
+        customerCode: { type: string }
+        receiptDate: { type: string, format: date }
+        amount: { type: number, exclusiveMinimum: 0, description: "In the customer's currency." }
+        bankAccountCode: { type: string, maxLength: 20, description: "An Asset account (bank or cash)." }
+        reference: { type: [string, "null"], maxLength: 50 }
+        allocations: { type: [array, "null"], items: { $ref: "#/components/schemas/AllocationRequest" } }
+    AllocationDto:
+      type: object
+      required: [invoiceId, amount]
+      properties:
+        invoiceId: { type: string, format: uuid }
+        amount: { type: number }
+    ReceiptDto:
+      type: object
+      required: [id, number, customerCode, receiptDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, allocations]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [RCT-000001] }
+        customerCode: { type: string }
+        receiptDate: { type: string, format: date }
+        currencyCode: { type: string }
+        amount: { type: number }
+        unallocated: { type: number, description: "Stays as credit on the customer's account." }
+        bankAccountCode: { type: string }
+        reference: { type: [string, "null"] }
+        exchangeRate: { type: [number, "null"] }
+        rateDate: { type: [string, "null"], format: date }
+        journalId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        allocations: { type: array, items: { $ref: "#/components/schemas/AllocationDto" } }
+    AgingRowDto:
+      type: object
+      required: [customerCode, customerName, currencyCode, current, days1To30, days31To60, days61To90, over90, total]
+      properties:
+        customerCode: { type: string }
+        customerName: { type: string }
+        currencyCode: { type: string }
+        current: { type: number }
+        days1To30: { type: number }
+        days31To60: { type: number }
+        days61To90: { type: number }
+        over90: { type: number }
+        total: { type: number }
+    SupplierDto:
+      type: object
+      required: [id, code, name, currencyCode, payableAccountCode, paymentTermsDays, taxNumber, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        currencyCode: { type: string }
+        payableAccountCode: { type: string }
+        paymentTermsDays: { type: integer }
+        taxNumber: { type: [string, "null"] }
+        isActive: { type: boolean }
+    CreateSupplierRequest:
+      type: object
+      required: [code, name, currencyCode, payableAccountCode, paymentTermsDays]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20, description: "Stored upper-case." }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        currencyCode: { type: string, minLength: 3, maxLength: 3 }
+        payableAccountCode: { type: string, maxLength: 20, description: "A Liability account." }
+        paymentTermsDays: { type: integer, minimum: 0, maximum: 365 }
+        taxNumber: { type: [string, "null"], maxLength: 30 }
+    UpdateSupplierRequest:
+      type: object
+      required: [name, paymentTermsDays]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        paymentTermsDays: { type: integer, minimum: 0, maximum: 365 }
+        taxNumber: { type: [string, "null"], maxLength: 30 }
+    BillLineRequest:
+      type: object
+      required: [description, expenseAccountCode, quantity, unitPrice]
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        expenseAccountCode: { type: string, maxLength: 20 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitPrice: { type: number, minimum: 0 }
+        taxCode: { type: [string, "null"], maxLength: 20, description: "Input tax added on top of quantity x price." }
+    CreateBillRequest:
+      type: object
+      required: [supplierCode, supplierInvoiceNumber, billDate, description, lines]
+      properties:
+        supplierCode: { type: string }
+        supplierInvoiceNumber: { type: string, minLength: 1, maxLength: 50, description: "The supplier's own invoice number; unique per supplier." }
+        billDate: { type: string, format: date }
+        reference: { type: [string, "null"], maxLength: 50 }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/BillLineRequest" } }
+    BillLineDto:
+      type: object
+      required: [lineNo, description, expenseAccountCode, quantity, unitPrice, taxCode, net, tax]
+      properties:
+        lineNo: { type: integer }
+        description: { type: string }
+        expenseAccountCode: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        taxCode: { type: [string, "null"] }
+        net: { type: number }
+        tax: { type: number }
+    BillDto:
+      type: object
+      required: [id, number, supplierInvoiceNumber, supplierCode, billDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [BILL-000001] }
+        supplierInvoiceNumber: { type: string }
+        supplierCode: { type: string }
+        billDate: { type: string, format: date }
+        dueDate: { type: string, format: date }
+        currencyCode: { type: string }
+        reference: { type: [string, "null"] }
+        description: { type: string }
+        netTotal: { type: number }
+        taxTotal: { type: number }
+        grossTotal: { type: number }
+        amountPaid: { type: number }
+        outstanding: { type: number }
+        exchangeRate: { type: [number, "null"], description: "Set when posted." }
+        rateDate: { type: [string, "null"], format: date }
+        journalId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/BillLineDto" } }
+    PaymentAllocationRequest:
+      type: object
+      required: [billId, amount]
+      properties:
+        billId: { type: string, format: uuid }
+        amount: { type: number, exclusiveMinimum: 0 }
+    CreatePaymentRequest:
+      type: object
+      required: [supplierCode, paymentDate, amount, bankAccountCode]
+      properties:
+        supplierCode: { type: string }
+        paymentDate: { type: string, format: date }
+        amount: { type: number, exclusiveMinimum: 0, description: "In the supplier's currency." }
+        bankAccountCode: { type: string, maxLength: 20, description: "An Asset account (bank or cash)." }
+        reference: { type: [string, "null"], maxLength: 50 }
+        allocations: { type: [array, "null"], items: { $ref: "#/components/schemas/PaymentAllocationRequest" } }
+    PaymentAllocationDto:
+      type: object
+      required: [billId, amount]
+      properties:
+        billId: { type: string, format: uuid }
+        amount: { type: number }
+    PaymentDto:
+      type: object
+      required: [id, number, supplierCode, paymentDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, allocations]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [PAY-000001] }
+        supplierCode: { type: string }
+        paymentDate: { type: string, format: date }
+        currencyCode: { type: string }
+        amount: { type: number }
+        unallocated: { type: number, description: "An advance to the supplier." }
+        bankAccountCode: { type: string }
+        reference: { type: [string, "null"] }
+        exchangeRate: { type: [number, "null"] }
+        rateDate: { type: [string, "null"], format: date }
+        journalId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationDto" } }
+    ApAgingRowDto:
+      type: object
+      required: [supplierCode, supplierName, currencyCode, current, days1To30, days31To60, days61To90, over90, total]
+      properties:
+        supplierCode: { type: string }
+        supplierName: { type: string }
+        currencyCode: { type: string }
+        current: { type: number }
+        days1To30: { type: number }
+        days31To60: { type: number }
+        days61To90: { type: number }
+        over90: { type: number }
+        total: { type: number }
+    BankAccountDto:
+      type: object
+      required: [id, code, name, bankName, accountNumberLast4, currencyCode, glAccountCode, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        bankName: { type: [string, "null"] }
+        accountNumberLast4: { type: [string, "null"] }
+        currencyCode: { type: string }
+        glAccountCode: { type: string }
+        isActive: { type: boolean }
+    CreateBankAccountRequest:
+      type: object
+      required: [code, name, glAccountCode]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        bankName: { type: [string, "null"], maxLength: 100 }
+        accountNumberLast4: { type: [string, "null"], pattern: "^[0-9]{4}$" }
+        glAccountCode: { type: string, maxLength: 20, description: "An Asset account, used by no other bank account." }
+    UpdateBankAccountRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        bankName: { type: [string, "null"], maxLength: 100 }
+        accountNumberLast4: { type: [string, "null"], pattern: "^[0-9]{4}$" }
+    BankEntryKind:
+      type: string
+      enum: [Receipt, Payment, Transfer]
+    BankEntryDto:
+      type: object
+      required: [id, number, bankAccountCode, kind, entryDate, amount, counterAccountCode, toBankAccountCode, description, reference, journalId, status, verifiedBy, verifiedAt, verifierRemarks]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [BNK-000001] }
+        bankAccountCode: { type: string }
+        kind: { $ref: "#/components/schemas/BankEntryKind" }
+        entryDate: { type: string, format: date }
+        amount: { type: number }
+        counterAccountCode: { type: string }
+        toBankAccountCode: { type: [string, "null"] }
+        description: { type: string }
+        reference: { type: [string, "null"] }
+        journalId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+    CreateBankEntryRequest:
+      type: object
+      required: [bankAccountCode, kind, entryDate, amount, description]
+      properties:
+        bankAccountCode: { type: string }
+        kind: { $ref: "#/components/schemas/BankEntryKind" }
+        entryDate: { type: string, format: date }
+        amount: { type: number, exclusiveMinimum: 0 }
+        counterAccountCode: { type: [string, "null"], maxLength: 20, description: "Receipt and Payment only." }
+        toBankAccountCode: { type: [string, "null"], maxLength: 20, description: "Transfer only." }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        reference: { type: [string, "null"], maxLength: 50 }
+    StatementLineRequest:
+      type: object
+      required: [lineDate, description, amount]
+      properties:
+        lineDate: { type: string, format: date }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        reference: { type: [string, "null"], maxLength: 50 }
+        amount: { type: number, description: "Money in positive, money out negative; not 0." }
+    ImportStatementRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines: { type: array, minItems: 1, maxItems: 5000, items: { $ref: "#/components/schemas/StatementLineRequest" } }
+    StatementLineDto:
+      type: object
+      required: [id, lineDate, description, reference, amount, matchedJournalLineId]
+      properties:
+        id: { type: string, format: uuid }
+        lineDate: { type: string, format: date }
+        description: { type: string }
+        reference: { type: [string, "null"] }
+        amount: { type: number }
+        matchedJournalLineId: { type: [string, "null"], format: uuid }
+    MatchRequest:
+      type: object
+      required: [journalLineId]
+      properties:
+        journalLineId: { type: string, format: uuid }
+    BookLineDto:
+      type: object
+      required: [journalLineId, journalNumber, entryDate, description, amount]
+      properties:
+        journalLineId: { type: string, format: uuid }
+        journalNumber: { type: integer, format: int64 }
+        entryDate: { type: string, format: date }
+        description: { type: string }
+        amount: { type: number, description: "Debit minus credit on the bank's GL account." }
+    AutoMatchDto:
+      type: object
+      required: [matched]
+      properties:
+        matched: { type: integer }
+    ReconciliationDto:
+      type: object
+      required: [bankAccountCode, asOf, bookBalance, statementBalance, unmatchedBookTotal, unmatchedStatementTotal, difference, unmatchedBookLines, unmatchedStatementLines]
+      properties:
+        bankAccountCode: { type: string }
+        asOf: { type: string, format: date }
+        bookBalance: { type: number }
+        statementBalance: { type: number }
+        unmatchedBookTotal: { type: number }
+        unmatchedStatementTotal: { type: number }
+        difference: { type: number, description: "bookBalance - (statementBalance + unmatchedBookTotal - unmatchedStatementTotal); 0 when reconciled." }
+        unmatchedBookLines: { type: array, items: { $ref: "#/components/schemas/BookLineDto" } }
+        unmatchedStatementLines: { type: array, items: { $ref: "#/components/schemas/StatementLineDto" } }
+    BudgetLineRequest:
+      type: object
+      required: [accountCode]
+      description: Give amounts or total, not both.
+      properties:
+        accountCode: { type: string, maxLength: 20 }
+        amounts: { type: [array, "null"], items: { type: number, minimum: 0 }, description: "One per month of the budget." }
+        total: { type: [number, "null"], minimum: 0, description: "Spread evenly; the last month takes the rounding rest." }
+    CreateBudgetRequest:
+      type: object
+      required: [code, name, startMonth, months, lines]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20, examples: [FY2027] }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        startMonth: { type: string, format: date, description: "The 1st of a month." }
+        months: { type: integer, minimum: 1, maximum: 24 }
+        lines: { type: array, minItems: 1, maxItems: 2000, items: { $ref: "#/components/schemas/BudgetLineRequest" } }
+    UpdateBudgetRequest:
+      type: object
+      required: [name, lines]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        lines: { type: array, minItems: 1, maxItems: 2000, items: { $ref: "#/components/schemas/BudgetLineRequest" } }
+    BudgetLineDto:
+      type: object
+      required: [accountCode, amounts, total]
+      properties:
+        accountCode: { type: string }
+        amounts: { type: array, items: { type: number } }
+        total: { type: number }
+    BudgetDto:
+      type: object
+      required: [id, code, name, startMonth, months, endDate, total, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        startMonth: { type: string, format: date }
+        months: { type: integer }
+        endDate: { type: string, format: date }
+        total: { type: number }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/BudgetLineDto" } }
+    BudgetVsActualRowDto:
+      type: object
+      required: [accountCode, accountName, accountType, budget, actual, variance, usedPercent]
+      properties:
+        accountCode: { type: string }
+        accountName: { type: string }
+        accountType: { $ref: "#/components/schemas/AccountType" }
+        budget: { type: number }
+        actual: { type: number }
+        variance: { type: number, description: "budget - actual; negative = over budget." }
+        usedPercent: { type: [number, "null"], description: "null when the budget is 0." }
+    BudgetVsActualDto:
+      type: object
+      required: [budgetCode, status, from, to, rows]
+      properties:
+        budgetCode: { type: string }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows: { type: array, items: { $ref: "#/components/schemas/BudgetVsActualRowDto" } }

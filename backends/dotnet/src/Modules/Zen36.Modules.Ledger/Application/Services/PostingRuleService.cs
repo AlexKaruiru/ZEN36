@@ -4,6 +4,7 @@ using Zen36.Modules.Ledger.Application.Interfaces;
 using Zen36.Modules.Ledger.Application.Validators;
 using Zen36.Modules.Ledger.Domain;
 using Zen36.SharedKernel;
+using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Modules.Ledger.Application.Services;
 
@@ -14,6 +15,7 @@ public sealed class PostingRuleService(
     ILedgerUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IClock clock,
+    IApprovalPolicy approvals,
     IValidator<CreatePostingRuleRequest> createValidator,
     IValidator<UpdatePostingRuleRequest> updateValidator) : IPostingRuleService
 {
@@ -53,6 +55,7 @@ public sealed class PostingRuleService(
             return accountsOk.Error;
         }
 
+        rule.ApplyApprovalPolicy(approvals, PostingRule.RecordType, currentUser, clock.UtcNow);
         rules.Add(rule);
         return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? rule.ToDto() : LedgerErrors.RuleCodeTaken(rule.Code);
     }
@@ -84,17 +87,18 @@ public sealed class PostingRuleService(
             return updated.Error;
         }
 
+        rule.ApplyApprovalPolicy(approvals, PostingRule.RecordType, currentUser, clock.UtcNow);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return rule.ToDto();
     }
 
-    public Task<Result<PostingRuleDto>> ApproveAsync(string code, PostingRuleDecisionRequest? request, CancellationToken cancellationToken) =>
+    public Task<Result<PostingRuleDto>> ApproveAsync(string code, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         DecideAsync(code, r => r.Approve(currentUser, request?.Remarks, clock.UtcNow), cancellationToken);
 
-    public Task<Result<PostingRuleDto>> RejectAsync(string code, PostingRuleDecisionRequest? request, CancellationToken cancellationToken) =>
+    public Task<Result<PostingRuleDto>> RejectAsync(string code, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         DecideAsync(code, r => r.Reject(currentUser, request?.Remarks, clock.UtcNow), cancellationToken);
 
-    public Task<Result<PostingRuleDto>> ReturnAsync(string code, PostingRuleDecisionRequest? request, CancellationToken cancellationToken) =>
+    public Task<Result<PostingRuleDto>> ReturnAsync(string code, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         DecideAsync(code, r => r.Return(currentUser, request?.Remarks, clock.UtcNow), cancellationToken);
 
     private async Task<Result<PostingRuleDto>> DecideAsync(string code, Func<PostingRule, Result> decide, CancellationToken cancellationToken)
