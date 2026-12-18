@@ -43,6 +43,7 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IBookLineQueries, EfBookLineQueries>();
         services.AddScoped<IBudgetRepository, EfBudgetRepository>();
         services.AddScoped<IActualsQuery, EfActualsQuery>();
+        services.AddScoped<IAccountBalanceQuery, EfAccountBalanceQuery>();
         services.AddScoped<ILedgerUnitOfWork, EfLedgerUnitOfWork>();
 
         services.AddScoped<IAccountService, AccountService>();
@@ -67,6 +68,7 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IApPaymentService, ApPaymentService>();
         services.AddScoped<IBankService, BankService>();
         services.AddScoped<IBankReconciliationService, BankReconciliationService>();
+        services.AddScoped<IFinancialReportService, FinancialReportService>();
         services.AddScoped<BudgetService>();
         services.AddScoped<IBudgetAdminService>(sp => sp.GetRequiredService<BudgetService>());
         services.AddScoped<IBudgetService>(sp => sp.GetRequiredService<BudgetService>());

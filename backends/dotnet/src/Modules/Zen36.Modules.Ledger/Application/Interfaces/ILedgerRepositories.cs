@@ -258,3 +258,10 @@ public interface IActualsQuery
 {
     Task<IReadOnlyDictionary<Guid, (decimal Debit, decimal Credit)>> TotalsAsync(IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 }
+
+/// <summary>Debit/credit totals per account from journal lines; accounts with no lines in range are left out.</summary>
+public interface IAccountBalanceQuery
+{
+    /// <param name="excludeYearEnd">Leave out year-end closing journals (for the P&amp;L).</param>
+    Task<IReadOnlyList<AccountBalance>> BalancesAsync(DateOnly? start, DateOnly end, CancellationToken cancellationToken, bool excludeYearEnd = false);
+}

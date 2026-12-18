@@ -72,7 +72,15 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   for Procurement/HR (approved budgets only). SQL 016 + 017 guards. 122/122 unit here.
   **Not yet:** budget per cost centre/department (needs dimensions on journal lines), commitments (open POs) in
   available, hard control (refuse postings over budget), copy from last year's actuals, budget versions/locking by period.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 122/122 (2026-12-18); migration generator dry run OK.
+- **2026-12-18: Financial reports + year-end close:** `ledger/reports/trial-balance`, `profit-and-loss`, `balance-sheet`
+  (pure builders in `Domain/FinancialStatements.cs`); `ledger/year-end-close` (+ `/preview`) posts one journal
+  (source `fin.year_end`, ref `YE-yyyy-MM-dd`) zeroing income/expense into `Ledger:RetainedEarningsAccountCode`
+  (must be set, active Equity). The P&L leaves year-end journals out. No schema change. 127/127 unit here.
+  **Not yet:** comparatives (last year, budget), account groups/subtotals (needs an account hierarchy), cash-flow
+  statement, export (rpt module), finance-admin permission on year-end close.
+- **fin catalogue in plan.md is now covered (v1).** Next candidate: `fa` Fixed assets as the first non-ledger module
+  (own project, schema `fa`, posts depreciation via `IPostingService`).
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 127/127 (2026-12-18); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?

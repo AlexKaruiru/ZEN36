@@ -548,3 +548,29 @@ internal sealed class EfActualsQuery(LedgerDbContext db) : IActualsQuery
         return rows.ToDictionary(r => r.AccountId, r => (r.Debit, r.Credit));
     }
 }
+
+internal sealed class EfAccountBalanceQuery(LedgerDbContext db) : IAccountBalanceQuery
+{
+    public async Task<IReadOnlyList<AccountBalance>> BalancesAsync(DateOnly? start, DateOnly end, CancellationToken cancellationToken, bool excludeYearEnd = false)
+    {
+        var lines =
+            from e in db.JournalEntries.AsNoTracking()
+            from l in e.Lines
+            where e.EntryDate <= end && (!excludeYearEnd || e.SourceModule != FinancialStatements.YearEndSource)
+            select new { e.EntryDate, l.AccountId, l.Debit, l.Credit };
+        if (start is { } first)
+        {
+            lines = lines.Where(x => x.EntryDate >= first);
+        }
+
+        var sums = await lines
+            .GroupBy(x => x.AccountId)
+            .Select(g => new { AccountId = g.Key, Debit = g.Sum(x => x.Debit), Credit = g.Sum(x => x.Credit) })
+            .ToListAsync(cancellationToken);
+        var accounts = await db.Accounts.AsNoTracking().IgnoreQueryFilters().ToDictionaryAsync(a => a.Id, cancellationToken);
+        return sums
+            .Where(s => accounts.ContainsKey(s.AccountId))
+            .Select(s => new AccountBalance(accounts[s.AccountId].Code, accounts[s.AccountId].Name, accounts[s.AccountId].Type, s.Debit, s.Credit))
+            .ToList();
+    }
+}

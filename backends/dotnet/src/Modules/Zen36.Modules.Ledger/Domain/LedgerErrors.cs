@@ -293,4 +293,12 @@ public static class LedgerErrors
     public static Error BudgetCodeTaken(string code) => Error.Conflict("ledger.budget_code_taken", $"Budget '{code}' already exists.");
 
     public static Error BudgetNotApproved(string code) => Error.Rule("ledger.budget_not_approved", $"Budget '{code}' is not approved.");
+
+    public static readonly Error ReportRangeInvalid = Error.Validation("ledger.report_range_invalid", "'from' must be on or before 'to'.");
+
+    public static readonly Error YearEndNothingToClose = Error.Conflict("ledger.year_end_nothing_to_close", "Income and expense accounts are already zero up to this date; nothing to close.");
+
+    public static readonly Error RetainedEarningsNotSet = Error.Rule("ledger.retained_earnings_not_set", "Set Ledger:RetainedEarningsAccountCode (an active Equity account) before closing a year.");
+
+    public static Error YearEndNoPeriod(DateOnly date) => Error.Rule("ledger.year_end_no_period", $"No open fiscal period covers {date:yyyy-MM-dd}.");
 }

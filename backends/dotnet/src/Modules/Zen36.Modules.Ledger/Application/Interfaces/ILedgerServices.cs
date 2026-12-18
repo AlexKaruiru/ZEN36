@@ -246,3 +246,16 @@ public interface IBudgetAdminService
 
     Task<Result<BudgetVsActualDto>> VsActualAsync(string code, DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
 }
+
+public interface IFinancialReportService
+{
+    Task<Result<TrialBalanceDto>> TrialBalanceAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
+
+    Task<Result<ProfitAndLossDto>> ProfitAndLossAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    Task<BalanceSheetDto> BalanceSheetAsync(DateOnly? asOf, CancellationToken cancellationToken);
+
+    Task<Result<YearEndCloseDto>> PreviewYearEndAsync(DateOnly yearEnd, CancellationToken cancellationToken);
+
+    Task<Result<YearEndCloseDto>> CloseYearAsync(YearEndCloseRequest request, CancellationToken cancellationToken);
+}

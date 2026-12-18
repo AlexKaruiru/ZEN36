@@ -1638,6 +1638,83 @@ paths:
               schema: { $ref: "#/components/schemas/BudgetVsActualDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/reports/trial-balance:
+    get:
+      tags: [ledger]
+      operationId: trialBalance
+      summary: Balances per account as of 'to' (default today); with 'from', movements in the range. Total debit = total credit.
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrialBalanceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/reports/profit-and-loss:
+    get:
+      tags: [ledger]
+      operationId: profitAndLoss
+      summary: Income and expenses posted in the range (year-end closing journals left out).
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfitAndLossDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/reports/balance-sheet:
+    get:
+      tags: [ledger]
+      operationId: balanceSheet
+      summary: Assets, liabilities, equity as of a date (default today); income less expense not yet closed shows as currentEarnings.
+      parameters:
+        - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BalanceSheetDto" }
+  /api/v1/ledger/year-end-close/preview:
+    get:
+      tags: [ledger]
+      operationId: previewYearEndClose
+      summary: The closing lines year-end close would post; posts nothing.
+      parameters:
+        - { name: yearEnd, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/YearEndCloseDto" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/year-end-close:
+    post:
+      tags: [ledger]
+      operationId: closeYear
+      summary: Posts one journal dated the year end (source fin.year_end, reference YE-yyyy-MM-dd) that zeroes every income and expense balance up to that date into Ledger:RetainedEarningsAccountCode. The year-end date must be in an open period.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/YearEndCloseRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/YearEndCloseDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -2391,3 +2468,75 @@ components:
         from: { type: string, format: date }
         to: { type: string, format: date }
         rows: { type: array, items: { $ref: "#/components/schemas/BudgetVsActualRowDto" } }
+    TrialBalanceRowDto:
+      type: object
+      required: [accountCode, accountName, accountType, debit, credit]
+      properties:
+        accountCode: { type: string }
+        accountName: { type: string }
+        accountType: { $ref: "#/components/schemas/AccountType" }
+        debit: { type: number }
+        credit: { type: number }
+    TrialBalanceDto:
+      type: object
+      required: [from, to, rows, totalDebit, totalCredit]
+      properties:
+        from: { type: [string, "null"], format: date }
+        to: { type: string, format: date }
+        rows: { type: array, items: { $ref: "#/components/schemas/TrialBalanceRowDto" } }
+        totalDebit: { type: number }
+        totalCredit: { type: number }
+    StatementRowDto:
+      type: object
+      required: [accountCode, accountName, amount]
+      properties:
+        accountCode: { type: string }
+        accountName: { type: string }
+        amount: { type: number, description: "Positive in the account's normal direction." }
+    ProfitAndLossDto:
+      type: object
+      required: [from, to, income, totalIncome, expenses, totalExpenses, netProfit]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        income: { type: array, items: { $ref: "#/components/schemas/StatementRowDto" } }
+        totalIncome: { type: number }
+        expenses: { type: array, items: { $ref: "#/components/schemas/StatementRowDto" } }
+        totalExpenses: { type: number }
+        netProfit: { type: number }
+    BalanceSheetDto:
+      type: object
+      required: [asOf, assets, totalAssets, liabilities, totalLiabilities, equity, currentEarnings, totalEquity, difference]
+      properties:
+        asOf: { type: string, format: date }
+        assets: { type: array, items: { $ref: "#/components/schemas/StatementRowDto" } }
+        totalAssets: { type: number }
+        liabilities: { type: array, items: { $ref: "#/components/schemas/StatementRowDto" } }
+        totalLiabilities: { type: number }
+        equity: { type: array, items: { $ref: "#/components/schemas/StatementRowDto" } }
+        currentEarnings: { type: number }
+        totalEquity: { type: number, description: "Equity accounts plus currentEarnings." }
+        difference: { type: number, description: "totalAssets - (totalLiabilities + totalEquity); 0 when the ledger balances." }
+    YearEndCloseRequest:
+      type: object
+      required: [yearEnd]
+      properties:
+        yearEnd: { type: string, format: date }
+        description: { type: [string, "null"], maxLength: 200 }
+    ClosingLineDto:
+      type: object
+      required: [accountCode, debit, credit]
+      properties:
+        accountCode: { type: string }
+        debit: { type: number }
+        credit: { type: number }
+    YearEndCloseDto:
+      type: object
+      required: [yearEnd, retainedEarningsAccountCode, netProfit, lines, journalId, journalNumber]
+      properties:
+        yearEnd: { type: string, format: date }
+        retainedEarningsAccountCode: { type: string }
+        netProfit: { type: number }
+        lines: { type: array, items: { $ref: "#/components/schemas/ClosingLineDto" } }
+        journalId: { type: [string, "null"], format: uuid, description: "null in a preview." }
+        journalNumber: { type: [integer, "null"], format: int64 }
