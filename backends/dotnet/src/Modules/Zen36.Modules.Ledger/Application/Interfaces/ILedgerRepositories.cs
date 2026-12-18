@@ -56,6 +56,8 @@ public interface IJournalRepository
 {
     Task<JournalEntry?> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<JournalEntry?> FindByIdempotencyKeyAsync(string key, CancellationToken cancellationToken);
+
     /// <summary>Next gap-free journal number. Must be called inside <see cref="ILedgerUnitOfWork.InTransactionAsync{T}"/>.</summary>
     Task<long> NextNumberAsync(CancellationToken cancellationToken);
 

@@ -74,6 +74,8 @@ internal sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journ
         b.Property(x => x.Description).HasMaxLength(500).IsRequired();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.SourceModule).HasMaxLength(20).IsRequired();
+        b.Property(x => x.IdempotencyKey).HasMaxLength(100);
+        b.HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("idempotency_key IS NOT NULL");
         b.HasIndex(x => x.Number).IsUnique();
         b.HasIndex(x => x.EntryDate);
         b.Ignore(x => x.TotalDebit);

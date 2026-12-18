@@ -26,12 +26,14 @@ public sealed record PostByRuleCommand(
     string SourceModule);
 
 /// <param name="SourceModule">Licence code of the caller, e.g. "hr".</param>
+/// <summary>IdempotencyKey (max 100, e.g. "fa:fa.disposal:&lt;id&gt;"): posting again with the same key returns the first journal.</summary>
 public sealed record PostJournalCommand(
     DateOnly EntryDate,
     string? Reference,
     string Description,
     IReadOnlyList<PostingLine> Lines,
-    string SourceModule);
+    string SourceModule,
+    string? IdempotencyKey = null);
 
 /// <summary>Other modules post by account code, not by Ledger's internal ids.</summary>
 public sealed record PostingLine(string AccountCode, decimal Debit, decimal Credit, string? Memo = null);

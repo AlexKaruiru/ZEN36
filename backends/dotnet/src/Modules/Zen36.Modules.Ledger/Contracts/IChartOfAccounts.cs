@@ -1,0 +1,11 @@
+namespace Zen36.Modules.Ledger.Contracts;
+
+/// <summary>Read-only view of the chart of accounts, so other modules can check account codes in their setup.</summary>
+public interface IChartOfAccounts
+{
+    /// <summary>The accounts found among <paramref name="codes"/>; missing codes are simply absent.</summary>
+    Task<IReadOnlyList<LedgerAccountInfo>> GetAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken);
+}
+
+/// <param name="Type">Asset, Liability, Equity, Income or Expense.</param>
+public sealed record LedgerAccountInfo(string Code, string Name, string Type, bool IsActive);

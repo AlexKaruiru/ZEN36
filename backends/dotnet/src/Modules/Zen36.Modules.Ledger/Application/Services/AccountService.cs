@@ -2,6 +2,7 @@ using FluentValidation;
 using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.Modules.Ledger.Application.Interfaces;
 using Zen36.Modules.Ledger.Application.Validators;
+using Zen36.Modules.Ledger.Contracts;
 using Zen36.Modules.Ledger.Domain;
 using Zen36.SharedKernel;
 
@@ -10,8 +11,11 @@ namespace Zen36.Modules.Ledger.Application.Services;
 public sealed class AccountService(
     IAccountRepository accounts,
     ILedgerUnitOfWork unitOfWork,
-    IValidator<CreateAccountRequest> validator) : IAccountService
+    IValidator<CreateAccountRequest> validator) : IAccountService, IChartOfAccounts
 {
+    async Task<IReadOnlyList<LedgerAccountInfo>> IChartOfAccounts.GetAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
+        (await accounts.GetByCodesAsync(codes, cancellationToken)).Select(a => new LedgerAccountInfo(a.Code, a.Name, a.Type.ToString(), a.IsActive)).ToList();
+
     public async Task<IReadOnlyList<AccountDto>> ListAsync(CancellationToken cancellationToken) =>
         (await accounts.ListAsync(cancellationToken)).Select(a => a.ToDto()).ToList();
 

@@ -40,6 +40,9 @@ public sealed class JournalEntry : AuditableEntity
     /// <summary>Module that asked for the posting (fin, hr, proc…).</summary>
     public string SourceModule { get; private set; } = string.Empty;
 
+    /// <summary>Set by other modules so a retried post returns this journal instead of posting twice.</summary>
+    public string? IdempotencyKey { get; private set; }
+
     public IReadOnlyList<JournalLine> Lines => _lines;
 
     public decimal TotalDebit => _lines.Sum(l => l.Debit);
@@ -52,7 +55,8 @@ public sealed class JournalEntry : AuditableEntity
         string? reference,
         string description,
         IReadOnlyList<JournalLineSpec> lines,
-        string sourceModule)
+        string sourceModule,
+        string? idempotencyKey = null)
     {
         if (lines.Count < 2)
         {
@@ -89,6 +93,7 @@ public sealed class JournalEntry : AuditableEntity
             Description = description.Trim(),
             Status = JournalStatus.Posted,
             SourceModule = sourceModule,
+            IdempotencyKey = idempotencyKey,
         };
 
         for (var i = 0; i < lines.Count; i++)

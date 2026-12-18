@@ -5,6 +5,7 @@
     <Project Path="src/Zen36.SharedKernel/Zen36.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Zen36.Modules.FixedAssets/Zen36.Modules.FixedAssets.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Ledger/Zen36.Modules.Ledger.csproj" />
   </Folder>
   <Folder Name="/tests/">

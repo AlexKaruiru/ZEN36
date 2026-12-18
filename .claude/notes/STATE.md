@@ -78,9 +78,19 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   (must be set, active Equity). The P&L leaves year-end journals out. No schema change. 127/127 unit here.
   **Not yet:** comparatives (last year, budget), account groups/subtotals (needs an account hierarchy), cash-flow
   statement, export (rpt module), finance-admin permission on year-end close.
-- **fin catalogue in plan.md is now covered (v1).** Next candidate: `fa` Fixed assets as the first non-ledger module
-  (own project, schema `fa`, posts depreciation via `IPostingService`).
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 127/127 (2026-12-18); migration generator dry run OK.
+- **fin catalogue in plan.md is now covered (v1).**
+- **2026-12-18: Fixed assets module (`fa`)**, the first module outside Ledger: `Zen36.Modules.FixedAssets`, schema `fa`
+  (SQL in `db/postgres/migrations/fa`), licence code `fa`, routes `fa/...`. Categories (method, terms, 4 GL accounts
+  checked through new `Ledger.Contracts.IChartOfAccounts`), assets `FA-` (straight line / reducing balance, full month
+  from the acquisition month, take-on with opening depreciation), monthly depreciation runs `DEP-yyyy-MM` (catch-up,
+  month by month, one open run or disposal at a time via advisory lock), disposals `DSP-` (gain/loss), policies
+  `fa.asset`, `fa.depreciation_run`, `fa.disposal`. **Cross-module posting pattern (copy for HR, Procurement...):**
+  lock the document, `IPostingService.PostAsync` with `IdempotencyKey` `fa:<recordType>:<id>` (new ledger column,
+  SQL 018), then mark posted + apply effects; a ledger refusal is kept as `postingError` and `/post` retries. This is
+  the outbox-free stand-in until the event bus exists. 143/143 unit here.
+  **Not yet:** pro-rata (daily) depreciation, revaluation/impairment, tax book, transfers between locations/branches
+  with history, partial disposal, sale via AR invoice, asset tags/barcodes, attachments (edms).
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 143/143 (2026-12-18); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?

@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218130039_AddBudgets";
+    public override string LastMigrationId => "20261218132721_AddJournalIdempotencyKey";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1614,6 +1614,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("entry_date");
 
+                b.Property<string>("IdempotencyKey")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("idempotency_key");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -1657,6 +1662,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("EntryDate")
                     .HasDatabaseName("ix_journal_entries_entry_date");
+
+                b.HasIndex("IdempotencyKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_journal_entries_idempotency_key")
+                    .HasFilter("idempotency_key IS NOT NULL");
 
                 b.HasIndex("Number")
                     .IsUnique()

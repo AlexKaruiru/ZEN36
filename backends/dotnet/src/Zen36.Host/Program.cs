@@ -3,6 +3,7 @@ using Serilog;
 using Zen36.Infrastructure.Common;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Security;
+using Zen36.Modules.FixedAssets;
 using Zen36.Modules.Ledger;
 using Zen36.SharedKernel;
 
@@ -20,7 +21,8 @@ builder.Services.AddHealthChecks();
 
 // Every module the product has. The licence (Licensing:EnabledModules) decides which are switched on.
 builder.AddZen36Modules(
-    new LedgerModule());
+    new LedgerModule(),
+    new FixedAssetsModule());
 
 var app = builder.Build();
 

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Zen36.Modules.FixedAssets\Zen36.Modules.FixedAssets.csproj" />
   </ItemGroup>
 </Project>

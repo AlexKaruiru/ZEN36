@@ -1,0 +1,13 @@
+{
+  "code": "fa",
+  "name": "Fixed assets",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin"],
+  "dbSchema": "fa",
+  "permissions": ["fa.categories.edit", "fa.assets.view", "fa.assets.edit", "fa.assets.approve", "fa.depreciation.run", "fa.depreciation.approve", "fa.disposals.edit", "fa.disposals.approve"],
+  "menus": [
+    { "id": "fa.assets", "label": "menu.fa.assets", "route": "/fa/assets" },
+    { "id": "fa.depreciation", "label": "menu.fa.depreciation", "route": "/fa/depreciation-runs" },
+    { "id": "fa.disposals", "label": "menu.fa.disposals", "route": "/fa/disposals" }
+  ]
+}

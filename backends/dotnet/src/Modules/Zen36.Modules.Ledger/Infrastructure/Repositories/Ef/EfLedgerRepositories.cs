@@ -76,6 +76,9 @@ internal sealed class EfJournalRepository(LedgerDbContext db) : IJournalReposito
     public Task<JournalEntry?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         db.JournalEntries.Include(e => e.Lines).FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
+    public Task<JournalEntry?> FindByIdempotencyKeyAsync(string key, CancellationToken cancellationToken) =>
+        db.JournalEntries.AsNoTracking().FirstOrDefaultAsync(e => e.IdempotencyKey == key, cancellationToken);
+
     public async Task<long> NextNumberAsync(CancellationToken cancellationToken)
     {
         // Row lock held until the surrounding transaction ends, so numbers are gap-free and never repeat.

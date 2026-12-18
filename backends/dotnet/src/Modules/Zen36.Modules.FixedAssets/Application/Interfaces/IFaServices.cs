@@ -1,0 +1,70 @@
+using Zen36.Modules.FixedAssets.Application.Dtos;
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.FixedAssets.Application.Interfaces;
+
+public interface IAssetCategoryService
+{
+    Task<IReadOnlyList<AssetCategoryDto>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Result<AssetCategoryDto>> GetAsync(string code, CancellationToken cancellationToken);
+
+    Task<Result<AssetCategoryDto>> CreateAsync(CreateAssetCategoryRequest request, CancellationToken cancellationToken);
+
+    Task<Result<AssetCategoryDto>> UpdateAsync(string code, UpdateAssetCategoryRequest request, CancellationToken cancellationToken);
+
+    Task<Result<AssetCategoryDto>> SetActiveAsync(string code, bool active, CancellationToken cancellationToken);
+}
+
+public interface IFixedAssetService
+{
+    Task<IReadOnlyList<AssetDto>> ListAsync(string? categoryCode, bool includeDisposed, CancellationToken cancellationToken);
+
+    Task<Result<AssetDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<ScheduleRowDto>>> ScheduleAsync(Guid id, int months, CancellationToken cancellationToken);
+
+    Task<Result<AssetDto>> CreateAsync(CreateAssetRequest request, CancellationToken cancellationToken);
+
+    Task<Result<AssetDto>> CorrectAsync(Guid id, AssetTermsRequest request, CancellationToken cancellationToken);
+
+    Task<Result<AssetDto>> UpdateDetailsAsync(Guid id, UpdateAssetDetailsRequest request, CancellationToken cancellationToken);
+
+    Task<Result<AssetDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<AssetDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<AssetDto>> PostAsync(Guid id, CancellationToken cancellationToken);
+}
+
+public interface IDepreciationService
+{
+    Task<Result<DepreciationRunDto>> PreviewAsync(DateOnly month, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DepreciationRunDto>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Result<DepreciationRunDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<DepreciationRunDto>> CreateAsync(CreateDepreciationRunRequest request, CancellationToken cancellationToken);
+
+    Task<Result<DepreciationRunDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<DepreciationRunDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<DepreciationRunDto>> PostAsync(Guid id, CancellationToken cancellationToken);
+}
+
+public interface IDisposalService
+{
+    Task<IReadOnlyList<DisposalDto>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Result<DisposalDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<DisposalDto>> CreateAsync(CreateDisposalRequest request, CancellationToken cancellationToken);
+
+    Task<Result<DisposalDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<DisposalDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<DisposalDto>> PostAsync(Guid id, CancellationToken cancellationToken);
+}

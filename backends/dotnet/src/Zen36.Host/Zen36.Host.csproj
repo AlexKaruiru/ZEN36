@@ -9,5 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
     <ProjectReference Include="..\Modules\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
+    <ProjectReference Include="..\Modules\Zen36.Modules.FixedAssets\Zen36.Modules.FixedAssets.csproj" />
   </ItemGroup>
 </Project>

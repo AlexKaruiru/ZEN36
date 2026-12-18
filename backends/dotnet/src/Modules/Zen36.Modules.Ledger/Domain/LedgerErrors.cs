@@ -301,4 +301,8 @@ public static class LedgerErrors
     public static readonly Error RetainedEarningsNotSet = Error.Rule("ledger.retained_earnings_not_set", "Set Ledger:RetainedEarningsAccountCode (an active Equity account) before closing a year.");
 
     public static Error YearEndNoPeriod(DateOnly date) => Error.Rule("ledger.year_end_no_period", $"No open fiscal period covers {date:yyyy-MM-dd}.");
+
+    public static readonly Error IdempotencyKeyTooLong = Error.Validation("ledger.idempotency_key_too_long", "Idempotency key: max 100 characters.");
+
+    public static readonly Error IdempotencyKeyUsed = Error.Conflict("ledger.idempotency_key_used", "A journal with this idempotency key was just posted.");
 }

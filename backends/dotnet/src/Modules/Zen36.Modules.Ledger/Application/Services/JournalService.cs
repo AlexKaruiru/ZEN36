@@ -63,7 +63,23 @@ public sealed class JournalService(
             return specs.Error;
         }
 
-        var posted = await PostResolvedAsync(command.EntryDate, command.Reference, command.Description, specs.Value, command.SourceModule, cancellationToken);
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+        if (key is { Length: > 100 })
+        {
+            return LedgerErrors.IdempotencyKeyTooLong;
+        }
+
+        if (key is not null && await journals.FindByIdempotencyKeyAsync(key, cancellationToken) is { } earlier)
+        {
+            return new PostedJournal(earlier.Id, earlier.Number);
+        }
+
+        var posted = await PostResolvedAsync(command.EntryDate, command.Reference, command.Description, specs.Value, command.SourceModule, cancellationToken, key);
+        if (posted.IsFailure && posted.Error == LedgerErrors.IdempotencyKeyUsed && await journals.FindByIdempotencyKeyAsync(key!, cancellationToken) is { } raced)
+        {
+            return new PostedJournal(raced.Id, raced.Number);
+        }
+
         return posted.IsSuccess ? new PostedJournal(posted.Value.Id, posted.Value.Number) : posted.Error;
     }
 
@@ -198,7 +214,8 @@ public sealed class JournalService(
         string description,
         IReadOnlyList<JournalLineSpec> specs,
         string sourceModule,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        string? idempotencyKey = null) =>
         unitOfWork.InTransactionAsync<JournalEntry>(
             async ct =>
             {
@@ -209,7 +226,15 @@ public sealed class JournalService(
                 }
 
                 var number = await journals.NextNumberAsync(ct);
-                var result = JournalEntry.Post(number, entryDate, reference, description, specs, sourceModule);
+
+                // The number counter is row-locked, so a racing post with the same key has committed by now:
+                // fail (rolling the number back, no gap) and let the caller return the earlier journal.
+                if (idempotencyKey is not null && await journals.FindByIdempotencyKeyAsync(idempotencyKey, ct) is not null)
+                {
+                    return LedgerErrors.IdempotencyKeyUsed;
+                }
+
+                var result = JournalEntry.Post(number, entryDate, reference, description, specs, sourceModule, idempotencyKey);
                 if (result.IsFailure)
                 {
                     return result.Error;

@@ -25,7 +25,10 @@ template: copy its shape, not its business code. Don't read other folders.
    Add `new <ModuleName>Module()` to `AddZen36Modules(...)` in `src/Zen36.Host/Program.cs`, a project reference
    from the Host, and the code to `Licensing:EnabledModules` in `appsettings.json` only if it should be on by default.
 5. **Money:** the module never writes journals. It references Ledger **only** via
-   `Zen36.Modules.Ledger.Contracts` (`IPostingService`, posting by account code).
+   `Zen36.Modules.Ledger.Contracts` (`IPostingService`, posting by account code; `IChartOfAccounts` to check
+   account codes in setup). Copy Fixed assets' `FaPoster` pattern: inside the module's transaction, lock the
+   document, post with `IdempotencyKey = "<code>:<recordType>:<id>"`, then mark posted and apply effects; a ledger
+   refusal is stored as `PostingError` (committed) and a `/post` endpoint retries. No distributed transactions.
 6. **Manifest** `modules/<code>.json` (copy `fin.json`) and a row in `modules/README.md`.
 7. **Architecture tests:** add the assembly to `Modules` in `tests/Zen36.ArchitectureTests/ArchitectureRules.cs`
    (that also turns on the cross-module rule). Add a unit-test folder for the module.

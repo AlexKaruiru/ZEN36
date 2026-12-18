@@ -13,6 +13,7 @@ servers:
 tags:
   - name: system
   - name: ledger
+  - name: fixed-assets
 paths:
   /health:
     get:
@@ -1715,6 +1716,466 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/categories:
+    get:
+      tags: [fixed-assets]
+      operationId: listAssetCategories
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AssetCategoryDto" } }
+    post:
+      tags: [fixed-assets]
+      operationId: createAssetCategory
+      summary: Accounts are checked against the ledger chart: asset and accumulated depreciation = Asset, expense = Expense, disposal = Income or Expense.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAssetCategoryRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCategoryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/categories/{code}:
+    get:
+      tags: [fixed-assets]
+      operationId: getAssetCategory
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCategoryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [fixed-assets]
+      operationId: updateAssetCategory
+      summary: Affects assets registered after the change only.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateAssetCategoryRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCategoryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/categories/{code}/activate:
+    post:
+      tags: [fixed-assets]
+      operationId: activateAssetCategory
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCategoryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/categories/{code}/deactivate:
+    post:
+      tags: [fixed-assets]
+      operationId: deactivateAssetCategory
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCategoryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets:
+    get:
+      tags: [fixed-assets]
+      operationId: listAssets
+      summary: The asset register.
+      parameters:
+        - { name: category, in: query, required: false, schema: { type: string } }
+        - { name: includeDisposed, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AssetDto" } }
+    post:
+      tags: [fixed-assets]
+      operationId: createAsset
+      summary: Number FA-nnnnnn. Copies the category's method, terms and accounts. Approval per policy fa.asset; once approved it posts Dr asset cost, Cr funding account (and Cr accumulated depreciation for opening depreciation of a taken-on asset). If the ledger refuses, the asset stays Approved with postingError set; fix it and call /post.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAssetRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets/{id}:
+    get:
+      tags: [fixed-assets]
+      operationId: getAsset
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets/{id}/schedule:
+    get:
+      tags: [fixed-assets]
+      operationId: assetSchedule
+      summary: Projected depreciation from the next month not yet charged.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: months, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 600, default: 60 } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ScheduleRowDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets/{id}/terms:
+    put:
+      tags: [fixed-assets]
+      operationId: correctAsset
+      summary: Before posting only; needs approval again.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetTermsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets/{id}/details:
+    put:
+      tags: [fixed-assets]
+      operationId: updateAssetDetails
+      summary: Name, description, location, serial number; no approval needed.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateAssetDetailsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets/{id}/approve:
+    post:
+      tags: [fixed-assets]
+      operationId: approveAsset
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets/{id}/reject:
+    post:
+      tags: [fixed-assets]
+      operationId: rejectAsset
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets/{id}/post:
+    post:
+      tags: [fixed-assets]
+      operationId: postAsset
+      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/depreciation-runs:
+    get:
+      tags: [fixed-assets]
+      operationId: listDepreciationRuns
+      summary: Newest first, at most 120.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DepreciationRunDto" } }
+    post:
+      tags: [fixed-assets]
+      operationId: createDepreciationRun
+      summary: One month for all assets in service (missed months caught up). Runs go month by month; none while another run or a disposal is open. Approval per policy fa.depreciation_run; posts Dr expense / Cr accumulated depreciation dated the month end.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDepreciationRunRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepreciationRunDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/depreciation-runs/preview:
+    get:
+      tags: [fixed-assets]
+      operationId: previewDepreciationRun
+      summary: What a run for the month would charge; saves nothing.
+      parameters:
+        - { name: month, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepreciationRunDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/depreciation-runs/{id}:
+    get:
+      tags: [fixed-assets]
+      operationId: getDepreciationRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepreciationRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/depreciation-runs/{id}/approve:
+    post:
+      tags: [fixed-assets]
+      operationId: approveDepreciationRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepreciationRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/depreciation-runs/{id}/reject:
+    post:
+      tags: [fixed-assets]
+      operationId: rejectDepreciationRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepreciationRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/depreciation-runs/{id}/post:
+    post:
+      tags: [fixed-assets]
+      operationId: postDepreciationRun
+      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepreciationRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/disposals:
+    get:
+      tags: [fixed-assets]
+      operationId: listDisposals
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DisposalDto" } }
+    post:
+      tags: [fixed-assets]
+      operationId: createDisposal
+      summary: Number DSP-nnnnnn. Depreciation must be charged up to the month before the disposal month. Approval per policy fa.disposal; posts Dr accumulated depreciation, Dr proceeds account, Cr asset cost, gain (Cr) or loss (Dr) on the category's disposal account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDisposalRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisposalDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/disposals/{id}:
+    get:
+      tags: [fixed-assets]
+      operationId: getDisposal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisposalDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/disposals/{id}/approve:
+    post:
+      tags: [fixed-assets]
+      operationId: approveDisposal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisposalDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/disposals/{id}/reject:
+    post:
+      tags: [fixed-assets]
+      operationId: rejectDisposal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisposalDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/disposals/{id}/post:
+    post:
+      tags: [fixed-assets]
+      operationId: postDisposal
+      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisposalDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -2540,3 +3001,170 @@ components:
         lines: { type: array, items: { $ref: "#/components/schemas/ClosingLineDto" } }
         journalId: { type: [string, "null"], format: uuid, description: "null in a preview." }
         journalNumber: { type: [integer, "null"], format: int64 }
+    DepreciationMethod:
+      type: string
+      enum: [StraightLine, ReducingBalance]
+    AssetCategoryDto:
+      type: object
+      required: [id, code, usefulLifeMonths, annualRatePercent, isActive, name, method, assetAccountCode, accumulatedDepreciationAccountCode, depreciationExpenseAccountCode, disposalAccountCode]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        method: { $ref: "#/components/schemas/DepreciationMethod" }
+        usefulLifeMonths: { type: [integer, "null"], minimum: 1, maximum: 1200, description: "StraightLine only." }
+        annualRatePercent: { type: [number, "null"], exclusiveMinimum: 0, maximum: 100, description: "ReducingBalance only." }
+        assetAccountCode: { type: string, maxLength: 20 }
+        accumulatedDepreciationAccountCode: { type: string, maxLength: 20 }
+        depreciationExpenseAccountCode: { type: string, maxLength: 20 }
+        disposalAccountCode: { type: string, maxLength: 20 }
+        isActive: { type: boolean }
+    CreateAssetCategoryRequest:
+      type: object
+      required: [code, name, method, assetAccountCode, accumulatedDepreciationAccountCode, depreciationExpenseAccountCode, disposalAccountCode]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        method: { $ref: "#/components/schemas/DepreciationMethod" }
+        usefulLifeMonths: { type: [integer, "null"], minimum: 1, maximum: 1200, description: "StraightLine only." }
+        annualRatePercent: { type: [number, "null"], exclusiveMinimum: 0, maximum: 100, description: "ReducingBalance only." }
+        assetAccountCode: { type: string, maxLength: 20 }
+        accumulatedDepreciationAccountCode: { type: string, maxLength: 20 }
+        depreciationExpenseAccountCode: { type: string, maxLength: 20 }
+        disposalAccountCode: { type: string, maxLength: 20 }
+    UpdateAssetCategoryRequest:
+      type: object
+      required: [name, method, assetAccountCode, accumulatedDepreciationAccountCode, depreciationExpenseAccountCode, disposalAccountCode]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        method: { $ref: "#/components/schemas/DepreciationMethod" }
+        usefulLifeMonths: { type: [integer, "null"], minimum: 1, maximum: 1200, description: "StraightLine only." }
+        annualRatePercent: { type: [number, "null"], exclusiveMinimum: 0, maximum: 100, description: "ReducingBalance only." }
+        assetAccountCode: { type: string, maxLength: 20 }
+        accumulatedDepreciationAccountCode: { type: string, maxLength: 20 }
+        depreciationExpenseAccountCode: { type: string, maxLength: 20 }
+        disposalAccountCode: { type: string, maxLength: 20 }
+    AssetTermsRequest:
+      type: object
+      required: [acquisitionDate, cost, residualValue, fundingAccountCode, openingAccumulatedDepreciation]
+      properties:
+        acquisitionDate: { type: string, format: date }
+        cost: { type: number, exclusiveMinimum: 0 }
+        residualValue: { type: number, minimum: 0 }
+        fundingAccountCode: { type: string, maxLength: 20, description: "Credited with the cost: bank, payables, or an equity/clearing account for take-on (Asset, Liability or Equity)." }
+        depreciationStartMonth: { type: [string, "null"], format: date, description: "1st of a month; default the acquisition month." }
+        openingAccumulatedDepreciation: { type: number, minimum: 0, description: "For assets taken on from an old register; needs depreciatedToMonth." }
+        depreciatedToMonth: { type: [string, "null"], format: date, description: "Last month the opening depreciation covers (1st of the month)." }
+    CreateAssetRequest:
+      type: object
+      required: [categoryCode, name, terms]
+      properties:
+        categoryCode: { type: string }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, "null"], maxLength: 500 }
+        location: { type: [string, "null"], maxLength: 100 }
+        serialNumber: { type: [string, "null"], maxLength: 100 }
+        terms: { $ref: "#/components/schemas/AssetTermsRequest" }
+    UpdateAssetDetailsRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, "null"], maxLength: 500 }
+        location: { type: [string, "null"], maxLength: 100 }
+        serialNumber: { type: [string, "null"], maxLength: 100 }
+    AssetDto:
+      type: object
+      required: [id, number, name, description, location, serialNumber, categoryCode, acquisitionDate, cost, residualValue, fundingAccountCode, method, usefulLifeMonths, annualRatePercent, depreciationStartMonth, accumulatedDepreciation, netBookValue, depreciatedToMonth, disposedOn, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [FA-000001] }
+        name: { type: string }
+        description: { type: [string, "null"] }
+        location: { type: [string, "null"] }
+        serialNumber: { type: [string, "null"] }
+        categoryCode: { type: string }
+        acquisitionDate: { type: string, format: date }
+        cost: { type: number }
+        residualValue: { type: number }
+        fundingAccountCode: { type: string }
+        method: { $ref: "#/components/schemas/DepreciationMethod" }
+        usefulLifeMonths: { type: [integer, "null"] }
+        annualRatePercent: { type: [number, "null"] }
+        depreciationStartMonth: { type: string, format: date }
+        accumulatedDepreciation: { type: number }
+        netBookValue: { type: number }
+        depreciatedToMonth: { type: [string, "null"], format: date }
+        disposedOn: { type: [string, "null"], format: date }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        journalId: { type: [string, "null"], format: uuid }
+        postingError: { type: [string, "null"], description: "Why the ledger refused the last post; null when fine." }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+    ScheduleRowDto:
+      type: object
+      required: [month, charge, accumulated, netBookValue]
+      properties:
+        month: { type: string, format: date }
+        charge: { type: number }
+        accumulated: { type: number }
+        netBookValue: { type: number }
+    CreateDepreciationRunRequest:
+      type: object
+      required: [month]
+      properties:
+        month: { type: string, format: date, description: "1st of the month." }
+    DepreciationRunLineDto:
+      type: object
+      required: [assetId, assetNumber, expenseAccountCode, accumulatedAccountCode, amount]
+      properties:
+        assetId: { type: string, format: uuid }
+        assetNumber: { type: string }
+        expenseAccountCode: { type: string }
+        accumulatedAccountCode: { type: string }
+        amount: { type: number }
+    DepreciationRunDto:
+      type: object
+      description: id and status are null in a preview.
+      required: [id, number, month, total, lines, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks]
+      properties:
+        id: { type: [string, "null"], format: uuid }
+        number: { type: string, examples: [DEP-2027-01] }
+        month: { type: string, format: date }
+        total: { type: number }
+        status: { oneOf: [{ $ref: "#/components/schemas/ApprovalStatus" }, { type: "null" }] }
+        journalId: { type: [string, "null"], format: uuid }
+        postingError: { type: [string, "null"] }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/DepreciationRunLineDto" } }
+    CreateDisposalRequest:
+      type: object
+      required: [assetId, disposalDate, proceeds, reason]
+      properties:
+        assetId: { type: string, format: uuid }
+        disposalDate: { type: string, format: date }
+        proceeds: { type: number, minimum: 0 }
+        proceedsAccountCode: { type: [string, "null"], maxLength: 20, description: "An Asset account (bank, receivable); needed when proceeds > 0." }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+    DisposalDto:
+      type: object
+      required: [id, number, assetId, assetNumber, disposalDate, proceeds, proceedsAccountCode, reason, gainOrLoss, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [DSP-000001] }
+        assetId: { type: string, format: uuid }
+        assetNumber: { type: string }
+        disposalDate: { type: string, format: date }
+        proceeds: { type: number }
+        proceedsAccountCode: { type: [string, "null"] }
+        reason: { type: string }
+        gainOrLoss: { type: [number, "null"], description: "Proceeds - net book value; set when posted." }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        journalId: { type: [string, "null"], format: uuid }
+        postingError: { type: [string, "null"], description: "Why the ledger refused the last post; null when fine." }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }

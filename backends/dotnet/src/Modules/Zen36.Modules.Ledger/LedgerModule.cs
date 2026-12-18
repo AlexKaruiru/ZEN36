@@ -46,7 +46,9 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IAccountBalanceQuery, EfAccountBalanceQuery>();
         services.AddScoped<ILedgerUnitOfWork, EfLedgerUnitOfWork>();
 
-        services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<AccountService>();
+        services.AddScoped<IAccountService>(sp => sp.GetRequiredService<AccountService>());
+        services.AddScoped<IChartOfAccounts>(sp => sp.GetRequiredService<AccountService>());
         services.AddScoped<IFiscalPeriodService, FiscalPeriodService>();
         services.AddScoped<IPostingRuleService, PostingRuleService>();
         services.AddScoped<TaxCodeService>();
