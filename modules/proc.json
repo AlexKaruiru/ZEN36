@@ -1,0 +1,13 @@
+{
+  "code": "proc",
+  "name": "Procurement",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin", "inv"],
+  "dbSchema": "proc",
+  "permissions": ["proc.orders.view", "proc.orders.edit", "proc.orders.approve", "proc.receipts.edit", "proc.receipts.approve", "proc.invoices.match"],
+  "menus": [
+    { "id": "proc.orders", "label": "menu.proc.orders", "route": "/proc/purchase-orders" },
+    { "id": "proc.receipts", "label": "menu.proc.receipts", "route": "/proc/goods-receipts" },
+    { "id": "proc.invoices", "label": "menu.proc.invoices", "route": "/proc/supplier-invoices" }
+  ]
+}

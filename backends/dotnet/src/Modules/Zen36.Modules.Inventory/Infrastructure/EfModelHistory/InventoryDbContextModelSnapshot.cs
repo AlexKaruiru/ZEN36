@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219075235_InitialInventory";
+    public override string LastMigrationId => "20261219082629_AddStockSourceKey";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -234,6 +234,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(50)")
                     .HasColumnName("reference");
 
+                b.Property<string>("SourceKey")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("source_key");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -284,6 +289,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Number")
                     .IsUnique()
                     .HasDatabaseName("ix_stock_documents_number");
+
+                b.HasIndex("SourceKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_stock_documents_source_key")
+                    .HasFilter("source_key IS NOT NULL");
 
                 b.HasIndex("ToWarehouseId")
                     .HasDatabaseName("ix_stock_documents_to_warehouse_id");

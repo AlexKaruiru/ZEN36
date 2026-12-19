@@ -1,0 +1,245 @@
+using Zen36.SharedKernel;
+using Zen36.SharedKernel.Auditing;
+
+namespace Zen36.Modules.Procurement.Domain;
+
+/// <summary>
+/// Goods (and services) received against an approved purchase order (approval per policy "proc.goods_receipt").
+/// When approved, stock lines go to Inventory as a receipt (Dr inventory, Cr goods-received-not-invoiced) through
+/// Inventory.Contracts; service lines only count as received, for the 3-way match. One open receipt per order.
+/// If inventory refuses (e.g. the ledger period is closed), the reason is kept and POST /post retries.
+/// </summary>
+public sealed class GoodsReceipt : ApprovableEntity
+{
+    public const string RecordType = "proc.goods_receipt";
+
+    public const int PostingErrorMaxLength = 500;
+
+    private readonly List<GoodsReceiptLine> _lines = [];
+
+    private GoodsReceipt() { } // EF Core
+
+    public string Number { get; private set; } = string.Empty;
+
+    public Guid OrderId { get; private set; }
+
+    public string OrderNumber { get; private set; } = string.Empty;
+
+    public DateOnly Date { get; private set; }
+
+    public string? WarehouseCode { get; private set; }
+
+    public string? Notes { get; private set; }
+
+    /// <summary>Inventory receipt number (SR-...), when the receipt had stock lines.</summary>
+    public string? StockDocumentNumber { get; private set; }
+
+    public DateTimeOffset? PostedAt { get; private set; }
+
+    public string? PostingError { get; private set; }
+
+    public IReadOnlyList<GoodsReceiptLine> Lines => _lines;
+
+    public bool IsPosted => PostedAt is not null;
+
+    public bool ReadyToPost => Status == ApprovalStatus.Approved && !IsPosted;
+
+    public bool IsOpen => Status != ApprovalStatus.Rejected && !IsPosted;
+
+    public bool HasStock => _lines.Any(l => l.ItemCode is not null);
+
+    public string SourceKey => $"proc:grn:{Id:N}";
+
+    public static Result<GoodsReceipt> Create(string number, PurchaseOrder order, DateOnly date, string? notes, IReadOnlyList<(int LineNo, decimal Quantity)> lines)
+    {
+        if (lines.Count is 0 or > PurchaseOrder.MaxLines || lines.Select(l => l.LineNo).Distinct().Count() != lines.Count)
+        {
+            return ProcErrors.LinesRequired;
+        }
+
+        if (notes?.Trim().Length > 500)
+        {
+            return ProcErrors.ReferenceTooLong;
+        }
+
+        if (date < order.OrderDate)
+        {
+            return ProcErrors.DatesInvalid;
+        }
+
+        var fits = order.CanReceive(lines);
+        if (fits.IsFailure)
+        {
+            return fits.Error;
+        }
+
+        var receipt = new GoodsReceipt
+        {
+            Number = number,
+            OrderId = order.Id,
+            OrderNumber = order.Number,
+            Date = date,
+            WarehouseCode = order.WarehouseCode,
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+        };
+
+        foreach (var (lineNo, quantity) in lines)
+        {
+            var line = order.Line(lineNo).Value;
+            if (decimal.Round(quantity, 4) != quantity)
+            {
+                return ProcErrors.LineInvalid(lineNo);
+            }
+
+            receipt._lines.Add(new GoodsReceiptLine(receipt.Id, line, quantity));
+        }
+
+        return receipt;
+    }
+
+    public IReadOnlyList<(int LineNo, decimal Quantity)> Quantities() => _lines.Select(l => (l.OrderLineNo, l.Quantity)).ToList();
+
+    public void MarkPosted(string? stockDocumentNumber, DateTimeOffset now)
+    {
+        StockDocumentNumber = stockDocumentNumber;
+        PostedAt = now;
+        PostingError = null;
+    }
+
+    public void MarkPostingFailed(string reason) =>
+        PostingError = reason.Length > PostingErrorMaxLength ? reason[..PostingErrorMaxLength] : reason;
+}
+
+public sealed class GoodsReceiptLine : Entity
+{
+    private GoodsReceiptLine() { } // EF Core
+
+    internal GoodsReceiptLine(Guid receiptId, PurchaseOrderLine line, decimal quantity)
+    {
+        ReceiptId = receiptId;
+        OrderLineNo = line.LineNo;
+        ItemCode = line.ItemCode;
+        Description = line.Description;
+        Quantity = quantity;
+        UnitPrice = line.UnitPrice;
+    }
+
+    public Guid ReceiptId { get; private set; }
+
+    public int OrderLineNo { get; private set; }
+
+    public string? ItemCode { get; private set; }
+
+    public string Description { get; private set; } = string.Empty;
+
+    public decimal Quantity { get; private set; }
+
+    /// <summary>The order price: stock is valued at it (base currency only, for now).</summary>
+    public decimal UnitPrice { get; private set; }
+}
+
+/// <summary>
+/// A supplier invoice matched to a purchase order (3-way: ordered, received, invoiced). Not approved here: it becomes
+/// an AP bill through Ledger.Contracts, and finance approves the bill ("fin.ap_bill"). Stock lines debit
+/// goods-received-not-invoiced (clearing what the receipt credited); service lines debit their expense account.
+/// </summary>
+public sealed class SupplierInvoice : AuditableEntity
+{
+    private readonly List<SupplierInvoiceLine> _lines = [];
+
+    private SupplierInvoice() { } // EF Core
+
+    public string Number { get; private set; } = string.Empty;
+
+    public Guid OrderId { get; private set; }
+
+    public string OrderNumber { get; private set; } = string.Empty;
+
+    public string SupplierCode { get; private set; } = string.Empty;
+
+    public string SupplierInvoiceNumber { get; private set; } = string.Empty;
+
+    public DateOnly InvoiceDate { get; private set; }
+
+    public Guid BillId { get; private set; }
+
+    public string BillNumber { get; private set; } = string.Empty;
+
+    public decimal GrossTotal { get; private set; }
+
+    public IReadOnlyList<SupplierInvoiceLine> Lines => _lines;
+
+    public static Result<SupplierInvoice> Create(
+        string number, PurchaseOrder order, string supplierInvoiceNumber, DateOnly invoiceDate, IReadOnlyList<(int LineNo, decimal Quantity, decimal UnitPrice)> lines)
+    {
+        if (string.IsNullOrWhiteSpace(supplierInvoiceNumber) || supplierInvoiceNumber.Trim().Length > 50)
+        {
+            return ProcErrors.SupplierInvoiceNumberRequired;
+        }
+
+        if (lines.Count is 0 or > PurchaseOrder.MaxLines || lines.Select(l => l.LineNo).Distinct().Count() != lines.Count)
+        {
+            return ProcErrors.LinesRequired;
+        }
+
+        var fits = order.CanInvoice(lines);
+        if (fits.IsFailure)
+        {
+            return fits.Error;
+        }
+
+        var invoice = new SupplierInvoice
+        {
+            Number = number,
+            OrderId = order.Id,
+            OrderNumber = order.Number,
+            SupplierCode = order.SupplierCode,
+            SupplierInvoiceNumber = supplierInvoiceNumber.Trim(),
+            InvoiceDate = invoiceDate,
+        };
+        foreach (var (lineNo, quantity, unitPrice) in lines)
+        {
+            invoice._lines.Add(new SupplierInvoiceLine(invoice.Id, order.Line(lineNo).Value, quantity, unitPrice));
+        }
+
+        return invoice;
+    }
+
+    /// <summary>AP bill lines: (description, account, quantity, unit price, tax code).</summary>
+    public IReadOnlyList<(string Description, string Account, decimal Quantity, decimal UnitPrice, string? TaxCode)> BillLines(PurchaseOrder order, string grniAccount) =>
+        _lines.Select(l =>
+        {
+            var line = order.Line(l.OrderLineNo).Value;
+            return ($"{order.Number}/{line.LineNo} {line.Description}", line.IsStock ? grniAccount : line.ExpenseAccountCode!, l.Quantity, l.UnitPrice, line.TaxCode);
+        }).ToList();
+
+    public IReadOnlyList<(int LineNo, decimal Quantity, decimal UnitPrice)> Quantities() => _lines.Select(l => (l.OrderLineNo, l.Quantity, l.UnitPrice)).ToList();
+
+    public void LinkBill(Guid billId, string billNumber, decimal grossTotal)
+    {
+        BillId = billId;
+        BillNumber = billNumber;
+        GrossTotal = grossTotal;
+    }
+}
+
+public sealed class SupplierInvoiceLine : Entity
+{
+    private SupplierInvoiceLine() { } // EF Core
+
+    internal SupplierInvoiceLine(Guid invoiceId, PurchaseOrderLine line, decimal quantity, decimal unitPrice)
+    {
+        InvoiceId = invoiceId;
+        OrderLineNo = line.LineNo;
+        Quantity = quantity;
+        UnitPrice = unitPrice;
+    }
+
+    public Guid InvoiceId { get; private set; }
+
+    public int OrderLineNo { get; private set; }
+
+    public decimal Quantity { get; private set; }
+
+    public decimal UnitPrice { get; private set; }
+}

@@ -38,6 +38,8 @@ public interface IStockRepository
 
     void Add(StockDocument document);
 
+    Task<StockDocument?> FindBySourceKeyAsync(string sourceKey, CancellationToken cancellationToken);
+
     /// <summary>Tracked balances for the given item/warehouse pairs (missing pairs have no stock yet).</summary>
     Task<IReadOnlyList<StockBalance>> GetBalancesAsync(IReadOnlyCollection<Guid> itemIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken);
 

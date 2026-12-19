@@ -371,6 +371,9 @@ internal sealed class EfApBillRepository(LedgerDbContext db) : IApBillRepository
     public Task<bool> SupplierInvoiceExistsAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken) =>
         db.ApBills.IgnoreQueryFilters().AnyAsync(b => b.SupplierId == supplierId && b.SupplierInvoiceNumber == supplierInvoiceNumber, cancellationToken);
 
+    public Task<ApBill?> FindBySupplierInvoiceAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken) =>
+        db.ApBills.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(b => b.SupplierId == supplierId && b.SupplierInvoiceNumber == supplierInvoiceNumber, cancellationToken);
+
     public void Add(ApBill bill) => db.ApBills.Add(bill);
 }
 

@@ -62,6 +62,9 @@ internal sealed class EfStockRepository(InventoryDbContext db) : IStockRepositor
 
     public void Add(StockDocument document) => db.Documents.Add(document);
 
+    public Task<StockDocument?> FindBySourceKeyAsync(string sourceKey, CancellationToken cancellationToken) =>
+        db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.SourceKey == sourceKey, cancellationToken);
+
     public async Task<IReadOnlyList<StockBalance>> GetBalancesAsync(IReadOnlyCollection<Guid> itemIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken) =>
         await db.Balances.Where(b => itemIds.Contains(b.ItemId) && warehouseIds.Contains(b.WarehouseId)).ToListAsync(cancellationToken);
 

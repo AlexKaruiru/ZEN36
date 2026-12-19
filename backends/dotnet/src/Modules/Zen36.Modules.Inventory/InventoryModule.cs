@@ -5,6 +5,7 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Inventory.Application.Interfaces;
 using Zen36.Modules.Inventory.Application.Services;
+using Zen36.Modules.Inventory.Contracts;
 using Zen36.Modules.Inventory.Infrastructure;
 using Zen36.Modules.Inventory.Infrastructure.Repositories.Ef;
 
@@ -29,7 +30,10 @@ public sealed class InventoryModule : IModule
         services.AddScoped<IInvUnitOfWork, EfInvUnitOfWork>();
 
         services.AddScoped<IInventorySetupService, InventorySetupService>();
-        services.AddScoped<IStockService, StockService>();
+        services.AddScoped<StockService>();
+        services.AddScoped<IStockService>(sp => sp.GetRequiredService<StockService>());
+        services.AddScoped<IStockReceiving>(sp => sp.GetRequiredService<StockService>());
+        services.AddScoped<IInventoryCatalog>(sp => sp.GetRequiredService<StockService>());
 
         services.AddValidatorsFromAssemblyContaining<InventoryModule>(includeInternalTypes: true);
     }

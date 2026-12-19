@@ -6,6 +6,7 @@ using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.FixedAssets;
 using Zen36.Modules.Inventory;
 using Zen36.Modules.Ledger;
+using Zen36.Modules.Procurement;
 using Zen36.SharedKernel;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,7 +25,8 @@ builder.Services.AddHealthChecks();
 builder.AddZen36Modules(
     new LedgerModule(),
     new FixedAssetsModule(),
-    new InventoryModule());
+    new InventoryModule(),
+    new ProcurementModule());
 
 var app = builder.Build();
 

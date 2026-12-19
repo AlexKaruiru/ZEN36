@@ -178,6 +178,33 @@ public sealed class InventoryTests
     }
 
     [Fact]
+    public async Task Receiving_from_another_module_is_approved_there_and_idempotent_on_the_source_key()
+    {
+        policy.Required = true; // inv.receipt would need approval; a source-approved receipt does not
+        ledger.Refuse = "Period 2027-03 is closed.";
+        var command = new Zen36.Modules.Inventory.Contracts.ReceiveStockCommand(
+            "proc:grn:abc", "proc", "buyer.one", Day, "main", "2150", "GRN-000001", [new("paper", 4m, 5m)]);
+
+        var first = await Stock.ReceiveAsync(command, CancellationToken.None);
+
+        Assert.True(first.IsSuccess);
+        Assert.False(first.Value.Posted);
+        Assert.Equal("Period 2027-03 is closed.", first.Value.PostingError);
+        Assert.Equal(ApprovalStatus.Approved, store.Documents.Single().Status);
+        Assert.Empty(store.Balances);
+
+        ledger.Refuse = null;
+        var again = await Stock.ReceiveAsync(command, CancellationToken.None);
+        var third = await Stock.ReceiveAsync(command, CancellationToken.None);
+
+        Assert.True(again.Value.Posted);
+        Assert.Equal(first.Value.Number, third.Value.Number);
+        Assert.Single(store.Documents);
+        Assert.Equal(20m, Balance().Value);
+        Assert.Equal([("1400", 20m, 0m), ("2150", 0m, 20m)], ledger.Calls[^1].Lines.Select(l => (l.AccountCode, l.Debit, l.Credit)));
+    }
+
+    [Fact]
     public void Document_rules()
     {
         var main = Warehouse.Create("main", "Main").Value;
@@ -266,6 +293,9 @@ public sealed class InventoryTests
         public Task<StockDocument?> GetDocumentAsync(Guid id, bool track, CancellationToken cancellationToken) => Task.FromResult(Documents.SingleOrDefault(d => d.Id == id));
 
         public void Add(StockDocument document) => Documents.Add(document);
+
+        public Task<StockDocument?> FindBySourceKeyAsync(string sourceKey, CancellationToken cancellationToken) =>
+            Task.FromResult(Documents.SingleOrDefault(d => d.SourceKey == sourceKey));
 
         public Task<IReadOnlyList<StockBalance>> GetBalancesAsync(IReadOnlyCollection<Guid> itemIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<StockBalance>>(Balances.Where(b => itemIds.Contains(b.ItemId) && warehouseIds.Contains(b.WarehouseId)).ToList());

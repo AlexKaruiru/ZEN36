@@ -64,6 +64,9 @@ public sealed class StockDocument : ApprovableEntity
 
     public string? PostingError { get; private set; }
 
+    /// <summary>Set when another module created it (e.g. "proc:grn:&lt;id&gt;"); unique, so a retry finds it.</summary>
+    public string? SourceKey { get; private set; }
+
     public IReadOnlyList<StockDocumentLine> Lines => _lines;
 
     public bool IsPosted => PostedAt is not null;
@@ -171,6 +174,8 @@ public sealed class StockDocument : ApprovableEntity
 
         return document;
     }
+
+    public void SetSource(string sourceKey) => SourceKey = sourceKey;
 
     internal void MarkPosted(Guid? journalId, decimal totalValue, DateTimeOffset now)
     {

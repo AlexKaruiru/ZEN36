@@ -1,0 +1,78 @@
+using Zen36.Modules.Procurement.Application.Dtos;
+using Zen36.Modules.Procurement.Domain;
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.Procurement.Application.Interfaces;
+
+public interface IProcRepository
+{
+    Task<IReadOnlyList<PurchaseOrder>> ListOrdersAsync(string? supplierCode, OrderState? state, CancellationToken cancellationToken);
+
+    Task<PurchaseOrder?> GetOrderAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    void Add(PurchaseOrder order);
+
+    Task<IReadOnlyList<GoodsReceipt>> ListReceiptsAsync(Guid? orderId, CancellationToken cancellationToken);
+
+    Task<GoodsReceipt?> GetReceiptAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    /// <summary>Not rejected and not yet posted.</summary>
+    Task<bool> AnyOpenReceiptAsync(Guid orderId, CancellationToken cancellationToken);
+
+    void Add(GoodsReceipt receipt);
+
+    Task<IReadOnlyList<SupplierInvoice>> ListInvoicesAsync(Guid? orderId, CancellationToken cancellationToken);
+
+    Task<SupplierInvoice?> GetInvoiceAsync(Guid id, CancellationToken cancellationToken);
+
+    void Add(SupplierInvoice invoice);
+}
+
+public interface IProcUnitOfWork
+{
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken);
+
+    /// <summary>Next gap-free number in a series. Call inside a transaction.</summary>
+    Task<long> NextNumberAsync(string series, CancellationToken cancellationToken);
+
+    /// <summary>Row-locks (FOR UPDATE, in id order) until the transaction ends. Load the rows after locking.</summary>
+    Task LockAsync<TEntity>(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        where TEntity : class;
+}
+
+public interface IPurchasingService
+{
+    Task<IReadOnlyList<PurchaseOrderDto>> ListOrdersAsync(string? supplierCode, OrderState? state, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseOrderDto>> GetOrderAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseOrderDto>> CreateOrderAsync(CreatePurchaseOrderRequest request, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseOrderDto>> ApproveOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseOrderDto>> RejectOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseOrderDto>> CloseOrderAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseOrderDto>> CancelOrderAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<GoodsReceiptDto>> ListReceiptsAsync(Guid? orderId, CancellationToken cancellationToken);
+
+    Task<Result<GoodsReceiptDto>> GetReceiptAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<GoodsReceiptDto>> CreateReceiptAsync(CreateGoodsReceiptRequest request, CancellationToken cancellationToken);
+
+    Task<Result<GoodsReceiptDto>> ApproveReceiptAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<GoodsReceiptDto>> RejectReceiptAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<GoodsReceiptDto>> PostReceiptAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SupplierInvoiceDto>> ListInvoicesAsync(Guid? orderId, CancellationToken cancellationToken);
+
+    Task<Result<SupplierInvoiceDto>> GetInvoiceAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<SupplierInvoiceDto>> CreateInvoiceAsync(CreateSupplierInvoiceRequest request, CancellationToken cancellationToken);
+}

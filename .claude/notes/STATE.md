@@ -102,10 +102,75 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   (`stock_moves`), balances/valuation and reorder list endpoints. Same poster pattern, key `inv:<recordType>:<id>`.
   **Not yet:** FIFO, item groups with default accounts, units conversion, serial/batch, reservations, landed cost,
   receipts from purchase orders (proc), issues from sales (sales).
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 169/169 (2026-12-19; fakes-based service tests for fa and inv); migration generator dry run OK.
+- **2026-12-19: Procurement module (`proc`)**: `Zen36.Modules.Procurement`, schema `proc`, routes `proc/...`, depends on
+  `fin` + `inv` (Contracts only). Purchase orders `PO-` (stock lines: inventory item + warehouse, base-currency supplier
+  only; service lines: Expense/Asset account; tax code per line; policy `proc.purchase_order`; close / cancel), goods
+  receipts `GRN-` (policy `proc.goods_receipt`, one open per order; stock lines → `Inventory.Contracts.IStockReceiving`
+  at the order price, Dr inventory / Cr GRNI `Procurement:GoodsReceivedNotInvoicedAccountCode`, idempotent on
+  `inv.stock_documents.source_key` = `proc:grn:<id>`; refusal kept as postingError, `/post` retries), supplier invoices
+  `PI-` (3-way match: qty ≤ received − invoiced, price = order price) booked as AP bills through `IPayablesService`
+  (reference = PI number; a bill left by a lost save is found again with `FindBillAsync`); finance approves the bill.
+  New contracts: `IPayablesService.GetSupplierAsync/FindBillAsync`, `Inventory.Contracts.IInventoryCatalog/IStockReceiving`.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 183/183 (2026-12-19; fakes-based service tests for fa, inv and proc); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?
+
+## Pending (not done)
+Features left out of each module's v1, kept here until built. Tick and move to "Now" when done.
+
+**Ledger: AR**
+- [ ] Credit notes; void/cancel invoice (reverse journal); edit of Returned invoices
+- [ ] Allocate customer credit later (+ FX); refunds; customer statement
+- [ ] Unrealised FX revaluation; aging as of a past date
+
+**Ledger: AP**
+- [ ] Debit notes; void bill; withholding tax (VAT / income tax, Kenya)
+- [ ] Payment runs/batches; apply supplier advances later
+- [ ] Supplier bank details (sensitive: encrypt + approval)
+- [ ] Extract a shared invoice/settlement base if a third AR/AP-like document appears
+
+**Ledger: Cash and bank**
+- [ ] Foreign-currency bank accounts; CSV/MT940/CAMT import + duplicate import detection
+- [ ] Many-to-one matching; reconciliation sign-off per period; cheque register
+
+**Ledger: Budgets**
+- [ ] Budget per cost centre/department (needs dimensions on journal lines)
+- [ ] Commitments (open POs) in available; hard control over budget; copy from last year; versions/locking
+
+**Ledger: Reports + year-end**
+- [ ] Comparatives (last year, budget); account groups/subtotals; cash-flow statement
+- [ ] Export (rpt module); finance-admin permission on year-end close
+
+**Fixed assets (fa)**
+- [ ] Part-month (pro-rata) depreciation
+- [ ] Separate tax depreciation book
+- [ ] Partial disposal
+- [ ] Maintenance
+- [ ] Create an asset from a supplier bill or a stock issue (Purchasing v1 now exists: add a PO line kind "asset")
+- [ ] Sale via AR invoice; revaluation down against an existing reserve; impairment reversal
+- [ ] Asset tags/barcodes; attachments (edms)
+
+**Inventory (inv)**
+- [ ] FIFO valuation (weighted average only now)
+- [ ] Item groups with default accounts; units conversion; serial/batch numbers
+- [ ] Reservations; landed cost; issues from sales (sales)
+- [ ] Posting uses one module-wide lock: revisit (per-item locks) if volume grows
+
+**Procurement (proc)**
+- [ ] Requisitions; RFQs/tenders; supplier evaluation
+- [ ] Price tolerance on invoice match + price variance account (v1: invoice price must equal order price)
+- [ ] Foreign-currency orders with stock lines (needs FX into inventory cost)
+- [ ] Returns to supplier (stock out + debit note); landed cost; partial over-delivery tolerance
+- [ ] Budget commitments from open orders (ties to Budgets pending item)
+- [ ] GRNI rounding: receipt and bill round per line separately, may leave cents in GRNI on split invoices
+- [ ] Licence check: `proc` needs `inv` enabled (manifest says so; host does not enforce dependencies yet)
+- [ ] Edit a pending order (v1: reject and create again)
+
+**Cross-cutting**
+- [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)
+- [ ] Outbox/event bus to replace the idempotent cross-module posting stand-in
+- [ ] Integration tests, migrations and triggers on PostgreSQL (see `docs/TEST_LOG.md` open checks)
 
 ## History
 - 2026-12-15: plan.md, references cloned + de-gitted, .gitignore, Claude setup (CLAUDE.md, .claude/).

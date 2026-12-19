@@ -56,7 +56,9 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         b.Ignore(x => x.IsPosted);
         b.Ignore(x => x.ReadyToPost);
         b.Ignore(x => x.RecordType);
+        b.Property(x => x.SourceKey).HasMaxLength(100);
         b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => x.SourceKey).IsUnique().HasFilter("source_key IS NOT NULL");
         b.HasIndex(x => new { x.Kind, x.Date });
         b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.ToWarehouseId).OnDelete(DeleteBehavior.Restrict);

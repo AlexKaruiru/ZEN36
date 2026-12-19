@@ -52,6 +52,25 @@ public sealed class ApBillService(
             : new ApBillCreated(created.Value.Id, created.Value.Number, created.Value.GrossTotal, created.Value.IsPosted);
     }
 
+    public async Task<SupplierInfo?> GetSupplierAsync(string supplierCode, CancellationToken cancellationToken)
+    {
+        var supplier = await suppliers.GetAsync((supplierCode ?? string.Empty).Trim().ToUpperInvariant(), false, cancellationToken);
+        if (supplier is null)
+        {
+            return null;
+        }
+
+        var currency = await currencies.GetAsync(supplier.CurrencyCode, false, cancellationToken);
+        return new SupplierInfo(supplier.Code, supplier.Name, supplier.CurrencyCode, currency?.IsBase == true, supplier.IsActive);
+    }
+
+    public async Task<ExistingApBill?> FindBillAsync(string supplierCode, string supplierInvoiceNumber, CancellationToken cancellationToken)
+    {
+        var supplier = await suppliers.GetAsync((supplierCode ?? string.Empty).Trim().ToUpperInvariant(), false, cancellationToken);
+        var bill = supplier is null ? null : await bills.FindBySupplierInvoiceAsync(supplier.Id, (supplierInvoiceNumber ?? string.Empty).Trim(), cancellationToken);
+        return bill is null ? null : new ExistingApBill(bill.Id, bill.Number, bill.Reference, bill.GrossTotal, bill.IsPosted);
+    }
+
     public Task<Result<BillDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<BillDto>(async ct =>
         {

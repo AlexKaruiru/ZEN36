@@ -182,6 +182,8 @@ public interface IApBillRepository
 
     Task<bool> SupplierInvoiceExistsAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken);
 
+    Task<ApBill?> FindBySupplierInvoiceAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken);
+
     void Add(ApBill bill);
 }
 

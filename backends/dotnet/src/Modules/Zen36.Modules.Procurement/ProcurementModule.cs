@@ -1,0 +1,35 @@
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zen36.Infrastructure.Common.Modularity;
+using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Procurement.Application.Interfaces;
+using Zen36.Modules.Procurement.Application.Services;
+using Zen36.Modules.Procurement.Infrastructure;
+using Zen36.Modules.Procurement.Infrastructure.Repositories.Ef;
+
+namespace Zen36.Modules.Procurement;
+
+/// <summary>Registers Procurement (licence code "proc"). Needs the Ledger ("fin") and Inventory ("inv") for stock lines.</summary>
+public sealed class ProcurementModule : IModule
+{
+    public string Code => "proc";
+
+    public string Name => "Procurement";
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<ProcurementDbContext>(configuration);
+        services.Configure<ProcurementOptions>(configuration.GetSection(ProcurementOptions.SectionName));
+
+        services.AddScoped<IProcRepository, EfProcRepository>();
+        services.AddScoped<IProcUnitOfWork, EfProcUnitOfWork>();
+        services.AddScoped<IPurchasingService, PurchasingService>();
+
+        services.AddValidatorsFromAssemblyContaining<ProcurementModule>(includeInternalTypes: true);
+    }
+
+    /// <summary>Runs db/postgres/migrations/proc/*.sql (embedded in this assembly by the csproj).</summary>
+    public Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.RunSqlMigrationsAsync(typeof(ProcurementModule).Assembly, ProcurementDbContext.SchemaName, cancellationToken);
+}

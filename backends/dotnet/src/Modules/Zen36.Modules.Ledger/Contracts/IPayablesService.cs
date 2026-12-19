@@ -9,7 +9,20 @@ namespace Zen36.Modules.Ledger.Contracts;
 public interface IPayablesService
 {
     Task<Result<ApBillCreated>> CreateBillAsync(CreateApBillCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Null when the supplier does not exist.</summary>
+    Task<SupplierInfo?> GetSupplierAsync(string supplierCode, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The bill already booked for this supplier invoice number (any status), or null. Lets a caller whose own save was
+    /// lost after <see cref="CreateBillAsync"/> find its bill again (compare <see cref="ExistingApBill.Reference"/>).
+    /// </summary>
+    Task<ExistingApBill?> FindBillAsync(string supplierCode, string supplierInvoiceNumber, CancellationToken cancellationToken);
 }
+
+public sealed record SupplierInfo(string Code, string Name, string CurrencyCode, bool IsBaseCurrency, bool IsActive);
+
+public sealed record ExistingApBill(Guid InvoiceId, string Number, string? Reference, decimal GrossTotal, bool Posted);
 
 /// <param name="SourceModule">Licence code of the caller, e.g. "proc".</param>
 public sealed record CreateApBillCommand(

@@ -1,0 +1,59 @@
+using Zen36.Modules.Procurement.Domain;
+using Zen36.SharedKernel.Auditing;
+
+namespace Zen36.Modules.Procurement.Application.Dtos;
+
+public sealed record ApprovalDecisionRequest(string? Remarks);
+
+/// <summary>A stock line has an item code; a service line an expense (or asset) account. Not both.</summary>
+public sealed record OrderLineRequest(string? ItemCode, string? ExpenseAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
+
+public sealed record CreatePurchaseOrderRequest(
+    string SupplierCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines);
+
+public sealed record PurchaseOrderLineDto(
+    int LineNo, string? ItemCode, string? ExpenseAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Received, decimal Invoiced);
+
+public sealed record PurchaseOrderDto(
+    Guid Id, string Number, string SupplierCode, string SupplierName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
+    string? Reference, string? Notes, OrderState State, decimal NetTotal, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
+    IReadOnlyList<PurchaseOrderLineDto> Lines);
+
+public sealed record ReceiptLineRequest(int LineNo, decimal Quantity);
+
+public sealed record CreateGoodsReceiptRequest(Guid OrderId, DateOnly Date, string? Notes, IReadOnlyList<ReceiptLineRequest> Lines);
+
+public sealed record GoodsReceiptLineDto(int OrderLineNo, string? ItemCode, string Description, decimal Quantity, decimal UnitPrice);
+
+public sealed record GoodsReceiptDto(
+    Guid Id, string Number, Guid OrderId, string OrderNumber, DateOnly Date, string? WarehouseCode, string? Notes, string? StockDocumentNumber,
+    DateTimeOffset? PostedAt, string? PostingError, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
+    IReadOnlyList<GoodsReceiptLineDto> Lines);
+
+public sealed record InvoiceLineRequest(int LineNo, decimal Quantity, decimal UnitPrice);
+
+public sealed record CreateSupplierInvoiceRequest(Guid OrderId, string SupplierInvoiceNumber, DateOnly InvoiceDate, IReadOnlyList<InvoiceLineRequest> Lines);
+
+public sealed record SupplierInvoiceLineDto(int OrderLineNo, decimal Quantity, decimal UnitPrice);
+
+public sealed record SupplierInvoiceDto(
+    Guid Id, string Number, Guid OrderId, string OrderNumber, string SupplierCode, string SupplierInvoiceNumber, DateOnly InvoiceDate,
+    Guid BillId, string BillNumber, decimal GrossTotal, string CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<SupplierInvoiceLineDto> Lines);
+
+internal static class ProcMappings
+{
+    public static PurchaseOrderDto ToDto(this PurchaseOrder o) => new(
+        o.Id, o.Number, o.SupplierCode, o.SupplierName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.State, o.NetTotal,
+        o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks,
+        o.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineDto(
+            l.LineNo, l.ItemCode, l.ExpenseAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Received, l.Invoiced)).ToList());
+
+    public static GoodsReceiptDto ToDto(this GoodsReceipt r) => new(
+        r.Id, r.Number, r.OrderId, r.OrderNumber, r.Date, r.WarehouseCode, r.Notes, r.StockDocumentNumber, r.PostedAt, r.PostingError,
+        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks,
+        r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new GoodsReceiptLineDto(l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice)).ToList());
+
+    public static SupplierInvoiceDto ToDto(this SupplierInvoice i) => new(
+        i.Id, i.Number, i.OrderId, i.OrderNumber, i.SupplierCode, i.SupplierInvoiceNumber, i.InvoiceDate, i.BillId, i.BillNumber, i.GrossTotal,
+        i.CreatedBy, i.CreatedAt, i.Lines.OrderBy(l => l.OrderLineNo).Select(l => new SupplierInvoiceLineDto(l.OrderLineNo, l.Quantity, l.UnitPrice)).ToList());
+}

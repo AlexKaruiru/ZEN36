@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Zen36.Modules.Inventory.Application.Dtos;
 using Zen36.Modules.Inventory.Application.Interfaces;
 using Zen36.Modules.Inventory.Application.Validators;
+using Zen36.Modules.Inventory.Contracts;
 using Zen36.Modules.Inventory.Domain;
 using Zen36.Modules.Ledger.Contracts;
 using Zen36.SharedKernel;
@@ -30,7 +31,7 @@ public sealed class StockService(
     IClock clock,
     IApprovalPolicy approvals,
     IOptionsMonitor<InventoryOptions> options,
-    IValidator<CreateStockDocumentRequest> validator) : IStockService
+    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IInventoryCatalog
 {
     public const string SourceModule = "inv";
 
@@ -44,6 +45,45 @@ public sealed class StockService(
         await stock.GetDocumentAsync(id, false, cancellationToken) is { } d ? d.ToDto() : InvErrors.DocumentNotFound(id);
 
     public async Task<Result<StockDocumentDto>> CreateAsync(CreateStockDocumentRequest request, CancellationToken cancellationToken)
+    {
+        var created = await CreateCoreAsync(request, null, cancellationToken);
+        return created.IsFailure ? created.Error : created.Value.ToDto();
+    }
+
+    public async Task<Result<StockReceived>> ReceiveAsync(ReceiveStockCommand command, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(command.SourceKey) || command.SourceKey.Length > 100 || string.IsNullOrWhiteSpace(command.ApprovedBy))
+        {
+            return InvErrors.SourceInvalid;
+        }
+
+        if (await stock.FindBySourceKeyAsync(command.SourceKey, cancellationToken) is { } existing)
+        {
+            if (existing.ReadyToPost)
+            {
+                var retried = await WithLockedAsync(existing.Id, (d, ct) => d.ReadyToPost ? PostIfApprovedAsync(d, ct) : Task.FromResult(Result.Success()), cancellationToken);
+                return retried.IsFailure ? retried.Error : Received(retried.Value);
+            }
+
+            return Received(existing.ToDto());
+        }
+
+        var request = new CreateStockDocumentRequest(
+            StockDocumentKind.Receipt, command.Date, command.WarehouseCode, null, command.ContraAccountCode, command.Reference,
+            $"From {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, l.UnitCost)).ToList());
+        var created = await CreateCoreAsync(request, command, cancellationToken);
+        return created.IsFailure ? created.Error : Received(created.Value.ToDto());
+
+        static StockReceived Received(StockDocumentDto d) => new(d.Id, d.Number, d.PostedAt is not null, d.PostingError);
+    }
+
+    public async Task<IReadOnlyList<InventoryItemInfo>> GetItemsAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
+        (await items.GetByCodesAsync(codes.Select(Normalize).Distinct().ToList(), cancellationToken)).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive)).ToList();
+
+    public async Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken) =>
+        await warehouses.GetAsync(Normalize(code), false, cancellationToken) is { } w ? new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive) : null;
+
+    private async Task<Result<StockDocument>> CreateCoreAsync(CreateStockDocumentRequest request, ReceiveStockCommand? source, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -95,7 +135,7 @@ public sealed class StockService(
             }
         }
 
-        return await unitOfWork.InTransactionAsync<StockDocumentDto>(async ct =>
+        return await unitOfWork.InTransactionAsync<StockDocument>(async ct =>
         {
             var prefix = StockDocument.Prefix(request.Kind);
             var number = $"{prefix}-{await unitOfWork.NextNumberAsync(prefix, ct):D6}";
@@ -107,11 +147,26 @@ public sealed class StockService(
             }
 
             var document = created.Value;
-            document.ApplyApprovalPolicy(approvals, document.RecordType, currentUser, clock.UtcNow);
+            if (source is null)
+            {
+                document.ApplyApprovalPolicy(approvals, document.RecordType, currentUser, clock.UtcNow);
+            }
+            else
+            {
+                // Approved in the calling module; its maker/checker trail lives there.
+                document.SetSource(source.SourceKey);
+                document.AutoApprove(source.ApprovedBy, $"Approved in {source.SourceModule} ({source.Reference}).", clock.UtcNow);
+            }
+
             stock.Add(document);
+            if (source is not null && !await unitOfWork.TrySaveChangesAsync(ct))
+            {
+                return InvErrors.SourceRace(source.SourceKey); // the same source document is being received right now
+            }
+
             await unitOfWork.SaveChangesAsync(ct);
             var posted = await PostIfApprovedAsync(document, ct);
-            return posted.IsFailure ? posted.Error : document.ToDto();
+            return posted.IsFailure ? posted.Error : document;
         }, cancellationToken);
     }
 

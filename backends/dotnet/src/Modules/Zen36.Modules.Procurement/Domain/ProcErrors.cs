@@ -1,0 +1,72 @@
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.Procurement.Domain;
+
+public static class ProcErrors
+{
+    public static readonly Error LinesRequired = Error.Validation("proc.lines_required", "A document needs 1 to 200 lines.");
+
+    public static readonly Error ReferenceTooLong = Error.Validation("proc.reference_too_long", "Reference max 50, notes max 500, supplier invoice number max 50.");
+
+    public static readonly Error DatesInvalid = Error.Validation("proc.dates_invalid", "The expected date cannot be before the order date.");
+
+    public static readonly Error WarehouseRequired = Error.Validation("proc.warehouse_required", "Orders with stock items need the warehouse they are received into.");
+
+    public static readonly Error GrniAccountNotSet = Error.Rule(
+        "proc.grni_account_not_set", "Set Procurement:GoodsReceivedNotInvoicedAccountCode (a Liability account) before receiving or invoicing stock items.");
+
+    public static readonly Error SupplierInvoiceNumberRequired = Error.Validation("proc.supplier_invoice_number_required", "The supplier's invoice number is required (max 50).");
+
+    public static Error LineInvalid(int lineNo) => Error.Validation(
+        "proc.line_invalid", $"Line {lineNo}: give an item code or an expense account (not both), a description (max 200), quantity above 0 (4 decimals) and unit price 0 or more (6 decimals).");
+
+    public static Error SupplierNotFound(string code) => Error.NotFound("proc.supplier_not_found", $"Supplier {code} was not found.");
+
+    public static Error SupplierInactive(string code) => Error.Rule("proc.supplier_inactive", $"Supplier {code} is inactive.");
+
+    public static Error StockNeedsBaseCurrency(string code) =>
+        Error.Rule("proc.stock_needs_base_currency", $"Supplier {code} is not in the base currency: stock items can only be ordered in the base currency for now.");
+
+    public static Error ItemNotFound(string code) => Error.NotFound("proc.item_not_found", $"Item {code} was not found in inventory.");
+
+    public static Error ItemInactive(string code) => Error.Rule("proc.item_inactive", $"Item {code} is inactive.");
+
+    public static Error WarehouseNotFound(string code) => Error.NotFound("proc.warehouse_not_found", $"Warehouse {code} was not found or is inactive.");
+
+    public static Error OrderNotFound(Guid id) => Error.NotFound("proc.order_not_found", $"Purchase order {id} was not found.");
+
+    public static Error OrderNotOpen(string number) => Error.Rule("proc.order_not_open", $"Purchase order {number} is not approved and open.");
+
+    public static Error OrderHasReceipts(string number) => Error.Rule("proc.order_has_receipts", $"Purchase order {number} has receipts: close it instead of cancelling.");
+
+    public static Error OrderLineNotFound(string number, int lineNo) => Error.Validation("proc.order_line_not_found", $"Purchase order {number} has no line {lineNo}.");
+
+    public static Error OverReceipt(string number, int lineNo, decimal open) =>
+        Error.Rule("proc.over_receipt", $"{number} line {lineNo}: only {open} still to receive.");
+
+    public static Error OverInvoice(string number, int lineNo, decimal open) =>
+        Error.Rule("proc.over_invoice", $"{number} line {lineNo}: only {open} received and not yet invoiced (3-way match).");
+
+    public static Error PriceMismatch(string number, int lineNo, decimal ordered) =>
+        Error.Rule("proc.price_mismatch", $"{number} line {lineNo}: invoice price must equal the order price {ordered}.");
+
+    public static Error ReceiptOpen(string number) => Error.Conflict("proc.receipt_open", $"Purchase order {number} already has a goods receipt waiting; finish it first.");
+
+    public static Error ReceiptNotFound(Guid id) => Error.NotFound("proc.receipt_not_found", $"Goods receipt {id} was not found.");
+
+    public static Error InvoiceNotFound(Guid id) => Error.NotFound("proc.invoice_not_found", $"Supplier invoice {id} was not found.");
+
+    public static Error BillDuplicate(string supplier, string number) =>
+        Error.Conflict("proc.bill_duplicate", $"Supplier {supplier} invoice {number} is already booked.");
+
+    public static Error NotPostable(string number) => Error.Conflict("proc.not_postable", $"{number} is not approved or is already posted.");
+
+    public static Error PostingFailed(string number, string reason) =>
+        Error.Rule("proc.posting_failed", $"{number} is approved but inventory refused it: {reason} Fix the cause, then post again.");
+
+    public static Error AccountNotFound(string code) => Error.Rule("proc.account_not_found", $"GL account {code} was not found.");
+
+    public static Error AccountInactive(string code) => Error.Rule("proc.account_inactive", $"GL account {code} is inactive.");
+
+    public static Error AccountWrongType(string code, string wanted) => Error.Rule("proc.account_wrong_type", $"GL account {code} must be {wanted}.");
+}

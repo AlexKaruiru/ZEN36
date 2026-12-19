@@ -30,6 +30,10 @@ public static class InvErrors
 
     public static readonly Error ReferenceTooLong = Error.Validation("inv.reference_too_long", "Reference max 50, notes max 500.");
 
+    public static readonly Error SourceInvalid = Error.Validation("inv.source_invalid", "Source key (max 100) and approver are required.");
+
+    public static Error SourceRace(string key) => Error.Conflict("inv.source_race", $"Stock for {key} is being received by another request; try again.");
+
     public static Error ItemNotFound(string code) => Error.NotFound("inv.item_not_found", $"Item {code} was not found.");
 
     public static Error ItemIdNotFound(Guid id) => Error.NotFound("inv.item_not_found", $"Item {id} was not found.");

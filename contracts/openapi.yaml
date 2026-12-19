@@ -15,6 +15,7 @@ tags:
   - name: ledger
   - name: fixed-assets
   - name: inventory
+  - name: procurement
 paths:
   /health:
     get:
@@ -2575,6 +2576,267 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ReorderRowDto" } }
+  /api/v1/proc/purchase-orders:
+    get:
+      tags: [procurement]
+      operationId: listPurchaseOrders
+      parameters:
+        - { name: supplierCode, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { $ref: "#/components/schemas/OrderState" } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PurchaseOrderDto" } }
+    post:
+      tags: [procurement]
+      operationId: createPurchaseOrder
+      summary: Number PO-nnnnnn. No journal. Stock lines (itemCode) need an active inventory item, a warehouse and a base-currency supplier; service lines (expenseAccountCode) need an Expense or Asset account. Approval per policy proc.purchase_order.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePurchaseOrderRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/purchase-orders/{id}:
+    get:
+      tags: [procurement]
+      operationId: getPurchaseOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/purchase-orders/{id}/approve:
+    post:
+      tags: [procurement]
+      operationId: approvePurchaseOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/purchase-orders/{id}/reject:
+    post:
+      tags: [procurement]
+      operationId: rejectPurchaseOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/purchase-orders/{id}/close:
+    post:
+      tags: [procurement]
+      operationId: closePurchaseOrder
+      summary: Short-close: nothing more is expected.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/purchase-orders/{id}/cancel:
+    post:
+      tags: [procurement]
+      operationId: cancelPurchaseOrder
+      summary: Cancel an approved order with no receipts.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/goods-receipts:
+    get:
+      tags: [procurement]
+      operationId: listGoodsReceipts
+      parameters:
+        - { name: orderId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GoodsReceiptDto" } }
+    post:
+      tags: [procurement]
+      operationId: createGoodsReceipt
+      summary: Number GRN-nnnnnn, against an approved open order, never more than still to receive; one open receipt per order. Approval per policy proc.goods_receipt. When approved, stock lines go to Inventory as a receipt at the order price (Dr inventory, Cr Procurement:GoodsReceivedNotInvoicedAccountCode); service lines only count as received. An inventory/ledger refusal is kept in postingError.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateGoodsReceiptRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoodsReceiptDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/goods-receipts/{id}:
+    get:
+      tags: [procurement]
+      operationId: getGoodsReceipt
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoodsReceiptDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/goods-receipts/{id}/approve:
+    post:
+      tags: [procurement]
+      operationId: approveGoodsReceipt
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoodsReceiptDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/goods-receipts/{id}/reject:
+    post:
+      tags: [procurement]
+      operationId: rejectGoodsReceipt
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoodsReceiptDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/goods-receipts/{id}/post:
+    post:
+      tags: [procurement]
+      operationId: postGoodsReceipt
+      summary: Send an approved receipt inventory refused earlier (see postingError) again. Safe to repeat.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoodsReceiptDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/supplier-invoices:
+    get:
+      tags: [procurement]
+      operationId: listSupplierInvoices
+      parameters:
+        - { name: orderId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SupplierInvoiceDto" } }
+    post:
+      tags: [procurement]
+      operationId: createSupplierInvoice
+      summary: Number PI-nnnnnn. 3-way match: quantity never above received and not yet invoiced, price equal to the order price. Books an AP bill (reference = PI number; finance approves it per fin.ap_bill): stock lines debit goods-received-not-invoiced, service lines their expense account, tax from the order line. The order closes when fully invoiced.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSupplierInvoiceRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierInvoiceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/supplier-invoices/{id}:
+    get:
+      tags: [procurement]
+      operationId: getSupplierInvoice
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierInvoiceDto" }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -3756,3 +4018,144 @@ components:
         unit: { type: string }
         onHand: { type: number }
         reorderLevel: { type: number }
+    OrderState:
+      type: string
+      enum: [Open, Closed, Cancelled]
+    OrderLineRequest:
+      type: object
+      required: [description, quantity, unitPrice]
+      description: Give itemCode (stock line) or expenseAccountCode (service line), not both.
+      properties:
+        itemCode: { type: [string, "null"], maxLength: 30 }
+        expenseAccountCode: { type: [string, "null"], maxLength: 20 }
+        description: { type: string, maxLength: 200 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitPrice: { type: number, minimum: 0, description: "Supplier currency, net of tax, up to 6 decimals." }
+        taxCode: { type: [string, "null"], maxLength: 20 }
+    CreatePurchaseOrderRequest:
+      type: object
+      required: [supplierCode, orderDate, lines]
+      properties:
+        supplierCode: { type: string, maxLength: 20 }
+        orderDate: { type: string, format: date }
+        expectedDate: { type: [string, "null"], format: date }
+        warehouseCode: { type: [string, "null"], maxLength: 30, description: "Required when there are stock lines." }
+        reference: { type: [string, "null"], maxLength: 50 }
+        notes: { type: [string, "null"], maxLength: 500 }
+        lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/OrderLineRequest" } }
+    PurchaseOrderLineDto:
+      type: object
+      required: [lineNo, itemCode, expenseAccountCode, description, quantity, unitPrice, taxCode, net, received, invoiced]
+      properties:
+        lineNo: { type: integer }
+        itemCode: { type: [string, "null"] }
+        expenseAccountCode: { type: [string, "null"] }
+        description: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        taxCode: { type: [string, "null"] }
+        net: { type: number }
+        received: { type: number }
+        invoiced: { type: number }
+    PurchaseOrderDto:
+      type: object
+      required: [id, number, supplierCode, supplierName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [PO-000001] }
+        supplierCode: { type: string }
+        supplierName: { type: string }
+        currencyCode: { type: string }
+        orderDate: { type: string, format: date }
+        expectedDate: { type: [string, "null"], format: date }
+        warehouseCode: { type: [string, "null"] }
+        reference: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        state: { $ref: "#/components/schemas/OrderState" }
+        netTotal: { type: number }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/PurchaseOrderLineDto" } }
+    ReceiptLineRequest:
+      type: object
+      required: [lineNo, quantity]
+      properties:
+        lineNo: { type: integer, description: "Purchase order line number." }
+        quantity: { type: number, exclusiveMinimum: 0 }
+    CreateGoodsReceiptRequest:
+      type: object
+      required: [orderId, date, lines]
+      properties:
+        orderId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        notes: { type: [string, "null"], maxLength: 500 }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/ReceiptLineRequest" } }
+    GoodsReceiptLineDto:
+      type: object
+      required: [orderLineNo, itemCode, description, quantity, unitPrice]
+      properties:
+        orderLineNo: { type: integer }
+        itemCode: { type: [string, "null"] }
+        description: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+    GoodsReceiptDto:
+      type: object
+      required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [GRN-000001] }
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        date: { type: string, format: date }
+        warehouseCode: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        stockDocumentNumber: { type: [string, "null"], description: "Inventory receipt (SR-...) when there were stock lines." }
+        postedAt: { type: [string, "null"], format: date-time }
+        postingError: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/GoodsReceiptLineDto" } }
+    InvoiceLineRequest:
+      type: object
+      required: [lineNo, quantity, unitPrice]
+      properties:
+        lineNo: { type: integer }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitPrice: { type: number, minimum: 0 }
+    CreateSupplierInvoiceRequest:
+      type: object
+      required: [orderId, supplierInvoiceNumber, invoiceDate, lines]
+      properties:
+        orderId: { type: string, format: uuid }
+        supplierInvoiceNumber: { type: string, maxLength: 50 }
+        invoiceDate: { type: string, format: date }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/InvoiceLineRequest" } }
+    SupplierInvoiceLineDto:
+      type: object
+      required: [orderLineNo, quantity, unitPrice]
+      properties:
+        orderLineNo: { type: integer }
+        quantity: { type: number }
+        unitPrice: { type: number }
+    SupplierInvoiceDto:
+      type: object
+      required: [id, number, orderId, orderNumber, supplierCode, supplierInvoiceNumber, invoiceDate, billId, billNumber, grossTotal, createdBy, createdAt, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [PI-000001] }
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        supplierCode: { type: string }
+        supplierInvoiceNumber: { type: string }
+        invoiceDate: { type: string, format: date }
+        billId: { type: string, format: uuid }
+        billNumber: { type: string, description: "The AP bill (BILL-...) finance approves and pays." }
+        grossTotal: { type: number }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        lines: { type: array, items: { $ref: "#/components/schemas/SupplierInvoiceLineDto" } }

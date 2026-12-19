@@ -1,0 +1,138 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Zen36.Modules.Procurement.Domain;
+
+namespace Zen36.Modules.Procurement.Infrastructure.Configurations;
+
+// Freeze and no-delete triggers are hand-written SQL (db/postgres/migrations/proc/002_proc_guards.sql).
+internal sealed class PurchaseOrderConfiguration : IEntityTypeConfiguration<PurchaseOrder>
+{
+    public void Configure(EntityTypeBuilder<PurchaseOrder> b)
+    {
+        b.ToTable("purchase_orders", t => t.HasCheckConstraint("ck_purchase_orders_dates", "expected_date IS NULL OR expected_date >= order_date"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.SupplierCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.SupplierName).HasMaxLength(200).IsRequired();
+        b.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
+        b.Property(x => x.WarehouseCode).HasMaxLength(30);
+        b.Property(x => x.Reference).HasMaxLength(50);
+        b.Property(x => x.Notes).HasMaxLength(500);
+        b.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.NetTotal).HasPrecision(19, 4);
+        b.Ignore(x => x.IsOpen);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => new { x.SupplierCode, x.OrderDate });
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<PurchaseOrderLine>
+{
+    public void Configure(EntityTypeBuilder<PurchaseOrderLine> b)
+    {
+        b.ToTable("purchase_order_lines", t =>
+        {
+            t.HasCheckConstraint("ck_purchase_order_lines_kind", "(item_code IS NULL) <> (expense_account_code IS NULL)");
+            t.HasCheckConstraint("ck_purchase_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND received >= 0 AND received <= quantity AND invoiced >= 0 AND invoiced <= received");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.ItemCode).HasMaxLength(30);
+        b.Property(x => x.ExpenseAccountCode).HasMaxLength(20);
+        b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.Property(x => x.UnitPrice).HasPrecision(19, 6);
+        b.Property(x => x.TaxCode).HasMaxLength(20);
+        b.Property(x => x.Net).HasPrecision(19, 4);
+        b.Property(x => x.Received).HasPrecision(19, 4);
+        b.Property(x => x.Invoiced).HasPrecision(19, 4);
+        b.Ignore(x => x.IsStock);
+        b.Ignore(x => x.ToReceive);
+        b.Ignore(x => x.ToInvoice);
+        b.HasIndex(x => new { x.OrderId, x.LineNo }).IsUnique();
+    }
+}
+
+internal sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsReceipt>
+{
+    public void Configure(EntityTypeBuilder<GoodsReceipt> b)
+    {
+        b.ToTable("goods_receipts");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.OrderNumber).HasMaxLength(20).IsRequired();
+        b.Property(x => x.WarehouseCode).HasMaxLength(30);
+        b.Property(x => x.Notes).HasMaxLength(500);
+        b.Property(x => x.StockDocumentNumber).HasMaxLength(20);
+        b.Property(x => x.PostingError).HasMaxLength(GoodsReceipt.PostingErrorMaxLength);
+        b.Ignore(x => x.IsPosted);
+        b.Ignore(x => x.ReadyToPost);
+        b.Ignore(x => x.IsOpen);
+        b.Ignore(x => x.HasStock);
+        b.Ignore(x => x.SourceKey);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => x.OrderId);
+        b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ReceiptId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class GoodsReceiptLineConfiguration : IEntityTypeConfiguration<GoodsReceiptLine>
+{
+    public void Configure(EntityTypeBuilder<GoodsReceiptLine> b)
+    {
+        b.ToTable("goods_receipt_lines", t => t.HasCheckConstraint("ck_goods_receipt_lines_quantity", "quantity > 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.ItemCode).HasMaxLength(30);
+        b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.Property(x => x.UnitPrice).HasPrecision(19, 6);
+        b.HasIndex(x => new { x.ReceiptId, x.OrderLineNo }).IsUnique();
+    }
+}
+
+internal sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<SupplierInvoice>
+{
+    public void Configure(EntityTypeBuilder<SupplierInvoice> b)
+    {
+        b.ToTable("supplier_invoices");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.OrderNumber).HasMaxLength(20).IsRequired();
+        b.Property(x => x.SupplierCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.SupplierInvoiceNumber).HasMaxLength(50).IsRequired();
+        b.Property(x => x.BillNumber).HasMaxLength(20).IsRequired();
+        b.Property(x => x.GrossTotal).HasPrecision(19, 4);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => new { x.SupplierCode, x.SupplierInvoiceNumber }).IsUnique();
+        b.HasIndex(x => x.BillId).IsUnique();
+        b.HasIndex(x => x.OrderId);
+        b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class SupplierInvoiceLineConfiguration : IEntityTypeConfiguration<SupplierInvoiceLine>
+{
+    public void Configure(EntityTypeBuilder<SupplierInvoiceLine> b)
+    {
+        b.ToTable("supplier_invoice_lines", t => t.HasCheckConstraint("ck_supplier_invoice_lines_amounts", "quantity > 0 AND unit_price >= 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.Property(x => x.UnitPrice).HasPrecision(19, 6);
+        b.HasIndex(x => new { x.InvoiceId, x.OrderLineNo }).IsUnique();
+    }
+}
+
+internal sealed class ProcDocumentCounterConfiguration : IEntityTypeConfiguration<ProcDocumentCounter>
+{
+    public void Configure(EntityTypeBuilder<ProcDocumentCounter> b)
+    {
+        b.ToTable("document_counters");
+        b.HasKey(x => x.Series);
+        b.Property(x => x.Series).HasMaxLength(30);
+    }
+}

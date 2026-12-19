@@ -8,6 +8,7 @@
     <Project Path="src/Modules/Zen36.Modules.FixedAssets/Zen36.Modules.FixedAssets.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Inventory/Zen36.Modules.Inventory.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Ledger/Zen36.Modules.Ledger.csproj" />
+    <Project Path="src/Modules/Zen36.Modules.Procurement/Zen36.Modules.Procurement.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Zen36.ArchitectureTests/Zen36.ArchitectureTests.csproj" />
