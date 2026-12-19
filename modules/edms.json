@@ -1,0 +1,11 @@
+{
+  "code": "edms",
+  "name": "Document management",
+  "alwaysOn": false,
+  "dependsOn": ["core"],
+  "dbSchema": "edms",
+  "permissions": ["edms.documents.view", "edms.documents.upload", "edms.documents.manage", "edms.legal_hold"],
+  "menus": [
+    { "id": "edms.documents", "label": "menu.edms.documents", "route": "/edms/documents" }
+  ]
+}

@@ -14,5 +14,6 @@
     <ProjectReference Include="..\Modules\Zen36.Modules.Procurement\Zen36.Modules.Procurement.csproj" />
     <ProjectReference Include="..\Modules\Zen36.Modules.Sales\Zen36.Modules.Sales.csproj" />
     <ProjectReference Include="..\Modules\Zen36.Modules.Hr\Zen36.Modules.Hr.csproj" />
+    <ProjectReference Include="..\Modules\Zen36.Modules.Edms\Zen36.Modules.Edms.csproj" />
   </ItemGroup>
 </Project>

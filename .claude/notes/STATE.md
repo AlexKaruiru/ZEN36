@@ -126,7 +126,13 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   month, rejected frees it; payslips calculated and frozen; policy `hr.payroll_run`; one journal dated the period end:
   Dr `Hr:SalariesExpenseAccountCode` + item expense accounts, Cr item liabilities + `Hr:NetPayAccountCode`; ledger
   refusal kept, `/post` retries; preview endpoint).
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 208/208 (2026-12-19; fakes-based service tests for fa, inv, proc, sales and hr); migration generator dry run OK.
+- **2026-12-19: EDMS module (`edms`)**: `Zen36.Modules.Edms`, schema `edms`, routes `edms/...`, no module
+  dependencies. Folders (path), documents `DOC-` (title, category, tags, retention, legal hold, archive), immutable
+  versions stored by SHA-256 under `Edms:StoragePath` (`FileSystemContentStore`: streamed to temp while hashing, moved
+  into `<root>/ab/cd/<sha>`, identical files stored once; `MaxFileMegabytes`, allowed/blocked extensions), links to any
+  module's record. Other modules use `Edms.Contracts.IDocumentAttachments` (list / link). Nothing is deleted;
+  archive refused under legal hold or retention; retention only extends.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 218/218 (2026-12-19; fakes-based service tests for fa, inv, proc, sales, hr and edms); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?
@@ -202,6 +208,16 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Maker-checker on salary and pay item changes (banks); permissions on payslip data (`hr.payroll.view`)
 - [ ] Personal data: bank details, ID numbers, encryption at rest, access logging
 - [ ] Rest of HR scope: org structure, leave, attendance, performance, training, discipline
+
+**EDMS (edms)**
+- [ ] Permissions per folder / per linked record; log downloads (who read what)
+- [ ] OCR and full-text search (pgvector / AI extraction later per plan §11)
+- [ ] E-signature hooks; check-out / locking; approval workflow for documents
+- [ ] Retention rules by category (auto keep-until) and disposal workflow after retention
+- [ ] Other stores (S3 / Azure Blob), encryption at rest, virus scan on upload, clean-up of unreferenced files
+- [ ] Integrity check job (re-hash stored files against versions)
+- [ ] Rename / move folders and documents
+- [ ] Wire other modules' screens to attachments (proc orders, AP bills, HR employees, FA assets, legal contracts)
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

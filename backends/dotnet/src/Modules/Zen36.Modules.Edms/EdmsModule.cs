@@ -1,0 +1,37 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zen36.Infrastructure.Common.Modularity;
+using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Edms.Application.Interfaces;
+using Zen36.Modules.Edms.Application.Services;
+using Zen36.Modules.Edms.Contracts;
+using Zen36.Modules.Edms.Infrastructure;
+using Zen36.Modules.Edms.Infrastructure.Repositories.Ef;
+using Zen36.Modules.Edms.Infrastructure.Storage;
+
+namespace Zen36.Modules.Edms;
+
+/// <summary>Registers document management (licence code "edms"). Other modules attach documents through <see cref="IDocumentAttachments"/>.</summary>
+public sealed class EdmsModule : IModule
+{
+    public string Code => "edms";
+
+    public string Name => "Document management";
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<EdmsDbContext>(configuration);
+        services.Configure<EdmsOptions>(configuration.GetSection(EdmsOptions.SectionName));
+
+        services.AddScoped<IEdmsRepository, EfEdmsRepository>();
+        services.AddScoped<IEdmsUnitOfWork, EfEdmsUnitOfWork>();
+        services.AddSingleton<IContentStore, FileSystemContentStore>();
+        services.AddScoped<EdmsService>();
+        services.AddScoped<IEdmsService>(sp => sp.GetRequiredService<EdmsService>());
+        services.AddScoped<IDocumentAttachments>(sp => sp.GetRequiredService<EdmsService>());
+    }
+
+    /// <summary>Runs db/postgres/migrations/edms/*.sql (embedded in this assembly by the csproj).</summary>
+    public Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.RunSqlMigrationsAsync(typeof(EdmsModule).Assembly, EdmsDbContext.SchemaName, cancellationToken);
+}

@@ -12,7 +12,8 @@ these manifests describe each module (id, dependencies, permissions, menus).
 | `proc` | Procurement | **v1 built** (.NET): purchase orders, goods receipts into inventory, supplier invoices with 3-way match into AP |
 | `sales` | Sales | **v1 built** (.NET): sales orders, deliveries out of inventory at cost, sales invoices into AR |
 | `hr` | HR and payroll | **v1 built** (.NET): employees, pay items with dated statutory rates (percent, bands, caps, relief), monthly payroll runs posting to the GL |
-| `crm` `pos` `legal` `edms` `rpt` | see plan.md §6 | not started |
+| `edms` | Document management | **v1 built** (.NET): folders, versioned documents in a content-addressed file store, links to records in any module (`Edms.Contracts`), retention and legal hold |
+| `crm` `pos` `legal` `rpt` | see plan.md §6 | not started |
 
 Dev licence: `backends/dotnet/src/Zen36.Host/appsettings.json` → `Licensing:EnabledModules`.
 Signed entitlements come later (plan.md §6, "How locking and unlocking works").

@@ -18,6 +18,7 @@ tags:
   - name: procurement
   - name: sales
   - name: hr
+  - name: edms
 paths:
   /health:
     get:
@@ -3381,6 +3382,228 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/folders:
+    get:
+      tags: [edms]
+      operationId: listFolders
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/FolderDto" } }
+    post:
+      tags: [edms]
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateFolderRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FolderDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents:
+    get:
+      tags: [edms]
+      operationId: searchDocuments
+      summary: Newest first, max 200. Filter by folder, linked record (module + recordType + recordId), text in title/number, or tag.
+      parameters:
+        - { name: folderId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: module, in: query, required: false, schema: { type: string } }
+        - { name: recordType, in: query, required: false, schema: { type: string } }
+        - { name: recordId, in: query, required: false, schema: { type: string } }
+        - { name: text, in: query, required: false, schema: { type: string } }
+        - { name: tag, in: query, required: false, schema: { type: string } }
+        - { name: includeArchived, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DocumentDto" } }
+    post:
+      tags: [edms]
+      operationId: uploadDocument
+      summary: Number DOC-nnnnnn. The file is stored by SHA-256 under Edms:StoragePath (identical files once). Max Edms:MaxFileMegabytes; executables and scripts refused.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/UploadDocumentForm" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents/{id}:
+    get:
+      tags: [edms]
+      operationId: getDocument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [edms]
+      operationId: updateDocument
+      summary: Title, category and tags (not for archived documents).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateDocumentRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents/{id}/versions:
+    post:
+      tags: [edms]
+      operationId: addDocumentVersion
+      summary: Add a new version; earlier versions stay downloadable.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/DocumentVersionForm" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents/{id}/content:
+    get:
+      tags: [edms]
+      operationId: downloadDocument
+      summary: The file of a version (latest when version is not given), as an attachment.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: version, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents/{id}/links:
+    post:
+      tags: [edms]
+      operationId: linkDocument
+      summary: Attach to a record in any module; linking twice is a no-op.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LinkRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents/{id}/links/{linkId}:
+    delete:
+      tags: [edms]
+      operationId: unlinkDocument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents/{id}/legal-hold:
+    post:
+      tags: [edms]
+      operationId: setDocumentLegalHold
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LegalHoldRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents/{id}/retention:
+    post:
+      tags: [edms]
+      operationId: setDocumentRetention
+      summary: Set or extend (never shorten) the keep-until date.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RetentionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edms/documents/{id}/archive:
+    post:
+      tags: [edms]
+      operationId: archiveDocument
+      summary: Hide the document (files kept). Refused under legal hold or inside retention.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -5002,3 +5225,96 @@ components:
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
         payslips: { type: array, description: "Empty in lists.", items: { $ref: "#/components/schemas/PayslipDto" } }
+    CreateFolderRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200 }
+        parentId: { type: [string, "null"], format: uuid }
+    FolderDto:
+      type: object
+      required: [id, parentId, name, path]
+      properties:
+        id: { type: string, format: uuid }
+        parentId: { type: [string, "null"], format: uuid }
+        name: { type: string }
+        path: { type: string, examples: [/Procurement/Quotes] }
+    UploadDocumentForm:
+      type: object
+      required: [file, title]
+      properties:
+        file: { type: string, format: binary }
+        title: { type: string, maxLength: 200 }
+        folderId: { type: string, format: uuid }
+        category: { type: string, maxLength: 50 }
+        tags: { type: array, maxItems: 20, items: { type: string, maxLength: 50 } }
+        retainUntil: { type: string, format: date }
+        comment: { type: string, maxLength: 500 }
+    DocumentVersionForm:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+        comment: { type: string, maxLength: 500 }
+    UpdateDocumentRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 200 }
+        category: { type: [string, "null"], maxLength: 50 }
+        tags: { type: [array, "null"], items: { type: string } }
+    LinkRequest:
+      type: object
+      required: [module, recordType, recordId]
+      properties:
+        module: { type: string, examples: [proc] }
+        recordType: { type: string, maxLength: 50, examples: [proc.purchase_order] }
+        recordId: { type: string, maxLength: 100 }
+    LegalHoldRequest:
+      type: object
+      required: [hold]
+      properties:
+        hold: { type: boolean }
+    RetentionRequest:
+      type: object
+      required: [retainUntil]
+      properties:
+        retainUntil: { type: string, format: date }
+    DocumentVersionDto:
+      type: object
+      required: [versionNo, fileName, contentType, sizeBytes, sha256, comment, createdBy, createdAt]
+      properties:
+        versionNo: { type: integer }
+        fileName: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        sha256: { type: string }
+        comment: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    DocumentLinkDto:
+      type: object
+      required: [id, module, recordType, recordId]
+      properties:
+        id: { type: string, format: uuid }
+        module: { type: string }
+        recordType: { type: string }
+        recordId: { type: string }
+    DocumentDto:
+      type: object
+      required: [id, number, title, folderId, category, tags, retainUntil, legalHold, archivedAt, currentVersion, createdBy, createdAt, versions, links]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [DOC-000001] }
+        title: { type: string }
+        folderId: { type: [string, "null"], format: uuid }
+        category: { type: [string, "null"] }
+        tags: { type: array, items: { type: string } }
+        retainUntil: { type: [string, "null"], format: date }
+        legalHold: { type: boolean }
+        archivedAt: { type: [string, "null"], format: date-time }
+        currentVersion: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        versions: { type: array, description: "Newest first.", items: { $ref: "#/components/schemas/DocumentVersionDto" } }
+        links: { type: array, items: { $ref: "#/components/schemas/DocumentLinkDto" } }

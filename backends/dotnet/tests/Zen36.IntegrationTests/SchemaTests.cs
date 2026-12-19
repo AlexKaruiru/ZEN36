@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Edms.Infrastructure;
 using Zen36.Modules.FixedAssets.Infrastructure;
 using Zen36.Modules.Hr.Infrastructure;
 using Zen36.Modules.Inventory.Infrastructure;
@@ -38,6 +39,9 @@ public sealed class SchemaTests(PostgresApiFixture fixture) : IClassFixture<Post
 
     [Fact]
     public async Task Hr_schema_matches_the_EF_model() => await AssertSchemaMatches<HrDbContext>();
+
+    [Fact]
+    public async Task Edms_schema_matches_the_EF_model() => await AssertSchemaMatches<EdmsDbContext>();
 
     [Fact]
     public async Task Running_migrations_again_changes_nothing()
