@@ -87,10 +87,10 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   `fa.asset`, `fa.depreciation_run`, `fa.disposal`. **Cross-module posting pattern (copy for HR, Procurement...):**
   lock the document, `IPostingService.PostAsync` with `IdempotencyKey` `fa:<recordType>:<id>` (new ledger column,
   SQL 018), then mark posted + apply effects; a ledger refusal is kept as `postingError` and `/post` retries. This is
-  the outbox-free stand-in until the event bus exists. 143/143 unit here.
+  the outbox-free stand-in until the event bus exists. 150/150 (incl. 7 FA service tests with fakes) unit here.
   **Not yet:** pro-rata (daily) depreciation, revaluation/impairment, tax book, transfers between locations/branches
   with history, partial disposal, sale via AR invoice, asset tags/barcodes, attachments (edms).
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 143/143 (2026-12-18); migration generator dry run OK.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 150/150 (incl. 7 FA service tests with fakes) (2026-12-18); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?
