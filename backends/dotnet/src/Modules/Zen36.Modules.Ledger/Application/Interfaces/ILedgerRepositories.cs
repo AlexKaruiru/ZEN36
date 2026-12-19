@@ -140,6 +140,9 @@ public interface IArInvoiceRepository
     /// <summary>What the customer owes or will owe: unpaid posted invoices plus pending ones.</summary>
     Task<decimal> ExposureAsync(Guid customerId, CancellationToken cancellationToken);
 
+    /// <summary>Includes rejected invoices (reads past any query filter).</summary>
+    Task<ArInvoice?> FindByReferenceAsync(Guid customerId, string reference, CancellationToken cancellationToken);
+
     void Add(ArInvoice invoice);
 }
 

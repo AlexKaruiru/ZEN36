@@ -111,7 +111,22 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   `PI-` (3-way match: qty ≤ received − invoiced, price = order price) booked as AP bills through `IPayablesService`
   (reference = PI number; a bill left by a lost save is found again with `FindBillAsync`); finance approves the bill.
   New contracts: `IPayablesService.GetSupplierAsync/FindBillAsync`, `Inventory.Contracts.IInventoryCatalog/IStockReceiving`.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 183/183 (2026-12-19; fakes-based service tests for fa, inv and proc); migration generator dry run OK.
+- **2026-12-19: Sales module (`sales`)**: `Zen36.Modules.Sales`, schema `sales`, routes `sales/...`, depends on `fin` +
+  `inv` (Contracts only). Sales orders `SO-` (every line an Income account; stock lines also item + warehouse; any
+  customer currency; policy `sales.sales_order`; close / cancel), deliveries `DN-` (policy `sales.delivery`, one open
+  per order; stock lines → `Inventory.Contracts.IStockIssuing` at inventory cost, Dr `Sales:CostOfSalesAccountCode` /
+  Cr inventory, idempotent on `source_key` = `sales:dn:<id>`; not enough stock is kept as postingError, `/post`
+  retries), sales invoices `SIV-` (delivered − invoiced, always at the order price) booked as AR invoices through
+  `IReceivablesService` (reference = SIV number, found again with `FindInvoiceAsync` after a lost save).
+  New contracts: `IReceivablesService.GetCustomerAsync/FindInvoiceAsync`, `Inventory.Contracts.IStockIssuing`.
+- **2026-12-19: HR and payroll module (`hr`)**: `Zen36.Modules.Hr`, schema `hr`, routes `hr/...`, depends on `fin`
+  (Contracts only). Employees (monthly basic, hire/exit dates, own pay items), pay items (Earning / Deduction /
+  EmployerCost; Fixed, Percent or Bands; basis Basic, Gross or Taxable; cap, relief, pre-tax, `appliesToAll` for
+  statutory) with rate versions by effective date (statutory rules are data, never code), payroll runs `PAY-` (one per
+  month, rejected frees it; payslips calculated and frozen; policy `hr.payroll_run`; one journal dated the period end:
+  Dr `Hr:SalariesExpenseAccountCode` + item expense accounts, Cr item liabilities + `Hr:NetPayAccountCode`; ledger
+  refusal kept, `/post` retries; preview endpoint).
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 208/208 (2026-12-19; fakes-based service tests for fa, inv, proc, sales and hr); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?
@@ -166,6 +181,27 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] GRNI rounding: receipt and bill round per line separately, may leave cents in GRNI on split invoices
 - [ ] Licence check: `proc` needs `inv` enabled (manifest says so; host does not enforce dependencies yet)
 - [ ] Edit a pending order (v1: reject and create again)
+
+**Sales (sales)**
+- [ ] Quotes (and convert quote → order)
+- [ ] Price lists, customer prices, line and order discounts
+- [ ] Credit-limit / overdue check when the order is approved (AR has ExposureAsync; not called from sales yet)
+- [ ] Returns from customer (stock back in + AR credit note)
+- [ ] Invoice service lines without a delivery; invoice before delivery (pro-forma / deposits)
+- [ ] Reserve stock on approved orders (v1: stock is only checked on delivery)
+- [ ] Licence check: `sales` needs `inv` enabled (same gap as proc)
+- [ ] Edit a pending order (v1: reject and create again)
+
+**HR and payroll (hr)**
+- [ ] Country rule packs (seed pay items + rate versions per country); which country first is an open decision (plan §14)
+- [ ] Pro-rata pay for joiners and leavers in the month; arrears and back pay
+- [ ] Loans and advances with balances; recurring deductions that stop at a balance
+- [ ] Payslip PDF / e-mail; bank payment file; statutory returns (tax, pension, health)
+- [ ] Pay net salaries through cash and bank (clear `Hr:NetPayAccountCode`)
+- [ ] Off-cycle runs (bonus, final dues); multi-currency pay; overtime from attendance
+- [ ] Maker-checker on salary and pay item changes (banks); permissions on payslip data (`hr.payroll.view`)
+- [ ] Personal data: bank details, ID numbers, encryption at rest, access logging
+- [ ] Rest of HR scope: org structure, leave, attendance, performance, training, discipline
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

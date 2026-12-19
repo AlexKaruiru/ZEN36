@@ -10,7 +10,9 @@ these manifests describe each module (id, dependencies, permissions, menus).
 | `fa` | Fixed assets | **v1 built** (.NET): register, depreciation runs, disposals, additions/revaluation/impairment, location transfers |
 | `inv` | Inventory | **v1 built** (.NET): items, warehouses, receipts/issues/transfers/counts, weighted average, stock card, reorder list |
 | `proc` | Procurement | **v1 built** (.NET): purchase orders, goods receipts into inventory, supplier invoices with 3-way match into AP |
-| `crm` `sales` `pos` `hr` `legal` `edms` `rpt` | see plan.md §6 | not started |
+| `sales` | Sales | **v1 built** (.NET): sales orders, deliveries out of inventory at cost, sales invoices into AR |
+| `hr` | HR and payroll | **v1 built** (.NET): employees, pay items with dated statutory rates (percent, bands, caps, relief), monthly payroll runs posting to the GL |
+| `crm` `pos` `legal` `edms` `rpt` | see plan.md §6 | not started |
 
 Dev licence: `backends/dotnet/src/Zen36.Host/appsettings.json` → `Licensing:EnabledModules`.
 Signed entitlements come later (plan.md §6, "How locking and unlocking works").

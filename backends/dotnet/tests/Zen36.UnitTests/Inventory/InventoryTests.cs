@@ -205,6 +205,23 @@ public sealed class InventoryTests
     }
 
     [Fact]
+    public async Task Issuing_for_another_module_posts_at_cost_and_is_idempotent()
+    {
+        await Stock.ReceiveAsync(new Zen36.Modules.Inventory.Contracts.ReceiveStockCommand("proc:grn:1", "proc", "buyer", Day, "main", "2150", "GRN-1", [new("paper", 4m, 5m)]), CancellationToken.None);
+        var command = new Zen36.Modules.Inventory.Contracts.IssueStockCommand("sales:dn:1", "sales", "seller", Day, "main", "6100", "DN-000001", [new("paper", 3m)]);
+
+        var first = await Stock.IssueAsync(command, CancellationToken.None);
+        var again = await Stock.IssueAsync(command, CancellationToken.None);
+
+        Assert.True(first.Value.Posted);
+        Assert.Equal(first.Value.Number, again.Value.Number);
+        Assert.Equal(2, store.Documents.Count);
+        Assert.Equal(5m, Balance().Value);
+        Assert.Equal([("6100", 15m, 0m), ("1400", 0m, 15m)], ledger.Calls[^1].Lines.Select(l => (l.AccountCode, l.Debit, l.Credit)));
+        Assert.Equal(InvErrors.SourceInvalid, (await Stock.IssueAsync(command with { SourceKey = "proc:grn:1" }, CancellationToken.None)).Error);
+    }
+
+    [Fact]
     public void Document_rules()
     {
         var main = Warehouse.Create("main", "Main").Value;

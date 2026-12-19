@@ -31,7 +31,7 @@ public sealed class StockService(
     IClock clock,
     IApprovalPolicy approvals,
     IOptionsMonitor<InventoryOptions> options,
-    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IInventoryCatalog
+    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IInventoryCatalog
 {
     public const string SourceModule = "inv";
 
@@ -50,31 +50,49 @@ public sealed class StockService(
         return created.IsFailure ? created.Error : created.Value.ToDto();
     }
 
-    public async Task<Result<StockReceived>> ReceiveAsync(ReceiveStockCommand command, CancellationToken cancellationToken)
+    public Task<Result<StockReceived>> ReceiveAsync(ReceiveStockCommand command, CancellationToken cancellationToken) =>
+        FromSourceAsync(
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference),
+            new CreateStockDocumentRequest(
+                StockDocumentKind.Receipt, command.Date, command.WarehouseCode, null, command.ContraAccountCode, command.Reference,
+                $"From {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, l.UnitCost)).ToList()),
+            cancellationToken);
+
+    public Task<Result<StockReceived>> IssueAsync(IssueStockCommand command, CancellationToken cancellationToken) =>
+        FromSourceAsync(
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference),
+            new CreateStockDocumentRequest(
+                StockDocumentKind.Issue, command.Date, command.WarehouseCode, null, command.ContraAccountCode, command.Reference,
+                $"For {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, null)).ToList()),
+            cancellationToken);
+
+    private async Task<Result<StockReceived>> FromSourceAsync(StockSource source, CreateStockDocumentRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(command.SourceKey) || command.SourceKey.Length > 100 || string.IsNullOrWhiteSpace(command.ApprovedBy))
+        if (string.IsNullOrWhiteSpace(source.SourceKey) || source.SourceKey.Length > 100 || string.IsNullOrWhiteSpace(source.ApprovedBy))
         {
             return InvErrors.SourceInvalid;
         }
 
-        if (await stock.FindBySourceKeyAsync(command.SourceKey, cancellationToken) is { } existing)
+        if (await stock.FindBySourceKeyAsync(source.SourceKey, cancellationToken) is { } existing)
         {
+            if (existing.Kind != request.Kind)
+            {
+                return InvErrors.SourceInvalid;
+            }
+
             if (existing.ReadyToPost)
             {
                 var retried = await WithLockedAsync(existing.Id, (d, ct) => d.ReadyToPost ? PostIfApprovedAsync(d, ct) : Task.FromResult(Result.Success()), cancellationToken);
-                return retried.IsFailure ? retried.Error : Received(retried.Value);
+                return retried.IsFailure ? retried.Error : Done(retried.Value);
             }
 
-            return Received(existing.ToDto());
+            return Done(existing.ToDto());
         }
 
-        var request = new CreateStockDocumentRequest(
-            StockDocumentKind.Receipt, command.Date, command.WarehouseCode, null, command.ContraAccountCode, command.Reference,
-            $"From {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, l.UnitCost)).ToList());
-        var created = await CreateCoreAsync(request, command, cancellationToken);
-        return created.IsFailure ? created.Error : Received(created.Value.ToDto());
+        var created = await CreateCoreAsync(request, source, cancellationToken);
+        return created.IsFailure ? created.Error : Done(created.Value.ToDto());
 
-        static StockReceived Received(StockDocumentDto d) => new(d.Id, d.Number, d.PostedAt is not null, d.PostingError);
+        static StockReceived Done(StockDocumentDto d) => new(d.Id, d.Number, d.PostedAt is not null, d.PostingError);
     }
 
     public async Task<IReadOnlyList<InventoryItemInfo>> GetItemsAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
@@ -83,7 +101,7 @@ public sealed class StockService(
     public async Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken) =>
         await warehouses.GetAsync(Normalize(code), false, cancellationToken) is { } w ? new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive) : null;
 
-    private async Task<Result<StockDocument>> CreateCoreAsync(CreateStockDocumentRequest request, ReceiveStockCommand? source, CancellationToken cancellationToken)
+    private async Task<Result<StockDocument>> CreateCoreAsync(CreateStockDocumentRequest request, StockSource? source, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -268,3 +286,5 @@ public sealed class StockService(
 
     private static string Normalize(string code) => (code ?? string.Empty).Trim().ToUpperInvariant();
 }
+
+internal sealed record StockSource(string SourceKey, string SourceModule, string ApprovedBy, string Reference);

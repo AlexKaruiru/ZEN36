@@ -44,6 +44,25 @@ public sealed class ArInvoiceService(
         return created.IsFailure ? created.Error : created.Value.ToDto();
     }
 
+    public async Task<CustomerInfo?> GetCustomerAsync(string customerCode, CancellationToken cancellationToken)
+    {
+        var customer = await customers.GetAsync((customerCode ?? string.Empty).Trim().ToUpperInvariant(), false, cancellationToken);
+        if (customer is null)
+        {
+            return null;
+        }
+
+        var currency = await currencies.GetAsync(customer.CurrencyCode, false, cancellationToken);
+        return new CustomerInfo(customer.Code, customer.Name, customer.CurrencyCode, currency?.IsBase == true, customer.IsActive);
+    }
+
+    public async Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken)
+    {
+        var customer = await customers.GetAsync((customerCode ?? string.Empty).Trim().ToUpperInvariant(), false, cancellationToken);
+        var invoice = customer is null || string.IsNullOrWhiteSpace(reference) ? null : await invoices.FindByReferenceAsync(customer.Id, reference.Trim(), cancellationToken);
+        return invoice is null ? null : new ExistingArInvoice(invoice.Id, invoice.Number, invoice.GrossTotal, invoice.IsPosted);
+    }
+
     public async Task<Result<ArInvoiceCreated>> CreateInvoiceAsync(CreateArInvoiceCommand command, CancellationToken cancellationToken)
     {
         var created = await CreateCoreAsync(command.CustomerCode, command.InvoiceDate, command.Reference, command.Description, command.Lines, cancellationToken);

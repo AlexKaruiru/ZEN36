@@ -1,0 +1,14 @@
+{
+  "code": "hr",
+  "name": "HR and payroll",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin"],
+  "dbSchema": "hr",
+  "features": ["hr.payroll"],
+  "permissions": ["hr.employees.view", "hr.employees.edit", "hr.pay_items.edit", "hr.payroll.view", "hr.payroll.run", "hr.payroll.approve"],
+  "menus": [
+    { "id": "hr.employees", "label": "menu.hr.employees", "route": "/hr/employees" },
+    { "id": "hr.pay_items", "label": "menu.hr.pay_items", "route": "/hr/pay-items" },
+    { "id": "hr.payroll", "label": "menu.hr.payroll", "route": "/hr/payroll-runs" }
+  ]
+}

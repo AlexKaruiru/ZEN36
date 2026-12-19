@@ -4,9 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.FixedAssets.Infrastructure;
+using Zen36.Modules.Hr.Infrastructure;
 using Zen36.Modules.Inventory.Infrastructure;
 using Zen36.Modules.Ledger.Infrastructure;
 using Zen36.Modules.Procurement.Infrastructure;
+using Zen36.Modules.Sales.Infrastructure;
 
 namespace Zen36.IntegrationTests;
 
@@ -30,6 +32,12 @@ public sealed class SchemaTests(PostgresApiFixture fixture) : IClassFixture<Post
 
     [Fact]
     public async Task Procurement_schema_matches_the_EF_model() => await AssertSchemaMatches<ProcurementDbContext>();
+
+    [Fact]
+    public async Task Sales_schema_matches_the_EF_model() => await AssertSchemaMatches<SalesDbContext>();
+
+    [Fact]
+    public async Task Hr_schema_matches_the_EF_model() => await AssertSchemaMatches<HrDbContext>();
 
     [Fact]
     public async Task Running_migrations_again_changes_nothing()

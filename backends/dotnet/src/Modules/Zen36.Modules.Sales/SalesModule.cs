@@ -1,0 +1,35 @@
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zen36.Infrastructure.Common.Modularity;
+using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Sales.Application.Interfaces;
+using Zen36.Modules.Sales.Application.Services;
+using Zen36.Modules.Sales.Infrastructure;
+using Zen36.Modules.Sales.Infrastructure.Repositories.Ef;
+
+namespace Zen36.Modules.Sales;
+
+/// <summary>Registers Sales (licence code "sales"). Needs the Ledger ("fin") and Inventory ("inv") for stock lines.</summary>
+public sealed class SalesModule : IModule
+{
+    public string Code => "sales";
+
+    public string Name => "Sales";
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<SalesDbContext>(configuration);
+        services.Configure<SalesOptions>(configuration.GetSection(SalesOptions.SectionName));
+
+        services.AddScoped<ISalesRepository, EfSalesRepository>();
+        services.AddScoped<ISalesUnitOfWork, EfSalesUnitOfWork>();
+        services.AddScoped<ISellingService, SellingService>();
+
+        services.AddValidatorsFromAssemblyContaining<SalesModule>(includeInternalTypes: true);
+    }
+
+    /// <summary>Runs db/postgres/migrations/sales/*.sql (embedded in this assembly by the csproj).</summary>
+    public Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.RunSqlMigrationsAsync(typeof(SalesModule).Assembly, SalesDbContext.SchemaName, cancellationToken);
+}

@@ -1,0 +1,36 @@
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zen36.Infrastructure.Common.Modularity;
+using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Hr.Application.Interfaces;
+using Zen36.Modules.Hr.Application.Services;
+using Zen36.Modules.Hr.Infrastructure;
+using Zen36.Modules.Hr.Infrastructure.Repositories.Ef;
+
+namespace Zen36.Modules.Hr;
+
+/// <summary>Registers HR and payroll (licence code "hr"). Needs the Ledger ("fin").</summary>
+public sealed class HrModule : IModule
+{
+    public string Code => "hr";
+
+    public string Name => "HR and payroll";
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<HrDbContext>(configuration);
+        services.Configure<HrOptions>(configuration.GetSection(HrOptions.SectionName));
+
+        services.AddScoped<IHrRepository, EfHrRepository>();
+        services.AddScoped<IHrUnitOfWork, EfHrUnitOfWork>();
+        services.AddScoped<IHrSetupService, HrSetupService>();
+        services.AddScoped<IPayrollService, PayrollService>();
+
+        services.AddValidatorsFromAssemblyContaining<HrModule>(includeInternalTypes: true);
+    }
+
+    /// <summary>Runs db/postgres/migrations/hr/*.sql (embedded in this assembly by the csproj).</summary>
+    public Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.RunSqlMigrationsAsync(typeof(HrModule).Assembly, HrDbContext.SchemaName, cancellationToken);
+}

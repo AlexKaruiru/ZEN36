@@ -37,3 +37,20 @@ public sealed record ReceiveStockLine(string ItemCode, decimal Quantity, decimal
 
 /// <param name="PostingError">Why the ledger refused it (stock did not move); null once posted.</param>
 public sealed record StockReceived(Guid DocumentId, string Number, bool Posted, string? PostingError);
+
+/// <summary>
+/// How other modules take stock out (Sales: deliveries). Like <see cref="IStockReceiving"/>: created approved, posts at
+/// once at the item's cost (Dr <see cref="IssueStockCommand.ContraAccountCode"/>, e.g. cost of sales, Cr item inventory
+/// account), idempotent on the source key. Not enough stock is a posting refusal, kept in PostingError.
+/// </summary>
+public interface IStockIssuing
+{
+    Task<Result<StockReceived>> IssueAsync(IssueStockCommand command, CancellationToken cancellationToken);
+}
+
+/// <param name="SourceKey">Unique per source document, max 100, e.g. "sales:dn:&lt;id&gt;".</param>
+public sealed record IssueStockCommand(
+    string SourceKey, string SourceModule, string ApprovedBy, DateOnly Date, string WarehouseCode, string ContraAccountCode, string Reference,
+    IReadOnlyList<IssueStockLine> Lines);
+
+public sealed record IssueStockLine(string ItemCode, decimal Quantity);

@@ -4,9 +4,11 @@ using Zen36.Infrastructure.Common;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.FixedAssets;
+using Zen36.Modules.Hr;
 using Zen36.Modules.Inventory;
 using Zen36.Modules.Ledger;
 using Zen36.Modules.Procurement;
+using Zen36.Modules.Sales;
 using Zen36.SharedKernel;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,7 +28,9 @@ builder.AddZen36Modules(
     new LedgerModule(),
     new FixedAssetsModule(),
     new InventoryModule(),
-    new ProcurementModule());
+    new ProcurementModule(),
+    new SalesModule(),
+    new HrModule());
 
 var app = builder.Build();
 

@@ -266,6 +266,10 @@ internal sealed class EfArInvoiceRepository(LedgerDbContext db) : IArInvoiceRepo
             .ToListAsync(cancellationToken);
     }
 
+    public Task<ArInvoice?> FindByReferenceAsync(Guid customerId, string reference, CancellationToken cancellationToken) =>
+        db.ArInvoices.IgnoreQueryFilters().AsNoTracking().Where(i => i.CustomerId == customerId && i.Reference == reference)
+            .OrderBy(i => i.Number).FirstOrDefaultAsync(cancellationToken);
+
     public async Task<decimal> ExposureAsync(Guid customerId, CancellationToken cancellationToken) =>
         await db.ArInvoices
             .Where(i => i.CustomerId == customerId

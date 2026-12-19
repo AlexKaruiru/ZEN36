@@ -16,6 +16,8 @@ tags:
   - name: fixed-assets
   - name: inventory
   - name: procurement
+  - name: sales
+  - name: hr
 paths:
   /health:
     get:
@@ -2837,6 +2839,548 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SupplierInvoiceDto" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-orders:
+    get:
+      tags: [sales]
+      operationId: listSalesOrders
+      parameters:
+        - { name: customerCode, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { $ref: "#/components/schemas/OrderState" } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SalesOrderDto" } }
+    post:
+      tags: [sales]
+      operationId: createSalesOrder
+      summary: Number SO-nnnnnn. No journal. Every line needs an Income account; stock lines (itemCode) also need an active inventory item and a warehouse. Any customer currency. Approval per policy sales.sales_order.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSalesOrderRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesOrderDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-orders/{id}:
+    get:
+      tags: [sales]
+      operationId: getSalesOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-orders/{id}/approve:
+    post:
+      tags: [sales]
+      operationId: approveSalesOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-orders/{id}/reject:
+    post:
+      tags: [sales]
+      operationId: rejectSalesOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-orders/{id}/close:
+    post:
+      tags: [sales]
+      operationId: closeSalesOrder
+      summary: Short-close: nothing more will be delivered.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-orders/{id}/cancel:
+    post:
+      tags: [sales]
+      operationId: cancelSalesOrder
+      summary: Cancel an approved order with no deliveries.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesOrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/deliveries:
+    get:
+      tags: [sales]
+      operationId: listDeliverys
+      parameters:
+        - { name: orderId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DeliveryDto" } }
+    post:
+      tags: [sales]
+      operationId: createDelivery
+      summary: Number DN-nnnnnn, against an approved open order, never more than still to deliver; one open delivery per order. Approval per policy sales.delivery. When approved, stock lines leave Inventory at cost (Dr Sales:CostOfSalesAccountCode, Cr inventory); service lines only count as delivered. A refusal (e.g. not enough stock, closed period) is kept in postingError.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDeliveryRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/deliveries/{id}:
+    get:
+      tags: [sales]
+      operationId: getDelivery
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/deliveries/{id}/approve:
+    post:
+      tags: [sales]
+      operationId: approveDelivery
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/deliveries/{id}/reject:
+    post:
+      tags: [sales]
+      operationId: rejectDelivery
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/deliveries/{id}/post:
+    post:
+      tags: [sales]
+      operationId: postDelivery
+      summary: Send an approved delivery inventory refused earlier (see postingError) again. Safe to repeat.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-invoices:
+    get:
+      tags: [sales]
+      operationId: listSalesInvoices
+      parameters:
+        - { name: orderId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SalesInvoiceDto" } }
+    post:
+      tags: [sales]
+      operationId: createSalesInvoice
+      summary: Number SIV-nnnnnn. Bills delivered and not yet invoiced quantities at the order price as an AR invoice (reference = SIV number; finance approves it per fin.ar_invoice): each line credits its income account, tax from the order line. The order closes when fully invoiced.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSalesInvoiceRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesInvoiceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-invoices/{id}:
+    get:
+      tags: [sales]
+      operationId: getSalesInvoice
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesInvoiceDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/pay-items:
+    get:
+      tags: [hr]
+      operationId: listPayItems
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PayItemDto" } }
+    post:
+      tags: [hr]
+      operationId: createPayItem
+      summary: Earnings: Fixed or Percent of Basic, expense account. Deductions: liability account; reducesTaxable for pre-tax items (e.g. pension). Employer costs: both accounts. appliesToAll = statutory, no assignment needed (not for Fixed).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePayItemRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayItemDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/pay-items/{code}:
+    get:
+      tags: [hr]
+      operationId: getPayItem
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayItemDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/pay-items/{code}/rates:
+    post:
+      tags: [hr]
+      operationId: addPayItemRate
+      summary: Add a rate version from a date (statutory change). A run uses the latest version starting on or before its period end.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddPayItemRateRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayItemDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/pay-items/{code}/activate:
+    post:
+      tags: [hr]
+      operationId: activatePayItem
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayItemDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/pay-items/{code}/deactivate:
+    post:
+      tags: [hr]
+      operationId: deactivatePayItem
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayItemDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/employees:
+    get:
+      tags: [hr]
+      operationId: listEmployees
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EmployeeDto" } }
+    post:
+      tags: [hr]
+      operationId: createEmployee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEmployeeRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/employees/{code}:
+    get:
+      tags: [hr]
+      operationId: getEmployee
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [hr]
+      operationId: updateEmployee
+      summary: Name, department, job title, exit date and basic salary; applies from the next run.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateEmployeeRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/employees/{code}/pay-items:
+    put:
+      tags: [hr]
+      operationId: setEmployeePayItems
+      summary: Replace the employee's own pay items (Fixed items with their amount).
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetEmployeePayItemsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/payroll-runs:
+    get:
+      tags: [hr]
+      operationId: listPayrollRuns
+      summary: Totals only; get one run for its payslips.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PayrollRunDto" } }
+    post:
+      tags: [hr]
+      operationId: createPayrollRun
+      summary: Number PAY-nnnnnn. One run per month (a rejected run frees the month). Payslips for every employee active in the month are calculated and frozen. Approval per policy hr.payroll_run; once approved it posts one journal dated the period end: Dr Hr:SalariesExpenseAccountCode (basic) and item expense accounts, Cr item liability accounts and Hr:NetPayAccountCode (net pay).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePayrollRunRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayrollRunDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/payroll-runs/preview:
+    get:
+      tags: [hr]
+      operationId: previewPayrollRun
+      summary: Calculate a month without saving.
+      parameters:
+        - { name: period, in: query, required: true, schema: { type: string, format: date } }
+        - { name: payDate, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayrollRunDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/payroll-runs/{id}:
+    get:
+      tags: [hr]
+      operationId: getPayrollRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayrollRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/payroll-runs/{id}/approve:
+    post:
+      tags: [hr]
+      operationId: approvePayrollRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayrollRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/payroll-runs/{id}/reject:
+    post:
+      tags: [hr]
+      operationId: rejectPayrollRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayrollRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/payroll-runs/{id}/post:
+    post:
+      tags: [hr]
+      operationId: postPayrollRun
+      summary: Send an approved run the ledger refused earlier (see postingError) again. Safe to repeat.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayrollRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -4120,7 +4664,7 @@ components:
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
         lines: { type: array, items: { $ref: "#/components/schemas/GoodsReceiptLineDto" } }
-    InvoiceLineRequest:
+    SupplierInvoiceLineRequest:
       type: object
       required: [lineNo, quantity, unitPrice]
       properties:
@@ -4134,7 +4678,7 @@ components:
         orderId: { type: string, format: uuid }
         supplierInvoiceNumber: { type: string, maxLength: 50 }
         invoiceDate: { type: string, format: date }
-        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/InvoiceLineRequest" } }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/SupplierInvoiceLineRequest" } }
     SupplierInvoiceLineDto:
       type: object
       required: [orderLineNo, quantity, unitPrice]
@@ -4159,3 +4703,302 @@ components:
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/SupplierInvoiceLineDto" } }
+    SalesOrderLineRequest:
+      type: object
+      required: [incomeAccountCode, description, quantity, unitPrice]
+      description: Every line has incomeAccountCode; a stock line also has itemCode.
+      properties:
+        itemCode: { type: [string, "null"], maxLength: 30 }
+        incomeAccountCode: { type: string, maxLength: 20 }
+        description: { type: string, maxLength: 200 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitPrice: { type: number, minimum: 0, description: "Customer currency, net of tax, up to 6 decimals." }
+        taxCode: { type: [string, "null"], maxLength: 20 }
+    CreateSalesOrderRequest:
+      type: object
+      required: [customerCode, orderDate, lines]
+      properties:
+        customerCode: { type: string, maxLength: 20 }
+        orderDate: { type: string, format: date }
+        expectedDate: { type: [string, "null"], format: date }
+        warehouseCode: { type: [string, "null"], maxLength: 30, description: "Warehouse stock leaves from; required when there are stock lines." }
+        reference: { type: [string, "null"], maxLength: 50 }
+        notes: { type: [string, "null"], maxLength: 500 }
+        lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/SalesOrderLineRequest" } }
+    SalesOrderLineDto:
+      type: object
+      required: [lineNo, itemCode, incomeAccountCode, description, quantity, unitPrice, taxCode, net, delivered, invoiced]
+      properties:
+        lineNo: { type: integer }
+        itemCode: { type: [string, "null"] }
+        incomeAccountCode: { type: string }
+        description: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        taxCode: { type: [string, "null"] }
+        net: { type: number }
+        delivered: { type: number }
+        invoiced: { type: number }
+    SalesOrderDto:
+      type: object
+      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [SO-000001] }
+        customerCode: { type: string }
+        customerName: { type: string }
+        currencyCode: { type: string }
+        orderDate: { type: string, format: date }
+        expectedDate: { type: [string, "null"], format: date }
+        warehouseCode: { type: [string, "null"] }
+        reference: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        state: { $ref: "#/components/schemas/OrderState" }
+        netTotal: { type: number }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/SalesOrderLineDto" } }
+    DeliveryLineRequest:
+      type: object
+      required: [lineNo, quantity]
+      properties:
+        lineNo: { type: integer, description: "Sales order line number." }
+        quantity: { type: number, exclusiveMinimum: 0 }
+    CreateDeliveryRequest:
+      type: object
+      required: [orderId, date, lines]
+      properties:
+        orderId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        notes: { type: [string, "null"], maxLength: 500 }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/DeliveryLineRequest" } }
+    DeliveryLineDto:
+      type: object
+      required: [orderLineNo, itemCode, description, quantity, unitPrice]
+      properties:
+        orderLineNo: { type: integer }
+        itemCode: { type: [string, "null"] }
+        description: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+    DeliveryDto:
+      type: object
+      required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [DN-000001] }
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        date: { type: string, format: date }
+        warehouseCode: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        stockDocumentNumber: { type: [string, "null"], description: "Inventory issue (SI-...) when there were stock lines." }
+        postedAt: { type: [string, "null"], format: date-time }
+        postingError: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/DeliveryLineDto" } }
+    SalesInvoiceLineRequest:
+      type: object
+      required: [lineNo, quantity]
+      description: The price is always the order line's price.
+      properties:
+        lineNo: { type: integer }
+        quantity: { type: number, exclusiveMinimum: 0 }
+    CreateSalesInvoiceRequest:
+      type: object
+      required: [orderId, invoiceDate, lines]
+      properties:
+        orderId: { type: string, format: uuid }
+        invoiceDate: { type: string, format: date }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/SalesInvoiceLineRequest" } }
+    SalesInvoiceLineDto:
+      type: object
+      required: [orderLineNo, quantity, unitPrice]
+      properties:
+        orderLineNo: { type: integer }
+        quantity: { type: number }
+        unitPrice: { type: number }
+    SalesInvoiceDto:
+      type: object
+      required: [id, number, orderId, orderNumber, customerCode, invoiceDate, arInvoiceId, arInvoiceNumber, grossTotal, createdBy, createdAt, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [SIV-000001] }
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        customerCode: { type: string }
+        invoiceDate: { type: string, format: date }
+        arInvoiceId: { type: string, format: uuid }
+        arInvoiceNumber: { type: string, description: "The AR invoice finance approves and collects." }
+        grossTotal: { type: number }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        lines: { type: array, items: { $ref: "#/components/schemas/SalesInvoiceLineDto" } }
+    PayItemKind:
+      type: string
+      enum: [Earning, Deduction, EmployerCost]
+    PayMethod:
+      type: string
+      enum: [Fixed, Percent, Bands]
+    PayBasis:
+      type: string
+      enum: [Basic, Gross, Taxable]
+    CreatePayItemRequest:
+      type: object
+      required: [code, name, kind, method, basis, taxable, reducesTaxable, appliesToAll, sequence]
+      properties:
+        code: { type: string, pattern: "^[A-Za-z0-9_-]{1,20}$" }
+        name: { type: string, maxLength: 200 }
+        kind: { $ref: "#/components/schemas/PayItemKind" }
+        method: { $ref: "#/components/schemas/PayMethod" }
+        basis: { $ref: "#/components/schemas/PayBasis" }
+        taxable: { type: boolean, description: "Earnings: counts toward taxable pay." }
+        reducesTaxable: { type: boolean, description: "Deductions: taken before tax." }
+        appliesToAll: { type: boolean, description: "Statutory: applies to every employee." }
+        sequence: { type: integer, description: "Order within the same basis step." }
+        expenseAccountCode: { type: [string, "null"], maxLength: 20 }
+        liabilityAccountCode: { type: [string, "null"], maxLength: 20 }
+    BandRequest:
+      type: object
+      required: [from, rate]
+      properties:
+        from: { type: number, minimum: 0 }
+        rate: { type: number, minimum: 0, maximum: 100 }
+    AddPayItemRateRequest:
+      type: object
+      required: [effectiveFrom]
+      description: Percent items give rate (and optional cap). Band items give bands (first from = 0, rising), optional relief and cap.
+      properties:
+        effectiveFrom: { type: string, format: date }
+        rate: { type: [number, "null"], minimum: 0, maximum: 100 }
+        cap: { type: [number, "null"], minimum: 0 }
+        relief: { type: [number, "null"], minimum: 0 }
+        bands: { type: [array, "null"], items: { $ref: "#/components/schemas/BandRequest" } }
+    PayItemRateDto:
+      type: object
+      required: [effectiveFrom, rate, cap, relief, bands]
+      properties:
+        effectiveFrom: { type: string, format: date }
+        rate: { type: [number, "null"] }
+        cap: { type: [number, "null"] }
+        relief: { type: [number, "null"] }
+        bands: { type: array, items: { $ref: "#/components/schemas/BandRequest" } }
+    PayItemDto:
+      type: object
+      required: [id, code, name, kind, method, basis, taxable, reducesTaxable, appliesToAll, sequence, expenseAccountCode, liabilityAccountCode, isActive, rates]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/PayItemKind" }
+        method: { $ref: "#/components/schemas/PayMethod" }
+        basis: { $ref: "#/components/schemas/PayBasis" }
+        taxable: { type: boolean }
+        reducesTaxable: { type: boolean }
+        appliesToAll: { type: boolean }
+        sequence: { type: integer }
+        expenseAccountCode: { type: [string, "null"] }
+        liabilityAccountCode: { type: [string, "null"] }
+        isActive: { type: boolean }
+        rates: { type: array, items: { $ref: "#/components/schemas/PayItemRateDto" } }
+    CreateEmployeeRequest:
+      type: object
+      required: [code, name, hireDate, basicSalary]
+      properties:
+        code: { type: string, pattern: "^[A-Za-z0-9_-]{1,20}$" }
+        name: { type: string, maxLength: 200 }
+        department: { type: [string, "null"], maxLength: 100 }
+        jobTitle: { type: [string, "null"], maxLength: 100 }
+        hireDate: { type: string, format: date }
+        exitDate: { type: [string, "null"], format: date }
+        basicSalary: { type: number, minimum: 0, description: "Monthly, base currency, 2 decimals." }
+    UpdateEmployeeRequest:
+      type: object
+      required: [name, basicSalary]
+      properties:
+        name: { type: string, maxLength: 200 }
+        department: { type: [string, "null"], maxLength: 100 }
+        jobTitle: { type: [string, "null"], maxLength: 100 }
+        exitDate: { type: [string, "null"], format: date }
+        basicSalary: { type: number, minimum: 0 }
+    EmployeePayItemRequest:
+      type: object
+      required: [payItemCode]
+      properties:
+        payItemCode: { type: string }
+        amount: { type: [number, "null"], minimum: 0, description: "Fixed items only." }
+    SetEmployeePayItemsRequest:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/EmployeePayItemRequest" } }
+    EmployeePayItemDto:
+      type: object
+      required: [payItemCode, amount]
+      properties:
+        payItemCode: { type: string }
+        amount: { type: [number, "null"] }
+    EmployeeDto:
+      type: object
+      required: [id, code, name, department, jobTitle, hireDate, exitDate, basicSalary, payItems]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        department: { type: [string, "null"] }
+        jobTitle: { type: [string, "null"] }
+        hireDate: { type: string, format: date }
+        exitDate: { type: [string, "null"], format: date }
+        basicSalary: { type: number }
+        payItems: { type: array, items: { $ref: "#/components/schemas/EmployeePayItemDto" } }
+    CreatePayrollRunRequest:
+      type: object
+      required: [period, payDate]
+      properties:
+        period: { type: string, format: date, description: "First day of the month." }
+        payDate: { type: string, format: date }
+    PayslipLineDto:
+      type: object
+      required: [payItemCode, payItemName, kind, amount]
+      properties:
+        payItemCode: { type: string }
+        payItemName: { type: string }
+        kind: { $ref: "#/components/schemas/PayItemKind" }
+        amount: { type: number }
+    PayslipDto:
+      type: object
+      required: [employeeCode, employeeName, basic, gross, taxable, deductions, employerCost, net, lines]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        basic: { type: number }
+        gross: { type: number }
+        taxable: { type: number }
+        deductions: { type: number }
+        employerCost: { type: number }
+        net: { type: number }
+        lines: { type: array, items: { $ref: "#/components/schemas/PayslipLineDto" } }
+    PayrollRunDto:
+      type: object
+      required: [id, number, period, payDate, grossTotal, deductionsTotal, employerCostTotal, netTotal, journalId, postingError, status, verifiedBy, verifiedAt, verifierRemarks, payslips]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [PAY-000001] }
+        period: { type: string, format: date }
+        payDate: { type: string, format: date }
+        grossTotal: { type: number }
+        deductionsTotal: { type: number }
+        employerCostTotal: { type: number }
+        netTotal: { type: number }
+        journalId: { type: [string, "null"], format: uuid }
+        postingError: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        payslips: { type: array, description: "Empty in lists.", items: { $ref: "#/components/schemas/PayslipDto" } }

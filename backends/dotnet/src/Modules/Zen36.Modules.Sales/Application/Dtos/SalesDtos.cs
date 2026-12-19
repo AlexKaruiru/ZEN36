@@ -1,0 +1,59 @@
+using Zen36.Modules.Sales.Domain;
+using Zen36.SharedKernel.Auditing;
+
+namespace Zen36.Modules.Sales.Application.Dtos;
+
+public sealed record ApprovalDecisionRequest(string? Remarks);
+
+/// <summary>Every line has an income account; a stock line also has an item code.</summary>
+public sealed record OrderLineRequest(string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
+
+public sealed record CreateSalesOrderRequest(
+    string CustomerCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines);
+
+public sealed record SalesOrderLineDto(
+    int LineNo, string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Delivered, decimal Invoiced);
+
+public sealed record SalesOrderDto(
+    Guid Id, string Number, string CustomerCode, string CustomerName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
+    string? Reference, string? Notes, OrderState State, decimal NetTotal, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
+    IReadOnlyList<SalesOrderLineDto> Lines);
+
+public sealed record DeliveryLineRequest(int LineNo, decimal Quantity);
+
+public sealed record CreateDeliveryRequest(Guid OrderId, DateOnly Date, string? Notes, IReadOnlyList<DeliveryLineRequest> Lines);
+
+public sealed record DeliveryLineDto(int OrderLineNo, string? ItemCode, string Description, decimal Quantity, decimal UnitPrice);
+
+public sealed record DeliveryDto(
+    Guid Id, string Number, Guid OrderId, string OrderNumber, DateOnly Date, string? WarehouseCode, string? Notes, string? StockDocumentNumber,
+    DateTimeOffset? PostedAt, string? PostingError, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
+    IReadOnlyList<DeliveryLineDto> Lines);
+
+public sealed record InvoiceLineRequest(int LineNo, decimal Quantity);
+
+public sealed record CreateSalesInvoiceRequest(Guid OrderId, DateOnly InvoiceDate, IReadOnlyList<InvoiceLineRequest> Lines);
+
+public sealed record SalesInvoiceLineDto(int OrderLineNo, decimal Quantity, decimal UnitPrice);
+
+public sealed record SalesInvoiceDto(
+    Guid Id, string Number, Guid OrderId, string OrderNumber, string CustomerCode, DateOnly InvoiceDate,
+    Guid ArInvoiceId, string ArInvoiceNumber, decimal GrossTotal, string CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<SalesInvoiceLineDto> Lines);
+
+internal static class SalesMappings
+{
+    public static SalesOrderDto ToDto(this SalesOrder o) => new(
+        o.Id, o.Number, o.CustomerCode, o.CustomerName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.State, o.NetTotal,
+        o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks,
+        o.Lines.OrderBy(l => l.LineNo).Select(l => new SalesOrderLineDto(
+            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Delivered, l.Invoiced)).ToList());
+
+    public static DeliveryDto ToDto(this Delivery r) => new(
+        r.Id, r.Number, r.OrderId, r.OrderNumber, r.Date, r.WarehouseCode, r.Notes, r.StockDocumentNumber, r.PostedAt, r.PostingError,
+        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks,
+        r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new DeliveryLineDto(l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice)).ToList());
+
+    public static SalesInvoiceDto ToDto(this SalesInvoice i) => new(
+        i.Id, i.Number, i.OrderId, i.OrderNumber, i.CustomerCode, i.InvoiceDate, i.ArInvoiceId, i.ArInvoiceNumber, i.GrossTotal,
+        i.CreatedBy, i.CreatedAt, i.Lines.OrderBy(l => l.OrderLineNo).Select(l => new SalesInvoiceLineDto(l.OrderLineNo, l.Quantity, l.UnitPrice)).ToList());
+}

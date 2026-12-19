@@ -9,7 +9,20 @@ namespace Zen36.Modules.Ledger.Contracts;
 public interface IReceivablesService
 {
     Task<Result<ArInvoiceCreated>> CreateInvoiceAsync(CreateArInvoiceCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Null when the customer code does not exist.</summary>
+    Task<CustomerInfo?> GetCustomerAsync(string customerCode, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The customer's invoice with this reference, if any (pending, rejected or posted). Lets a caller whose own save
+    /// failed after <see cref="CreateInvoiceAsync"/> find the invoice again instead of creating a second one.
+    /// </summary>
+    Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken);
 }
+
+public sealed record CustomerInfo(string Code, string Name, string CurrencyCode, bool IsBaseCurrency, bool IsActive);
+
+public sealed record ExistingArInvoice(Guid InvoiceId, string Number, decimal GrossTotal, bool Posted);
 
 /// <param name="SourceModule">Licence code of the caller, e.g. "sales".</param>
 public sealed record CreateArInvoiceCommand(

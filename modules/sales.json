@@ -1,0 +1,13 @@
+{
+  "code": "sales",
+  "name": "Sales",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin", "inv"],
+  "dbSchema": "sales",
+  "permissions": ["sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit", "sales.deliveries.approve", "sales.invoices.create"],
+  "menus": [
+    { "id": "sales.orders", "label": "menu.sales.orders", "route": "/sales/sales-orders" },
+    { "id": "sales.deliveries", "label": "menu.sales.deliveries", "route": "/sales/deliveries" },
+    { "id": "sales.invoices", "label": "menu.sales.invoices", "route": "/sales/sales-invoices" }
+  ]
+}
