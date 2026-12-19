@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.FixedAssets\Zen36.Modules.FixedAssets.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Inventory\Zen36.Modules.Inventory.csproj" />
   </ItemGroup>
 </Project>

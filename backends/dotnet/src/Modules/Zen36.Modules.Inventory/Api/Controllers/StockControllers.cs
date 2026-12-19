@@ -1,0 +1,57 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Zen36.Infrastructure.Common.Api;
+using Zen36.Modules.Inventory.Application.Dtos;
+using Zen36.Modules.Inventory.Application.Interfaces;
+using Zen36.Modules.Inventory.Domain;
+
+namespace Zen36.Modules.Inventory.Api.Controllers;
+
+[Route("inv/stock-documents")]
+public sealed class StockDocumentsController(IStockService stock) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<StockDocumentDto>>> List([FromQuery] StockDocumentKind? kind, CancellationToken cancellationToken) =>
+        Ok(await stock.ListAsync(kind, cancellationToken));
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<StockDocumentDto>> Get(Guid id, CancellationToken cancellationToken) =>
+        Respond(await stock.GetAsync(id, cancellationToken));
+
+    [HttpPost]
+    public async Task<ActionResult<StockDocumentDto>> Create(CreateStockDocumentRequest request, CancellationToken cancellationToken)
+    {
+        var result = await stock.CreateAsync(request, cancellationToken);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
+    }
+
+    [HttpPost("{id:guid}/approve")]
+    public async Task<ActionResult<StockDocumentDto>> Approve(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        Respond(await stock.ApproveAsync(id, request, cancellationToken));
+
+    [HttpPost("{id:guid}/reject")]
+    public async Task<ActionResult<StockDocumentDto>> Reject(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        Respond(await stock.RejectAsync(id, request, cancellationToken));
+
+    /// <summary>Retry sending an approved document to the ledger (after fixing why it was refused).</summary>
+    [HttpPost("{id:guid}/post")]
+    public async Task<ActionResult<StockDocumentDto>> Post(Guid id, CancellationToken cancellationToken) =>
+        Respond(await stock.PostAsync(id, cancellationToken));
+
+    private ActionResult<T> Respond<T>(SharedKernel.Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+}
+
+[Route("inv")]
+public sealed class StockReportsController(IStockService stock) : ApiControllerBase
+{
+    /// <summary>On hand, value and average cost per item per warehouse (stock valuation).</summary>
+    [HttpGet("balances")]
+    public async Task<ActionResult<IReadOnlyList<StockBalanceDto>>> Balances(
+        [FromQuery] string? itemCode, [FromQuery] string? warehouseCode, [FromQuery] bool includeZero, CancellationToken cancellationToken) =>
+        Ok(await stock.BalancesAsync(itemCode, warehouseCode, includeZero, cancellationToken));
+
+    /// <summary>Active items at or below their reorder level (all warehouses together).</summary>
+    [HttpGet("reorder")]
+    public async Task<ActionResult<IReadOnlyList<ReorderRowDto>>> Reorder(CancellationToken cancellationToken) =>
+        Ok(await stock.ReorderAsync(cancellationToken));
+}

@@ -1,0 +1,15 @@
+{
+  "code": "inv",
+  "name": "Inventory",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin"],
+  "dbSchema": "inv",
+  "permissions": ["inv.setup.edit", "inv.stock.view", "inv.receipts.edit", "inv.issues.edit", "inv.transfers.edit", "inv.counts.edit", "inv.documents.approve"],
+  "menus": [
+    { "id": "inv.items", "label": "menu.inv.items", "route": "/inv/items" },
+    { "id": "inv.warehouses", "label": "menu.inv.warehouses", "route": "/inv/warehouses" },
+    { "id": "inv.documents", "label": "menu.inv.documents", "route": "/inv/stock-documents" },
+    { "id": "inv.balances", "label": "menu.inv.balances", "route": "/inv/balances" },
+    { "id": "inv.reorder", "label": "menu.inv.reorder", "route": "/inv/reorder" }
+  ]
+}

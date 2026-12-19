@@ -50,5 +50,14 @@ public sealed class AssetsController(IFixedAssetService assets) : ApiControllerB
     public async Task<ActionResult<AssetDto>> Post(Guid id, CancellationToken cancellationToken) =>
         Respond(await assets.PostAsync(id, cancellationToken));
 
+    /// <summary>Move the asset to another location (kept in its history; no approval, no journal).</summary>
+    [HttpPost("{id:guid}/transfers")]
+    public async Task<ActionResult<AssetDto>> Transfer(Guid id, TransferAssetRequest request, CancellationToken cancellationToken) =>
+        Respond(await assets.TransferAsync(id, request, cancellationToken));
+
+    [HttpGet("{id:guid}/transfers")]
+    public async Task<ActionResult<IReadOnlyList<AssetTransferDto>>> Transfers(Guid id, CancellationToken cancellationToken) =>
+        Respond(await assets.TransfersAsync(id, cancellationToken));
+
     private ActionResult<T> Respond<T>(SharedKernel.Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
 }

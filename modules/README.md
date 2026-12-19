@@ -7,8 +7,9 @@ these manifests describe each module (id, dependencies, permissions, menus).
 |---|---|---|
 | `core` | Core (company, users, settings) | manifest only |
 | `fin` | Finance and accounting (Ledger) | **skeleton built** (.NET) |
-| `fa` | Fixed assets | **v1 built** (.NET): register, depreciation runs, disposals |
-| `crm` `sales` `pos` `proc` `inv` `hr` `legal` `edms` `rpt` | see plan.md §6 | not started |
+| `fa` | Fixed assets | **v1 built** (.NET): register, depreciation runs, disposals, additions/revaluation/impairment, location transfers |
+| `inv` | Inventory | **v1 built** (.NET): items, warehouses, receipts/issues/transfers/counts, weighted average, stock card, reorder list |
+| `crm` `sales` `pos` `proc` `hr` `legal` `edms` `rpt` | see plan.md §6 | not started |
 
 Dev licence: `backends/dotnet/src/Zen36.Host/appsettings.json` → `Licensing:EnabledModules`.
 Signed entitlements come later (plan.md §6, "How locking and unlocking works").

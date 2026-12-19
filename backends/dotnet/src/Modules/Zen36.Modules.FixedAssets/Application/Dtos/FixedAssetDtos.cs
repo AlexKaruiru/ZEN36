@@ -49,8 +49,24 @@ public sealed record DisposalDto(
     Guid Id, string Number, Guid AssetId, string AssetNumber, DateOnly DisposalDate, decimal Proceeds, string? ProceedsAccountCode, string Reason,
     decimal? GainOrLoss, ApprovalStatus Status, Guid? JournalId, string? PostingError, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks);
 
+public sealed record TransferAssetRequest(DateOnly Date, string? ToLocation, string? Reason);
+
+public sealed record AssetTransferDto(Guid Id, DateOnly Date, string? FromLocation, string? ToLocation, string? Reason, string? CreatedBy, DateTimeOffset CreatedAt);
+
+public sealed record CreateAdjustmentRequest(Guid AssetId, AdjustmentKind Kind, DateOnly Date, decimal Amount, string ContraAccountCode, string Reason);
+
+public sealed record AdjustmentDto(
+    Guid Id, string Number, Guid AssetId, string AssetNumber, AdjustmentKind Kind, DateOnly Date, decimal Amount, string ContraAccountCode, string Reason,
+    ApprovalStatus Status, Guid? JournalId, string? PostingError, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks);
+
 internal static class FaMappings
 {
+    public static AdjustmentDto ToDto(this AssetAdjustment a) => new(
+        a.Id, a.Number, a.AssetId, a.AssetNumber, a.Kind, a.Date, a.Amount, a.ContraAccountCode, a.Reason,
+        a.Status, a.JournalId, a.PostingError, a.VerifiedBy, a.VerifiedAt, a.VerifierRemarks);
+
+    public static AssetTransferDto ToDto(this AssetTransfer t) => new(t.Id, t.Date, t.FromLocation, t.ToLocation, t.Reason, t.CreatedBy, t.CreatedAt);
+
     public static AssetCategoryDto ToDto(this AssetCategory c) => new(
         c.Id, c.Code, c.Name, c.Method, c.UsefulLifeMonths, c.AnnualRatePercent,
         c.AssetAccountCode, c.AccumulatedDepreciationAccountCode, c.DepreciationExpenseAccountCode, c.DisposalAccountCode, c.IsActive);

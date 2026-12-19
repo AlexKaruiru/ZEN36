@@ -88,6 +88,9 @@ internal static class AccountChecks
 
     public static readonly string[] Expense = ["Expense"];
 
+    /// <summary>Revaluation reserve.</summary>
+    public static readonly string[] Equity = ["Equity"];
+
     public static readonly string[] IncomeOrExpense = ["Income", "Expense"];
 
     /// <summary>Where an asset's cost comes from: bank, payables, or an equity/clearing account for take-on.</summary>

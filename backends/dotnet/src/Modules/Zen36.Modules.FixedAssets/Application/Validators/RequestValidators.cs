@@ -41,6 +41,18 @@ public sealed class CreateDisposalRequestValidator : AbstractValidator<CreateDis
     }
 }
 
+public sealed class CreateAdjustmentRequestValidator : AbstractValidator<CreateAdjustmentRequest>
+{
+    public CreateAdjustmentRequestValidator()
+    {
+        RuleFor(x => x.AssetId).NotEmpty();
+        RuleFor(x => x.Kind).IsInEnum();
+        RuleFor(x => x.Amount).GreaterThan(0m);
+        RuleFor(x => x.ContraAccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(200);
+    }
+}
+
 internal static class ValidationExtensions
 {
     public static Error ToError(this ValidationResult result) =>

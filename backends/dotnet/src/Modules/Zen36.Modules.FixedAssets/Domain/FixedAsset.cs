@@ -72,6 +72,14 @@ public sealed class FixedAsset : FaDocument
 
     public DateOnly? DisposedOn { get; private set; }
 
+    /// <summary>
+    /// Set by a posted addition, revaluation or impairment: from this month straight line spreads what is left to
+    /// depreciate (cost - residual - <see cref="RebaseAccumulated"/>) over the months of life still left.
+    /// </summary>
+    public DateOnly? RebaseMonth { get; private set; }
+
+    public decimal RebaseAccumulated { get; private set; }
+
     public decimal NetBookValue => Cost - AccumulatedDepreciation;
 
     public bool IsDisposed => DisposedOn is not null;
@@ -184,7 +192,9 @@ public sealed class FixedAsset : FaDocument
             {
                 var life = UsefulLifeMonths!.Value;
                 var index = MonthsBetween(DepreciationStartMonth, month);
-                var monthly = decimal.Round(depreciable / life, decimals, MidpointRounding.AwayFromZero);
+                var monthly = RebaseMonth is { } rebase
+                    ? decimal.Round((depreciable - RebaseAccumulated) / Math.Max(1, life - MonthsBetween(DepreciationStartMonth, rebase)), decimals, MidpointRounding.AwayFromZero)
+                    : decimal.Round(depreciable / life, decimals, MidpointRounding.AwayFromZero);
                 charge = index >= life - 1 ? remaining : Math.Min(monthly, remaining);
             }
             else
@@ -252,6 +262,55 @@ public sealed class FixedAsset : FaDocument
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// Addition and revaluation raise the cost; impairment adds to accumulated depreciation (and impairment), never
+    /// below the residual value. Depreciation from <paramref name="month"/> on is re-spread (see <see cref="RebaseMonth"/>).
+    /// </summary>
+    public Result ApplyAdjustment(AdjustmentKind kind, decimal amount, DateOnly month)
+    {
+        if (!InService)
+        {
+            return FaErrors.AssetNotInService(Number);
+        }
+
+        if (amount <= 0 || (kind == AdjustmentKind.Impairment && amount > NetBookValue - ResidualValue))
+        {
+            return FaErrors.AdjustmentAmountInvalid(Number);
+        }
+
+        if (kind == AdjustmentKind.Impairment)
+        {
+            AccumulatedDepreciation += amount;
+        }
+        else
+        {
+            Cost += amount;
+        }
+
+        RebaseMonth = month < DepreciationStartMonth ? DepreciationStartMonth : month;
+        RebaseAccumulated = AccumulatedDepreciation;
+        return Result.Success();
+    }
+
+    /// <summary>Moves the asset; returns where it was. The service writes the transfer history row.</summary>
+    public Result<string?> MoveTo(string? location)
+    {
+        if (IsDisposed)
+        {
+            return FaErrors.AssetNotInService(Number);
+        }
+
+        var to = Clean(location);
+        if (to?.Length > 100 || to == Location)
+        {
+            return FaErrors.TransferInvalid(Number);
+        }
+
+        var from = Location;
+        Location = to;
+        return from;
     }
 
     public Result MarkDisposed(DateOnly date)

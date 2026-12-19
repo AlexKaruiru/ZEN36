@@ -95,6 +95,31 @@ internal sealed class EfAssetDisposalRepository(FixedAssetsDbContext db) : IAsse
     public void Add(AssetDisposal disposal) => db.Disposals.Add(disposal);
 }
 
+internal sealed class EfAssetAdjustmentRepository(FixedAssetsDbContext db) : IAssetAdjustmentRepository
+{
+    public async Task<IReadOnlyList<AssetAdjustment>> ListAsync(Guid? assetId, CancellationToken cancellationToken) =>
+        await db.Adjustments.AsNoTracking().Where(a => assetId == null || a.AssetId == assetId).OrderByDescending(a => a.Number).Take(1000).ToListAsync(cancellationToken);
+
+    public Task<AssetAdjustment?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.Adjustments.Where(a => a.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<bool> AnyOpenAsync(Guid? assetId, CancellationToken cancellationToken) =>
+        db.Adjustments.AnyAsync(a => a.Status != ApprovalStatus.Rejected && a.JournalId == null && (assetId == null || a.AssetId == assetId), cancellationToken);
+
+    public void Add(AssetAdjustment adjustment) => db.Adjustments.Add(adjustment);
+}
+
+internal sealed class EfAssetTransferRepository(FixedAssetsDbContext db) : IAssetTransferRepository
+{
+    public async Task<IReadOnlyList<AssetTransfer>> ListAsync(Guid assetId, CancellationToken cancellationToken) =>
+        await db.Transfers.AsNoTracking().Where(t => t.AssetId == assetId).OrderBy(t => t.Date).ThenBy(t => t.Id).ToListAsync(cancellationToken);
+
+    public void Add(AssetTransfer transfer) => db.Transfers.Add(transfer);
+}
+
 internal sealed class EfFaDocumentNumbers(FixedAssetsDbContext db) : IFaDocumentNumbers
 {
     public async Task<long> NextAsync(string series, CancellationToken cancellationToken)

@@ -1,0 +1,40 @@
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zen36.Infrastructure.Common.Modularity;
+using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Inventory.Application.Interfaces;
+using Zen36.Modules.Inventory.Application.Services;
+using Zen36.Modules.Inventory.Infrastructure;
+using Zen36.Modules.Inventory.Infrastructure.Repositories.Ef;
+
+namespace Zen36.Modules.Inventory;
+
+/// <summary>Registers Inventory (licence code "inv"). Needs the Ledger ("fin", always on) for posting stock value.</summary>
+public sealed class InventoryModule : IModule
+{
+    public string Code => "inv";
+
+    public string Name => "Inventory";
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<InventoryDbContext>(configuration);
+        services.Configure<InventoryOptions>(configuration.GetSection(InventoryOptions.SectionName));
+
+        services.AddScoped<IWarehouseRepository, EfWarehouseRepository>();
+        services.AddScoped<IItemRepository, EfItemRepository>();
+        services.AddScoped<IStockRepository, EfStockRepository>();
+        services.AddScoped<IStockQueries, EfStockQueries>();
+        services.AddScoped<IInvUnitOfWork, EfInvUnitOfWork>();
+
+        services.AddScoped<IInventorySetupService, InventorySetupService>();
+        services.AddScoped<IStockService, StockService>();
+
+        services.AddValidatorsFromAssemblyContaining<InventoryModule>(includeInternalTypes: true);
+    }
+
+    /// <summary>Runs db/postgres/migrations/inv/*.sql (embedded in this assembly by the csproj).</summary>
+    public Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.RunSqlMigrationsAsync(typeof(InventoryModule).Assembly, InventoryDbContext.SchemaName, cancellationToken);
+}

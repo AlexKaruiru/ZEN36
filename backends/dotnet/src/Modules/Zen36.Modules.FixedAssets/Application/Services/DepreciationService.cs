@@ -11,6 +11,7 @@ namespace Zen36.Modules.FixedAssets.Application.Services;
 public sealed class DepreciationService(
     IDepreciationRunRepository runs,
     IAssetDisposalRepository disposals,
+    IAssetAdjustmentRepository adjustments,
     IFixedAssetRepository assets,
     FaPoster poster,
     IFaUnitOfWork unitOfWork,
@@ -19,7 +20,7 @@ public sealed class DepreciationService(
     IApprovalPolicy approvals,
     IOptionsMonitor<FixedAssetsOptions> options) : IDepreciationService
 {
-    /// <summary>Taken by run and disposal creation, so neither starts while the other is open.</summary>
+    /// <summary>Taken by run, disposal and adjustment creation, so none starts while another is open.</summary>
     public const string ChangeLock = "fa.runs_and_disposals";
 
     private int Decimals => options.CurrentValue.AmountDecimals;
@@ -40,7 +41,7 @@ public sealed class DepreciationService(
         unitOfWork.InTransactionAsync<DepreciationRunDto>(async ct =>
         {
             await unitOfWork.LockAsync(ChangeLock, ct);
-            if (await runs.AnyOpenAsync(ct) || await disposals.AnyOpenAsync(null, ct))
+            if (await runs.AnyOpenAsync(ct) || await disposals.AnyOpenAsync(null, ct) || await adjustments.AnyOpenAsync(null, ct))
             {
                 return FaErrors.RunPending;
             }

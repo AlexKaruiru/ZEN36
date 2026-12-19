@@ -14,6 +14,7 @@ namespace Zen36.Modules.FixedAssets.Application.Services;
 public sealed class FixedAssetService(
     IFixedAssetRepository assets,
     IAssetCategoryRepository categories,
+    IAssetTransferRepository transfers,
     IFaDocumentNumbers numbers,
     IChartOfAccounts chart,
     FaPoster poster,
@@ -113,9 +114,15 @@ public sealed class FixedAssetService(
                 return FaErrors.AssetNotInService(asset.Number);
             }
 
+            var from = asset.Location;
             var updated = asset.UpdateDetails(request.Name, request.Description, request.Location, request.SerialNumber);
             if (updated.IsSuccess)
             {
+                if (asset.Location != from)
+                {
+                    transfers.Add(new AssetTransfer(asset, from, clock.Today, "Location changed with the asset details."));
+                }
+
                 await unitOfWork.SaveChangesAsync(ct);
             }
 
@@ -147,6 +154,31 @@ public sealed class FixedAssetService(
             asset.ReadyToPost ? PostIfApprovedAsync(asset, ct) : Task.FromResult<Result>(FaErrors.NotPostable(asset.Number)), cancellationToken);
         return result is { IsSuccess: true, Value.PostingError: { } reason } ? FaErrors.PostingFailed(result.Value.Number, reason) : result;
     }
+
+    /// <summary>Moves the asset to another location and keeps the history. No approval and no journal: the value does not change.</summary>
+    public Task<Result<AssetDto>> TransferAsync(Guid id, TransferAssetRequest request, CancellationToken cancellationToken) =>
+        WithLockedAsync(id, async (asset, ct) =>
+        {
+            if (request.Reason?.Trim().Length > 200)
+            {
+                return FaErrors.TransferInvalid(asset.Number);
+            }
+
+            var moved = asset.MoveTo(request.ToLocation);
+            if (moved.IsFailure)
+            {
+                return moved.Error;
+            }
+
+            transfers.Add(new AssetTransfer(asset, moved.Value, request.Date, request.Reason));
+            await unitOfWork.SaveChangesAsync(ct);
+            return Result.Success();
+        }, cancellationToken);
+
+    public async Task<Result<IReadOnlyList<AssetTransferDto>>> TransfersAsync(Guid id, CancellationToken cancellationToken) =>
+        await assets.GetAsync(id, false, cancellationToken) is null
+            ? FaErrors.AssetNotFound(id)
+            : Result<IReadOnlyList<AssetTransferDto>>.Success((await transfers.ListAsync(id, cancellationToken)).Select(t => t.ToDto()).ToList());
 
     private Task<Result> PostIfApprovedAsync(FixedAsset asset, CancellationToken ct) =>
         asset.ReadyToPost

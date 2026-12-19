@@ -3,6 +3,7 @@ using NetArchTest.Rules;
 using TestResult = NetArchTest.Rules.TestResult;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Modules.FixedAssets;
+using Zen36.Modules.Inventory;
 using Zen36.Modules.Ledger;
 using Zen36.SharedKernel;
 
@@ -17,6 +18,7 @@ public sealed class ArchitectureRules
     {
         typeof(LedgerModule).Assembly.GetName().Name!,
         typeof(FixedAssetsModule).Assembly.GetName().Name!,
+        typeof(InventoryModule).Assembly.GetName().Name!,
     };
 
     private static Assembly Load(string name) => Assembly.Load(name);

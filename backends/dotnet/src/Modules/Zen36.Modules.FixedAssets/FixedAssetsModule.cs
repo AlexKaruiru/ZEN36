@@ -26,6 +26,8 @@ public sealed class FixedAssetsModule : IModule
         services.AddScoped<IFixedAssetRepository, EfFixedAssetRepository>();
         services.AddScoped<IDepreciationRunRepository, EfDepreciationRunRepository>();
         services.AddScoped<IAssetDisposalRepository, EfAssetDisposalRepository>();
+        services.AddScoped<IAssetAdjustmentRepository, EfAssetAdjustmentRepository>();
+        services.AddScoped<IAssetTransferRepository, EfAssetTransferRepository>();
         services.AddScoped<IFaDocumentNumbers, EfFaDocumentNumbers>();
         services.AddScoped<IFaUnitOfWork, EfFaUnitOfWork>();
 
@@ -34,6 +36,7 @@ public sealed class FixedAssetsModule : IModule
         services.AddScoped<IFixedAssetService, FixedAssetService>();
         services.AddScoped<IDepreciationService, DepreciationService>();
         services.AddScoped<IDisposalService, DisposalService>();
+        services.AddScoped<IAdjustmentService, AdjustmentService>();
 
         services.AddValidatorsFromAssemblyContaining<FixedAssetsModule>(includeInternalTypes: true);
     }

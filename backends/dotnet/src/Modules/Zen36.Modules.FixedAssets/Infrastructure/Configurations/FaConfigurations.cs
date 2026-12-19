@@ -54,6 +54,7 @@ internal sealed class FixedAssetConfiguration : IEntityTypeConfiguration<FixedAs
         b.Property(x => x.DepreciationExpenseAccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.DisposalAccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.PostingError).HasMaxLength(FaDocument.PostingErrorMaxLength);
+        b.Property(x => x.RebaseAccumulated).HasPrecision(19, 4);
         b.Ignore(x => x.NetBookValue);
         b.Ignore(x => x.IsDisposed);
         b.Ignore(x => x.InService);
@@ -123,6 +124,42 @@ internal sealed class AssetDisposalConfiguration : IEntityTypeConfiguration<Asse
 
         // At most one live disposal per asset.
         b.HasIndex(x => x.AssetId).IsUnique().HasFilter("status <> 'Rejected'");
+        b.HasOne<FixedAsset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class AssetAdjustmentConfiguration : IEntityTypeConfiguration<AssetAdjustment>
+{
+    public void Configure(EntityTypeBuilder<AssetAdjustment> b)
+    {
+        b.ToTable("adjustments", t => t.HasCheckConstraint("ck_adjustments_amount", "amount > 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.AssetNumber).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Amount).HasPrecision(19, 4);
+        b.Property(x => x.ContraAccountCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(200).IsRequired();
+        b.Property(x => x.PostingError).HasMaxLength(FaDocument.PostingErrorMaxLength);
+        b.Ignore(x => x.IsPosted);
+        b.Ignore(x => x.ReadyToPost);
+        b.Ignore(x => x.IsOpen);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => x.AssetId);
+        b.HasOne<FixedAsset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class AssetTransferConfiguration : IEntityTypeConfiguration<AssetTransfer>
+{
+    public void Configure(EntityTypeBuilder<AssetTransfer> b)
+    {
+        b.ToTable("transfers");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.FromLocation).HasMaxLength(100);
+        b.Property(x => x.ToLocation).HasMaxLength(100);
+        b.Property(x => x.Reason).HasMaxLength(200);
+        b.HasIndex(x => new { x.AssetId, x.Date });
         b.HasOne<FixedAsset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
     }
 }

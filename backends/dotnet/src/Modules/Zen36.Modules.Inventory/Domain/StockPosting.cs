@@ -1,0 +1,175 @@
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.Inventory.Domain;
+
+/// <summary>
+/// Works out what posting a stock document does (stock changes, line values, journal) without changing anything,
+/// so nothing moves unless the ledger accepts the journal. Weighted average cost per item per warehouse.
+/// </summary>
+public sealed class StockPlan
+{
+    private readonly List<Change> _changes = [];
+    private readonly Dictionary<Guid, (decimal QuantityChange, decimal Value)> _lines = [];
+    private readonly Dictionary<string, decimal> _accounts = new(StringComparer.Ordinal);
+
+    private StockPlan(StockDocument document) => Document = document;
+
+    public StockDocument Document { get; }
+
+    public decimal TotalValue => _lines.Values.Sum(l => l.Value);
+
+    /// <summary>Net per account: positive is a debit, negative a credit; accounts that net to zero are left out.</summary>
+    public IReadOnlyList<(string Account, decimal Debit, decimal Credit)> JournalLines =>
+        _accounts.Where(a => a.Value != 0).OrderBy(a => a.Value < 0).ThenBy(a => a.Key, StringComparer.Ordinal)
+            .Select(a => (a.Key, a.Value > 0 ? a.Value : 0m, a.Value < 0 ? -a.Value : 0m)).ToList();
+
+    public static Result<StockPlan> Create(
+        StockDocument document, IReadOnlyDictionary<Guid, Item> items, IReadOnlyDictionary<(Guid Item, Guid Warehouse), StockBalance> balances, int decimals)
+    {
+        var plan = new StockPlan(document);
+        foreach (var line in document.Lines)
+        {
+            if (!items.TryGetValue(line.ItemId, out var item))
+            {
+                return InvErrors.ItemIdNotFound(line.ItemId);
+            }
+
+            var balance = balances.GetValueOrDefault((item.Id, document.WarehouseId));
+            var onHand = balance?.Quantity ?? 0m;
+            var held = balance?.Value ?? 0m;
+            if (balance?.LastMoveDate is { } last && last > document.Date)
+            {
+                return InvErrors.BackDated(item.Code, document.WarehouseCode, last);
+            }
+
+            switch (document.Kind)
+            {
+                case StockDocumentKind.Receipt:
+                {
+                    var value = Round(line.Quantity * line.UnitCost!.Value, decimals);
+                    plan.Add(line, item, document.WarehouseId, line.Quantity, value);
+                    plan.Post(item.InventoryAccountCode, value);
+                    plan.Post(document.ContraAccountCode!, -value);
+                    break;
+                }
+
+                case StockDocumentKind.Issue:
+                {
+                    var value = OutValue(item, document.WarehouseCode, onHand, held, line.Quantity, decimals);
+                    if (value.IsFailure)
+                    {
+                        return value.Error;
+                    }
+
+                    plan.Add(line, item, document.WarehouseId, -line.Quantity, value.Value);
+                    plan.Post(document.ContraAccountCode!, value.Value);
+                    plan.Post(item.InventoryAccountCode, -value.Value);
+                    break;
+                }
+
+                case StockDocumentKind.Transfer:
+                {
+                    var target = balances.GetValueOrDefault((item.Id, document.ToWarehouseId!.Value));
+                    if (target?.LastMoveDate is { } targetLast && targetLast > document.Date)
+                    {
+                        return InvErrors.BackDated(item.Code, document.ToWarehouseCode!, targetLast);
+                    }
+
+                    var value = OutValue(item, document.WarehouseCode, onHand, held, line.Quantity, decimals);
+                    if (value.IsFailure)
+                    {
+                        return value.Error;
+                    }
+
+                    plan.Add(line, item, document.WarehouseId, -line.Quantity, value.Value);
+                    plan._changes.Add(new Change(item.Id, document.ToWarehouseId.Value, line.Quantity, value.Value));
+                    break;
+                }
+
+                case StockDocumentKind.Count:
+                {
+                    var difference = line.Quantity - onHand;
+                    if (difference > 0)
+                    {
+                        decimal? cost = line.UnitCost ?? (onHand > 0 ? held / onHand : null);
+                        if (cost is null)
+                        {
+                            return InvErrors.CountCostUnknown(item.Code, document.WarehouseCode);
+                        }
+
+                        var value = Round(difference * cost.Value, decimals);
+                        plan.Add(line, item, document.WarehouseId, difference, value);
+                        plan.Post(item.InventoryAccountCode, value);
+                        plan.Post(item.AdjustmentAccountCode, -value);
+                    }
+                    else if (difference < 0)
+                    {
+                        var value = OutValue(item, document.WarehouseCode, onHand, held, -difference, decimals).Value;
+                        plan.Add(line, item, document.WarehouseId, difference, value);
+                        plan.Post(item.AdjustmentAccountCode, value);
+                        plan.Post(item.InventoryAccountCode, -value);
+                    }
+                    else
+                    {
+                        plan._lines[line.Id] = (0m, 0m);
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return plan;
+    }
+
+    /// <summary>Moves the stock, writes the stock card and marks the document posted. Call only after the ledger accepted.</summary>
+    public void Apply(
+        IDictionary<(Guid Item, Guid Warehouse), StockBalance> balances, Action<StockBalance> addBalance, Action<StockMove> addMove,
+        Guid? journalId, DateTimeOffset now)
+    {
+        foreach (var change in _changes)
+        {
+            if (!balances.TryGetValue((change.ItemId, change.WarehouseId), out var balance))
+            {
+                balance = new StockBalance(change.ItemId, change.WarehouseId);
+                balances[(change.ItemId, change.WarehouseId)] = balance;
+                addBalance(balance);
+            }
+
+            var signedValue = change.Quantity < 0 ? -change.Value : change.Value;
+            balance.Apply(Document.Date, change.Quantity, signedValue);
+            addMove(new StockMove(Document, change.ItemId, change.WarehouseId, change.Quantity, signedValue, balance));
+        }
+
+        foreach (var line in Document.Lines)
+        {
+            var (quantityChange, value) = _lines[line.Id];
+            line.SetPosted(quantityChange, value);
+        }
+
+        Document.MarkPosted(journalId, TotalValue, now);
+    }
+
+    private static Result<decimal> OutValue(Item item, string warehouse, decimal onHand, decimal held, decimal quantity, int decimals)
+    {
+        if (quantity > onHand)
+        {
+            return InvErrors.InsufficientStock(item.Code, warehouse, onHand, quantity);
+        }
+
+        // Taking everything takes all the value, so no rounding crumbs are left behind.
+        return quantity == onHand ? held : Math.Min(held, Round(held * quantity / onHand, decimals));
+    }
+
+    private static decimal Round(decimal amount, int decimals) => decimal.Round(amount, decimals, MidpointRounding.AwayFromZero);
+
+    private void Add(StockDocumentLine line, Item item, Guid warehouseId, decimal quantity, decimal value)
+    {
+        _changes.Add(new Change(item.Id, warehouseId, quantity, value));
+        _lines[line.Id] = (quantity, value);
+    }
+
+    private void Post(string account, decimal amount) => _accounts[account] = _accounts.GetValueOrDefault(account) + amount;
+
+    private sealed record Change(Guid ItemId, Guid WarehouseId, decimal Quantity, decimal Value);
+}

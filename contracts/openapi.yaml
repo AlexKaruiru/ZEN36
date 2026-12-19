@@ -14,6 +14,7 @@ tags:
   - name: system
   - name: ledger
   - name: fixed-assets
+  - name: inventory
 paths:
   /health:
     get:
@@ -2176,6 +2177,404 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/adjustments:
+    get:
+      tags: [fixed-assets]
+      operationId: listAdjustments
+      parameters:
+        - { name: assetId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AdjustmentDto" } }
+    post:
+      tags: [fixed-assets]
+      operationId: createAdjustment
+      summary: Number ADJ-nnnnnn. Addition (Dr asset cost, Cr funding account), Revaluation (Dr asset cost, Cr equity reserve) or Impairment (Dr expense, Cr accumulated depreciation; not below residual). Depreciation must be charged up to the month before; straight line then spreads what is left over the remaining life. Approval per policy fa.adjustment. None while a run is open; one open per asset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAdjustmentRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdjustmentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/adjustments/{id}:
+    get:
+      tags: [fixed-assets]
+      operationId: getAdjustment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdjustmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/adjustments/{id}/approve:
+    post:
+      tags: [fixed-assets]
+      operationId: approveAdjustment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdjustmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/adjustments/{id}/reject:
+    post:
+      tags: [fixed-assets]
+      operationId: rejectAdjustment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdjustmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/adjustments/{id}/post:
+    post:
+      tags: [fixed-assets]
+      operationId: postAdjustment
+      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdjustmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/assets/{id}/transfers:
+    get:
+      tags: [fixed-assets]
+      operationId: listAssetTransfers
+      summary: Location history of the asset.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AssetTransferDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [fixed-assets]
+      operationId: transferAsset
+      summary: Move the asset to another location. Kept in its history; no approval and no journal. Changing the location through /details also writes a history row.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransferAssetRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/warehouses:
+    get:
+      tags: [inventory]
+      operationId: listWarehouses
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WarehouseDto" } }
+    post:
+      tags: [inventory]
+      operationId: createWarehouse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateWarehouseRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WarehouseDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/warehouses/{code}:
+    get:
+      tags: [inventory]
+      operationId: getWarehouse
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WarehouseDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [inventory]
+      operationId: updateWarehouse
+      summary: Deactivating is refused while it holds stock.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateWarehouseRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WarehouseDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/items:
+    get:
+      tags: [inventory]
+      operationId: listItems
+      parameters:
+        - { name: includeInactive, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ItemDto" } }
+    post:
+      tags: [inventory]
+      operationId: createItem
+      summary: Inventory account must be an active Asset account; adjustment account Income or Expense.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateItemRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItemDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/items/{code}:
+    get:
+      tags: [inventory]
+      operationId: getItem
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItemDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [inventory]
+      operationId: updateItem
+      summary: Accounts can change, and the item can be deactivated, only while it has no stock.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateItemRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItemDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/items/{code}/moves:
+    get:
+      tags: [inventory]
+      operationId: listItemMoves
+      summary: Stock card: every movement with the balance after it.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: warehouseCode, in: query, required: false, schema: { type: string } }
+        - { name: start, in: query, required: false, schema: { type: string, format: date } }
+        - { name: end, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StockMoveDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/stock-documents:
+    get:
+      tags: [inventory]
+      operationId: listStockDocuments
+      parameters:
+        - { name: kind, in: query, required: false, schema: { $ref: "#/components/schemas/StockDocumentKind" } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StockDocumentDto" } }
+    post:
+      tags: [inventory]
+      operationId: createStockDocument
+      summary: Receipt (SR-), Issue (SI-), Transfer (ST-) or Count (SC-). Approval per policy inv.receipt / inv.issue / inv.transfer / inv.count. Values come from the balances when it posts (weighted average per item per warehouse). Receipt Dr inventory / Cr contra; Issue Dr contra / Cr inventory; Transfer no journal; Count difference to the item's adjustment account. Refused (422) when stock is short or the date is before the item's last movement in that warehouse.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateStockDocumentRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockDocumentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/stock-documents/{id}:
+    get:
+      tags: [inventory]
+      operationId: getStockDocument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockDocumentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/stock-documents/{id}/approve:
+    post:
+      tags: [inventory]
+      operationId: approveStockDocument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockDocumentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/stock-documents/{id}/reject:
+    post:
+      tags: [inventory]
+      operationId: rejectStockDocument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockDocumentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/stock-documents/{id}/post:
+    post:
+      tags: [inventory]
+      operationId: postStockDocument
+      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockDocumentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/balances:
+    get:
+      tags: [inventory]
+      operationId: listStockBalances
+      summary: On hand, value and average cost per item per warehouse (stock valuation).
+      parameters:
+        - { name: itemCode, in: query, required: false, schema: { type: string } }
+        - { name: warehouseCode, in: query, required: false, schema: { type: string } }
+        - { name: includeZero, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StockBalanceDto" } }
+  /api/v1/inv/reorder:
+    get:
+      tags: [inventory]
+      operationId: listReorder
+      summary: Active items at or below their reorder level, all warehouses together.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReorderRowDto" } }
 components:
   responses:
     Problem:
@@ -3168,3 +3567,192 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+    TransferAssetRequest:
+      type: object
+      required: [date]
+      properties:
+        date: { type: string, format: date }
+        toLocation: { type: [string, "null"], maxLength: 100 }
+        reason: { type: [string, "null"], maxLength: 200 }
+    AssetTransferDto:
+      type: object
+      required: [id, date, fromLocation, toLocation, reason, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        fromLocation: { type: [string, "null"] }
+        toLocation: { type: [string, "null"] }
+        reason: { type: [string, "null"] }
+        createdBy: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+    AdjustmentKind:
+      type: string
+      enum: [Addition, Revaluation, Impairment]
+    CreateAdjustmentRequest:
+      type: object
+      required: [assetId, kind, date, amount, contraAccountCode, reason]
+      properties:
+        assetId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/AdjustmentKind" }
+        date: { type: string, format: date }
+        amount: { type: number, exclusiveMinimum: 0 }
+        contraAccountCode: { type: string, maxLength: 20, description: "Addition: funding (Asset, Liability or Equity). Revaluation: reserve (Equity). Impairment: expense (Expense)." }
+        reason: { type: string, maxLength: 200 }
+    AdjustmentDto:
+      type: object
+      required: [id, number, assetId, assetNumber, kind, date, amount, contraAccountCode, reason, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [ADJ-000001] }
+        assetId: { type: string, format: uuid }
+        assetNumber: { type: string }
+        kind: { $ref: "#/components/schemas/AdjustmentKind" }
+        date: { type: string, format: date }
+        amount: { type: number }
+        contraAccountCode: { type: string }
+        reason: { type: string }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        journalId: { type: [string, "null"], format: uuid }
+        postingError: { type: [string, "null"] }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+    WarehouseDto:
+      type: object
+      required: [id, code, name, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+    CreateWarehouseRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, maxLength: 30 }
+        name: { type: string, maxLength: 200 }
+    UpdateWarehouseRequest:
+      type: object
+      required: [name, isActive]
+      properties:
+        name: { type: string, maxLength: 200 }
+        isActive: { type: boolean }
+    ItemDto:
+      type: object
+      required: [id, code, name, unit, inventoryAccountCode, adjustmentAccountCode, reorderLevel, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        inventoryAccountCode: { type: string }
+        adjustmentAccountCode: { type: string }
+        reorderLevel: { type: [number, "null"] }
+        isActive: { type: boolean }
+    CreateItemRequest:
+      type: object
+      required: [code, name, unit, inventoryAccountCode, adjustmentAccountCode]
+      properties:
+        code: { type: string, maxLength: 30 }
+        name: { type: string, maxLength: 200 }
+        unit: { type: string, maxLength: 20 }
+        inventoryAccountCode: { type: string, maxLength: 20 }
+        adjustmentAccountCode: { type: string, maxLength: 20 }
+        reorderLevel: { type: [number, "null"], minimum: 0 }
+    UpdateItemRequest:
+      type: object
+      required: [name, unit, isActive, inventoryAccountCode, adjustmentAccountCode]
+      properties:
+        name: { type: string, maxLength: 200 }
+        unit: { type: string, maxLength: 20 }
+        reorderLevel: { type: [number, "null"], minimum: 0 }
+        isActive: { type: boolean }
+        inventoryAccountCode: { type: string, maxLength: 20 }
+        adjustmentAccountCode: { type: string, maxLength: 20 }
+    StockDocumentKind:
+      type: string
+      enum: [Receipt, Issue, Transfer, Count]
+    StockDocumentLineRequest:
+      type: object
+      required: [itemCode, quantity]
+      properties:
+        itemCode: { type: string, maxLength: 30 }
+        quantity: { type: number, minimum: 0, description: "Moved quantity (above 0); for a count, the counted quantity (0 or more). Up to 4 decimals." }
+        unitCost: { type: [number, "null"], minimum: 0, description: "Receipts: required. Counts: optional, used for found stock when there is none to take a cost from." }
+    CreateStockDocumentRequest:
+      type: object
+      required: [kind, date, warehouseCode, lines]
+      properties:
+        kind: { $ref: "#/components/schemas/StockDocumentKind" }
+        date: { type: string, format: date }
+        warehouseCode: { type: string, maxLength: 30 }
+        toWarehouseCode: { type: [string, "null"], maxLength: 30, description: "Transfers only." }
+        contraAccountCode: { type: [string, "null"], maxLength: 20, description: "Receipts: account credited (Asset, Liability or Equity). Issues: account debited (Expense or Asset). Not used otherwise." }
+        reference: { type: [string, "null"], maxLength: 50 }
+        notes: { type: [string, "null"], maxLength: 500 }
+        lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/StockDocumentLineRequest" } }
+    StockDocumentLineDto:
+      type: object
+      required: [itemId, itemCode, quantity, unitCost, quantityChange, value]
+      properties:
+        itemId: { type: string, format: uuid }
+        itemCode: { type: string }
+        quantity: { type: number }
+        unitCost: { type: [number, "null"] }
+        quantityChange: { type: [number, "null"], description: "Signed change in the (source) warehouse; set when posted." }
+        value: { type: [number, "null"], description: "Value moved; set when posted." }
+    StockDocumentDto:
+      type: object
+      required: [id, number, kind, date, warehouseCode, toWarehouseCode, contraAccountCode, reference, notes, totalValue, status, journalId, postedAt, postingError, verifiedBy, verifiedAt, verifierRemarks, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [SR-000001] }
+        kind: { $ref: "#/components/schemas/StockDocumentKind" }
+        date: { type: string, format: date }
+        warehouseCode: { type: string }
+        toWarehouseCode: { type: [string, "null"] }
+        contraAccountCode: { type: [string, "null"] }
+        reference: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        totalValue: { type: [number, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        journalId: { type: [string, "null"], format: uuid, description: "Null when posted without a journal (transfers, counts with no difference)." }
+        postedAt: { type: [string, "null"], format: date-time }
+        postingError: { type: [string, "null"] }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/StockDocumentLineDto" } }
+    StockBalanceDto:
+      type: object
+      required: [itemCode, itemName, unit, warehouseCode, quantity, value, averageCost, lastMoveDate]
+      properties:
+        itemCode: { type: string }
+        itemName: { type: string }
+        unit: { type: string }
+        warehouseCode: { type: string }
+        quantity: { type: number }
+        value: { type: number }
+        averageCost: { type: number }
+        lastMoveDate: { type: [string, "null"], format: date }
+    StockMoveDto:
+      type: object
+      required: [date, documentNumber, kind, warehouseCode, quantity, value, quantityAfter, valueAfter]
+      properties:
+        date: { type: string, format: date }
+        documentNumber: { type: string }
+        kind: { $ref: "#/components/schemas/StockDocumentKind" }
+        warehouseCode: { type: string }
+        quantity: { type: number, description: "Signed: positive in, negative out." }
+        value: { type: number }
+        quantityAfter: { type: number }
+        valueAfter: { type: number }
+    ReorderRowDto:
+      type: object
+      required: [itemCode, itemName, unit, onHand, reorderLevel]
+      properties:
+        itemCode: { type: string }
+        itemName: { type: string }
+        unit: { type: string }
+        onHand: { type: number }
+        reorderLevel: { type: number }

@@ -16,7 +16,7 @@ partial class FixedAssetsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218133613_InitialFixedAssets";
+    public override string LastMigrationId => "20261219075706_AssetAdjustmentsAndTransfers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,133 @@ partial class FixedAssetsDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Zen36.Modules.FixedAssets.Domain.AssetAdjustment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("AssetId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("asset_id");
+
+                b.Property<string>("AssetNumber")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("asset_number");
+
+                b.Property<string>("ContraAccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("contra_account_code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<Guid?>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<string>("PostingError")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("posting_error");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_adjustments");
+
+                b.HasIndex("AssetId")
+                    .HasDatabaseName("ix_adjustments_asset_id");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_adjustments_number");
+
+                b.ToTable("adjustments", "fa", t =>
+                    {
+                        t.HasCheckConstraint("ck_adjustments_amount", "amount > 0");
+                    });
+            });
 
         modelBuilder.Entity("Zen36.Modules.FixedAssets.Domain.AssetCategory", b =>
             {
@@ -247,6 +374,64 @@ partial class FixedAssetsDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_disposals_proceeds", "proceeds >= 0 AND (proceeds = 0 OR proceeds_account_code IS NOT NULL)");
                     });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.FixedAssets.Domain.AssetTransfer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AssetId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("asset_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<string>("FromLocation")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("from_location");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("ToLocation")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("to_location");
+
+                b.HasKey("Id")
+                    .HasName("pk_transfers");
+
+                b.HasIndex("AssetId", "Date")
+                    .HasDatabaseName("ix_transfers_asset_id_date");
+
+                b.ToTable("transfers", "fa");
             });
 
         modelBuilder.Entity("Zen36.Modules.FixedAssets.Domain.DepreciationRun", b =>
@@ -552,6 +737,15 @@ partial class FixedAssetsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("posting_error");
 
+                b.Property<decimal>("RebaseAccumulated")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("rebase_accumulated");
+
+                b.Property<DateOnly?>("RebaseMonth")
+                    .HasColumnType("date")
+                    .HasColumnName("rebase_month");
+
                 b.Property<decimal>("ResidualValue")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
@@ -679,6 +873,16 @@ partial class FixedAssetsDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "fa");
             });
 
+        modelBuilder.Entity("Zen36.Modules.FixedAssets.Domain.AssetAdjustment", b =>
+            {
+                b.HasOne("Zen36.Modules.FixedAssets.Domain.FixedAsset", null)
+                    .WithMany()
+                    .HasForeignKey("AssetId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_adjustments_assets_asset_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.FixedAssets.Domain.AssetDisposal", b =>
             {
                 b.HasOne("Zen36.Modules.FixedAssets.Domain.FixedAsset", null)
@@ -687,6 +891,16 @@ partial class FixedAssetsDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_disposals_assets_asset_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.FixedAssets.Domain.AssetTransfer", b =>
+            {
+                b.HasOne("Zen36.Modules.FixedAssets.Domain.FixedAsset", null)
+                    .WithMany()
+                    .HasForeignKey("AssetId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_transfers_assets_asset_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.FixedAssets.Domain.DepreciationRunLine", b =>

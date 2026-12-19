@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.FixedAssets.Infrastructure;
+using Zen36.Modules.Inventory.Infrastructure;
 using Zen36.Modules.Ledger.Infrastructure;
 
 namespace Zen36.IntegrationTests;
@@ -22,6 +23,9 @@ public sealed class SchemaTests(PostgresApiFixture fixture) : IClassFixture<Post
 
     [Fact]
     public async Task FixedAssets_schema_matches_the_EF_model() => await AssertSchemaMatches<FixedAssetsDbContext>();
+
+    [Fact]
+    public async Task Inventory_schema_matches_the_EF_model() => await AssertSchemaMatches<InventoryDbContext>();
 
     [Fact]
     public async Task Running_migrations_again_changes_nothing()

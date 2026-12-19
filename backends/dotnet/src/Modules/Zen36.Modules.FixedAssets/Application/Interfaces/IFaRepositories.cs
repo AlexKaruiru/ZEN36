@@ -54,6 +54,25 @@ public interface IAssetDisposalRepository
     void Add(AssetDisposal disposal);
 }
 
+public interface IAssetAdjustmentRepository
+{
+    Task<IReadOnlyList<AssetAdjustment>> ListAsync(Guid? assetId, CancellationToken cancellationToken);
+
+    Task<AssetAdjustment?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    /// <summary>Not rejected and not yet posted; for one asset, or any when <paramref name="assetId"/> is null.</summary>
+    Task<bool> AnyOpenAsync(Guid? assetId, CancellationToken cancellationToken);
+
+    void Add(AssetAdjustment adjustment);
+}
+
+public interface IAssetTransferRepository
+{
+    Task<IReadOnlyList<AssetTransfer>> ListAsync(Guid assetId, CancellationToken cancellationToken);
+
+    void Add(AssetTransfer transfer);
+}
+
 public interface IFaDocumentNumbers
 {
     /// <summary>Next gap-free number in a series. Call inside <see cref="IFaUnitOfWork.InTransactionAsync{T}"/>.</summary>

@@ -1,0 +1,116 @@
+using Zen36.Modules.Inventory.Application.Dtos;
+using Zen36.Modules.Inventory.Domain;
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.Inventory.Application.Interfaces;
+
+public interface IWarehouseRepository
+{
+    Task<IReadOnlyList<Warehouse>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Warehouse?> GetAsync(string code, bool track, CancellationToken cancellationToken);
+
+    Task<bool> HasStockAsync(Guid warehouseId, CancellationToken cancellationToken);
+
+    void Add(Warehouse warehouse);
+}
+
+public interface IItemRepository
+{
+    Task<IReadOnlyList<Item>> ListAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<Item?> GetAsync(string code, bool track, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Item>> GetByCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Item>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    Task<bool> HasStockAsync(Guid itemId, CancellationToken cancellationToken);
+
+    void Add(Item item);
+}
+
+public interface IStockRepository
+{
+    Task<IReadOnlyList<StockDocument>> ListDocumentsAsync(StockDocumentKind? kind, CancellationToken cancellationToken);
+
+    Task<StockDocument?> GetDocumentAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    void Add(StockDocument document);
+
+    /// <summary>Tracked balances for the given item/warehouse pairs (missing pairs have no stock yet).</summary>
+    Task<IReadOnlyList<StockBalance>> GetBalancesAsync(IReadOnlyCollection<Guid> itemIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken);
+
+    void Add(StockBalance balance);
+
+    void Add(StockMove move);
+}
+
+public interface IStockQueries
+{
+    Task<IReadOnlyList<StockBalanceDto>> BalancesAsync(string? itemCode, string? warehouseCode, bool includeZero, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<StockMoveDto>> MovesAsync(Guid itemId, string? warehouseCode, DateOnly? start, DateOnly? end, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken);
+}
+
+public interface IInvUnitOfWork
+{
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Unique violation → false (and the change tracker is cleared).</summary>
+    Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken);
+
+    /// <summary>Next gap-free number in a series. Call inside a transaction.</summary>
+    Task<long> NextNumberAsync(string series, CancellationToken cancellationToken);
+
+    /// <summary>Row-locks (FOR UPDATE, in id order) until the transaction ends. Load the rows after locking.</summary>
+    Task LockAsync<TEntity>(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        where TEntity : class;
+
+    /// <summary>Serialises work that must not overlap (stock posting) until the transaction ends.</summary>
+    Task LockAsync(string name, CancellationToken cancellationToken);
+}
+
+public interface IInventorySetupService
+{
+    Task<IReadOnlyList<WarehouseDto>> ListWarehousesAsync(CancellationToken cancellationToken);
+
+    Task<Result<WarehouseDto>> GetWarehouseAsync(string code, CancellationToken cancellationToken);
+
+    Task<Result<WarehouseDto>> CreateWarehouseAsync(CreateWarehouseRequest request, CancellationToken cancellationToken);
+
+    Task<Result<WarehouseDto>> UpdateWarehouseAsync(string code, UpdateWarehouseRequest request, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ItemDto>> ListItemsAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<Result<ItemDto>> GetItemAsync(string code, CancellationToken cancellationToken);
+
+    Task<Result<ItemDto>> CreateItemAsync(CreateItemRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ItemDto>> UpdateItemAsync(string code, UpdateItemRequest request, CancellationToken cancellationToken);
+}
+
+public interface IStockService
+{
+    Task<IReadOnlyList<StockDocumentDto>> ListAsync(StockDocumentKind? kind, CancellationToken cancellationToken);
+
+    Task<Result<StockDocumentDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<StockDocumentDto>> CreateAsync(CreateStockDocumentRequest request, CancellationToken cancellationToken);
+
+    Task<Result<StockDocumentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<StockDocumentDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<StockDocumentDto>> PostAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<StockBalanceDto>> BalancesAsync(string? itemCode, string? warehouseCode, bool includeZero, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<StockMoveDto>>> MovesAsync(string itemCode, string? warehouseCode, DateOnly? start, DateOnly? end, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken);
+}

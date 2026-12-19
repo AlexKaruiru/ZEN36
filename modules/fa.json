@@ -4,10 +4,11 @@
   "alwaysOn": false,
   "dependsOn": ["core", "fin"],
   "dbSchema": "fa",
-  "permissions": ["fa.categories.edit", "fa.assets.view", "fa.assets.edit", "fa.assets.approve", "fa.depreciation.run", "fa.depreciation.approve", "fa.disposals.edit", "fa.disposals.approve"],
+  "permissions": ["fa.categories.edit", "fa.assets.view", "fa.assets.edit", "fa.assets.approve", "fa.depreciation.run", "fa.depreciation.approve", "fa.disposals.edit", "fa.disposals.approve", "fa.adjustments.edit", "fa.adjustments.approve", "fa.assets.transfer"],
   "menus": [
     { "id": "fa.assets", "label": "menu.fa.assets", "route": "/fa/assets" },
     { "id": "fa.depreciation", "label": "menu.fa.depreciation", "route": "/fa/depreciation-runs" },
-    { "id": "fa.disposals", "label": "menu.fa.disposals", "route": "/fa/disposals" }
+    { "id": "fa.disposals", "label": "menu.fa.disposals", "route": "/fa/disposals" },
+    { "id": "fa.adjustments", "label": "menu.fa.adjustments", "route": "/fa/adjustments" }
   ]
 }

@@ -30,12 +30,15 @@ public sealed class FixedAssetServiceTests
     private FaPoster Poster => new(ledger, store);
 
     private FixedAssetService Assets => new(
-        store, store, store, ledger, Poster, store, user, new Clock(), policy, new Options(), new CreateAssetRequestValidator());
+        store, store, store, store, ledger, Poster, store, user, new Clock(), policy, new Options(), new CreateAssetRequestValidator());
 
-    private DepreciationService Depreciation => new(store, store, store, Poster, store, user, new Clock(), policy, new Options());
+    private DepreciationService Depreciation => new(store, store, store, store, Poster, store, user, new Clock(), policy, new Options());
 
     private DisposalService Disposals => new(
-        store, store, store, store, ledger, Poster, store, user, new Clock(), policy, new Options(), new CreateDisposalRequestValidator());
+        store, store, store, store, store, ledger, Poster, store, user, new Clock(), policy, new Options(), new CreateDisposalRequestValidator());
+
+    private AdjustmentService Adjustments => new(
+        store, store, store, store, store, ledger, Poster, store, new User("checker"), new Clock(), policy, new Options(), new CreateAdjustmentRequestValidator());
 
     private static CreateAssetRequest NewAsset() =>
         new("VEH", "Truck", null, null, null, new AssetTermsRequest(new DateOnly(2027, 1, 15), 1000m, 100m, "1010", null, 0m, null));
@@ -175,6 +178,79 @@ public sealed class FixedAssetServiceTests
         Assert.Equal("fa.nothing_to_depreciate", (await Depreciation.CreateAsync(new CreateDepreciationRunRequest(Jan.AddMonths(1)), CancellationToken.None)).Error.Code);
     }
 
+    [Fact]
+    public async Task Addition_raises_cost_and_re_spreads_the_rest_over_the_remaining_life()
+    {
+        var asset = await PostedAssetAsync();
+        Assert.True((await Depreciation.CreateAsync(new CreateDepreciationRunRequest(Jan), CancellationToken.None)).IsSuccess); // 128.57
+
+        var added = await Adjustments.CreateAsync(new CreateAdjustmentRequest(asset.Id, AdjustmentKind.Addition, Jan.AddMonths(1), 600m, "1010", "New engine"), CancellationToken.None);
+
+        Assert.True(added.IsSuccess, added.IsFailure ? added.Error.Message : null);
+        Assert.Equal([("1500", 600m, 0m), ("1010", 0m, 600m)], ledger.Calls[^1].Lines.Select(l => (l.AccountCode, l.Debit, l.Credit)));
+        var rows = store.Assets.Single().Project(Jan.AddMonths(12), 2);
+        Assert.Equal(6, rows.Count); // Feb..Jul, the life left
+        Assert.All(rows.Take(5), r => Assert.Equal(228.57m, r.Charge)); // (1500 - 128.57) / 6
+        Assert.Equal(228.58m, rows[^1].Charge);
+        Assert.Equal(100m, rows[^1].NetBookValue);
+    }
+
+    [Fact]
+    public async Task Impairment_writes_down_through_accumulated_depreciation_and_lowers_later_charges()
+    {
+        var asset = await PostedAssetAsync();
+        Assert.True((await Depreciation.CreateAsync(new CreateDepreciationRunRequest(Jan), CancellationToken.None)).IsSuccess);
+
+        var tooMuch = await Adjustments.CreateAsync(new CreateAdjustmentRequest(asset.Id, AdjustmentKind.Impairment, Jan.AddMonths(1), 771.44m, "6900", "Damage"), CancellationToken.None);
+        Assert.Equal("fa.adjustment_amount_invalid", tooMuch.Error.Code); // NBV 871.43 - residual 100 = 771.43 at most
+
+        var impaired = await Adjustments.CreateAsync(new CreateAdjustmentRequest(asset.Id, AdjustmentKind.Impairment, Jan.AddMonths(1), 200m, "6900", "Damage"), CancellationToken.None);
+
+        Assert.True(impaired.IsSuccess);
+        Assert.Equal([("6900", 200m, 0m), ("1590", 0m, 200m)], ledger.Calls[^1].Lines.Select(l => (l.AccountCode, l.Debit, l.Credit)));
+        Assert.Equal(671.43m, store.Assets.Single().NetBookValue);
+        var run = await Depreciation.CreateAsync(new CreateDepreciationRunRequest(Jan.AddMonths(1)), CancellationToken.None);
+        Assert.Equal(95.24m, run.Value.Total); // (900 - 328.57) / 6
+    }
+
+    [Fact]
+    public async Task Pending_adjustment_blocks_runs_and_disposals_and_revaluation_needs_an_equity_reserve()
+    {
+        var asset = await PostedAssetAsync();
+        Assert.True((await Depreciation.CreateAsync(new CreateDepreciationRunRequest(Jan), CancellationToken.None)).IsSuccess);
+        policy.Required = true;
+
+        var wrongAccount = await Adjustments.CreateAsync(new CreateAdjustmentRequest(asset.Id, AdjustmentKind.Revaluation, Jan.AddMonths(1), 300m, "1010", "Valuer"), CancellationToken.None);
+        Assert.Equal("fa.account_wrong_type", wrongAccount.Error.Code);
+        var depreciatedMonth = await Adjustments.CreateAsync(new CreateAdjustmentRequest(asset.Id, AdjustmentKind.Revaluation, Jan.AddDays(20), 300m, "3200", "Valuer"), CancellationToken.None);
+        Assert.Equal("fa.adjustment_date_invalid", depreciatedMonth.Error.Code);
+
+        var pending = await Adjustments.CreateAsync(new CreateAdjustmentRequest(asset.Id, AdjustmentKind.Revaluation, Jan.AddMonths(1), 300m, "3200", "Valuer"), CancellationToken.None);
+
+        Assert.Equal(ApprovalStatus.Pending, pending.Value.Status);
+        Assert.Equal(1000m, store.Assets.Single().Cost);
+        Assert.Equal(FaErrors.RunPending, (await Depreciation.CreateAsync(new CreateDepreciationRunRequest(Jan.AddMonths(1)), CancellationToken.None)).Error);
+        Assert.Equal("fa.adjustment_open", (await Disposals.CreateAsync(new CreateDisposalRequest(asset.Id, Jan.AddMonths(1), 0m, null, "Scrap"), CancellationToken.None)).Error.Code);
+
+        Assert.True((await Adjustments.ApproveAsync(pending.Value.Id, null, CancellationToken.None)).IsSuccess);
+        Assert.Equal(1300m, store.Assets.Single().Cost);
+    }
+
+    [Fact]
+    public async Task Moves_between_locations_are_kept_as_history()
+    {
+        var asset = await PostedAssetAsync();
+
+        Assert.True((await Assets.TransferAsync(asset.Id, new TransferAssetRequest(Jan.AddDays(3), "Nairobi HQ", "Issued to finance"), CancellationToken.None)).IsSuccess);
+        Assert.Equal("fa.transfer_invalid", (await Assets.TransferAsync(asset.Id, new TransferAssetRequest(Jan.AddDays(4), "Nairobi HQ", null), CancellationToken.None)).Error.Code);
+        Assert.True((await Assets.UpdateDetailsAsync(asset.Id, new UpdateAssetDetailsRequest("Truck", null, "Mombasa depot", null), CancellationToken.None)).IsSuccess);
+
+        var history = (await Assets.TransfersAsync(asset.Id, CancellationToken.None)).Value;
+
+        Assert.Equal([(null, "Nairobi HQ"), ("Nairobi HQ", "Mombasa depot")], history.Select(h => (h.FromLocation, h.ToLocation)));
+        Assert.Equal("Mombasa depot", (await Assets.GetAsync(asset.Id, CancellationToken.None)).Value.Location);
+    }
+
     private sealed class FakeLedger : IPostingService, IChartOfAccounts
     {
         public string? Refuse { get; set; }
@@ -204,11 +280,31 @@ public sealed class FixedAssetServiceTests
         public Task<Result<PostedJournal>> PostByRuleAsync(PostByRuleCommand command, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<LedgerAccountInfo>> GetAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<LedgerAccountInfo>>(codes.Select(c => new LedgerAccountInfo(c, c, "Asset", true)).ToList());
+            Task.FromResult<IReadOnlyList<LedgerAccountInfo>>(codes.Select(c => new LedgerAccountInfo(c, c, c[0] switch { '3' => "Equity", '6' => "Expense", _ => "Asset" }, true)).ToList());
     }
 
-    private sealed class Store : IAssetCategoryRepository, IFixedAssetRepository, IDepreciationRunRepository, IAssetDisposalRepository, IFaDocumentNumbers, IFaUnitOfWork
+    private sealed class Store : IAssetCategoryRepository, IFixedAssetRepository, IDepreciationRunRepository, IAssetDisposalRepository,
+        IAssetAdjustmentRepository, IAssetTransferRepository, IFaDocumentNumbers, IFaUnitOfWork
     {
+        public List<AssetAdjustment> Adjustments { get; } = [];
+
+        public List<AssetTransfer> Transfers { get; } = [];
+
+        Task<IReadOnlyList<AssetAdjustment>> IAssetAdjustmentRepository.ListAsync(Guid? assetId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<AssetAdjustment>>(Adjustments);
+
+        Task<AssetAdjustment?> IAssetAdjustmentRepository.GetAsync(Guid id, bool track, CancellationToken cancellationToken) => Task.FromResult(Adjustments.SingleOrDefault(a => a.Id == id));
+
+        Task<bool> IAssetAdjustmentRepository.AnyOpenAsync(Guid? assetId, CancellationToken cancellationToken) =>
+            Task.FromResult(Adjustments.Any(a => a.IsOpen && (assetId is null || a.AssetId == assetId)));
+
+        public void Add(AssetAdjustment adjustment) => Adjustments.Add(adjustment);
+
+        Task<IReadOnlyList<AssetTransfer>> IAssetTransferRepository.ListAsync(Guid assetId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<AssetTransfer>>(Transfers.Where(t => t.AssetId == assetId).ToList());
+
+        public void Add(AssetTransfer transfer) => Transfers.Add(transfer);
+
         private readonly Dictionary<string, long> counters = [];
 
         public List<AssetCategory> Categories { get; } = [];

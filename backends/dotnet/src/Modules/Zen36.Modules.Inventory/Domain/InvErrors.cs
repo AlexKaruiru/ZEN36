@@ -1,0 +1,76 @@
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.Inventory.Domain;
+
+public static class InvErrors
+{
+    public static readonly Error CodeInvalid = Error.Validation("inv.code_invalid", "Code: letters, digits, '.', '_' or '-', max 30.");
+
+    public static readonly Error NameRequired = Error.Validation("inv.name_required", "Name is required (max 200).");
+
+    public static readonly Error UnitRequired = Error.Validation("inv.unit_required", "Unit of measure is required (max 20), e.g. pcs, kg, litre.");
+
+    public static readonly Error AccountsRequired = Error.Validation("inv.accounts_required", "Inventory and adjustment accounts are required (max 20).");
+
+    public static readonly Error ReorderLevelInvalid = Error.Validation("inv.reorder_level_invalid", "Reorder level must be 0 or more.");
+
+    public static readonly Error LinesRequired = Error.Validation("inv.lines_required", "A stock document needs at least one line, at most 500, each item at most once.");
+
+    public static readonly Error QuantityInvalid = Error.Validation(
+        "inv.quantity_invalid", "Quantity must be above 0 (a count may be 0), with at most 4 decimals.");
+
+    public static readonly Error UnitCostInvalid = Error.Validation("inv.unit_cost_invalid", "Unit cost must be 0 or more, with at most 6 decimals.");
+
+    public static readonly Error ContraAccountRequired = Error.Validation(
+        "inv.contra_account_required", "Receipts need the account credited (payables clearing, bank, opening balances); issues need the account debited (expense, WIP).");
+
+    public static readonly Error TransferWarehousesInvalid = Error.Validation("inv.transfer_warehouses_invalid", "A transfer needs a different destination warehouse.");
+
+    public static readonly Error ToWarehouseNotAllowed = Error.Validation("inv.to_warehouse_not_allowed", "Only transfers have a destination warehouse.");
+
+    public static readonly Error ReferenceTooLong = Error.Validation("inv.reference_too_long", "Reference max 50, notes max 500.");
+
+    public static Error ItemNotFound(string code) => Error.NotFound("inv.item_not_found", $"Item {code} was not found.");
+
+    public static Error ItemIdNotFound(Guid id) => Error.NotFound("inv.item_not_found", $"Item {id} was not found.");
+
+    public static Error ItemExists(string code) => Error.Conflict("inv.item_exists", $"Item {code} already exists.");
+
+    public static Error ItemInactive(string code) => Error.Rule("inv.item_inactive", $"Item {code} is inactive.");
+
+    public static Error ItemHasStock(string code) => Error.Rule("inv.item_has_stock", $"Item {code} has stock: its accounts cannot change and it cannot be deactivated.");
+
+    public static Error WarehouseNotFound(string code) => Error.NotFound("inv.warehouse_not_found", $"Warehouse {code} was not found.");
+
+    public static Error WarehouseExists(string code) => Error.Conflict("inv.warehouse_exists", $"Warehouse {code} already exists.");
+
+    public static Error WarehouseInactive(string code) => Error.Rule("inv.warehouse_inactive", $"Warehouse {code} is inactive.");
+
+    public static Error WarehouseHasStock(string code) => Error.Rule("inv.warehouse_has_stock", $"Warehouse {code} has stock and cannot be deactivated.");
+
+    public static Error DocumentNotFound(Guid id) => Error.NotFound("inv.document_not_found", $"Stock document {id} was not found.");
+
+    public static Error UnitCostRequired(string item) => Error.Validation("inv.unit_cost_required", $"Item {item}: receipts need a unit cost.");
+
+    public static Error UnitCostNotAllowed(string item) => Error.Validation("inv.unit_cost_not_allowed", $"Item {item}: only receipts and counts take a unit cost.");
+
+    public static Error InsufficientStock(string item, string warehouse, decimal onHand, decimal wanted) =>
+        Error.Rule("inv.insufficient_stock", $"Item {item} in {warehouse}: {onHand} on hand, {wanted} needed. Negative stock is not allowed.");
+
+    public static Error CountCostUnknown(string item, string warehouse) =>
+        Error.Rule("inv.count_cost_unknown", $"Item {item} in {warehouse} has no stock to take a cost from: give the counted line a unit cost.");
+
+    public static Error BackDated(string item, string warehouse, DateOnly last) =>
+        Error.Rule("inv.back_dated", $"Item {item} in {warehouse} already has movements up to {last:yyyy-MM-dd}: stock posts in date order.");
+
+    public static Error NotPostable(string number) => Error.Conflict("inv.not_postable", $"{number} is not approved or is already posted.");
+
+    public static Error PostingFailed(string number, string reason) =>
+        Error.Rule("inv.posting_failed", $"{number} is approved but the ledger refused it: {reason} Fix the cause, then post again.");
+
+    public static Error AccountNotFound(string code) => Error.Rule("inv.account_not_found", $"GL account {code} was not found.");
+
+    public static Error AccountInactive(string code) => Error.Rule("inv.account_inactive", $"GL account {code} is inactive.");
+
+    public static Error AccountWrongType(string code, string wanted) => Error.Rule("inv.account_wrong_type", $"GL account {code} must be {wanted}.");
+}

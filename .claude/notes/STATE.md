@@ -88,9 +88,21 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   lock the document, `IPostingService.PostAsync` with `IdempotencyKey` `fa:<recordType>:<id>` (new ledger column,
   SQL 018), then mark posted + apply effects; a ledger refusal is kept as `postingError` and `/post` retries. This is
   the outbox-free stand-in until the event bus exists. 150/150 (incl. 7 FA service tests with fakes) unit here.
-  **Not yet:** pro-rata (daily) depreciation, revaluation/impairment, tax book, transfers between locations/branches
-  with history, partial disposal, sale via AR invoice, asset tags/barcodes, attachments (edms).
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 150/150 (incl. 7 FA service tests with fakes) (2026-12-18); migration generator dry run OK.
+  **2026-12-19 added:** adjustments `ADJ-` (addition / revaluation / impairment, policy `fa.adjustment`; straight line
+  re-spreads what is left over the remaining life from the adjustment month via `rebase_month`), location transfers
+  with history (`fa.transfers`). SQL 003 + 004 (004 replaces the posted-asset trigger: cost may rise only with a rebase).
+  **Not yet:** pro-rata (daily) depreciation, tax book, partial disposal, sale via AR invoice, capitalising from a
+  supplier bill or stock issue, maintenance, asset tags/barcodes, attachments (edms).
+- **2026-12-19: Inventory module (`inv`)**: `Zen36.Modules.Inventory`, schema `inv`, routes `inv/...`. Items (accounts
+  on the item: inventory Asset, adjustment Income/Expense; changeable only without stock), warehouses, stock documents
+  `SR-` receipt / `SI-` issue / `ST-` transfer / `SC-` count (policies `inv.receipt|issue|transfer|count`). Weighted
+  average per item per warehouse, no negative stock, posting in date order per item+warehouse. Values are worked out
+  at posting (`StockPlan`, changes nothing until the ledger accepts), one module-wide advisory lock for posting.
+  Transfers and zero-difference counts post with no journal (`posted_at` set, `journal_id` null). Stock card
+  (`stock_moves`), balances/valuation and reorder list endpoints. Same poster pattern, key `inv:<recordType>:<id>`.
+  **Not yet:** FIFO, item groups with default accounts, units conversion, serial/batch, reservations, landed cost,
+  receipts from purchase orders (proc), issues from sales (sales).
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 169/169 (2026-12-19; fakes-based service tests for fa and inv); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?

@@ -71,4 +71,20 @@ public static class FaErrors
     public static Error NotPostable(string number) => Error.Conflict("fa.not_postable", $"{number} is not approved or is already posted.");
 
     public static Error PostingFailed(string number, string reason) => Error.Rule("fa.posting_failed", $"{number} is approved but the ledger refused it: {reason} Fix the cause, then post again.");
+
+    public static Error AdjustmentAmountInvalid(string number) =>
+        Error.Validation("fa.adjustment_amount_invalid", $"Asset {number}: the amount must be above 0, within the currency's decimals; an impairment cannot take it below its residual value.");
+
+    public static Error AdjustmentDateInvalid(string number) =>
+        Error.Validation("fa.adjustment_date_invalid", $"Adjustment date for {number} must be on or after acquisition and not in a month already depreciated.");
+
+    public static readonly Error AdjustmentFieldsRequired = Error.Validation(
+        "fa.adjustment_fields_required", "Give the contra GL account (max 20) and a reason (max 200).");
+
+    public static Error AdjustmentNotFound(Guid id) => Error.NotFound("fa.adjustment_not_found", $"Asset adjustment '{id}' not found.");
+
+    public static Error AdjustmentOpen(string number) => Error.Conflict("fa.adjustment_open", $"Asset {number} has an adjustment waiting; finish it first.");
+
+    public static Error TransferInvalid(string number) =>
+        Error.Validation("fa.transfer_invalid", $"Asset {number}: give a new location (max 100) different from the current one; disposed assets do not move.");
 }

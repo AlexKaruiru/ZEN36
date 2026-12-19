@@ -14,6 +14,7 @@ namespace Zen36.Modules.FixedAssets.Application.Services;
 public sealed class DisposalService(
     IAssetDisposalRepository disposals,
     IDepreciationRunRepository runs,
+    IAssetAdjustmentRepository adjustments,
     IFixedAssetRepository assets,
     IFaDocumentNumbers numbers,
     IChartOfAccounts chart,
@@ -66,6 +67,11 @@ public sealed class DisposalService(
             if (await disposals.AnyOpenAsync(asset.Id, ct))
             {
                 return FaErrors.DisposalOpen(asset.Number);
+            }
+
+            if (await adjustments.AnyOpenAsync(asset.Id, ct))
+            {
+                return FaErrors.AdjustmentOpen(asset.Number);
             }
 
             var number = $"DSP-{await numbers.NextAsync("disposal", ct):D6}";

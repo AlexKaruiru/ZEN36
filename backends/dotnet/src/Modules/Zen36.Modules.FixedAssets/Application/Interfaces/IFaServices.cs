@@ -35,6 +35,25 @@ public interface IFixedAssetService
     Task<Result<AssetDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
     Task<Result<AssetDto>> PostAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<AssetDto>> TransferAsync(Guid id, TransferAssetRequest request, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<AssetTransferDto>>> TransfersAsync(Guid id, CancellationToken cancellationToken);
+}
+
+public interface IAdjustmentService
+{
+    Task<IReadOnlyList<AdjustmentDto>> ListAsync(Guid? assetId, CancellationToken cancellationToken);
+
+    Task<Result<AdjustmentDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<AdjustmentDto>> CreateAsync(CreateAdjustmentRequest request, CancellationToken cancellationToken);
+
+    Task<Result<AdjustmentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<AdjustmentDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<AdjustmentDto>> PostAsync(Guid id, CancellationToken cancellationToken);
 }
 
 public interface IDepreciationService

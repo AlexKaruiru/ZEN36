@@ -16,6 +16,10 @@ public sealed class FixedAssetsDbContext(DbContextOptions<FixedAssetsDbContext> 
 
     public DbSet<AssetDisposal> Disposals => Set<AssetDisposal>();
 
+    public DbSet<AssetAdjustment> Adjustments => Set<AssetAdjustment>();
+
+    public DbSet<AssetTransfer> Transfers => Set<AssetTransfer>();
+
     internal DbSet<FaDocumentCounter> DocumentCounters => Set<FaDocumentCounter>();
 
     protected override string Schema => SchemaName;

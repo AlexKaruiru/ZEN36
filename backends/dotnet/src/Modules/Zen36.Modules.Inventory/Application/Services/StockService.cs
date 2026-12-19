@@ -1,0 +1,215 @@
+using FluentValidation;
+using Microsoft.Extensions.Options;
+using Zen36.Modules.Inventory.Application.Dtos;
+using Zen36.Modules.Inventory.Application.Interfaces;
+using Zen36.Modules.Inventory.Application.Validators;
+using Zen36.Modules.Inventory.Domain;
+using Zen36.Modules.Ledger.Contracts;
+using Zen36.SharedKernel;
+using Zen36.SharedKernel.Auditing;
+
+namespace Zen36.Modules.Inventory.Application.Services;
+
+/// <summary>
+/// Stock documents: create → approve → post. Posting takes one module-wide lock, works out values from the current
+/// balances, sends the journal to the ledger (idempotency key "inv:&lt;recordType&gt;:&lt;id&gt;") and only then moves stock.
+/// A ledger refusal is stored on the document and committed; stock does not move; POST /post retries.
+/// If stock is short when approving, the approval is refused (and rolled back) with the reason.
+/// </summary>
+// Not yet: FIFO valuation, serial/batch numbers, reservations, landed cost, receipts from purchase orders.
+// TODO(auth): approve/reject should also need a permission once roles exist.
+public sealed class StockService(
+    IStockRepository stock,
+    IStockQueries queries,
+    IItemRepository items,
+    IWarehouseRepository warehouses,
+    IChartOfAccounts chart,
+    IPostingService posting,
+    IInvUnitOfWork unitOfWork,
+    ICurrentUser currentUser,
+    IClock clock,
+    IApprovalPolicy approvals,
+    IOptionsMonitor<InventoryOptions> options,
+    IValidator<CreateStockDocumentRequest> validator) : IStockService
+{
+    public const string SourceModule = "inv";
+
+    /// <summary>Serialises stock posting (and item account changes), so balances and averages never race.</summary>
+    public const string PostingLock = "inv.stock_posting";
+
+    public async Task<IReadOnlyList<StockDocumentDto>> ListAsync(StockDocumentKind? kind, CancellationToken cancellationToken) =>
+        (await stock.ListDocumentsAsync(kind, cancellationToken)).Select(d => d.ToDto()).ToList();
+
+    public async Task<Result<StockDocumentDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        await stock.GetDocumentAsync(id, false, cancellationToken) is { } d ? d.ToDto() : InvErrors.DocumentNotFound(id);
+
+    public async Task<Result<StockDocumentDto>> CreateAsync(CreateStockDocumentRequest request, CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return validation.ToError();
+        }
+
+        var warehouse = await warehouses.GetAsync(Normalize(request.WarehouseCode), false, cancellationToken);
+        if (warehouse is null)
+        {
+            return InvErrors.WarehouseNotFound(request.WarehouseCode);
+        }
+
+        Warehouse? toWarehouse = null;
+        if (!string.IsNullOrWhiteSpace(request.ToWarehouseCode))
+        {
+            toWarehouse = await warehouses.GetAsync(Normalize(request.ToWarehouseCode), false, cancellationToken);
+            if (toWarehouse is null)
+            {
+                return InvErrors.WarehouseNotFound(request.ToWarehouseCode);
+            }
+        }
+
+        var codes = request.Lines.Select(l => Normalize(l.ItemCode)).ToList();
+        var found = (await items.GetByCodesAsync(codes.Distinct().ToList(), cancellationToken)).ToDictionary(i => i.Code);
+        var lines = new List<(Item, decimal, decimal?)>();
+        for (var i = 0; i < codes.Count; i++)
+        {
+            if (!found.TryGetValue(codes[i], out var item))
+            {
+                return InvErrors.ItemNotFound(request.Lines[i].ItemCode);
+            }
+
+            lines.Add((item, request.Lines[i].Quantity, request.Lines[i].UnitCost));
+        }
+
+        var contraTypes = request.Kind switch
+        {
+            StockDocumentKind.Receipt => AccountChecks.ReceiptSource,
+            StockDocumentKind.Issue => AccountChecks.IssueTarget,
+            _ => null,
+        };
+        if (contraTypes is not null && !string.IsNullOrWhiteSpace(request.ContraAccountCode))
+        {
+            var contra = await chart.CheckAsync([(request.ContraAccountCode, contraTypes)], cancellationToken);
+            if (contra.IsFailure)
+            {
+                return contra.Error;
+            }
+        }
+
+        return await unitOfWork.InTransactionAsync<StockDocumentDto>(async ct =>
+        {
+            var prefix = StockDocument.Prefix(request.Kind);
+            var number = $"{prefix}-{await unitOfWork.NextNumberAsync(prefix, ct):D6}";
+            var created = StockDocument.Create(
+                number, request.Kind, request.Date, warehouse, toWarehouse, request.ContraAccountCode, request.Reference, request.Notes, lines);
+            if (created.IsFailure)
+            {
+                return created.Error;
+            }
+
+            var document = created.Value;
+            document.ApplyApprovalPolicy(approvals, document.RecordType, currentUser, clock.UtcNow);
+            stock.Add(document);
+            await unitOfWork.SaveChangesAsync(ct);
+            var posted = await PostIfApprovedAsync(document, ct);
+            return posted.IsFailure ? posted.Error : document.ToDto();
+        }, cancellationToken);
+    }
+
+    public Task<Result<StockDocumentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        WithLockedAsync(id, async (document, ct) =>
+        {
+            var approved = document.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            return approved.IsFailure ? approved : await PostIfApprovedAsync(document, ct);
+        }, cancellationToken);
+
+    public Task<Result<StockDocumentDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        WithLockedAsync(id, async (document, ct) =>
+        {
+            var rejected = document.Reject(currentUser, request?.Remarks, clock.UtcNow);
+            if (rejected.IsSuccess)
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+
+            return rejected;
+        }, cancellationToken);
+
+    public async Task<Result<StockDocumentDto>> PostAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await WithLockedAsync(id, (document, ct) =>
+            document.ReadyToPost ? PostIfApprovedAsync(document, ct) : Task.FromResult<Result>(InvErrors.NotPostable(document.Number)), cancellationToken);
+        return result is { IsSuccess: true, Value.PostingError: { } reason } ? InvErrors.PostingFailed(result.Value.Number, reason) : result;
+    }
+
+    public Task<IReadOnlyList<StockBalanceDto>> BalancesAsync(string? itemCode, string? warehouseCode, bool includeZero, CancellationToken cancellationToken) =>
+        queries.BalancesAsync(itemCode is null ? null : Normalize(itemCode), warehouseCode is null ? null : Normalize(warehouseCode), includeZero, cancellationToken);
+
+    public async Task<Result<IReadOnlyList<StockMoveDto>>> MovesAsync(string itemCode, string? warehouseCode, DateOnly? start, DateOnly? end, CancellationToken cancellationToken)
+    {
+        var item = await items.GetAsync(Normalize(itemCode), false, cancellationToken);
+        return item is null
+            ? InvErrors.ItemNotFound(itemCode)
+            : Result<IReadOnlyList<StockMoveDto>>.Success(await queries.MovesAsync(item.Id, warehouseCode is null ? null : Normalize(warehouseCode), start, end, cancellationToken));
+    }
+
+    public Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken) => queries.ReorderAsync(cancellationToken);
+
+    private async Task<Result> PostIfApprovedAsync(StockDocument document, CancellationToken ct)
+    {
+        if (!document.ReadyToPost)
+        {
+            return Result.Success();
+        }
+
+        await unitOfWork.LockAsync(PostingLock, ct);
+        var itemIds = document.Lines.Select(l => l.ItemId).ToList();
+        List<Guid> warehouseIds = document.ToWarehouseId is { } to ? [document.WarehouseId, to] : [document.WarehouseId];
+        var byId = (await items.GetManyAsync(itemIds, ct)).ToDictionary(i => i.Id);
+        var balances = (await stock.GetBalancesAsync(itemIds, warehouseIds, ct)).ToDictionary(b => (b.ItemId, b.WarehouseId));
+
+        var planned = StockPlan.Create(document, byId, balances, options.CurrentValue.AmountDecimals);
+        if (planned.IsFailure)
+        {
+            return planned.Error;
+        }
+
+        var plan = planned.Value;
+        Guid? journalId = null;
+        if (plan.JournalLines.Count > 0)
+        {
+            var command = new PostJournalCommand(
+                document.Date, document.Number, $"{document.Kind} {document.Number}" + (document.Reference is null ? string.Empty : $" ({document.Reference})"),
+                plan.JournalLines.Select(l => new PostingLine(l.Account, l.Debit, l.Credit)).ToList(),
+                SourceModule, $"inv:{document.RecordType}:{document.Id:N}");
+            var journal = await posting.PostAsync(command, ct);
+            if (journal.IsFailure)
+            {
+                document.MarkPostingFailed(journal.Error.Message);
+                await unitOfWork.SaveChangesAsync(ct);
+                return Result.Success();
+            }
+
+            journalId = journal.Value.JournalId;
+        }
+
+        plan.Apply(balances, stock.Add, stock.Add, journalId, clock.UtcNow);
+        await unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    private Task<Result<StockDocumentDto>> WithLockedAsync(Guid id, Func<StockDocument, CancellationToken, Task<Result>> work, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync<StockDocumentDto>(async ct =>
+        {
+            await unitOfWork.LockAsync<StockDocument>([id], ct);
+            var document = await stock.GetDocumentAsync(id, true, ct);
+            if (document is null)
+            {
+                return InvErrors.DocumentNotFound(id);
+            }
+
+            var done = await work(document, ct);
+            return done.IsFailure ? done.Error : document.ToDto();
+        }, cancellationToken);
+
+    private static string Normalize(string code) => (code ?? string.Empty).Trim().ToUpperInvariant();
+}
