@@ -1,0 +1,14 @@
+{
+  "code": "legal",
+  "name": "Legal",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin"],
+  "dbSchema": "legal",
+  "permissions": ["legal.contracts.view", "legal.contracts.manage", "legal.contracts.approve", "legal.cases.view", "legal.cases.manage", "legal.obligations.manage", "legal.fees.create"],
+  "menus": [
+    { "id": "legal.contracts", "label": "menu.legal.contracts", "route": "/legal/contracts" },
+    { "id": "legal.cases", "label": "menu.legal.cases", "route": "/legal/cases" },
+    { "id": "legal.obligations", "label": "menu.legal.obligations", "route": "/legal/obligations" },
+    { "id": "legal.reminders", "label": "menu.legal.reminders", "route": "/legal/reminders" }
+  ]
+}

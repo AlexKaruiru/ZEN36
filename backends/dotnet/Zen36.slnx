@@ -12,6 +12,7 @@
     <Project Path="src/Modules/Zen36.Modules.Sales/Zen36.Modules.Sales.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Hr/Zen36.Modules.Hr.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Edms/Zen36.Modules.Edms.csproj" />
+    <Project Path="src/Modules/Zen36.Modules.Legal/Zen36.Modules.Legal.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Zen36.ArchitectureTests/Zen36.ArchitectureTests.csproj" />

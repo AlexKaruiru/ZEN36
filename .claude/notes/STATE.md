@@ -132,7 +132,14 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   into `<root>/ab/cd/<sha>`, identical files stored once; `MaxFileMegabytes`, allowed/blocked extensions), links to any
   module's record. Other modules use `Edms.Contracts.IDocumentAttachments` (list / link). Nothing is deleted;
   archive refused under legal hold or retention; retention only extends.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 218/218 (2026-12-19; fakes-based service tests for fa, inv, proc, sales, hr and edms); migration generator dry run OK.
+- **2026-12-19: Legal module (`legal`)**: `Zen36.Modules.Legal`, schema `legal`, routes `legal/...`, uses
+  `Ledger.Contracts` only. Contracts register `LC-` (approval policy `legal.contract`, value/currency, notice days, auto-renew
+  term, renewal history, terminate), cases `CASE-` (forum, court ref, our role, counsel, exposure, events with next action,
+  close with outcome), compliance obligations `OBL-` (frequency, rolls forward on completion, late flag, evidence ref),
+  legal fees `FEE-` booked as AP bills (reference = FEE number, relink after a lost save; expense account defaults to
+  `Legal:FeesExpenseAccountCode`), `GET legal/reminders` (contract notice dates, obligations, case actions; overdue flag).
+  002 triggers: no deletes, history rows frozen, closed contracts/cases unchanged, contract end date only extends.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 228/228 (2026-12-19; fakes-based service tests for fa, inv, proc, sales, hr, edms and legal); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?
@@ -218,6 +225,15 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Integrity check job (re-hash stored files against versions)
 - [ ] Rename / move folders and documents
 - [ ] Wire other modules' screens to attachments (proc orders, AP bills, HR employees, FA assets, legal contracts)
+
+**Legal (legal)**
+- [ ] Permissions (legal matters are confidential: list/get need legal.* roles); TODO(auth) in LegalService
+- [ ] Reminder notifications (e-mail/in-app) and a daily job; today reminders are only a query
+- [ ] Attach documents via `Edms.Contracts.IDocumentAttachments` (contract PDFs, court filings, obligation evidence)
+- [ ] Contract templates / clause library, amendments (value or terms change), obligations per contract (SLAs, deliverables)
+- [ ] Matter budgets vs fees; fees in foreign currency; fees for matters without a case/contract
+- [ ] Case parties/witnesses list, court calendar sync, provisions for litigation (IAS 37 journal) from exposure
+- [ ] Edit contract/case/obligation details after creation (only lifecycle actions today)
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

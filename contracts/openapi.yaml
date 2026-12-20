@@ -19,6 +19,7 @@ tags:
   - name: sales
   - name: hr
   - name: edms
+  - name: legal
 paths:
   /health:
     get:
@@ -3604,6 +3605,299 @@ paths:
               schema: { $ref: "#/components/schemas/DocumentDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/contracts:
+    get:
+      tags: [legal]
+      operationId: listContracts
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ContractDto" } }
+    post:
+      tags: [legal]
+      operationId: createContract
+      summary: Number LC-nnnnnn; approval per policy legal.contract. Auto-renewal needs an end date and a term in months.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateContractRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/contracts/{id}:
+    get:
+      tags: [legal]
+      operationId: getContract
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/contracts/{id}/approve:
+    post:
+      tags: [legal]
+      operationId: approveContract
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/contracts/{id}/reject:
+    post:
+      tags: [legal]
+      operationId: rejectContract
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/contracts/{id}/renew:
+    post:
+      tags: [legal]
+      operationId: renewContract
+      summary: Extend the end date (to newEndDate, or by the renewal term); kept as renewal history.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenewContractRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/contracts/{id}/terminate:
+    post:
+      tags: [legal]
+      operationId: terminateContract
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TerminateContractRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/cases:
+    get:
+      tags: [legal]
+      operationId: listCases
+      parameters:
+        - { name: openOnly, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CaseDto" } }
+    post:
+      tags: [legal]
+      operationId: createCase
+      summary: Number CASE-nnnnnn.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCaseRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaseDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/cases/{id}:
+    get:
+      tags: [legal]
+      operationId: getCase
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaseDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/cases/{id}/events:
+    post:
+      tags: [legal]
+      operationId: addCaseEvent
+      summary: Hearing, filing or other step; nextActionOn shows in the reminders.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddCaseEventRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaseDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/cases/{id}/close:
+    post:
+      tags: [legal]
+      operationId: closeCase
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CloseCaseRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaseDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/obligations:
+    get:
+      tags: [legal]
+      operationId: listObligations
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ObligationDto" } }
+    post:
+      tags: [legal]
+      operationId: createObligation
+      summary: Number OBL-nnnnnn.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateObligationRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ObligationDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/obligations/{id}/complete:
+    post:
+      tags: [legal]
+      operationId: completeObligation
+      summary: Marks the current due date done; recurring obligations move to the next due date.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompleteObligationRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ObligationDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/fees:
+    get:
+      tags: [legal]
+      operationId: listLegalFees
+      parameters:
+        - { name: caseId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: contractId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LegalFeeDto" } }
+    post:
+      tags: [legal]
+      operationId: createLegalFee
+      summary: Book a lawyer's invoice for a case or contract as an AP bill (reference = FEE number). Expense account defaults to Legal:FeesExpenseAccountCode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLegalFeeRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LegalFeeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/reminders:
+    get:
+      tags: [legal]
+      operationId: legalReminders
+      summary: Contract notice dates, obligation due dates and case next actions up to asOf + days (default Legal:ReminderDays), overdue included.
+      parameters:
+        - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 366 } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReminderDto" } }
 components:
   responses:
     Problem:
@@ -5318,3 +5612,200 @@ components:
         createdAt: { type: string, format: date-time }
         versions: { type: array, description: "Newest first.", items: { $ref: "#/components/schemas/DocumentVersionDto" } }
         links: { type: array, items: { $ref: "#/components/schemas/DocumentLinkDto" } }
+    CreateContractRequest:
+      type: object
+      required: [title, counterparty, startDate, noticeDays, autoRenew]
+      properties:
+        title: { type: string, maxLength: 200 }
+        counterparty: { type: string, maxLength: 200 }
+        contractType: { type: [string, "null"], maxLength: 50 }
+        owner: { type: [string, "null"], maxLength: 100 }
+        value: { type: [number, "null"], minimum: 0 }
+        currencyCode: { type: [string, "null"], minLength: 3, maxLength: 3 }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, "null"], format: date }
+        noticeDays: { type: integer, minimum: 0, maximum: 3650 }
+        autoRenew: { type: boolean }
+        renewalTermMonths: { type: [integer, "null"], minimum: 1, maximum: 120 }
+    RenewContractRequest:
+      type: object
+      properties:
+        newEndDate: { type: [string, "null"], format: date, description: "Null: extend by the renewal term." }
+        note: { type: [string, "null"], maxLength: 1000 }
+    TerminateContractRequest:
+      type: object
+      required: [terminatedOn, reason]
+      properties:
+        terminatedOn: { type: string, format: date }
+        reason: { type: string, maxLength: 1000 }
+    ContractRenewalDto:
+      type: object
+      required: [previousEndDate, newEndDate, note, createdBy, createdAt]
+      properties:
+        previousEndDate: { type: string, format: date }
+        newEndDate: { type: string, format: date }
+        note: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    ContractDto:
+      type: object
+      required: [id, number, title, counterparty, startDate, endDate, noticeDays, noticeDate, autoRenew, state, status, renewals]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [LC-000001] }
+        title: { type: string }
+        counterparty: { type: string }
+        contractType: { type: [string, "null"] }
+        owner: { type: [string, "null"] }
+        value: { type: [number, "null"] }
+        currencyCode: { type: [string, "null"] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, "null"], format: date }
+        noticeDays: { type: integer }
+        noticeDate: { type: [string, "null"], format: date, description: "End date less notice days: last day to give notice." }
+        autoRenew: { type: boolean }
+        renewalTermMonths: { type: [integer, "null"] }
+        state: { type: string, enum: [PendingApproval, Active, Expired, Terminated, Rejected] }
+        terminatedOn: { type: [string, "null"], format: date }
+        terminationReason: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        renewals: { type: array, items: { $ref: "#/components/schemas/ContractRenewalDto" } }
+    CreateCaseRequest:
+      type: object
+      required: [title, ourRole, openedOn]
+      properties:
+        title: { type: string, maxLength: 200 }
+        caseType: { type: [string, "null"], maxLength: 50 }
+        forum: { type: [string, "null"], maxLength: 200 }
+        courtReference: { type: [string, "null"], maxLength: 100 }
+        opposingParty: { type: [string, "null"], maxLength: 200 }
+        ourRole: { type: string, enum: [Plaintiff, Defendant, Other] }
+        counsel: { type: [string, "null"], maxLength: 200 }
+        exposure: { type: [number, "null"], minimum: 0, description: "Estimated amount at stake, base currency." }
+        openedOn: { type: string, format: date }
+    AddCaseEventRequest:
+      type: object
+      required: [eventDate, description]
+      properties:
+        eventDate: { type: string, format: date }
+        description: { type: string, maxLength: 1000 }
+        nextActionOn: { type: [string, "null"], format: date }
+        nextAction: { type: [string, "null"], maxLength: 500 }
+    CloseCaseRequest:
+      type: object
+      required: [closedOn, outcome]
+      properties:
+        closedOn: { type: string, format: date }
+        outcome: { type: string, maxLength: 1000 }
+    CaseEventDto:
+      type: object
+      required: [eventDate, description, nextActionOn, nextAction, createdBy]
+      properties:
+        eventDate: { type: string, format: date }
+        description: { type: string }
+        nextActionOn: { type: [string, "null"], format: date }
+        nextAction: { type: [string, "null"] }
+        createdBy: { type: string }
+    CaseDto:
+      type: object
+      required: [id, number, title, ourRole, openedOn, closedOn, feesTotal, events]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [CASE-000001] }
+        title: { type: string }
+        caseType: { type: [string, "null"] }
+        forum: { type: [string, "null"] }
+        courtReference: { type: [string, "null"] }
+        opposingParty: { type: [string, "null"] }
+        ourRole: { type: string, enum: [Plaintiff, Defendant, Other] }
+        counsel: { type: [string, "null"] }
+        exposure: { type: [number, "null"] }
+        openedOn: { type: string, format: date }
+        closedOn: { type: [string, "null"], format: date }
+        outcome: { type: [string, "null"] }
+        feesTotal: { type: number }
+        events: { type: array, items: { $ref: "#/components/schemas/CaseEventDto" } }
+    CreateObligationRequest:
+      type: object
+      required: [title, frequency, firstDueDate]
+      properties:
+        title: { type: string, maxLength: 200 }
+        authority: { type: [string, "null"], maxLength: 200 }
+        owner: { type: [string, "null"], maxLength: 100 }
+        frequency: { type: string, enum: [OneOff, Monthly, Quarterly, HalfYearly, Annually] }
+        firstDueDate: { type: string, format: date }
+    CompleteObligationRequest:
+      type: object
+      required: [completedOn]
+      properties:
+        completedOn: { type: string, format: date }
+        note: { type: [string, "null"], maxLength: 1000 }
+        evidenceReference: { type: [string, "null"], maxLength: 100, description: "e.g. EDMS document number or regulator receipt." }
+    ObligationCompletionDto:
+      type: object
+      required: [dueDate, completedOn, late, createdBy]
+      properties:
+        dueDate: { type: string, format: date }
+        completedOn: { type: string, format: date }
+        late: { type: boolean }
+        note: { type: [string, "null"] }
+        evidenceReference: { type: [string, "null"] }
+        createdBy: { type: string }
+    ObligationDto:
+      type: object
+      required: [id, number, title, frequency, nextDueDate, completions]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [OBL-000001] }
+        title: { type: string }
+        authority: { type: [string, "null"] }
+        owner: { type: [string, "null"] }
+        frequency: { type: string, enum: [OneOff, Monthly, Quarterly, HalfYearly, Annually] }
+        nextDueDate: { type: [string, "null"], format: date, description: "Null once a one-off obligation is complete." }
+        completions: { type: array, items: { $ref: "#/components/schemas/ObligationCompletionDto" } }
+    CreateLegalFeeRequest:
+      type: object
+      required: [supplierCode, supplierInvoiceNumber, invoiceDate, description, amount]
+      description: Exactly one of caseId / contractId.
+      properties:
+        caseId: { type: [string, "null"], format: uuid }
+        contractId: { type: [string, "null"], format: uuid }
+        supplierCode: { type: string }
+        supplierInvoiceNumber: { type: string, maxLength: 50 }
+        invoiceDate: { type: string, format: date }
+        description: { type: string, maxLength: 200 }
+        amount: { type: number, exclusiveMinimum: 0 }
+        expenseAccountCode: { type: [string, "null"] }
+        taxCode: { type: [string, "null"] }
+    LegalFeeDto:
+      type: object
+      required: [id, number, supplierCode, supplierInvoiceNumber, invoiceDate, description, amount, expenseAccountCode, billId, billNumber, grossTotal]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [FEE-000001] }
+        caseId: { type: [string, "null"], format: uuid }
+        contractId: { type: [string, "null"], format: uuid }
+        supplierCode: { type: string }
+        supplierInvoiceNumber: { type: string }
+        invoiceDate: { type: string, format: date }
+        description: { type: string }
+        amount: { type: number }
+        expenseAccountCode: { type: string }
+        taxCode: { type: [string, "null"] }
+        billId: { type: string, format: uuid }
+        billNumber: { type: string }
+        grossTotal: { type: number }
+    ReminderDto:
+      type: object
+      required: [kind, id, number, title, dueDate, overdue, detail]
+      properties:
+        kind: { type: string, enum: [ContractNotice, Obligation, CaseAction] }
+        id: { type: string, format: uuid }
+        number: { type: string }
+        title: { type: string }
+        dueDate: { type: string, format: date }
+        overdue: { type: boolean }
+        detail: { type: [string, "null"] }

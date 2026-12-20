@@ -1,0 +1,35 @@
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zen36.Infrastructure.Common.Modularity;
+using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Legal.Application.Interfaces;
+using Zen36.Modules.Legal.Application.Services;
+using Zen36.Modules.Legal.Infrastructure;
+using Zen36.Modules.Legal.Infrastructure.Repositories.Ef;
+
+namespace Zen36.Modules.Legal;
+
+/// <summary>Registers Legal (licence code "legal"). Needs the Ledger ("fin") for legal fees (AP bills).</summary>
+public sealed class LegalModule : IModule
+{
+    public string Code => "legal";
+
+    public string Name => "Legal";
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<LegalDbContext>(configuration);
+        services.Configure<LegalOptions>(configuration.GetSection(LegalOptions.SectionName));
+
+        services.AddScoped<ILegalRepository, EfLegalRepository>();
+        services.AddScoped<ILegalUnitOfWork, EfLegalUnitOfWork>();
+        services.AddScoped<ILegalService, LegalService>();
+
+        services.AddValidatorsFromAssemblyContaining<LegalModule>(includeInternalTypes: true);
+    }
+
+    /// <summary>Runs db/postgres/migrations/legal/*.sql (embedded in this assembly by the csproj).</summary>
+    public Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.RunSqlMigrationsAsync(typeof(LegalModule).Assembly, LegalDbContext.SchemaName, cancellationToken);
+}
