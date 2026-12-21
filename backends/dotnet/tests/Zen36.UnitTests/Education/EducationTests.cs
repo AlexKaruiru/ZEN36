@@ -1,0 +1,336 @@
+using System.Linq.Expressions;
+using Microsoft.Extensions.Options;
+using Zen36.Modules.Education;
+using Zen36.Modules.Education.Application;
+using Zen36.Modules.Education.Domain;
+using Zen36.Modules.Ledger.Contracts;
+using Zen36.SharedKernel;
+using Zen36.SharedKernel.Reporting;
+
+namespace Zen36.UnitTests.Education;
+
+/// <summary>
+/// School pack with in-memory fakes: Grade 6 East/West, a CAT (out of 50) and an end-term exam, a 30/70 term
+/// combination, positions in stream and grade, reports, fee billing per student and promotion. SQL needs PostgreSQL (TEST_LOG).
+/// </summary>
+public sealed class EducationTests
+{
+    private readonly Store store = new();
+    private readonly Ledger ledger = new();
+    private readonly User user = new() { Name = "registrar", Permissions = { ExamService.ManageExams } };
+    private readonly EducationOptions options = new() { CurrencyCode = "KES", ReceivableAccountCode = "1110" };
+
+    private static CancellationToken Ct => CancellationToken.None;
+
+    private SchoolService School => new(store, store, ledger, ledger, user, new Clock(), Options.Create(options));
+
+    private ExamService Exams => new(store, store, user, new Clock(), Options.Create(options));
+
+    private BoardingService Boarding => new(store, store, user, new Clock());
+
+    private static T Ok<T>(Result<T> result)
+    {
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+        return result.Value;
+    }
+
+    private async Task SetUpAsync()
+    {
+        var s = School;
+        Ok(await s.CreateTermAsync(new("2027-T1", 2027, 1, "Term 1 2027", new(2027, 1, 6), new(2027, 4, 4)), Ct));
+        Ok(await s.CreateGradeAsync(new("G6", "Grade 6", 6), Ct));
+        Ok(await s.CreateGradeAsync(new("G7", "Grade 7", 7), Ct));
+        Ok(await s.CreateStreamAsync(new("G6E", "G6", "East", null), Ct));
+        Ok(await s.CreateStreamAsync(new("G6W", "G6", "West", null), Ct));
+        Ok(await s.CreateStreamAsync(new("G7E", "G7", "East", null), Ct));
+        Assert.Equal("edu.exists", (await s.CreateStreamAsync(new("G6E", "G6", "North", null), Ct)).Error.Code);
+        Ok(await s.CreateSubjectAsync(new("MATH", "Mathematics"), Ct));
+        Ok(await s.CreateSubjectAsync(new("ENG", "English"), Ct));
+        Ok(await s.CreateScaleAsync(new("STD", "Standard", [new(80, "A", 12, "Excellent"), new(70, "B", 9, "Good"), new(60, "C", 6, null), new(50, "D", 3, null), new(0, "E", 1, "Improve")]), Ct));
+        foreach (var (adm, stream, first) in new[] { ("A1", "G6E", "Amina"), ("A2", "G6E", "Brian"), ("B1", "G6W", "Chao"), ("B2", "G6W", "Dida") })
+        {
+            Ok(await s.AdmitAsync(new(adm, stream, 2027, new(2027, 1, 6), first, "Otieno", null, "F", null, "Parent", "0700000000", null), Ct));
+        }
+
+        Ok(await s.AssignTeacherAsync(new(2027, "G6E", "MATH", "T01", "Mary W", "mary"), Ct));
+        Ok(await s.AssignTeacherAsync(new(2027, "G6W", "MATH", "T01", "Mary W", "mary"), Ct));
+        Ok(await s.AssignTeacherAsync(new(2027, "G6E", "ENG", "T02", "John K", "john"), Ct));
+        Ok(await s.AssignTeacherAsync(new(2027, "G6W", "ENG", "T04", "Ruth N", null), Ct));
+        Ok(await s.AssignTeacherAsync(new(2027, "G6E", null, "T03", "Peter O", null), Ct));
+        Ok(await s.AssignTeacherAsync(new(2027, "G6W", null, "T04", "Ruth N", null), Ct));
+
+        var e = Exams;
+        Ok(await e.CreateExamAsync(new("CAT1", "CAT 1", "2027-T1", new(2027, 2, 10), 50, "STD"), Ct));
+        Ok(await e.CreateExamAsync(new("END1", "End of term 1", "2027-T1", new(2027, 3, 30), 100, "STD"), Ct));
+        Ok(await e.EnterMarksAsync("CAT1", new("MATH", "G6E", [new("A1", 40), new("A2", 30)]), Ct));
+        Ok(await e.EnterMarksAsync("CAT1", new("MATH", "G6W", [new("B1", 45), new("B2", 30)]), Ct));
+        Ok(await e.EnterMarksAsync("CAT1", new("ENG", "G6E", [new("A1", 35), new("A2", 25)]), Ct));
+        Ok(await e.EnterMarksAsync("CAT1", new("ENG", "G6W", [new("B1", 40)]), Ct)); // B2 missed it
+        Ok(await e.EnterMarksAsync("END1", new("MATH", "G6E", [new("A1", 70), new("A2", 70)]), Ct));
+        Ok(await e.EnterMarksAsync("END1", new("MATH", "G6W", [new("B1", 70), new("B2", 70)]), Ct));
+        Ok(await e.EnterMarksAsync("END1", new("ENG", "G6E", [new("A1", 70), new("A2", 50)]), Ct));
+        Ok(await e.EnterMarksAsync("END1", new("ENG", "G6W", [new("B1", 70), new("B2", 70)]), Ct));
+        Ok(await e.CreateCombinationAsync(new("T1-2027", "Term 1 2027", 2027, "2027-T1", "STD", [new("CAT1", 30), new("END1", 70)]), Ct));
+    }
+
+    [Fact]
+    public async Task Positions_in_stream_and_grade_with_ties_and_publishing()
+    {
+        await SetUpAsync();
+        var cat = Ok(await Exams.ResultsAsync("cat1", "G6", null, Ct));
+        Assert.Equal(["B1", "A1", "B2", "A2"], cat.Select(r => r.AdmissionNo));
+        Assert.Equal((75m, "B", 2, 1), (cat[1].Mean, cat[1].MeanGrade, cat[1].GradePosition, cat[1].StreamPosition)); // A1: (80 + 70) / 2
+        Assert.Equal((60m, 1), (cat[2].Mean, cat[2].Subjects)); // B2: average of the one subject sat
+
+        var end = Ok(await Exams.ResultsAsync("END1", "G6", null, Ct));
+        Assert.Equal([1, 1, 1, 4], end.Select(r => r.GradePosition)); // three tie at 70: 1, 1, 1, 4
+
+        user.Permissions.Clear(); // a teacher, not an exam manager
+        Assert.Equal("edu.not_published", (await Exams.ResultsAsync("CAT1", "G6", null, Ct)).Error.Code);
+        user.Permissions.Add(ExamService.ManageExams);
+        Ok(await Exams.PublishAsync("CAT1", Ct));
+        Assert.Equal("edu.exam_not_open", (await Exams.EnterMarksAsync("CAT1", new("ENG", "G6W", [new("B2", 20)]), Ct)).Error.Code);
+        user.Permissions.Clear();
+        Assert.Equal(4, Ok(await Exams.ResultsAsync("CAT1", "G6", null, Ct)).Count);
+        Assert.Equal("edu.not_published", (await Exams.ResultsAsync("T1-2027", "G6", null, Ct)).Error.Code); // END1 still open
+    }
+
+    [Fact]
+    public async Task Only_the_subject_teacher_enters_their_marks()
+    {
+        await SetUpAsync();
+        user.Permissions.Clear();
+        user.Name = "john";
+        Assert.Equal("edu.not_your_class", (await Exams.EnterMarksAsync("END1", new("MATH", "G6E", [new("A1", 71)]), Ct)).Error.Code);
+        Ok(await Exams.EnterMarksAsync("END1", new("ENG", "G6E", [new("A1", 72)]), Ct));
+        Ok(await Exams.EnterMarksAsync("END1", new("ENG", "G6W", [new("B1", 72)]), Ct)); // Ruth has no sign-in: anyone with marks.enter
+        Assert.Equal("edu.invalid", (await Exams.EnterMarksAsync("END1", new("ENG", "G6E", [new("B1", 50)]), Ct)).Error.Code); // not in East
+        Assert.Equal("edu.invalid", (await Exams.EnterMarksAsync("END1", new("ENG", "G6E", [new("A2", 101)]), Ct)).Error.Code);
+        Assert.Equal((0, 1), Ok(await Exams.EnterMarksAsync("END1", new("ENG", "G6E", [new("A1", null)]), Ct)) is var r ? (r.Saved, r.Removed) : default);
+    }
+
+    [Fact]
+    public async Task Term_combination_slip_and_reports()
+    {
+        await SetUpAsync();
+        Ok(await Exams.PublishAsync("CAT1", Ct));
+        Ok(await Exams.PublishAsync("END1", Ct));
+
+        var combo = Ok(await Exams.ResultsAsync("T1-2027", "G6", null, Ct));
+        Assert.Equal(["B1", "A1", "B2", "A2"], combo.Select(r => r.AdmissionNo));
+        Assert.Equal([74.5m, 71.5m, 68.5m, 58.5m], combo.Select(r => r.Mean)); // B2's English is END1 alone (missed CAT1)
+
+        var slip = Ok(await Exams.SlipAsync("T1-2027", "a1", Ct));
+        Assert.Equal(("East", "Peter O", 1, 2, 2, 4), (slip.StreamName, slip.ClassTeacher, slip.StreamPosition, slip.StreamCount, slip.GradePosition, slip.GradeCount));
+        var math = slip.Subjects.Single(s => s.SubjectCode == "MATH");
+        Assert.Equal((73m, "B", "Mary W", 2), (math.Score, math.Grade, math.Teacher, math.GradePosition)); // 0.3 x 80 + 0.7 x 70
+
+        var reports = new EduReportSource(Exams, store, Boarding);
+        var streams = Ok(await reports.RunAsync("edu.stream_ranking", Args(("source", "T1-2027"), ("grade", "G6")), Ct));
+        Assert.Equal(new object?[] { 1, "West", "Ruth N", 2, 71.5m, "B", 3.25m }, streams.Rows[0]); // leading stream; grade mean 68.25
+        Assert.Equal(new object?[] { 2, "East", "Peter O", 2, 65m, "C", -3.25m }, streams.Rows[1]);
+
+        var teachers = Ok(await reports.RunAsync("edu.teacher_performance", Args(("source", "T1-2027")), Ct));
+        var mary = teachers.Rows.Single(r => (string?)r[2] == "Mary W");
+        Assert.Equal(new object?[] { "G6", "Mathematics", "Mary W", "T01", "East, West", 4, 70.75m, "B", 0m, 1 }, mary); // both streams together
+        var english = teachers.Rows.Where(r => (string?)r[1] == "English").ToList();
+        Assert.Equal(["Ruth N", "John K"], english.Select(r => (string?)r[2])); // West 71.5 beats East 60
+
+        var classTeachers = Ok(await reports.RunAsync("edu.class_teacher_performance", Args(("source", "T1-2027"), ("grade", "G6")), Ct));
+        Assert.Equal((object)"Ruth N", classTeachers.Rows[0][3]);
+
+        var trend = Ok(await reports.RunAsync("edu.student_trend", Args(("admissionNo", "A1"), ("year", 2027m)), Ct));
+        Assert.Equal(["CAT 1", "End of term 1", "Term 1 2027"], trend.Rows.Select(r => (string?)r[0]));
+        Assert.Equal([75m, 70m, 71.5m], trend.Rows.Select(r => (decimal)r[2]!));
+        Assert.Equal((object)(-5m), trend.Rows[1][8]);
+
+        var gradeTrend = Ok(await reports.RunAsync("edu.grade_trend", Args(("grade", "G6"), ("year", 2027m)), Ct));
+        Assert.Equal((object)"West", gradeTrend.Rows[0][5]); // CAT 1: West 72.5 vs East 65
+    }
+
+    [Fact]
+    public async Task Fees_bill_each_student_once_and_lock_the_structure()
+    {
+        await SetUpAsync();
+        Assert.Equal("edu.not_found", (await School.BillFeesAsync(new("2027-T1", null), Ct)).Error.Code); // no structure yet
+        Ok(await School.SetFeeStructureAsync(new("2027-T1", "G6", [new("Tuition", "4100", 25_000), new("Lunch", "4110", 6_500)]), Ct));
+
+        options.ReceivableAccountCode = "";
+        Assert.Equal("edu.fees_not_configured", (await School.BillFeesAsync(new("2027-T1", "G6"), Ct)).Error.Code);
+        options.ReceivableAccountCode = "1110";
+
+        var run = Ok(await School.BillFeesAsync(new("2027-T1", "G6"), Ct));
+        Assert.Equal((4, 0, 126_000m), (run.Billed, run.AlreadyBilled, run.Amount));
+        Assert.Equal(["SA1", "SA2", "SB1", "SB2"], ledger.Customers.Order());
+        var invoice = ledger.Invoices.Single(i => i.CustomerCode == "SA1");
+        Assert.Equal(("FEES-2027-T1-A1", 2, "edu"), (invoice.Reference, invoice.Lines.Count, invoice.SourceModule));
+
+        Assert.Equal((0, 4), Ok(await School.BillFeesAsync(new("2027-T1", null), Ct)) is var again ? (again.Billed, again.AlreadyBilled) : default);
+        Assert.Equal(4, ledger.Invoices.Count);
+        Assert.Equal("edu.structure_billed", (await School.SetFeeStructureAsync(new("2027-T1", "G6", [new("Tuition", "4100", 1)]), Ct)).Error.Code);
+
+        // AR has the invoice but our record was lost (crash after CreateInvoice): found by reference, not billed twice.
+        Ok(await School.AdmitAsync(new("A3", "G6E", 2027, new(2027, 1, 20), "Esi", "Mwangi", null, "F", null, null, null, null), Ct));
+        ledger.Invoices.Add(new("SA3", new(2027, 1, 20), "FEES-2027-T1-A3", "earlier", [], "edu"));
+        Assert.Equal(1, Ok(await School.BillFeesAsync(new("2027-T1", "G6"), Ct)).Billed);
+        Assert.Equal(5, ledger.Invoices.Count);
+    }
+
+    [Fact]
+    public async Task Promotion_moves_up_by_stream_name_and_graduates_the_top_grade()
+    {
+        await SetUpAsync();
+        Ok(await School.AdmitAsync(new("C1", "G7E", 2027, new(2027, 1, 6), "Faith", "Njeri", null, "F", null, null, null, null), Ct));
+        Ok(await School.LeaveAsync("A2", new(StudentStatus.Left, new(2027, 6, 1)), Ct));
+
+        var p = Ok(await School.PromoteAsync(new(2027), Ct));
+        Assert.Equal((2028, 1, 1), (p.ToYear, p.Promoted, p.Graduated)); // A1 to G7 East; C1 graduates
+        Assert.Equal(["B1", "B2"], p.Unplaced); // no Grade 7 West stream
+        Assert.Equal("G7E", Ok(await School.GetStudentAsync("A1", Ct)).StreamCode);
+        Assert.Equal(StudentStatus.Graduated, Ok(await School.GetStudentAsync("C1", Ct)).Status);
+        Assert.Equal(0, Ok(await School.PromoteAsync(new(2027), Ct)).Promoted); // rerun changes nothing
+    }
+
+    [Fact]
+    public async Task Duty_roster_rotates_fairly_around_leave_and_swaps()
+    {
+        await SetUpAsync();
+        var roster = Ok(await Boarding.CreateRosterAsync(new("TOD-T1", "Teacher on duty T1", "2027-T1", new(2027, 1, 11), new(2027, 1, 22), 2, DutySlotLength.Day,
+            null, [new("t02", new(2027, 1, 11), new(2027, 1, 15))]), Ct)); // pool = the 4 teachers assigned in 2027
+        Assert.Equal(10, roster.Slots.Count); // two school weeks
+        Assert.Empty(roster.ShortSlots);
+        Assert.All(roster.Slots.Take(5), s => Assert.DoesNotContain(s.Teachers, t => t.StaffNo == "T02"));
+        var counts = roster.Slots.SelectMany(s => s.Teachers).GroupBy(t => t.StaffNo).ToDictionary(g => g.Key, g => g.Count());
+        Assert.Equal([5, 5, 5, 5], counts.Values); // T02 catches up in week two
+
+        var replanned = Ok(await Boarding.RegenerateAsync("TOD-T1", new(new(2027, 1, 18), null, [new("T01", new(2027, 1, 18), new(2027, 1, 22))]), Ct));
+        Assert.All(replanned.Slots.Skip(5), s => Assert.DoesNotContain(s.Teachers, t => t.StaffNo == "T01"));
+        Assert.Equal(10, replanned.Slots.Count);
+
+        Ok(await Boarding.SwapAsync("TOD-T1", new(new(2027, 1, 19), replanned.Slots[6].Teachers[0].StaffNo, "T09", "Guest Teacher"), Ct));
+        Assert.Contains(await Boarding.OnDutyAsync(new(2027, 1, 19), Ct), d => d.StaffNo == "T09");
+        Assert.Equal("edu.invalid", (await Boarding.SwapAsync("TOD-T1", new(new(2027, 1, 19), "T09", replanned.Slots[6].Teachers[1].StaffNo, "X"), Ct)).Error.Code);
+
+        var weekly = Ok(await Boarding.CreateRosterAsync(new("TOD-W", "Weekly", "2027-T1", null, null, 4, DutySlotLength.Week, null, null), Ct));
+        Assert.Equal((new DateOnly(2027, 1, 6), new DateOnly(2027, 1, 10)), (weekly.Slots[0].From, weekly.Slots[0].To)); // Wed to Sun, then Mon-Sun
+        Assert.Equal(new DateOnly(2027, 4, 4), weekly.Slots[^1].To);
+        Assert.Equal("edu.invalid", (await Boarding.CreateRosterAsync(new("TOD-X", "Too many", "2027-T1", null, null, 5, DutySlotLength.Day, null, null), Ct)).Error.Code);
+
+        var report = Ok(await new EduReportSource(Exams, store, Boarding).RunAsync("edu.duty_roster", Args(("roster", "TOD-T1")), Ct));
+        Assert.Equal(10, report.Rows.Count);
+    }
+
+    [Fact]
+    public async Task Boarding_beds_boarders_only_fees_and_exeats()
+    {
+        await SetUpAsync();
+        Ok(await School.CreateTermAsync(new("2027-T2", 2027, 2, "Term 2 2027", new(2027, 5, 3), new(2027, 8, 6)), Ct));
+        Ok(await Boarding.CreateDormitoryAsync(new("KIL", "Kilimanjaro", "F", 2, null), Ct));
+        Ok(await Boarding.CreateDormitoryAsync(new("SIM", "Simba", "M", 40, null), Ct));
+        Ok(await Boarding.AllocateAsync(new("A1", "2027-T1", "KIL", "1"), Ct));
+        Assert.Equal("edu.invalid", (await Boarding.AllocateAsync(new("B1", "2027-T1", "KIL", "1"), Ct)).Error.Code); // bed taken
+        Ok(await Boarding.AllocateAsync(new("B1", "2027-T1", "KIL", "2"), Ct));
+        Assert.Equal("edu.invalid", (await Boarding.AllocateAsync(new("A2", "2027-T1", "KIL", null), Ct)).Error.Code); // full
+        Assert.Equal("edu.invalid", (await Boarding.AllocateAsync(new("A2", "2027-T1", "SIM", null), Ct)).Error.Code); // boys only
+        Ok(await Boarding.AllocateAsync(new("A1", "2027-T1", "KIL", "3"), Ct)); // moving bed in a full dorm is fine
+        Assert.Equal([("KIL", 2, 0)], Ok(await Boarding.OccupancyAsync("2027-T1", Ct)).Where(o => o.DormitoryCode == "KIL").Select(o => (o.DormitoryCode, o.Occupied, o.Free)));
+
+        Ok(await School.SetFeeStructureAsync(new("2027-T1", "G6", [new("Tuition", "4100", 25_000), new("Boarding", "4120", 20_000, BoardersOnly: true)]), Ct));
+        Assert.Equal(140_000m, Ok(await School.BillFeesAsync(new("2027-T1", "G6"), Ct)).Amount); // 4 x 25,000 + 2 boarders x 20,000
+        Assert.Single(ledger.Invoices.Single(i => i.CustomerCode == "SA2").Lines);
+
+        var exeat = Ok(await Boarding.SendOutAsync(new("A1", new(2027, 1, 12, 17, 0, 0, TimeSpan.Zero), "Dental appointment", "Mother"), Ct));
+        Assert.Equal("edu.invalid", (await Boarding.SendOutAsync(new("A1", new(2027, 1, 13, 17, 0, 0, TimeSpan.Zero), "Again", null), Ct)).Error.Code);
+        Assert.Equal("edu.invalid", (await Boarding.SendOutAsync(new("A2", new(2027, 1, 12, 17, 0, 0, TimeSpan.Zero), "Day scholar", null), Ct)).Error.Code);
+        Assert.False(Assert.Single(await Boarding.OutNowAsync(Ct)).Overdue);
+        Assert.NotNull(Ok(await Boarding.ReturnAsync(exeat.Id, Ct)).ReturnedAt);
+        Assert.Empty(await Boarding.OutNowAsync(Ct));
+
+        Ok(await School.LeaveAsync("B1", new(StudentStatus.Left, new(2027, 4, 1)), Ct));
+        var roll = Ok(await Boarding.RollOverAsync(new("2027-T1", "2027-T2"), Ct));
+        Assert.Equal((1, 0), (roll.Copied, roll.AlreadyAllocated));
+        Assert.Equal(["B1"], roll.NotCopied); // left the school
+        Assert.Equal("3", Assert.Single(Ok(await Boarding.ListBoardersAsync("2027-T2", null, Ct))).BedNo);
+        Ok(await Boarding.MakeDayScholarAsync("A1", "2027-T2", Ct));
+        Assert.Empty(Ok(await Boarding.ListBoardersAsync("2027-T2", null, Ct)));
+    }
+
+    [Fact]
+    public void Combine_weights_parts_and_skips_missed_ones()
+    {
+        var (s1, math, cat, end) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var scores = ResultsEngine.Combine([new(cat, 30, 50), new(end, 70, 100)], [new Mark(cat, s1, math, 40), new Mark(end, s1, math, 70)]);
+        Assert.Equal(73m, Assert.Single(scores).Score);
+        Assert.Equal(70m, Assert.Single(ResultsEngine.Combine([new(cat, 30, 50), new(end, 70, 100)], [new Mark(end, s1, math, 70)])).Score);
+    }
+
+    private static ReportArgs Args(params (string Key, object Value)[] values) => new(values.ToDictionary(v => v.Key, v => (object?)v.Value));
+
+    private sealed class Store : IEducationRepository, IEducationUnitOfWork
+    {
+        private readonly List<Entity> rows = [];
+
+        public Task<List<T>> ListAsync<T>(Expression<Func<T, bool>>? where, CancellationToken cancellationToken)
+            where T : Entity
+        {
+            var test = where?.Compile() ?? (_ => true);
+            return Task.FromResult(rows.OfType<T>().Where(test).ToList());
+        }
+
+        public void Add<T>(T entity)
+            where T : Entity => rows.Add(entity);
+
+        public void Remove<T>(T entity)
+            where T : Entity => rows.Remove(entity);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
+    private sealed class Ledger : IReceivablesService, ICustomerDirectory
+    {
+        public List<string> Customers { get; } = [];
+
+        public List<CreateArInvoiceCommand> Invoices { get; } = [];
+
+        public Task<Result> EnsureCustomerAsync(EnsureCustomerCommand command, CancellationToken cancellationToken)
+        {
+            if (!Customers.Contains(command.Code))
+            {
+                Customers.Add(command.Code);
+            }
+
+            return Task.FromResult(Result.Success());
+        }
+
+        public Task<Result<ArInvoiceCreated>> CreateInvoiceAsync(CreateArInvoiceCommand command, CancellationToken cancellationToken)
+        {
+            Invoices.Add(command);
+            return Task.FromResult(Result<ArInvoiceCreated>.Success(new(Guid.NewGuid(), $"INV-{Invoices.Count:000}", command.Lines.Sum(l => l.Quantity * l.UnitPrice), false)));
+        }
+
+        public Task<CustomerInfo?> GetCustomerAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerInfo?>(null);
+
+        public Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken) =>
+            Task.FromResult(Invoices.FirstOrDefault(i => i.CustomerCode == customerCode && i.Reference == reference) is { } i
+                ? new ExistingArInvoice(Guid.NewGuid(), "INV-OLD", i.Lines.Sum(l => l.Quantity * l.UnitPrice), false)
+                : null);
+    }
+
+    private sealed class User : ICurrentUser
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public HashSet<string> Permissions { get; } = [];
+
+        public string? UserName => Name;
+
+        public bool HasPermission(string permission) => Permissions.Contains(permission);
+    }
+
+    private sealed class Clock : IClock
+    {
+        public DateTimeOffset UtcNow => new(2027, 1, 10, 9, 0, 0, TimeSpan.Zero);
+    }
+}

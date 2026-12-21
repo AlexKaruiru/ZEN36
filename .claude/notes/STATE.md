@@ -179,7 +179,13 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   Mechanism only: no module filters by branch yet (see pending). Branches are a per-client switch, `Iam:Branches`
   (default false = one site: no branch units, no user scope, no `org_unit` claims; saved scope ignored, not deleted;
   departments work either way).
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 272/272 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam and rpt); migration generator dry run OK.
+- **2026-12-21: Education pack (`edu`)**: `Zen36.Modules.Education`, schema `edu`, routes `edu/...`, uses `Ledger.Contracts`
+  (new `ICustomerDirectory.EnsureCustomerAsync` for one AR account per student). Setup (terms, grades + streams, subjects,
+  teachers per stream/subject/year, grading scales), students + enrolment per year + promotion, fee structures and a
+  per-student billing run, exams with teacher-only marks entry and publish lock, combinations per term or year, results
+  with positions in stream and grade (`ResultsEngine`, `Education:RankBy` Mean/Total/Points), slips, 7 reports.
+  Then teacher-on-duty rosters and boarding (dormitories, beds per term, boarders-only fee lines, roll-over, exeats), 2 more reports.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 286/286 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt and edu); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
@@ -316,6 +322,23 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] `reporting` schema views on a read replica; row-level scope (branch/department) in data providers
 - [ ] Deliver scheduled output by e-mail and into EDMS (today: stored run + download); retention/clean-up of old files
 - [ ] Background jobs with progress for big reports (today every run is synchronous); BI dashboards (Superset) with signed embed tokens
+
+**Education (edu)**
+- [ ] Duty roster: read teachers' leave from `hr` (today away dates are passed in), weekend/boarding duty slots, duty types (gate, dining, games) with their own counts
+- [ ] Boarding: becoming a boarder after the term is billed does not add the boarding fee (adjust in AR); dormitory masters/matrons, room inspections, sick bay
+- [ ] Timetable: periods/days, lessons per week per subject per stream, generator (no teacher or room clash, teacher load limits), manual edits with clash checks, regenerate around a teacher's leave (substitutes)
+- [ ] Optional fee items per student (transport, lunch, boarding), bursaries/scholarships and sibling discounts, fee balance carried into promotion/clearance, fee statements per student and per family
+- [ ] Kenyan tax and filing (all industries, in `fin`): eTIMS invoice transmission to KRA, withholding tax/VAT returns and iTax exports, P9/P10 from `hr` payroll; tracking money in and out for filing
+- [ ] Payroll for private schools and non-teaching staff: already in `hr`; link teachers (`StaffNo`) to `hr` employees through an `Hr.Contracts` lookup (today free text)
+- [ ] School stores (books, food, uniforms): already `inv`; issue to students charged to their AR account
+- [ ] Applicant pipeline before admission (apply, interview, offer), documents in EDMS, CBC/8-4-4 competency (rubric) grading besides percentage scales
+- [ ] Per-subject out-of per exam, subject positions on the merit list, KCSE-style mean grade from points, selected best-N subjects
+- [ ] Teaching assignments per term (today per year: a mid-year change credits the whole year to the new teacher); attendance; parent portal APIs; result slips as PDF in bulk; SMS results to guardians (needs notifications)
+- [ ] Reports filter by campus scope (today slips/merit list/students list do; reports show every stream)
+
+**Planned modules (user questions 2026-12-21)**
+- [ ] `tax`: Kenya tax compliance as its own module beside `fin` (country-specific, licensable; other countries swap in EFRIS/VFD etc.): eTIMS invoice signing for AR/POS/edu invoices and purchase validation, VAT3 and withholding returns, PAYE P10/P9 from `hr` payroll via contracts, iTax export files. `fin` keeps tax codes and VAT maths
+- [ ] `prj` Projects & job costing (not covered by any built module): projects/WBS, budgets, timesheets, costs from AP/inventory issues/payroll tagged by project (needs a project dimension on journals in `fin`), milestone or time-and-materials billing via AR, WIP
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

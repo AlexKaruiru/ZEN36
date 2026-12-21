@@ -12,6 +12,7 @@ using Zen36.Modules.Inventory;
 using Zen36.Modules.Ledger;
 using Zen36.Modules.Legal;
 using Zen36.Modules.Pos;
+using Zen36.Modules.Education;
 using Zen36.Modules.Reporting;
 using Zen36.Modules.Procurement;
 using Zen36.Modules.Sales;
@@ -42,7 +43,8 @@ builder.AddZen36Modules(
     new LegalModule(),
     new CrmModule(),
     new PosModule(),
-    new ReportingModule());
+    new ReportingModule(),
+    new EducationModule());
 
 var app = builder.Build();
 

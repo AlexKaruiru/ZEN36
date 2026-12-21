@@ -65,6 +65,7 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IExchangeRateAdminService>(sp => sp.GetRequiredService<ExchangeRateService>());
         services.AddScoped<IExchangeRateService>(sp => sp.GetRequiredService<ExchangeRateService>());
         services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<Contracts.ICustomerDirectory>(sp => (CustomerService)sp.GetRequiredService<ICustomerService>());
         services.AddScoped<ArInvoiceService>();
         services.AddScoped<IArInvoiceService>(sp => sp.GetRequiredService<ArInvoiceService>());
         services.AddScoped<IReceivablesService>(sp => sp.GetRequiredService<ArInvoiceService>());

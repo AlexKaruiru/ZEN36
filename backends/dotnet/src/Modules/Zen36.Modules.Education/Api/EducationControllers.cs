@@ -1,0 +1,239 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Zen36.Infrastructure.Common.Api;
+using Zen36.Infrastructure.Common.Security;
+using Zen36.Modules.Education.Application;
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.Education.Api;
+
+public abstract class EduControllerBase : ApiControllerBase
+{
+    protected ActionResult<T> Respond<T>(Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+
+    protected ActionResult<T> Created<T>(Result<T> result) => result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
+}
+
+/// <summary>Terms, grades and streams, subjects, teacher assignments and grading scales.</summary>
+[Route("edu")]
+public sealed class SchoolSetupController(ISchoolService school) : EduControllerBase
+{
+    [HttpGet("terms")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<TermDto>>> Terms(CancellationToken ct) => Ok(await school.ListTermsAsync(ct));
+
+    [HttpPost("terms")]
+    [RequirePermission("edu.setup.manage")]
+    public async Task<ActionResult<TermDto>> CreateTerm(CreateTermRequest request, CancellationToken ct) => Created(await school.CreateTermAsync(request, ct));
+
+    [HttpGet("grades")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<GradeDto>>> Grades(CancellationToken ct) => Ok(await school.ListGradesAsync(ct));
+
+    [HttpPost("grades")]
+    [RequirePermission("edu.setup.manage")]
+    public async Task<ActionResult<GradeDto>> CreateGrade(CreateGradeRequest request, CancellationToken ct) => Created(await school.CreateGradeAsync(request, ct));
+
+    [HttpPost("streams")]
+    [RequirePermission("edu.setup.manage")]
+    public async Task<ActionResult<StreamDto>> CreateStream(CreateStreamRequest request, CancellationToken ct) => Created(await school.CreateStreamAsync(request, ct));
+
+    [HttpGet("subjects")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<SubjectDto>>> Subjects(CancellationToken ct) => Ok(await school.ListSubjectsAsync(ct));
+
+    [HttpPost("subjects")]
+    [RequirePermission("edu.setup.manage")]
+    public async Task<ActionResult<SubjectDto>> CreateSubject(CreateSubjectRequest request, CancellationToken ct) => Created(await school.CreateSubjectAsync(request, ct));
+
+    [HttpGet("teachers")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<AssignmentDto>>> Teachers([FromQuery] int year, CancellationToken ct) => Ok(await school.ListAssignmentsAsync(year, ct));
+
+    /// <summary>Subject teacher of a stream for a year (no subject = class teacher). Replaces the current one.</summary>
+    [HttpPost("teachers")]
+    [RequirePermission("edu.setup.manage")]
+    public async Task<ActionResult<AssignmentDto>> Assign(AssignTeacherRequest request, CancellationToken ct) => Respond(await school.AssignTeacherAsync(request, ct));
+
+    [HttpGet("grading-scales")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<ScaleDto>>> Scales(CancellationToken ct) => Ok(await school.ListScalesAsync(ct));
+
+    [HttpPost("grading-scales")]
+    [RequirePermission("edu.setup.manage")]
+    public async Task<ActionResult<ScaleDto>> CreateScale(CreateScaleRequest request, CancellationToken ct) => Created(await school.CreateScaleAsync(request, ct));
+}
+
+[Route("edu/students")]
+public sealed class StudentsController(ISchoolService school) : EduControllerBase
+{
+    [HttpGet]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<StudentDto>>> List([FromQuery] int year, [FromQuery] string? stream, CancellationToken ct) =>
+        Ok(await school.ListStudentsAsync(year, stream, ct));
+
+    [HttpGet("{admissionNo}")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<StudentDto>> Get(string admissionNo, CancellationToken ct) => Respond(await school.GetStudentAsync(admissionNo, ct));
+
+    [HttpPost]
+    [RequirePermission("edu.students.manage")]
+    public async Task<ActionResult<StudentDto>> Admit(AdmitStudentRequest request, CancellationToken ct) => Created(await school.AdmitAsync(request, ct));
+
+    [HttpPut("{admissionNo}")]
+    [RequirePermission("edu.students.manage")]
+    public async Task<ActionResult<StudentDto>> Update(string admissionNo, UpdateStudentRequest request, CancellationToken ct) =>
+        Respond(await school.UpdateStudentAsync(admissionNo, request, ct));
+
+    [HttpPost("{admissionNo}/move")]
+    [RequirePermission("edu.students.manage")]
+    public async Task<ActionResult<StudentDto>> Move(string admissionNo, MoveStudentRequest request, CancellationToken ct) =>
+        Respond(await school.MoveStudentAsync(admissionNo, request, ct));
+
+    [HttpPost("{admissionNo}/leave")]
+    [RequirePermission("edu.students.manage")]
+    public async Task<ActionResult<StudentDto>> Leave(string admissionNo, LeaveStudentRequest request, CancellationToken ct) =>
+        Respond(await school.LeaveAsync(admissionNo, request, ct));
+
+    /// <summary>End of year: everyone moves up a grade (same stream name); the top grade graduates. Safe to rerun.</summary>
+    [HttpPost("promote")]
+    [RequirePermission("edu.students.manage")]
+    public async Task<ActionResult<PromotionDto>> Promote(PromoteRequest request, CancellationToken ct) => Respond(await school.PromoteAsync(request, ct));
+}
+
+[Route("edu/fees")]
+public sealed class FeesController(ISchoolService school) : EduControllerBase
+{
+    [HttpGet("structures")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<FeeStructureDto>> Get([FromQuery] string term, [FromQuery] string grade, CancellationToken ct) =>
+        Respond(await school.GetFeeStructureAsync(term, grade, ct));
+
+    [HttpPut("structures")]
+    [RequirePermission("edu.fees.manage")]
+    public async Task<ActionResult<FeeStructureDto>> Set(SetFeeStructureRequest request, CancellationToken ct) => Respond(await school.SetFeeStructureAsync(request, ct));
+
+    /// <summary>One AR invoice per student for the term. Safe to rerun.</summary>
+    [HttpPost("bill")]
+    [RequirePermission("edu.fees.bill")]
+    public async Task<ActionResult<BillingRunDto>> Bill(BillFeesRequest request, CancellationToken ct) => Respond(await school.BillFeesAsync(request, ct));
+}
+
+[Route("edu")]
+public sealed class ExamsController(IExamService exams) : EduControllerBase
+{
+    [HttpGet("exams")]
+    [RequirePermission("edu.results.view")]
+    public async Task<ActionResult<IReadOnlyList<ExamDto>>> List([FromQuery] int year, CancellationToken ct) => Ok(await exams.ListExamsAsync(year, ct));
+
+    [HttpPost("exams")]
+    [RequirePermission("edu.exams.manage")]
+    public async Task<ActionResult<ExamDto>> Create(CreateExamRequest request, CancellationToken ct) => Created(await exams.CreateExamAsync(request, ct));
+
+    [HttpPost("exams/{code}/marks")]
+    [RequirePermission("edu.marks.enter")]
+    public async Task<ActionResult<MarksSavedDto>> Marks(string code, EnterMarksRequest request, CancellationToken ct) => Respond(await exams.EnterMarksAsync(code, request, ct));
+
+    [HttpPost("exams/{code}/publish")]
+    [RequirePermission("edu.exams.publish")]
+    public async Task<ActionResult<ExamDto>> Publish(string code, CancellationToken ct) => Respond(await exams.PublishAsync(code, ct));
+
+    [HttpPost("exams/{code}/reopen")]
+    [RequirePermission("edu.exams.publish")]
+    public async Task<ActionResult<ExamDto>> Reopen(string code, CancellationToken ct) => Respond(await exams.ReopenAsync(code, ct));
+
+    [HttpGet("combinations")]
+    [RequirePermission("edu.results.view")]
+    public async Task<ActionResult<IReadOnlyList<CombinationDto>>> Combinations([FromQuery] int year, CancellationToken ct) => Ok(await exams.ListCombinationsAsync(year, ct));
+
+    [HttpPost("combinations")]
+    [RequirePermission("edu.exams.manage")]
+    public async Task<ActionResult<CombinationDto>> CreateCombination(CreateCombinationRequest request, CancellationToken ct) =>
+        Created(await exams.CreateCombinationAsync(request, ct));
+
+    /// <summary>Merit list of a grade for an exam or combination code.</summary>
+    [HttpGet("results")]
+    [RequirePermission("edu.results.view")]
+    public async Task<ActionResult<IReadOnlyList<ResultRowDto>>> Results([FromQuery] string source, [FromQuery] string grade, [FromQuery] string? stream, CancellationToken ct) =>
+        Respond(await exams.ResultsAsync(source, grade, stream, ct));
+
+    [HttpGet("results/slip")]
+    [RequirePermission("edu.results.view")]
+    public async Task<ActionResult<ResultSlipDto>> Slip([FromQuery] string source, [FromQuery] string admissionNo, CancellationToken ct) =>
+        Respond(await exams.SlipAsync(source, admissionNo, ct));
+}
+
+[Route("edu/duty-rosters")]
+public sealed class DutyRostersController(IBoardingService boarding) : EduControllerBase
+{
+    /// <summary>Creates the roster and fills it: N teachers per school day or week, fewest duties first, skipping teachers away.</summary>
+    [HttpPost]
+    [RequirePermission("edu.duty.manage")]
+    public async Task<ActionResult<DutyRosterDto>> Create(CreateDutyRosterRequest request, CancellationToken ct) => Created(await boarding.CreateRosterAsync(request, ct));
+
+    [HttpGet("{code}")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<DutyRosterDto>> Get(string code, CancellationToken ct) => Respond(await boarding.GetRosterAsync(code, ct));
+
+    [HttpPost("{code}/regenerate")]
+    [RequirePermission("edu.duty.manage")]
+    public async Task<ActionResult<DutyRosterDto>> Regenerate(string code, RegenerateRosterRequest request, CancellationToken ct) => Respond(await boarding.RegenerateAsync(code, request, ct));
+
+    [HttpPost("{code}/swap")]
+    [RequirePermission("edu.duty.manage")]
+    public async Task<ActionResult<DutyRosterDto>> Swap(string code, SwapDutyRequest request, CancellationToken ct) => Respond(await boarding.SwapAsync(code, request, ct));
+
+    [HttpGet("on-duty")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<OnDutyDto>>> OnDuty([FromQuery] DateOnly date, CancellationToken ct) => Ok(await boarding.OnDutyAsync(date, ct));
+}
+
+[Route("edu/boarding")]
+public sealed class BoardingController(IBoardingService boarding) : EduControllerBase
+{
+    [HttpGet("dormitories")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<DormitoryDto>>> Dormitories(CancellationToken ct) => Ok(await boarding.ListDormitoriesAsync(ct));
+
+    [HttpPost("dormitories")]
+    [RequirePermission("edu.boarding.manage")]
+    public async Task<ActionResult<DormitoryDto>> CreateDormitory(CreateDormitoryRequest request, CancellationToken ct) => Created(await boarding.CreateDormitoryAsync(request, ct));
+
+    [HttpPut("dormitories/{code}")]
+    [RequirePermission("edu.boarding.manage")]
+    public async Task<ActionResult<DormitoryDto>> ChangeDormitory(string code, ChangeDormitoryRequest request, CancellationToken ct) => Respond(await boarding.ChangeDormitoryAsync(code, request, ct));
+
+    [HttpGet("boarders")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<BoarderDto>>> Boarders([FromQuery] string term, [FromQuery] string? dormitory, CancellationToken ct) =>
+        Respond(await boarding.ListBoardersAsync(term, dormitory, ct));
+
+    [HttpGet("occupancy")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<OccupancyDto>>> Occupancy([FromQuery] string term, CancellationToken ct) => Respond(await boarding.OccupancyAsync(term, ct));
+
+    [HttpPost("allocations")]
+    [RequirePermission("edu.boarding.manage")]
+    public async Task<ActionResult<BoarderDto>> Allocate(AllocateBedRequest request, CancellationToken ct) => Respond(await boarding.AllocateAsync(request, ct));
+
+    /// <summary>Removes the student's bed for the term (day scholar). Billed fees are not changed.</summary>
+    [HttpDelete("allocations/{term}/{admissionNo}")]
+    [RequirePermission("edu.boarding.manage")]
+    public async Task<ActionResult<bool>> Remove(string term, string admissionNo, CancellationToken ct) => Respond(await boarding.MakeDayScholarAsync(admissionNo, term, ct));
+
+    [HttpPost("roll-over")]
+    [RequirePermission("edu.boarding.manage")]
+    public async Task<ActionResult<RollOverDto>> RollOver(RollOverRequest request, CancellationToken ct) => Respond(await boarding.RollOverAsync(request, ct));
+
+    [HttpGet("exeats")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<ExeatDto>>> OutNow(CancellationToken ct) => Ok(await boarding.OutNowAsync(ct));
+
+    [HttpPost("exeats")]
+    [RequirePermission("edu.boarding.manage")]
+    public async Task<ActionResult<ExeatDto>> SendOut(CreateExeatRequest request, CancellationToken ct) => Created(await boarding.SendOutAsync(request, ct));
+
+    [HttpPost("exeats/{id:guid}/return")]
+    [RequirePermission("edu.boarding.manage")]
+    public async Task<ActionResult<ExeatDto>> Return(Guid id, CancellationToken ct) => Respond(await boarding.ReturnAsync(id, ct));
+}

@@ -13,8 +13,20 @@ public sealed class CustomerService(
     IAccountRepository accounts,
     ILedgerUnitOfWork unitOfWork,
     IValidator<CreateCustomerRequest> createValidator,
-    IValidator<UpdateCustomerRequest> updateValidator) : ICustomerService
+    IValidator<UpdateCustomerRequest> updateValidator) : ICustomerService, Contracts.ICustomerDirectory
 {
+    public async Task<Result> EnsureCustomerAsync(Contracts.EnsureCustomerCommand command, CancellationToken cancellationToken)
+    {
+        if (await customers.GetAsync(Normalize(command.Code), false, cancellationToken) is not null)
+        {
+            return Result.Success();
+        }
+
+        var created = await CreateAsync(new CreateCustomerRequest(command.Code, command.Name, command.CurrencyCode, command.ReceivableAccountCode, 0, null, null), cancellationToken);
+        return created.IsSuccess || created.Error.Code == LedgerErrors.CustomerCodeTaken(command.Code).Code ? Result.Success() : Result.Failure(created.Error);
+    }
+
+
     public async Task<IReadOnlyList<CustomerDto>> ListAsync(CancellationToken cancellationToken) =>
         (await customers.ListAsync(cancellationToken)).Select(c => c.ToDto()).ToList();
 

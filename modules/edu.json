@@ -1,0 +1,17 @@
+{
+  "code": "edu",
+  "name": "Education (schools)",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin"],
+  "dbSchema": "edu",
+  "permissions": ["edu.setup.manage", "edu.students.view", "edu.students.manage", "edu.fees.manage", "edu.fees.bill", "edu.exams.manage", "edu.marks.enter", "edu.exams.publish", "edu.results.view", "edu.reports.view", "edu.duty.manage", "edu.boarding.manage"],
+  "menus": [
+    { "id": "edu.setup", "label": "menu.edu.setup", "route": "/school/setup" },
+    { "id": "edu.students", "label": "menu.edu.students", "route": "/school/students" },
+    { "id": "edu.fees", "label": "menu.edu.fees", "route": "/school/fees" },
+    { "id": "edu.exams", "label": "menu.edu.exams", "route": "/school/exams" },
+    { "id": "edu.results", "label": "menu.edu.results", "route": "/school/results" },
+    { "id": "edu.duty", "label": "menu.edu.duty", "route": "/school/duty" },
+    { "id": "edu.boarding", "label": "menu.edu.boarding", "route": "/school/boarding" }
+  ]
+}

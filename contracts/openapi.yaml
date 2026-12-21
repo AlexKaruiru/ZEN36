@@ -26,6 +26,7 @@ tags:
   - name: pos
   - name: iam
   - name: rpt
+  - name: edu
 paths:
   /health:
     get:
@@ -5354,6 +5355,721 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/terms:
+    get:
+      tags: [edu]
+      operationId: listTerms
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TermDto" } }
+    post:
+      tags: [edu]
+      operationId: createTerm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTermRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TermDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/grades:
+    get:
+      tags: [edu]
+      operationId: listGrades
+      summary: Grades with their streams.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GradeDto" } }
+    post:
+      tags: [edu]
+      operationId: createGrade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateGradeRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GradeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/streams:
+    post:
+      tags: [edu]
+      operationId: createStream
+      summary: A stream of a grade (Grade 6 East). Campus = org unit code when branches are on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateStreamRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreamDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/subjects:
+    get:
+      tags: [edu]
+      operationId: listSubjects
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SubjectDto" } }
+    post:
+      tags: [edu]
+      operationId: createSubject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSubjectRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubjectDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/teachers:
+    get:
+      tags: [edu]
+      operationId: listTeachingAssignments
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AssignmentDto" } }
+    post:
+      tags: [edu]
+      operationId: assignTeacher
+      summary: Subject teacher of a stream for a year (no subject = class teacher); replaces the current one. With userName set, only that user (or an exam manager) enters the marks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssignTeacherRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssignmentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/grading-scales:
+    get:
+      tags: [edu]
+      operationId: listGradingScales
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ScaleDto" } }
+    post:
+      tags: [edu]
+      operationId: createGradingScale
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateScaleRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScaleDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/students:
+    get:
+      tags: [edu]
+      operationId: listStudents
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer } }
+        - { name: stream, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StudentDto" } }
+    post:
+      tags: [edu]
+      operationId: admitStudent
+      summary: Admission number is the student ID; the student's own AR account (prefix + admission no) opens at the first fee billing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdmitStudentRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/students/{admissionNo}:
+    get:
+      tags: [edu]
+      operationId: getStudent
+      parameters:
+        - { name: admissionNo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [edu]
+      operationId: updateStudent
+      parameters:
+        - { name: admissionNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateStudentRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/students/{admissionNo}/move:
+    post:
+      tags: [edu]
+      operationId: moveStudent
+      summary: Stream for a year (stream change or late enrolment).
+      parameters:
+        - { name: admissionNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoveStudentRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/students/{admissionNo}/leave:
+    post:
+      tags: [edu]
+      operationId: studentLeaves
+      parameters:
+        - { name: admissionNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LeaveStudentRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/students/promote:
+    post:
+      tags: [edu]
+      operationId: promoteStudents
+      summary: Everyone moves up a grade into the stream of the same name; the top grade graduates. Safe to rerun.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PromoteRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PromotionDto" }
+  /api/v1/edu/fees/structures:
+    get:
+      tags: [edu]
+      operationId: getFeeStructure
+      parameters:
+        - { name: term, in: query, required: true, schema: { type: string } }
+        - { name: grade, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeStructureDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [edu]
+      operationId: setFeeStructure
+      summary: Locked once billed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetFeeStructureRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeStructureDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/fees/bill:
+    post:
+      tags: [edu]
+      operationId: billFees
+      summary: One AR invoice per enrolled active student for the term (reference FEES-term-admno). Safe to rerun.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BillFeesRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillingRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/exams:
+    get:
+      tags: [edu]
+      operationId: listExams
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ExamDto" } }
+    post:
+      tags: [edu]
+      operationId: createExam
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateExamRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExamDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/exams/{code}/marks:
+    post:
+      tags: [edu]
+      operationId: enterMarks
+      summary: Raw scores (0..outOf) of one subject for one stream; score null removes a mark. Locked once published.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EnterMarksRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarksSavedDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/exams/{code}/publish:
+    post:
+      tags: [edu]
+      operationId: publishExam
+      summary: Locks the marks and releases results.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExamDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/exams/{code}/reopen:
+    post:
+      tags: [edu]
+      operationId: reopenExam
+      summary: Unlocks marks for corrections (results withdrawn until published again).
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExamDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/combinations:
+    get:
+      tags: [edu]
+      operationId: listCombinations
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CombinationDto" } }
+    post:
+      tags: [edu]
+      operationId: createCombination
+      summary: Exams weighted into one result, per term or per year; weights total 100; a missed part is left out (not 0).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCombinationRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CombinationDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/results:
+    get:
+      tags: [edu]
+      operationId: listResults
+      summary: Merit list of a grade for an exam or combination code. Unpublished results only for exam managers.
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string } }
+        - { name: grade, in: query, required: true, schema: { type: string } }
+        - { name: stream, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ResultRowDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/results/slip:
+    get:
+      tags: [edu]
+      operationId: getResultSlip
+      summary: Per-subject scores, grades and positions, plus position in stream and grade.
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string } }
+        - { name: admissionNo, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultSlipDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/duty-rosters:
+    post:
+      tags: [edu]
+      operationId: createDutyRoster
+      summary: N teachers per school day or week, fewest duties first, skipping teachers away. Teachers omitted = every teacher assigned in the term's year.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDutyRosterRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DutyRosterDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/duty-rosters/on-duty:
+    get:
+      tags: [edu]
+      operationId: listOnDuty
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OnDutyDto" } }
+  /api/v1/edu/duty-rosters/{code}:
+    get:
+      tags: [edu]
+      operationId: getDutyRoster
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DutyRosterDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/duty-rosters/{code}/regenerate:
+    post:
+      tags: [edu]
+      operationId: regenerateDutyRoster
+      summary: Replans from fromDate (leave, new teachers); earlier slots stay and count for fairness.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegenerateRosterRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DutyRosterDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/duty-rosters/{code}/swap:
+    post:
+      tags: [edu]
+      operationId: swapDuty
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SwapDutyRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DutyRosterDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/dormitories:
+    get:
+      tags: [edu]
+      operationId: listDormitories
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DormitoryDto" } }
+    post:
+      tags: [edu]
+      operationId: createDormitory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDormitoryRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DormitoryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/dormitories/{code}:
+    put:
+      tags: [edu]
+      operationId: changeDormitory
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeDormitoryRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DormitoryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/boarders:
+    get:
+      tags: [edu]
+      operationId: listBoarders
+      parameters:
+        - { name: term, in: query, required: true, schema: { type: string } }
+        - { name: dormitory, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BoarderDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/occupancy:
+    get:
+      tags: [edu]
+      operationId: getBoardingOccupancy
+      parameters:
+        - { name: term, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OccupancyDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/allocations:
+    post:
+      tags: [edu]
+      operationId: allocateBed
+      summary: Bed for a term (moves an existing one). Checks gender, capacity and the bed. Boarders pay boardersOnly fee lines.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AllocateBedRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BoarderDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/allocations/{term}/{admissionNo}:
+    delete:
+      tags: [edu]
+      operationId: makeDayScholar
+      summary: Removes the bed for the term. Billed fees are not changed.
+      parameters:
+        - { name: term, in: path, required: true, schema: { type: string } }
+        - { name: admissionNo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: boolean }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/roll-over:
+    post:
+      tags: [edu]
+      operationId: rollOverBoarding
+      summary: Copies last term's beds to the new term for active students without one. Safe to rerun.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RollOverRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RollOverDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/exeats:
+    get:
+      tags: [edu]
+      operationId: listExeatsOut
+      summary: Boarders out now; overdue = past expected return.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ExeatDto" } }
+    post:
+      tags: [edu]
+      operationId: sendOnExeat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateExeatRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExeatDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/boarding/exeats/{id}/return:
+    post:
+      tags: [edu]
+      operationId: returnFromExeat
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExeatDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -7997,3 +8713,521 @@ components:
         userName: { type: string }
         assigned: { type: array, items: { type: string } }
         effective: { type: [array, "null"], items: { type: string }, description: "Assigned units plus everything under them; null = every unit." }
+    StudentStatus:
+      type: string
+      enum: [Active, Left, Graduated]
+    CreateTermRequest:
+      type: object
+      required: [code, year, number, name, startDate, endDate]
+      properties:
+        code: { type: string }
+        year: { type: integer }
+        number: { type: integer }
+        name: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+    TermDto:
+      type: object
+      required: [id, code, year, number, name, startDate, endDate]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        year: { type: integer }
+        number: { type: integer }
+        name: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+    CreateGradeRequest:
+      type: object
+      required: [code, name, level]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        level: { type: integer }
+    GradeDto:
+      type: object
+      required: [id, code, name, level, isActive, streams]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        level: { type: integer }
+        isActive: { type: boolean }
+        streams: { type: array, items: { $ref: "#/components/schemas/StreamDto" } }
+    CreateStreamRequest:
+      type: object
+      required: [code, gradeCode, name]
+      properties:
+        code: { type: string }
+        gradeCode: { type: string }
+        name: { type: string }
+        campus: { type: [string, "null"] }
+    StreamDto:
+      type: object
+      required: [id, code, gradeCode, name, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        gradeCode: { type: string }
+        name: { type: string }
+        campus: { type: [string, "null"] }
+        isActive: { type: boolean }
+    CreateSubjectRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    SubjectDto:
+      type: object
+      required: [id, code, name, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+    AssignTeacherRequest:
+      type: object
+      required: [year, streamCode, staffNo, teacherName]
+      properties:
+        year: { type: integer }
+        streamCode: { type: string }
+        subjectCode: { type: [string, "null"] }
+        staffNo: { type: string }
+        teacherName: { type: string }
+        userName: { type: [string, "null"] }
+    AssignmentDto:
+      type: object
+      required: [year, streamCode, staffNo, teacherName]
+      properties:
+        year: { type: integer }
+        streamCode: { type: string }
+        subjectCode: { type: [string, "null"] }
+        staffNo: { type: string }
+        teacherName: { type: string }
+        userName: { type: [string, "null"] }
+    GradeBandInput:
+      type: object
+      required: [min, grade, points]
+      properties:
+        min: { type: number }
+        grade: { type: string }
+        points: { type: number }
+        remark: { type: [string, "null"] }
+    CreateScaleRequest:
+      type: object
+      required: [code, name, bands]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        bands: { type: array, items: { $ref: "#/components/schemas/GradeBandInput" } }
+    ScaleDto:
+      type: object
+      required: [code, name, bands]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        bands: { type: array, items: { $ref: "#/components/schemas/GradeBandInput" } }
+    AdmitStudentRequest:
+      type: object
+      required: [admissionNo, streamCode, year, admittedOn, firstName, lastName]
+      properties:
+        admissionNo: { type: string }
+        streamCode: { type: string }
+        year: { type: integer }
+        admittedOn: { type: string, format: date }
+        firstName: { type: string }
+        lastName: { type: string }
+        otherNames: { type: [string, "null"] }
+        gender: { type: [string, "null"] }
+        dateOfBirth: { type: [string, "null"], format: date }
+        guardianName: { type: [string, "null"] }
+        guardianPhone: { type: [string, "null"] }
+        guardianEmail: { type: [string, "null"] }
+    UpdateStudentRequest:
+      type: object
+      required: [firstName, lastName]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        otherNames: { type: [string, "null"] }
+        gender: { type: [string, "null"] }
+        dateOfBirth: { type: [string, "null"], format: date }
+        guardianName: { type: [string, "null"] }
+        guardianPhone: { type: [string, "null"] }
+        guardianEmail: { type: [string, "null"] }
+    MoveStudentRequest:
+      type: object
+      required: [year, streamCode]
+      properties:
+        year: { type: integer }
+        streamCode: { type: string }
+    LeaveStudentRequest:
+      type: object
+      required: [status, on]
+      properties:
+        status: { $ref: "#/components/schemas/StudentStatus" }
+        on: { type: string, format: date }
+    StudentDto:
+      type: object
+      required: [id, admissionNo, fullName, firstName, lastName, admittedOn, status, customerCode]
+      properties:
+        id: { type: string, format: uuid }
+        admissionNo: { type: string }
+        fullName: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        otherNames: { type: [string, "null"] }
+        gender: { type: [string, "null"] }
+        dateOfBirth: { type: [string, "null"], format: date }
+        guardianName: { type: [string, "null"] }
+        guardianPhone: { type: [string, "null"] }
+        guardianEmail: { type: [string, "null"] }
+        admittedOn: { type: string, format: date }
+        status: { $ref: "#/components/schemas/StudentStatus" }
+        leftOn: { type: [string, "null"], format: date }
+        customerCode: { type: string }
+        year: { type: [integer, "null"] }
+        gradeCode: { type: [string, "null"] }
+        streamCode: { type: [string, "null"] }
+    PromoteRequest:
+      type: object
+      required: [fromYear]
+      properties:
+        fromYear: { type: integer }
+    PromotionDto:
+      type: object
+      required: [toYear, promoted, graduated, unplaced]
+      properties:
+        toYear: { type: integer }
+        promoted: { type: integer }
+        graduated: { type: integer }
+        unplaced: { type: array, items: { type: string } }
+    FeeLineInput:
+      type: object
+      required: [description, incomeAccountCode, amount]
+      properties:
+        description: { type: string }
+        incomeAccountCode: { type: string }
+        amount: { type: number }
+        boardersOnly: { type: boolean, default: false, description: "Charged only to students with a bed in the term." }
+    SetFeeStructureRequest:
+      type: object
+      required: [termCode, gradeCode, lines]
+      properties:
+        termCode: { type: string }
+        gradeCode: { type: string }
+        lines: { type: array, items: { $ref: "#/components/schemas/FeeLineInput" } }
+    FeeStructureDto:
+      type: object
+      required: [termCode, gradeCode, billed, total, lines]
+      properties:
+        termCode: { type: string }
+        gradeCode: { type: string }
+        billed: { type: boolean }
+        total: { type: number }
+        lines: { type: array, items: { $ref: "#/components/schemas/FeeLineInput" } }
+    BillFeesRequest:
+      type: object
+      required: [termCode]
+      properties:
+        termCode: { type: string }
+        gradeCode: { type: [string, "null"] }
+    BillingFailure:
+      type: object
+      required: [admissionNo, code, message]
+      properties:
+        admissionNo: { type: string }
+        code: { type: string }
+        message: { type: string }
+    BillingRunDto:
+      type: object
+      required: [billed, alreadyBilled, amount, failed]
+      properties:
+        billed: { type: integer }
+        alreadyBilled: { type: integer }
+        amount: { type: number }
+        failed: { type: array, items: { $ref: "#/components/schemas/BillingFailure" } }
+    CreateExamRequest:
+      type: object
+      required: [code, name, termCode, satOn, outOf, scaleCode]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        termCode: { type: string }
+        satOn: { type: string, format: date }
+        outOf: { type: number }
+        scaleCode: { type: string }
+    ExamDto:
+      type: object
+      required: [id, code, name, termCode, year, satOn, outOf, scaleCode, published]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        termCode: { type: string }
+        year: { type: integer }
+        satOn: { type: string, format: date }
+        outOf: { type: number }
+        scaleCode: { type: string }
+        published: { type: boolean }
+        publishedBy: { type: [string, "null"] }
+    MarkInput:
+      type: object
+      required: [admissionNo]
+      properties:
+        admissionNo: { type: string }
+        score: { type: [number, "null"] }
+    EnterMarksRequest:
+      type: object
+      required: [subjectCode, streamCode, marks]
+      properties:
+        subjectCode: { type: string }
+        streamCode: { type: string }
+        marks: { type: array, items: { $ref: "#/components/schemas/MarkInput" } }
+    MarksSavedDto:
+      type: object
+      required: [saved, removed]
+      properties:
+        saved: { type: integer }
+        removed: { type: integer }
+    CombinationPartInput:
+      type: object
+      required: [examCode, weight]
+      properties:
+        examCode: { type: string }
+        weight: { type: number }
+    CreateCombinationRequest:
+      type: object
+      required: [code, name, year, scaleCode, parts]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        year: { type: integer }
+        termCode: { type: [string, "null"] }
+        scaleCode: { type: string }
+        parts: { type: array, items: { $ref: "#/components/schemas/CombinationPartInput" } }
+    CombinationDto:
+      type: object
+      required: [code, name, year, scaleCode, parts]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        year: { type: integer }
+        termCode: { type: [string, "null"] }
+        scaleCode: { type: string }
+        parts: { type: array, items: { $ref: "#/components/schemas/CombinationPartInput" } }
+    ResultRowDto:
+      type: object
+      required: [gradePosition, gradeCount, streamPosition, streamCount, admissionNo, name, streamCode, subjects, total, mean, meanGrade, meanPoints]
+      properties:
+        gradePosition: { type: integer }
+        gradeCount: { type: integer }
+        streamPosition: { type: integer }
+        streamCount: { type: integer }
+        admissionNo: { type: string }
+        name: { type: string }
+        streamCode: { type: string }
+        subjects: { type: integer }
+        total: { type: number }
+        mean: { type: number }
+        meanGrade: { type: string }
+        meanPoints: { type: number }
+    SlipSubjectDto:
+      type: object
+      required: [subjectCode, subjectName, score, grade, points, streamPosition, gradePosition]
+      properties:
+        subjectCode: { type: string }
+        subjectName: { type: string }
+        score: { type: number }
+        grade: { type: string }
+        points: { type: number }
+        remark: { type: [string, "null"] }
+        streamPosition: { type: integer }
+        gradePosition: { type: integer }
+        teacher: { type: [string, "null"] }
+    ResultSlipDto:
+      type: object
+      required: [source, sourceName, year, admissionNo, name, gradeName, streamName, subjects, total, mean, meanGrade, meanPoints, streamPosition, streamCount, gradePosition, gradeCount]
+      properties:
+        source: { type: string }
+        sourceName: { type: string }
+        year: { type: integer }
+        termCode: { type: [string, "null"] }
+        admissionNo: { type: string }
+        name: { type: string }
+        gradeName: { type: string }
+        streamName: { type: string }
+        classTeacher: { type: [string, "null"] }
+        subjects: { type: array, items: { $ref: "#/components/schemas/SlipSubjectDto" } }
+        total: { type: number }
+        mean: { type: number }
+        meanGrade: { type: string }
+        meanPoints: { type: number }
+        remark: { type: [string, "null"] }
+        streamPosition: { type: integer }
+        streamCount: { type: integer }
+        gradePosition: { type: integer }
+        gradeCount: { type: integer }
+    DutySlotLength:
+      type: string
+      enum: [Day, Week]
+    DutyTeacherInput:
+      type: object
+      required: [staffNo, name]
+      properties:
+        staffNo: { type: string }
+        name: { type: string }
+    AwayInput:
+      type: object
+      required: [staffNo, from, to]
+      properties:
+        staffNo: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+    CreateDutyRosterRequest:
+      type: object
+      required: [code, name, termCode, teachersPerSlot, slotLength]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        termCode: { type: string }
+        startDate: { type: [string, "null"], format: date }
+        endDate: { type: [string, "null"], format: date }
+        teachersPerSlot: { type: integer }
+        slotLength: { $ref: "#/components/schemas/DutySlotLength" }
+        teachers: { type: [array, "null"], items: { $ref: "#/components/schemas/DutyTeacherInput" } }
+        away: { type: [array, "null"], items: { $ref: "#/components/schemas/AwayInput" } }
+    RegenerateRosterRequest:
+      type: object
+      required: [fromDate]
+      properties:
+        fromDate: { type: string, format: date }
+        teachers: { type: [array, "null"], items: { $ref: "#/components/schemas/DutyTeacherInput" } }
+        away: { type: [array, "null"], items: { $ref: "#/components/schemas/AwayInput" } }
+    SwapDutyRequest:
+      type: object
+      required: [date, fromStaffNo, toStaffNo, toName]
+      properties:
+        date: { type: string, format: date }
+        fromStaffNo: { type: string }
+        toStaffNo: { type: string }
+        toName: { type: string }
+    DutySlotDto:
+      type: object
+      required: [from, to, teachers]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        teachers: { type: array, items: { $ref: "#/components/schemas/DutyTeacherInput" } }
+    DutyRosterDto:
+      type: object
+      required: [code, name, termCode, startDate, endDate, teachersPerSlot, slotLength, slots, shortSlots]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        termCode: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        teachersPerSlot: { type: integer }
+        slotLength: { $ref: "#/components/schemas/DutySlotLength" }
+        slots: { type: array, items: { $ref: "#/components/schemas/DutySlotDto" } }
+        shortSlots: { type: array, items: { type: string, format: date } }
+    OnDutyDto:
+      type: object
+      required: [rosterCode, rosterName, from, to, staffNo, teacherName]
+      properties:
+        rosterCode: { type: string }
+        rosterName: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        staffNo: { type: string }
+        teacherName: { type: string }
+    CreateDormitoryRequest:
+      type: object
+      required: [code, name, capacity]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        gender: { type: [string, "null"] }
+        capacity: { type: integer }
+        campus: { type: [string, "null"] }
+    ChangeDormitoryRequest:
+      type: object
+      required: [capacity, isActive]
+      properties:
+        capacity: { type: integer }
+        isActive: { type: boolean }
+    DormitoryDto:
+      type: object
+      required: [id, code, name, capacity, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        gender: { type: [string, "null"] }
+        capacity: { type: integer }
+        campus: { type: [string, "null"] }
+        isActive: { type: boolean }
+    AllocateBedRequest:
+      type: object
+      required: [admissionNo, termCode, dormitoryCode]
+      properties:
+        admissionNo: { type: string }
+        termCode: { type: string }
+        dormitoryCode: { type: string }
+        bedNo: { type: [string, "null"] }
+    RollOverRequest:
+      type: object
+      required: [fromTermCode, toTermCode]
+      properties:
+        fromTermCode: { type: string }
+        toTermCode: { type: string }
+    RollOverDto:
+      type: object
+      required: [copied, alreadyAllocated, notCopied]
+      properties:
+        copied: { type: integer }
+        alreadyAllocated: { type: integer }
+        notCopied: { type: array, items: { type: string } }
+    BoarderDto:
+      type: object
+      required: [admissionNo, name, dormitoryCode, dormitoryName]
+      properties:
+        admissionNo: { type: string }
+        name: { type: string }
+        gender: { type: [string, "null"] }
+        dormitoryCode: { type: string }
+        dormitoryName: { type: string }
+        bedNo: { type: [string, "null"] }
+    OccupancyDto:
+      type: object
+      required: [dormitoryCode, dormitoryName, capacity, occupied, free]
+      properties:
+        dormitoryCode: { type: string }
+        dormitoryName: { type: string }
+        gender: { type: [string, "null"] }
+        capacity: { type: integer }
+        occupied: { type: integer }
+        free: { type: integer }
+    CreateExeatRequest:
+      type: object
+      required: [admissionNo, expectedBack, reason]
+      properties:
+        admissionNo: { type: string }
+        expectedBack: { type: string, format: date-time }
+        reason: { type: string }
+        collectedBy: { type: [string, "null"] }
+    ExeatDto:
+      type: object
+      required: [id, admissionNo, name, leftAt, expectedBack, reason, overdue]
+      properties:
+        id: { type: string, format: uuid }
+        admissionNo: { type: string }
+        name: { type: string }
+        leftAt: { type: string, format: date-time }
+        expectedBack: { type: string, format: date-time }
+        reason: { type: string }
+        collectedBy: { type: [string, "null"] }
+        returnedAt: { type: [string, "null"], format: date-time }
+        overdue: { type: boolean }
