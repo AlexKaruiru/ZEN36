@@ -5,7 +5,7 @@ these manifests describe each module (id, dependencies, permissions, menus).
 
 | Code | Module | Status |
 |---|---|---|
-| `core` | Core: identity and access (always on) | **v1 built** (.NET, schema `iam`): users and roles with maker-checker, permissions from the switched-on modules only, own sign-in (PBKDF2, lockout, password history/expiry, RS256 JWT + rotating refresh tokens, JWKS) or an external OIDC provider (`Auth:Mode`), security event log; supervision per role per module (`supervised:<module>`), password strength/history/expiry from config, never-expiring passwords per user, idle timeout and session limit |
+| `core` | Core: identity and access (always on) | **v1 built** (.NET, schema `iam`): users and roles with maker-checker, permissions from the switched-on modules only, own sign-in (PBKDF2, lockout, password history/expiry, RS256 JWT + rotating refresh tokens, JWKS) or an external OIDC provider (`Auth:Mode`), security event log; supervision per role per module (`supervised:<module>`), password strength/history/expiry from config, never-expiring passwords per user, idle timeout and session limit; organisation (one company, branches, departments) and branch scope per user in the token (`org_unit` claims, `Identity.Contracts.IOrganisation`) |
 | `fin` | Finance and accounting (Ledger) | **skeleton built** (.NET) |
 | `fa` | Fixed assets | **v1 built** (.NET): register, depreciation runs, disposals, additions/revaluation/impairment, location transfers |
 | `inv` | Inventory | **v1 built** (.NET): items, warehouses, receipts/issues/transfers/counts, weighted average, stock card, reorder list |

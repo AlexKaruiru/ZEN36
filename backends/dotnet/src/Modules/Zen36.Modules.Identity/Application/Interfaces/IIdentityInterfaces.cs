@@ -44,6 +44,18 @@ public interface IIdentityRepository
     /// <summary>Tracked; active tokens only.</summary>
     Task<IReadOnlyList<RefreshToken>> ActiveRefreshTokensAsync(Guid userId, Guid? familyId, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<OrgUnit>> ListOrgUnitsAsync(CancellationToken cancellationToken);
+
+    Task<OrgUnit?> GetOrgUnitAsync(Guid id, CancellationToken cancellationToken);
+
+    void Add(OrgUnit unit);
+
+    Task<IReadOnlyList<UserOrgScope>> GetScopeRowsAsync(Guid userId, CancellationToken cancellationToken);
+
+    void Add(UserOrgScope row);
+
+    void Remove(UserOrgScope row);
+
     /// <summary>When the session (refresh-token family) began: its first token.</summary>
     Task<DateTimeOffset?> FamilyStartedAtAsync(Guid familyId, CancellationToken cancellationToken);
 
@@ -78,7 +90,8 @@ public interface IPasswordHasher
 /// <summary>Signs access tokens (RS256, see Infrastructure.Common TokenSigningKey).</summary>
 public interface IAccessTokenIssuer
 {
-    (string Token, DateTimeOffset ExpiresAt) Issue(AppUser user, IReadOnlyCollection<string> permissions, bool mustChangePassword, DateTimeOffset now);
+    /// <summary><paramref name="orgUnits"/>: units the user may see (sub-units included); null = every unit.</summary>
+    (string Token, DateTimeOffset ExpiresAt) Issue(AppUser user, IReadOnlyCollection<string> permissions, IReadOnlyCollection<string>? orgUnits, bool mustChangePassword, DateTimeOffset now);
 }
 
 public interface IAuthService

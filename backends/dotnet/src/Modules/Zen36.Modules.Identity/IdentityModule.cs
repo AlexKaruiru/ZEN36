@@ -29,7 +29,7 @@ public sealed class IdentityModule : IModule
     public IReadOnlyList<string> Permissions =>
     [
         "core.settings.view", "core.settings.edit", "core.users.view", "core.users.manage", "core.users.approve", "core.roles.view", "core.roles.manage",
-        "core.roles.approve", "core.security.view", AuditPermissions.BypassOwnerDelete,
+        "core.roles.approve", "core.security.view", AuditPermissions.BypassOwnerDelete, "core.org.view", "core.org.manage",
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -46,6 +46,8 @@ public sealed class IdentityModule : IModule
         services.AddScoped<AuthService>();
         services.AddScoped<IAuthService>(sp => sp.GetRequiredService<AuthService>());
         services.AddScoped<IUserAdminService, UserAdminService>();
+        services.AddScoped<OrganisationService>();
+        services.AddScoped<Contracts.IOrganisation>(sp => sp.GetRequiredService<OrganisationService>());
 
         services.AddValidatorsFromAssemblyContaining<IdentityModule>(includeInternalTypes: true);
     }

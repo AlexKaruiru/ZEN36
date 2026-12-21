@@ -5251,6 +5251,109 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/org-units:
+    get:
+      tags: [iam]
+      operationId: listOrgUnits
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OrgUnitDto" } }
+    post:
+      tags: [iam]
+      operationId: createOrgUnit
+      summary: One company; branches under it; departments under the company, a branch or a department. Code fixed for ever.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateOrgUnitRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgUnitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/org-units/{id}/rename:
+    post:
+      tags: [iam]
+      operationId: renameOrgUnit
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenameOrgUnitRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgUnitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/org-units/{id}/active:
+    post:
+      tags: [iam]
+      operationId: setOrgUnitActive
+      summary: Switch off only when nothing active sits under it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetOrgUnitActiveRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgUnitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/scope:
+    get:
+      tags: [iam]
+      operationId: getUserScope
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserScopeDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [iam]
+      operationId: setUserScope
+      summary: Units the user may see (sub-units included); empty = every unit. Needs core.users.approve, never on yourself. Applies from the next sign-in or refresh.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetUserScopeRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserScopeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -7594,7 +7697,7 @@ components:
         payments: { type: array, items: { $ref: "#/components/schemas/SalePaymentDto" } }
     SecurityEventKind:
       type: string
-      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap, PasswordExpiryChanged, SessionExpired]
+      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap, PasswordExpiryChanged, SessionExpired, ScopeChanged]
     LoginRequest:
       type: object
       required: [userName, password]
@@ -7641,6 +7744,7 @@ components:
         mustChangePassword: { type: boolean }
         permissions: { type: array, items: { type: string } }
         modules: { type: array, items: { $ref: "#/components/schemas/ModuleEntitlementDto" } }
+        orgUnits: { type: [array, "null"], items: { type: string }, description: "Units you may see; null = every unit." }
     CreateUserRequest:
       type: object
       required: [userName, email, displayName, roleCodes, initialPassword]
@@ -7848,3 +7952,48 @@ components:
       required: [neverExpires]
       properties:
         neverExpires: { type: boolean }
+    OrgUnitKind:
+      type: string
+      enum: [Company, Branch, Department]
+    OrgUnitDto:
+      type: object
+      required: [id, code, name, kind, isActive, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/OrgUnitKind" }
+        parentCode: { type: [string, "null"] }
+        isActive: { type: boolean }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateOrgUnitRequest:
+      type: object
+      required: [code, name, kind]
+      properties:
+        code: { type: string, minLength: 2, maxLength: 20 }
+        name: { type: string, maxLength: 100 }
+        kind: { $ref: "#/components/schemas/OrgUnitKind" }
+        parentCode: { type: [string, "null"] }
+    RenameOrgUnitRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 100 }
+    SetOrgUnitActiveRequest:
+      type: object
+      required: [isActive]
+      properties:
+        isActive: { type: boolean }
+    SetUserScopeRequest:
+      type: object
+      properties:
+        unitCodes: { type: array, items: { type: string } }
+    UserScopeDto:
+      type: object
+      required: [userId, userName, assigned]
+      properties:
+        userId: { type: string, format: uuid }
+        userName: { type: string }
+        assigned: { type: array, items: { type: string } }
+        effective: { type: [array, "null"], items: { type: string }, description: "Assigned units plus everything under them; null = every unit." }

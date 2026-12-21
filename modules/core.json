@@ -13,9 +13,12 @@
     "core.roles.manage",
     "core.roles.approve",
     "core.security.view",
-    "core.records.delete_any"
+    "core.records.delete_any",
+    "core.org.view",
+    "core.org.manage"
   ],
   "menus": [
+    { "id": "core.org", "label": "menu.core.org", "route": "/settings/organisation" },
     {
       "id": "core.users",
       "label": "menu.core.users",

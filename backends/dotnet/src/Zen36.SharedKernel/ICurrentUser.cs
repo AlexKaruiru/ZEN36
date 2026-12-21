@@ -12,4 +12,9 @@ public interface ICurrentUser
 
     /// <summary>True when one of the user's roles puts them under supervision in <paramref name="module"/>: their records then always wait for a checker.</summary>
     bool IsSupervisedIn(string module) => false;
+
+    /// <summary>Organisation unit codes the user may see (sub-units included); null = every unit.</summary>
+    IReadOnlyCollection<string>? OrgUnits => null;
+
+    bool CanSeeOrgUnit(string? code) => code is null || OrgUnits is not { } units || units.Contains(code, StringComparer.OrdinalIgnoreCase);
 }

@@ -13,7 +13,7 @@ internal sealed class JwtAccessTokenIssuer(IServiceProvider services, IOptions<A
 {
     private readonly JsonWebTokenHandler handler = new();
 
-    public (string Token, DateTimeOffset ExpiresAt) Issue(AppUser user, IReadOnlyCollection<string> permissions, bool mustChangePassword, DateTimeOffset now)
+    public (string Token, DateTimeOffset ExpiresAt) Issue(AppUser user, IReadOnlyCollection<string> permissions, IReadOnlyCollection<string>? orgUnits, bool mustChangePassword, DateTimeOffset now)
     {
         var key = services.GetRequiredService<TokenSigningKey>(); // Internal mode only (External: login is refused before this)
         var expires = now.AddMinutes(Math.Clamp(options.CurrentValue.AccessTokenMinutes, 1, 60));
@@ -25,6 +25,11 @@ internal sealed class JwtAccessTokenIssuer(IServiceProvider services, IOptions<A
             ["jti"] = Guid.NewGuid().ToString("N"),
             [HttpCurrentUser.PermissionClaim] = permissions.ToArray(),
         };
+        if (orgUnits is not null)
+        {
+            claims[HttpCurrentUser.OrgUnitClaim] = orgUnits.ToArray();
+        }
+
         if (mustChangePassword)
         {
             claims["pwd_change"] = true;

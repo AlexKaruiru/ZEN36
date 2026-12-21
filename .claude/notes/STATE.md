@@ -173,7 +173,13 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   password strength flags, history default 3 (`Iam:PasswordHistory`), never-expiring password per user (needs
   core.users.approve, not on yourself), `Iam:IdleTimeoutMinutes` 30 and `Iam:SessionMaxHours` 12. Lockout after
   `Iam:MaxFailedLogins` with admin-only unlock was already there.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 271/271 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam and rpt); migration generator dry run OK.
+- **2026-12-21: Organisation and branch scope (core)**: org units in `iam` (one company, branches, departments; codes
+  fixed, switch off instead of delete), per-user scope (no rows = every unit; a unit includes everything under it) carried
+  as `org_unit` claims; `ICurrentUser.OrgUnits` / `CanSeeOrgUnit`; `Identity.Contracts.IOrganisation` for other modules.
+  Mechanism only: no module filters by branch yet (see pending). Branches are a per-client switch, `Iam:Branches`
+  (default false = one site: no branch units, no user scope, no `org_unit` claims; saved scope ignored, not deleted;
+  departments work either way).
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 272/272 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam and rpt); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
@@ -295,7 +301,11 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Biometric / passkeys (WebAuthn: fingerprint or face on the device), as a second factor or password-less sign-in
 - [ ] Forgot password by e-mail, IP/terminal restrictions, access-token deny-list on lock (today a locked user keeps a valid access token up to 15 min)
 - [ ] Supervision per role per module is all-or-nothing per module; per record type (e.g. only journals) if a client asks
-- [ ] Branch/department data scope (row-level), SCIM provisioning, cache External-mode permissions
+- [ ] Branch fields + filtering in modules: add a branch code (checked via `IOrganisation`) to journals, invoices, stock, staff, tills, etc., and filter lists with `ICurrentUser.CanSeeOrgUnit`; reports pass scope to data providers
+- [ ] External (OIDC) mode: org scope claims are not added yet (scoped users would see every unit), add them in the claims transformation
+- [ ] Staff-first onboarding (user idea 2026-12-21): HR creates the employee; on approval core creates the user (role from job/department, branch scope from the employee's branch) and sends a one-time activation link (hashed token, expiry, single use) to set the password; also used for "forgot password". Needs: `Identity.Contracts.IUserProvisioning` called by hr on approval (idempotent per employee), `POST iam/auth/activate`, and a notifications/e-mail service (not built). Admin-created users stay for clients who don't use HR
+- [ ] Notifications service (e-mail/SMS/in-app) in core: needed by onboarding links, report delivery, reminders
+- [ ] SCIM provisioning, cache External-mode permissions
 - [ ] Signed licence file for `EnabledModules` (today plain config)
 - [ ] Check on PostgreSQL: approval of a role change deletes old rows before flipping is_proposed (unique index)
 - [ ] Production: generate the RSA key (`Auth:SigningKeyPath`) and set `Iam:BootstrapToken` via env/secrets, never git

@@ -38,9 +38,9 @@ public sealed class IdentityTests
     private static CancellationToken Ct => CancellationToken.None;
 
     private AuthService Auth => new(
-        store, store, new Hasher(), new Issuer(), new PermissionResolver(store, registry), registry, user, clock, options, Microsoft.Extensions.Options.Options.Create(new AuthOptions()));
+        store, store, new Hasher(), new Issuer(), new PermissionResolver(store, registry, options), registry, user, clock, options, Microsoft.Extensions.Options.Options.Create(new AuthOptions()));
 
-    private UserAdminService Admin => new(store, store, Auth, new PermissionResolver(store, registry), registry, user, clock, policy);
+    private UserAdminService Admin => new(store, store, Auth, new PermissionResolver(store, registry, options), registry, user, clock, policy);
 
     private static T Ok<T>(Result<T> result)
     {
@@ -212,6 +212,47 @@ public sealed class IdentityTests
     }
 
     [Fact]
+    public async Task Organisation_tree_and_branch_scope_in_the_token()
+    {
+        await BootstrapAsync();
+        user.Name = "admin";
+        var org = new OrganisationService(store, store, user, clock, options);
+        Ok(await org.CreateAsync(new("hq", "Head office", OrgUnitKind.Company, null), Ct));
+        Assert.Equal("iam.branches_off", (await org.CreateAsync(new("NBO", "Nairobi", OrgUnitKind.Branch, "HQ"), Ct)).Error.Code); // single-site client
+        Ok(await org.CreateAsync(new("HQ-ICT", "ICT", OrgUnitKind.Department, "HQ"), Ct)); // departments work either way
+        options.CurrentValue.Branches = true;
+        Assert.Equal("iam.one_company", (await org.CreateAsync(new("CO2", "Second", OrgUnitKind.Company, null), Ct)).Error.Code);
+        var nbo = Ok(await org.CreateAsync(new("NBO", "Nairobi", OrgUnitKind.Branch, "HQ"), Ct));
+        Assert.Equal("iam.org_unit_invalid", (await org.CreateAsync(new("WST", "Westlands", OrgUnitKind.Branch, "NBO"), Ct)).Error.Code);
+        Ok(await org.CreateAsync(new("NBO-FIN", "Finance", OrgUnitKind.Department, "NBO"), Ct));
+        Ok(await org.CreateAsync(new("MSA", "Mombasa", OrgUnitKind.Branch, "HQ"), Ct));
+        Assert.Equal("iam.org_unit_exists", (await org.CreateAsync(new("msa", "Again", OrgUnitKind.Branch, "HQ"), Ct)).Error.Code);
+        Assert.Equal(["HQ", "HQ-ICT", "MSA", "NBO", "NBO-FIN"], await ((Zen36.Modules.Identity.Contracts.IOrganisation)org).WithDescendantsAsync("hq", Ct));
+        Assert.Equal("iam.org_unit_has_children", (await org.SetActiveAsync(nbo.Id, false, Ct)).Error.Code);
+
+        Ok(await Admin.CreateRoleAsync(new("TELLER", "Teller", ["pos.sales.create"]), Ct));
+        var jane = Ok(await Admin.CreateUserAsync(new("jane.k", "jane@zen36.local", "Jane K", ["TELLER"], "Temp-pass-123"), Ct));
+        Assert.True((await org.SetUserScopeAsync(store.Users[0].Id, new(["MSA"]), null, Ct)).IsFailure); // never on yourself
+        Assert.Equal("iam.org_units_unknown", (await org.SetUserScopeAsync(jane.Id, new(["KSM"]), null, Ct)).Error.Code);
+        var scope = Ok(await org.SetUserScopeAsync(jane.Id, new(["nbo"]), null, Ct));
+        Assert.Equal(["NBO"], scope.Assigned);
+        Assert.Equal(["NBO", "NBO-FIN"], scope.Effective!);
+
+        user.Name = "jane.k";
+        Ok(await Auth.ChangePasswordAsync(new("Temp-pass-123", "Teller-2027-pw"), null, Ct));
+        Assert.Equal("NBO,NBO-FIN", Issuer.Units(Ok(await Auth.LoginAsync(new("jane.k", "Teller-2027-pw"), null, Ct)).AccessToken));
+        Assert.Equal("*", Issuer.Units(Ok(await Auth.LoginAsync(new("admin", AdminPassword), null, Ct)).AccessToken)); // no scope = every unit
+
+        options.CurrentValue.Branches = false; // switched off later: saved scope is ignored, not deleted
+        Assert.Equal("*", Issuer.Units(Ok(await Auth.LoginAsync(new("jane.k", "Teller-2027-pw"), null, Ct)).AccessToken));
+        user.Name = "admin";
+        Assert.Equal("iam.branches_off", (await org.SetUserScopeAsync(jane.Id, new([]), null, Ct)).Error.Code);
+        options.CurrentValue.Branches = true;
+        Assert.Null(Ok(await org.SetUserScopeAsync(jane.Id, new([]), null, Ct)).Effective);
+        Assert.Equal(2, store.Events.Count(e => e.Kind == SecurityEventKind.ScopeChanged));
+    }
+
+    [Fact]
     public void Every_module_declares_the_permissions_of_its_manifest()
     {
         IModule[] modules =
@@ -248,6 +289,23 @@ public sealed class IdentityTests
         public List<RefreshToken> Tokens { get; } = [];
 
         public List<SecurityEvent> Events { get; } = [];
+
+        public List<OrgUnit> Units { get; } = [];
+
+        public List<UserOrgScope> Scopes { get; } = [];
+
+        public Task<IReadOnlyList<OrgUnit>> ListOrgUnitsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<OrgUnit>>([.. Units]);
+
+        public Task<OrgUnit?> GetOrgUnitAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Units.FirstOrDefault(u => u.Id == id));
+
+        public void Add(OrgUnit unit) => Units.Add(unit);
+
+        public Task<IReadOnlyList<UserOrgScope>> GetScopeRowsAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<UserOrgScope>>([.. Scopes.Where(r => r.UserId == userId)]);
+
+        public void Add(UserOrgScope row) => Scopes.Add(row);
+
+        public void Remove(UserOrgScope row) => Scopes.Remove(row);
 
         public Task<bool> AnyUsersAsync(CancellationToken cancellationToken) => Task.FromResult(Users.Count > 0);
 
@@ -335,8 +393,10 @@ public sealed class IdentityTests
     {
         public static IReadOnlyList<string> Permissions(string token) => token.Split('|')[1].Split(',', StringSplitOptions.RemoveEmptyEntries);
 
-        public (string Token, DateTimeOffset ExpiresAt) Issue(AppUser user, IReadOnlyCollection<string> permissions, bool mustChangePassword, DateTimeOffset now) =>
-            ($"{user.UserName}|{string.Join(',', permissions)}", now.AddMinutes(15));
+        public static string Units(string token) => token.Split('|')[2];
+
+        public (string Token, DateTimeOffset ExpiresAt) Issue(AppUser user, IReadOnlyCollection<string> permissions, IReadOnlyCollection<string>? orgUnits, bool mustChangePassword, DateTimeOffset now) =>
+            ($"{user.UserName}|{string.Join(',', permissions)}|{(orgUnits is null ? "*" : string.Join(',', orgUnits))}", now.AddMinutes(15));
     }
 
     private sealed class User : ICurrentUser

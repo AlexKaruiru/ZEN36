@@ -15,7 +15,7 @@ namespace Zen36.Modules.Identity.Application.Services;
 /// What a user's approved roles grant, cut to the switched-on modules ("*" = all of them). Also answers External mode
 /// (OIDC sign-in elsewhere, permissions from here), see <see cref="IUserPermissionSource"/>.
 /// </summary>
-public sealed class PermissionResolver(IIdentityRepository store, ModuleRegistry registry) : IUserPermissionSource
+public sealed class PermissionResolver(IIdentityRepository store, ModuleRegistry registry, IOptionsMonitor<IamOptions> options) : IUserPermissionSource
 {
     public async Task<IReadOnlyCollection<string>> ForUserAsync(AppUser user, CancellationToken cancellationToken)
     {
@@ -32,6 +32,18 @@ public sealed class PermissionResolver(IIdentityRepository store, ModuleRegistry
     /// <summary>Unknown names, or names of switched-off modules, among <paramref name="permissions"/> ("supervised:&lt;module&gt;" allowed).</summary>
     public IReadOnlyList<string> Unknown(IEnumerable<string> permissions) =>
         permissions.Select(p => p.Trim()).Where(p => p != Role.AllPermissions && !registry.Permissions.Contains(p) && !IsEnabledSupervision(p)).Distinct().ToList();
+
+    /// <summary>Units the user may see (sub-units included); null = every unit (no scope rows, or Iam:Branches off).</summary>
+    public async Task<IReadOnlyList<string>?> OrgScopeAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (!options.CurrentValue.Branches)
+        {
+            return null;
+        }
+
+        var assigned = (await store.GetScopeRowsAsync(userId, cancellationToken)).Select(r => r.OrgUnitId).ToHashSet();
+        return assigned.Count == 0 ? null : OrganisationService.Expand(await store.ListOrgUnitsAsync(cancellationToken), assigned);
+    }
 
     private bool IsEnabledSupervision(string entry) =>
         entry.StartsWith(Supervision.Prefix, StringComparison.Ordinal) && registry.IsEnabled(entry[Supervision.Prefix.Length..]);
@@ -204,13 +216,13 @@ public sealed class AuthService(
         {
             // Dev user or an external principal without a local user: report the token's view only.
             var name = currentUser.UserName ?? string.Empty;
-            return new MeDto(name, null, null, false, registry.Permissions.Where(currentUser.HasPermission).Order().ToList(), modules);
+            return new MeDto(name, null, null, false, registry.Permissions.Where(currentUser.HasPermission).Order().ToList(), modules, currentUser.OrgUnits?.ToList());
         }
 
         var credential = await store.GetCredentialAsync(user.Id, cancellationToken);
         var mustChange = credential?.MustChangePassword ?? false;
         var granted = mustChange ? [] : await permissions.ForUserAsync(user, cancellationToken);
-        return new MeDto(user.UserName, user.DisplayName, user.Email, mustChange, granted.ToList(), modules);
+        return new MeDto(user.UserName, user.DisplayName, user.Email, mustChange, granted.ToList(), modules, await permissions.OrgScopeAsync(user.Id, cancellationToken));
     }
 
     /// <summary>First administrator, once: no users yet and the right Iam:BootstrapToken. Creates role ADMIN ("*").</summary>
@@ -322,7 +334,7 @@ public sealed class AuthService(
         var now = clock.UtcNow;
         var o = options.CurrentValue;
         var granted = credential.MustChangePassword ? [] : await permissions.ForUserAsync(user, cancellationToken);
-        var (access, expires) = issuer.Issue(user, granted, credential.MustChangePassword, now);
+        var (access, expires) = issuer.Issue(user, granted, await permissions.OrgScopeAsync(user.Id, cancellationToken), credential.MustChangePassword, now);
         var refresh = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var refreshExpires = now.AddDays(o.RefreshTokenDays);
         store.Add(new RefreshToken(user.Id, familyId, HashToken(refresh), now, refreshExpires, ip));

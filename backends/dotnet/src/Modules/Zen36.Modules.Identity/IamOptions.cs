@@ -40,6 +40,12 @@ public sealed class IamOptions
     /// <summary>PBKDF2-SHA256 cost. Raising it upgrades each hash at that user's next sign-in.</summary>
     public int PasswordHashIterations { get; set; } = 600_000;
 
+    /// <summary>
+    /// Client has branches (e.g. a school with a main campus and branch campuses). Off = one site: no branch units and no
+    /// per-user branch scope (everyone sees everything; any scope rows already saved are ignored). Departments work either way.
+    /// </summary>
+    public bool Branches { get; set; }
+
     /// <summary>One-time secret for POST iam/bootstrap (first administrator). Only works while no user exists. Keep it out of git.</summary>
     public string BootstrapToken { get; set; } = string.Empty;
 }

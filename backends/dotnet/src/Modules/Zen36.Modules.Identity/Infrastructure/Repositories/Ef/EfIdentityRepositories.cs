@@ -61,6 +61,20 @@ internal sealed class EfIdentityRepository(IdentityDbContext db) : IIdentityRepo
     public async Task<IReadOnlyList<RefreshToken>> ActiveRefreshTokensAsync(Guid userId, Guid? familyId, CancellationToken cancellationToken) =>
         await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null && (familyId == null || t.FamilyId == familyId)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<OrgUnit>> ListOrgUnitsAsync(CancellationToken cancellationToken) =>
+        await db.OrgUnits.AsNoTracking().OrderBy(u => u.Code).ToListAsync(cancellationToken);
+
+    public Task<OrgUnit?> GetOrgUnitAsync(Guid id, CancellationToken cancellationToken) => db.OrgUnits.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+
+    public void Add(OrgUnit unit) => db.OrgUnits.Add(unit);
+
+    public async Task<IReadOnlyList<UserOrgScope>> GetScopeRowsAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.UserOrgScopes.Where(s => s.UserId == userId).ToListAsync(cancellationToken);
+
+    public void Add(UserOrgScope row) => db.UserOrgScopes.Add(row);
+
+    public void Remove(UserOrgScope row) => db.UserOrgScopes.Remove(row);
+
     public async Task<DateTimeOffset?> FamilyStartedAtAsync(Guid familyId, CancellationToken cancellationToken) =>
         await db.RefreshTokens.Where(t => t.FamilyId == familyId).MinAsync(t => (DateTimeOffset?)t.CreatedAt, cancellationToken);
 

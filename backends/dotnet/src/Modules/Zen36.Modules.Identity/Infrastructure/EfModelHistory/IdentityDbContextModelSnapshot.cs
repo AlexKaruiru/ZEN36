@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221112913_AddPasswordNeverExpires";
+    public override string LastMigrationId => "20261221114045_AddOrganisation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -127,6 +127,79 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("users", "iam", t =>
                     {
                         t.HasCheckConstraint("ck_users_lower", "user_name = lower(user_name) AND email = lower(email)");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.OrgUnit", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("parent_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_org_units");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_org_units_code");
+
+                b.HasIndex("Kind")
+                    .IsUnique()
+                    .HasDatabaseName("ix_org_units_kind")
+                    .HasFilter("kind = 'Company'");
+
+                b.HasIndex("ParentId")
+                    .HasDatabaseName("ix_org_units_parent_id");
+
+                b.ToTable("org_units", "iam", t =>
+                    {
+                        t.HasCheckConstraint("ck_org_units_code_upper", "code = upper(code)");
                     });
             });
 
@@ -440,6 +513,34 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.UserOrgScope", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("OrgUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("org_unit_id");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_user_org_scopes");
+
+                b.HasIndex("OrgUnitId")
+                    .HasDatabaseName("ix_user_org_scopes_org_unit_id");
+
+                b.HasIndex("UserId", "OrgUnitId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_user_org_scopes_user_id_org_unit_id");
+
+                b.ToTable("user_org_scopes", "iam");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.UserRole", b =>
             {
                 b.Property<Guid>("Id")
@@ -530,6 +631,15 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "iam");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.OrgUnit", b =>
+            {
+                b.HasOne("Zen36.Modules.Identity.Domain.OrgUnit", null)
+                    .WithMany()
+                    .HasForeignKey("ParentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_org_units_org_units_parent_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.PasswordHistoryEntry", b =>
             {
                 b.HasOne("Zen36.Modules.Identity.Domain.AppUser", null)
@@ -568,6 +678,23 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_user_credentials_users_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.UserOrgScope", b =>
+            {
+                b.HasOne("Zen36.Modules.Identity.Domain.OrgUnit", null)
+                    .WithMany()
+                    .HasForeignKey("OrgUnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_org_scopes_org_units_org_unit_id");
+
+                b.HasOne("Zen36.Modules.Identity.Domain.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_org_scopes_users_user_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.UserRole", b =>

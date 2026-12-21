@@ -12,6 +12,9 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 {
     public const string PermissionClaim = "permission";
 
+    /// <summary>One claim per organisation unit the user may see; none = every unit.</summary>
+    public const string OrgUnitClaim = "org_unit";
+
     /// <summary>Development only: act as another user to try maker-checker (ignored in every other environment).</summary>
     public const string DevUserHeader = "X-Dev-User";
 
@@ -33,6 +36,9 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 
     public bool HasPermission(string permission) =>
         SystemActor.Current is not null || accessor.HttpContext?.User.HasClaim(PermissionClaim, permission) == true;
+
+    public IReadOnlyCollection<string>? OrgUnits =>
+        SystemActor.Current is null && accessor.HttpContext?.User.FindAll(OrgUnitClaim).Select(c => c.Value).ToList() is { Count: > 0 } units ? units : null;
 
     public bool IsSupervisedIn(string module) =>
         SystemActor.Current is null && accessor.HttpContext?.User.HasClaim(PermissionClaim, Zen36.SharedKernel.Auditing.Supervision.For(module)) == true;

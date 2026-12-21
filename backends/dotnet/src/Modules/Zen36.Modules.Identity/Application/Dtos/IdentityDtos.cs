@@ -18,7 +18,7 @@ public sealed record BootstrapRequest(string SetupToken, string UserName, string
 public sealed record ModuleEntitlementDto(string Code, string Name);
 
 /// <summary>What the frontend needs after sign-in: who, which permissions, which modules are switched on.</summary>
-public sealed record MeDto(string UserName, string? DisplayName, string? Email, bool MustChangePassword, IReadOnlyList<string> Permissions, IReadOnlyList<ModuleEntitlementDto> Modules);
+public sealed record MeDto(string UserName, string? DisplayName, string? Email, bool MustChangePassword, IReadOnlyList<string> Permissions, IReadOnlyList<ModuleEntitlementDto> Modules, IReadOnlyList<string>? OrgUnits);
 
 public sealed record CreateUserRequest(string UserName, string Email, string DisplayName, IReadOnlyList<string> RoleCodes, string InitialPassword);
 

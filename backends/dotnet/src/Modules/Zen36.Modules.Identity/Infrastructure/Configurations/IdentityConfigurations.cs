@@ -119,3 +119,30 @@ internal sealed class SecurityEventConfiguration : IEntityTypeConfiguration<Secu
         b.HasIndex(x => new { x.UserId, x.At });
     }
 }
+
+internal sealed class OrgUnitConfiguration : IEntityTypeConfiguration<OrgUnit>
+{
+    public void Configure(EntityTypeBuilder<OrgUnit> b)
+    {
+        b.ToTable("org_units", t => t.HasCheckConstraint("ck_org_units_code_upper", "code = upper(code)"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(x => x.Code).IsUnique();
+        b.HasIndex(x => x.Kind).IsUnique().HasFilter("kind = 'Company'");
+        b.HasOne<OrgUnit>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class UserOrgScopeConfiguration : IEntityTypeConfiguration<UserOrgScope>
+{
+    public void Configure(EntityTypeBuilder<UserOrgScope> b)
+    {
+        b.ToTable("user_org_scopes");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.UserId, x.OrgUnitId }).IsUnique();
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<OrgUnit>().WithMany().HasForeignKey(x => x.OrgUnitId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
