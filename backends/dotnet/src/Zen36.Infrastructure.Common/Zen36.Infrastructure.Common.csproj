@@ -6,6 +6,9 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <!-- Security pin, see Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />

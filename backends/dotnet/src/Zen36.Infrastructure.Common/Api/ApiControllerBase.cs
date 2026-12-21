@@ -13,6 +13,7 @@ public abstract class ApiControllerBase : ControllerBase
         var status = error.Type switch
         {
             ErrorType.Validation => StatusCodes.Status400BadRequest,
+            ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
             ErrorType.NotFound => StatusCodes.Status404NotFound,
             ErrorType.Conflict => StatusCodes.Status409Conflict,
             ErrorType.Rule => StatusCodes.Status422UnprocessableEntity,

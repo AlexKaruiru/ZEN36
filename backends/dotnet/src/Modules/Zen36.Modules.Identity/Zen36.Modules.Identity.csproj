@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- core (always on): users, roles, permissions, sign-in (JWT + refresh tokens), security events. Schema iam. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)db/postgres/migrations/iam/*.sql" LogicalName="migrations/iam/%(Filename)%(Extension)" Link="Migrations/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

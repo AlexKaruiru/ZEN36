@@ -18,6 +18,12 @@ public sealed class LedgerModule : IModule
 
     public string Name => "Finance and accounting";
 
+    /// <summary>Same as modules/fin.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "fin.accounts.view", "fin.accounts.edit", "fin.journals.post", "fin.journals.reverse",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<LedgerDbContext>(configuration);

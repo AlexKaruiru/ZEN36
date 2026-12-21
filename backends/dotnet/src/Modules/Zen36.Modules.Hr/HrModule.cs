@@ -17,6 +17,13 @@ public sealed class HrModule : IModule
 
     public string Name => "HR and payroll";
 
+    /// <summary>Same as modules/hr.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "hr.employees.view", "hr.employees.edit", "hr.pay_items.edit", "hr.payroll.view",
+        "hr.payroll.run", "hr.payroll.approve",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<HrDbContext>(configuration);

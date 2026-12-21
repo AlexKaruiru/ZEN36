@@ -5,7 +5,7 @@ these manifests describe each module (id, dependencies, permissions, menus).
 
 | Code | Module | Status |
 |---|---|---|
-| `core` | Core (company, users, settings) | manifest only |
+| `core` | Core: identity and access (always on) | **v1 built** (.NET, schema `iam`): users and roles with maker-checker, permissions from the switched-on modules only, own sign-in (PBKDF2, lockout, password history/expiry, RS256 JWT + rotating refresh tokens, JWKS) or an external OIDC provider (`Auth:Mode`), security event log |
 | `fin` | Finance and accounting (Ledger) | **skeleton built** (.NET) |
 | `fa` | Fixed assets | **v1 built** (.NET): register, depreciation runs, disposals, additions/revaluation/impairment, location transfers |
 | `inv` | Inventory | **v1 built** (.NET): items, warehouses, receipts/issues/transfers/counts, weighted average, stock card, reorder list |

@@ -17,6 +17,13 @@ public sealed class CrmModule : IModule
 
     public string Name => "CRM";
 
+    /// <summary>Same as modules/crm.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "crm.accounts.view", "crm.accounts.manage", "crm.leads.manage", "crm.opportunities.manage",
+        "crm.opportunities.view_all", "crm.activities.manage", "crm.tickets.manage",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<CrmDbContext>(configuration);

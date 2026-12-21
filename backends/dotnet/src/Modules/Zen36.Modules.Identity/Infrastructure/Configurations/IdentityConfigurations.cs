@@ -1,0 +1,121 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Zen36.Modules.Identity.Domain;
+
+namespace Zen36.Modules.Identity.Infrastructure.Configurations;
+
+// No-delete and append-only rules are hand-written SQL (db/postgres/migrations/iam/002_iam_guards.sql).
+internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
+{
+    public void Configure(EntityTypeBuilder<AppUser> b)
+    {
+        b.ToTable("users", t => t.HasCheckConstraint("ck_users_lower", "user_name = lower(user_name) AND email = lower(email)"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.UserName).HasMaxLength(50).IsRequired();
+        b.Property(x => x.Email).HasMaxLength(254).IsRequired();
+        b.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Ignore(x => x.ActiveRoleIds);
+        b.Ignore(x => x.ProposedRoleIds);
+        b.Ignore(x => x.CanSignIn);
+        b.HasIndex(x => x.UserName).IsUnique();
+        b.HasIndex(x => x.Email).IsUnique();
+        b.HasMany(x => x.Roles).WithOne().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Roles).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
+{
+    public void Configure(EntityTypeBuilder<UserRole> b)
+    {
+        b.ToTable("user_roles");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.UserId, x.RoleId, x.IsProposed }).IsUnique();
+        b.HasOne<Role>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
+{
+    public void Configure(EntityTypeBuilder<Role> b)
+    {
+        b.ToTable("roles");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Ignore(x => x.ActivePermissions);
+        b.Ignore(x => x.ProposedPermissions);
+        b.HasIndex(x => x.Code).IsUnique();
+        b.HasMany(x => x.Permissions).WithOne().HasForeignKey(p => p.RoleId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Permissions).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
+{
+    public void Configure(EntityTypeBuilder<RolePermission> b)
+    {
+        b.ToTable("role_permissions");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Permission).HasMaxLength(100).IsRequired();
+        b.HasIndex(x => new { x.RoleId, x.Permission, x.IsProposed }).IsUnique();
+    }
+}
+
+internal sealed class UserCredentialConfiguration : IEntityTypeConfiguration<UserCredential>
+{
+    public void Configure(EntityTypeBuilder<UserCredential> b)
+    {
+        b.ToTable("user_credentials", t => t.HasCheckConstraint("ck_user_credentials_attempts", "failed_attempts >= 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.PasswordHash).HasMaxLength(200).IsRequired();
+        b.Property(x => x.LockReason).HasMaxLength(200);
+        b.Ignore(x => x.IsLocked);
+        b.HasOne<AppUser>().WithOne().HasForeignKey<UserCredential>(x => x.Id).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PasswordHistoryConfiguration : IEntityTypeConfiguration<PasswordHistoryEntry>
+{
+    public void Configure(EntityTypeBuilder<PasswordHistoryEntry> b)
+    {
+        b.ToTable("password_history");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.PasswordHash).HasMaxLength(200).IsRequired();
+        b.HasIndex(x => new { x.UserId, x.ChangedAt });
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
+{
+    public void Configure(EntityTypeBuilder<RefreshToken> b)
+    {
+        b.ToTable("refresh_tokens", t => t.HasCheckConstraint("ck_refresh_tokens_expiry", "expires_at > created_at"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.TokenHash).HasMaxLength(64).IsFixedLength().IsRequired();
+        b.Property(x => x.RevokeReason).HasMaxLength(50);
+        b.Property(x => x.CreatedByIp).HasMaxLength(45);
+        b.HasIndex(x => x.TokenHash).IsUnique();
+        b.HasIndex(x => new { x.UserId, x.FamilyId });
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SecurityEventConfiguration : IEntityTypeConfiguration<SecurityEvent>
+{
+    public void Configure(EntityTypeBuilder<SecurityEvent> b)
+    {
+        b.ToTable("security_events");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+        b.Property(x => x.UserName).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Actor).HasMaxLength(100);
+        b.Property(x => x.Ip).HasMaxLength(45);
+        b.Property(x => x.Detail).HasMaxLength(500);
+        b.HasIndex(x => x.At);
+        b.HasIndex(x => new { x.UserId, x.At });
+    }
+}

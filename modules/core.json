@@ -3,6 +3,39 @@
   "name": "Core",
   "alwaysOn": true,
   "dependsOn": [],
-  "permissions": ["core.settings.view", "core.settings.edit", "core.users.manage"],
-  "menus": [{ "id": "core.settings", "label": "menu.core.settings", "route": "/settings" }]
+  "permissions": [
+    "core.settings.view",
+    "core.settings.edit",
+    "core.users.view",
+    "core.users.manage",
+    "core.users.approve",
+    "core.roles.view",
+    "core.roles.manage",
+    "core.roles.approve",
+    "core.security.view",
+    "core.records.delete_any"
+  ],
+  "menus": [
+    {
+      "id": "core.users",
+      "label": "menu.core.users",
+      "route": "/settings/users"
+    },
+    {
+      "id": "core.roles",
+      "label": "menu.core.roles",
+      "route": "/settings/roles"
+    },
+    {
+      "id": "core.security",
+      "label": "menu.core.security",
+      "route": "/settings/security-events"
+    },
+    {
+      "id": "core.settings",
+      "label": "menu.core.settings",
+      "route": "/settings"
+    }
+  ],
+  "dbSchema": "iam"
 }

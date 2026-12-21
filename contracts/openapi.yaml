@@ -10,6 +10,8 @@ info:
 servers:
   - url: http://localhost:5080
     description: Local .NET backend
+security:
+  - bearerAuth: []
 tags:
   - name: system
   - name: ledger
@@ -22,11 +24,13 @@ tags:
   - name: legal
   - name: crm
   - name: pos
+  - name: iam
 paths:
   /health:
     get:
       tags: [system]
       operationId: getHealth
+      security: []
       responses:
         "200":
           description: The backend is up.
@@ -4615,7 +4619,468 @@ paths:
         "400": { name: code, in: path, required: true, schema: { type: string } }
         "404": { name: code, in: path, required: true, schema: { type: string } }
         "422": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/iam/auth/login:
+    post:
+      tags: [iam]
+      operationId: login
+      security: []
+      summary: Internal mode only. Wrong password counts towards lockout (Iam:MaxFailedLogins). Access token RS256, verify with /.well-known/jwks.json.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/auth/refresh:
+    post:
+      tags: [iam]
+      operationId: refreshToken
+      security: []
+      summary: Rotates the refresh token. Reusing a replaced token revokes the whole family.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/auth/logout:
+    post:
+      tags: [iam]
+      operationId: logout
+      security: []
+      summary: Revokes the refresh token's family.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "204":
+          description: No content.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/auth/change-password:
+    post:
+      tags: [iam]
+      operationId: changePassword
+      summary: Signs out every session of the user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
+      responses:
+        "204":
+          description: No content.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/me:
+    get:
+      tags: [iam]
+      operationId: getMe
+      summary: The signed-in user, permissions and switched-on modules.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeDto" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/bootstrap:
+    post:
+      tags: [iam]
+      operationId: bootstrap
+      security: []
+      summary: First administrator (role ADMIN, all permissions), only while no users exist; setupToken must equal Iam:BootstrapToken.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BootstrapRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/permissions:
+    get:
+      tags: [iam]
+      operationId: listPermissions
+      summary: Permissions of the switched-on modules.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PermissionDto" } }
+  /api/v1/iam/security-events:
+    get:
+      tags: [iam]
+      operationId: listSecurityEvents
+      parameters:
+        - { name: userId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: take, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SecurityEventDto" } }
+  /api/v1/iam/users:
+    get:
+      tags: [iam]
+      operationId: listUsers
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/UserDto" } }
+    post:
+      tags: [iam]
+      operationId: createUser
+      summary: Must change the initial password at first sign-in. Needs approval when Approvals for core says so.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateUserRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}:
+    get:
+      tags: [iam]
+      operationId: getUser
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/roles:
+    post:
+      tags: [iam]
+      operationId: setUserRoles
+      summary: Proposes new roles; the current ones stay until approved.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetRolesRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/approve:
+    post:
+      tags: [iam]
+      operationId: approveUser
+      summary: Not by the maker, never your own user.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/reject:
+    post:
+      tags: [iam]
+      operationId: rejectUser
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/lock:
+    post:
+      tags: [iam]
+      operationId: lockUser
+      summary: Also ends the user's sessions.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReasonRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/unlock:
+    post:
+      tags: [iam]
+      operationId: unlockUser
+      summary: Not your own account.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/disable:
+    post:
+      tags: [iam]
+      operationId: disableUser
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReasonRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/enable:
+    post:
+      tags: [iam]
+      operationId: enableUser
+      summary: Not your own account.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/reset-password:
+    post:
+      tags: [iam]
+      operationId: resetUserPassword
+      summary: Temporary password; must change at next sign-in; unlocks.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetPasswordRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/revoke-sessions:
+    post:
+      tags: [iam]
+      operationId: revokeUserSessions
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/roles:
+    get:
+      tags: [iam]
+      operationId: listRoles
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RoleDto" } }
+    post:
+      tags: [iam]
+      operationId: createRole
+      summary: Permission "*" = every permission of the switched-on modules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateRoleRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoleDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/roles/{id}:
+    get:
+      tags: [iam]
+      operationId: getRole
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoleDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/roles/{id}/permissions:
+    post:
+      tags: [iam]
+      operationId: setRolePermissions
+      summary: Proposal; current permissions stay until approved.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetPermissionsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoleDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/roles/{id}/approve:
+    post:
+      tags: [iam]
+      operationId: approveRole
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoleDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/roles/{id}/reject:
+    post:
+      tags: [iam]
+      operationId: rejectRole
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoleDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /.well-known/jwks.json:
+    get:
+      tags: [system]
+      operationId: getJwks
+      security: []
+      summary: Public signing key (Internal mode) so split-out services verify tokens alone.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: object }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from /api/v1/iam/auth/login (Internal) or the identity provider (External).
   responses:
     Problem:
       description: Error as ProblemDetails.
@@ -6950,3 +7415,140 @@ components:
         createdBy: { type: string }
         lines: { type: array, items: { $ref: "#/components/schemas/SaleLineDto" } }
         payments: { type: array, items: { $ref: "#/components/schemas/SalePaymentDto" } }
+    SecurityEventKind:
+      type: string
+      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap]
+    LoginRequest:
+      type: object
+      required: [userName, password]
+      properties:
+        userName: { type: string }
+        password: { type: string, format: password }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, format: password }
+        newPassword: { type: string, minLength: 10, maxLength: 128, format: password }
+    TokenResponse:
+      type: object
+      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, tokenType, mustChangePassword]
+      properties:
+        accessToken: { type: string }
+        accessTokenExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string }
+        refreshTokenExpiresAt: { type: string, format: date-time }
+        tokenType: { type: string, examples: [Bearer] }
+        mustChangePassword: { type: boolean, description: "When true the token carries no permissions until the password is changed." }
+    BootstrapRequest:
+      type: object
+      required: [setupToken, userName, email, displayName, password]
+      properties:
+        setupToken: { type: string }
+        userName: { type: string }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        password: { type: string, minLength: 10, maxLength: 128, format: password }
+    MeDto:
+      type: object
+      required: [userName, mustChangePassword, permissions, modules]
+      properties:
+        userName: { type: string }
+        displayName: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+        mustChangePassword: { type: boolean }
+        permissions: { type: array, items: { type: string } }
+        modules: { type: array, items: { $ref: "#/components/schemas/ModuleEntitlementDto" } }
+    CreateUserRequest:
+      type: object
+      required: [userName, email, displayName, roleCodes, initialPassword]
+      properties:
+        userName: { type: string }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        roleCodes: { type: array, items: { type: string } }
+        initialPassword: { type: string, minLength: 10, maxLength: 128, format: password }
+    SetRolesRequest:
+      type: object
+      required: [roleCodes]
+      properties:
+        roleCodes: { type: array, items: { type: string } }
+    ReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 500 }
+    ResetPasswordRequest:
+      type: object
+      required: [temporaryPassword]
+      properties:
+        temporaryPassword: { type: string, minLength: 10, maxLength: 128, format: password }
+    UserDto:
+      type: object
+      required: [id, userName, email, displayName, isDisabled, isLocked, roles, proposedRoles, status, createdBy]
+      properties:
+        id: { type: string, format: uuid }
+        userName: { type: string }
+        email: { type: string }
+        displayName: { type: string }
+        isDisabled: { type: boolean }
+        isLocked: { type: boolean }
+        lockReason: { type: [string, "null"] }
+        lastLoginAt: { type: [string, "null"], format: date-time }
+        activatedAt: { type: [string, "null"], format: date-time }
+        roles: { type: array, items: { type: string } }
+        proposedRoles: { type: array, items: { type: string } }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        createdBy: { type: string }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+    CreateRoleRequest:
+      type: object
+      required: [code, name, permissions]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        permissions: { type: array, items: { type: string } }
+    SetPermissionsRequest:
+      type: object
+      required: [permissions]
+      properties:
+        permissions: { type: array, items: { type: string } }
+    RoleDto:
+      type: object
+      required: [id, code, name, permissions, proposedPermissions, status, createdBy]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        activatedAt: { type: [string, "null"], format: date-time }
+        permissions: { type: array, items: { type: string } }
+        proposedPermissions: { type: array, items: { type: string } }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        createdBy: { type: string }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+    PermissionDto:
+      type: object
+      required: [module, permission]
+      properties:
+        module: { type: string }
+        permission: { type: string }
+    SecurityEventDto:
+      type: object
+      required: [kind, userName, at]
+      properties:
+        kind: { $ref: "#/components/schemas/SecurityEventKind" }
+        userId: { type: [string, "null"], format: uuid }
+        userName: { type: string }
+        actor: { type: [string, "null"] }
+        ip: { type: [string, "null"] }
+        detail: { type: [string, "null"] }
+        at: { type: string, format: date-time }

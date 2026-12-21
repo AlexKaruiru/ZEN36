@@ -18,6 +18,12 @@ public sealed class EdmsModule : IModule
 
     public string Name => "Document management";
 
+    /// <summary>Same as modules/edms.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "edms.documents.view", "edms.documents.upload", "edms.documents.manage", "edms.legal_hold",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<EdmsDbContext>(configuration);

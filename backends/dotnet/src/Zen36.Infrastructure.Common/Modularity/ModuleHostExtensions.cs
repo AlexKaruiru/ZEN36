@@ -17,7 +17,7 @@ public static class ModuleHostExtensions
     {
         var licensing = builder.Configuration.GetSection(LicensingOptions.SectionName).Get<LicensingOptions>() ?? new();
         var enabled = allModules
-            .Where(m => licensing.EnabledModules.Contains(m.Code, StringComparer.OrdinalIgnoreCase))
+            .Where(m => m.AlwaysOn || licensing.EnabledModules.Contains(m.Code, StringComparer.OrdinalIgnoreCase))
             .ToList();
 
         foreach (var module in enabled)

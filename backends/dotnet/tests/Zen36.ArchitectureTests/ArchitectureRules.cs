@@ -6,6 +6,7 @@ using Zen36.Modules.Crm;
 using Zen36.Modules.Edms;
 using Zen36.Modules.FixedAssets;
 using Zen36.Modules.Hr;
+using Zen36.Modules.Identity;
 using Zen36.Modules.Inventory;
 using Zen36.Modules.Ledger;
 using Zen36.Modules.Legal;
@@ -33,6 +34,7 @@ public sealed class ArchitectureRules
         typeof(LegalModule).Assembly.GetName().Name!,
         typeof(CrmModule).Assembly.GetName().Name!,
         typeof(PosModule).Assembly.GetName().Name!,
+        typeof(IdentityModule).Assembly.GetName().Name!,
     };
 
     private static Assembly Load(string name) => Assembly.Load(name);

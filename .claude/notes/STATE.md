@@ -155,10 +155,18 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   output tax, Dr/Cr cash over/short) and ONE stock issue at cost, both keyed `pos:shift:<id>`; `POST shifts/{id}/post`
   retries only what is missing. Accounts in `Pos:RevenueAccountCode`, `CostOfSalesAccountCode`, `CashOverShortAccountCode`.
   002 triggers: no deletes, sale lines/payments frozen, sales only Completed->Voided while open, closed shift cash-up fixed.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 248/248 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm and pos); migration generator dry run OK.
+- **2026-12-21: Identity and access (`core`, schema `iam`, always on)**: `Zen36.Modules.Identity`, routes `iam/...`.
+  Each module lists its permissions (`IModule.Permissions` = `modules/<code>.json`); tokens and roles only ever hold
+  permissions of switched-on modules (`"*"` = all of them). `Auth:Mode` Internal: own login (PBKDF2-SHA256, lockout after
+  `Iam:MaxFailedLogins`, password length/history/expiry, forced change on first sign-in), RS256 access token (15 min) +
+  rotating refresh token (reuse revokes the family), public key at `/.well-known/jwks.json` so split-out services verify
+  alone. External: any OIDC provider, permissions still from ZEN36 roles. Users and roles maker-checker (proposed rows sit
+  beside approved ones until approval). `POST iam/bootstrap` makes the first ADMIN once (`Iam:BootstrapToken`).
+  Every endpoint needs a signed-in user; `[RequirePermission]` on iam endpoints only so far. Security event log.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 259/259 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos and iam); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
-- **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?
+- **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
 
 ## Pending (not done)
 Features left out of each module's v1, kept here until built. Tick and move to "Now" when done.
@@ -270,6 +278,14 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Offline mode proper: device registration, per-device receipt series, sync endpoint for a batch of sales
 - [ ] Receipt print/e-mail templates, fiscal device / e-TIMS (KRA) signing
 - [ ] Tax per line is rounded per line; per-receipt rounding rule if a tax authority asks for it
+
+**Identity and access (core / iam)**
+- [ ] `[RequirePermission]` on every other module's endpoints (today they only need sign-in; TODO(auth) in services)
+- [ ] Forgot password by e-mail, MFA (TOTP), IP/terminal restrictions, access-token deny-list on lock
+- [ ] Branch/department data scope (row-level), SCIM provisioning, cache External-mode permissions
+- [ ] Signed licence file for `EnabledModules` (today plain config)
+- [ ] Check on PostgreSQL: approval of a role change deletes old rows before flipping is_proposed (unique index)
+- [ ] Production: generate the RSA key (`Auth:SigningKeyPath`) and set `Iam:BootstrapToken` via env/secrets, never git
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

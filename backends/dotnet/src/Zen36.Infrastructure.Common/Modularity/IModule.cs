@@ -14,6 +14,13 @@ public interface IModule
 
     string Name { get; }
 
+    /// <summary>Always registered, whatever the licence says (the core platform: users, roles, permissions).</summary>
+    bool AlwaysOn => false;
+
+    /// <summary>Permissions this module checks. Same list as modules/&lt;code&gt;.json (a unit test keeps them equal).
+    /// Roles can only grant permissions of switched-on modules, and tokens only carry those.</summary>
+    IReadOnlyList<string> Permissions => [];
+
     void Register(IServiceCollection services, IConfiguration configuration);
 
     /// <summary>Apply this module's SQL migrations (db/postgres/migrations/&lt;schema&gt;, own schema only).</summary>

@@ -17,6 +17,13 @@ public sealed class ProcurementModule : IModule
 
     public string Name => "Procurement";
 
+    /// <summary>Same as modules/proc.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "proc.orders.view", "proc.orders.edit", "proc.orders.approve", "proc.receipts.edit",
+        "proc.receipts.approve", "proc.invoices.match",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<ProcurementDbContext>(configuration);

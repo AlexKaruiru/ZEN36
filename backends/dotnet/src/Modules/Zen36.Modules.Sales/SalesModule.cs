@@ -17,6 +17,13 @@ public sealed class SalesModule : IModule
 
     public string Name => "Sales";
 
+    /// <summary>Same as modules/sales.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit",
+        "sales.deliveries.approve", "sales.invoices.create",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<SalesDbContext>(configuration);

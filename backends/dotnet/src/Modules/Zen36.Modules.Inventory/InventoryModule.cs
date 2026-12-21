@@ -18,6 +18,13 @@ public sealed class InventoryModule : IModule
 
     public string Name => "Inventory";
 
+    /// <summary>Same as modules/inv.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "inv.setup.edit", "inv.stock.view", "inv.receipts.edit", "inv.issues.edit",
+        "inv.transfers.edit", "inv.counts.edit", "inv.documents.approve",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<InventoryDbContext>(configuration);

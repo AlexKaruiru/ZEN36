@@ -17,6 +17,13 @@ public sealed class LegalModule : IModule
 
     public string Name => "Legal";
 
+    /// <summary>Same as modules/legal.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "legal.contracts.view", "legal.contracts.manage", "legal.contracts.approve", "legal.cases.view",
+        "legal.cases.manage", "legal.obligations.manage", "legal.fees.create",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<LegalDbContext>(configuration);

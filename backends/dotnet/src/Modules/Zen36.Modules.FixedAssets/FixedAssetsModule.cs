@@ -17,6 +17,14 @@ public sealed class FixedAssetsModule : IModule
 
     public string Name => "Fixed assets";
 
+    /// <summary>Same as modules/fa.json (a unit test keeps them equal).</summary>
+    public IReadOnlyList<string> Permissions =>
+    [
+        "fa.categories.edit", "fa.assets.view", "fa.assets.edit", "fa.assets.approve",
+        "fa.depreciation.run", "fa.depreciation.approve", "fa.disposals.edit", "fa.disposals.approve",
+        "fa.adjustments.edit", "fa.adjustments.approve", "fa.assets.transfer",
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<FixedAssetsDbContext>(configuration);
