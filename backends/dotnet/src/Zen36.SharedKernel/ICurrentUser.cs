@@ -9,4 +9,7 @@ public interface ICurrentUser
     string? UserName { get; }
 
     bool HasPermission(string permission);
+
+    /// <summary>True when one of the user's roles puts them under supervision in <paramref name="module"/>: their records then always wait for a checker.</summary>
+    bool IsSupervisedIn(string module) => false;
 }

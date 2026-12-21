@@ -1,0 +1,13 @@
+{
+  "code": "rpt",
+  "name": "Reporting",
+  "alwaysOn": false,
+  "dependsOn": ["core"],
+  "dbSchema": "rpt",
+  "permissions": ["rpt.runs.view_all", "rpt.schedules.manage"],
+  "menus": [
+    { "id": "rpt.catalogue", "label": "menu.rpt.catalogue", "route": "/reports" },
+    { "id": "rpt.runs", "label": "menu.rpt.runs", "route": "/reports/runs" },
+    { "id": "rpt.schedules", "label": "menu.rpt.schedules", "route": "/reports/schedules" }
+  ]
+}

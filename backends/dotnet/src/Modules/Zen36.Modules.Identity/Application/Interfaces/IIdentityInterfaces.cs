@@ -44,6 +44,9 @@ public interface IIdentityRepository
     /// <summary>Tracked; active tokens only.</summary>
     Task<IReadOnlyList<RefreshToken>> ActiveRefreshTokensAsync(Guid userId, Guid? familyId, CancellationToken cancellationToken);
 
+    /// <summary>When the session (refresh-token family) began: its first token.</summary>
+    Task<DateTimeOffset?> FamilyStartedAtAsync(Guid familyId, CancellationToken cancellationToken);
+
     void Add(RefreshToken token);
 
     void Add(SecurityEvent securityEvent);
@@ -116,6 +119,8 @@ public interface IUserAdminService
     Task<Result<UserDto>> ResetPasswordAsync(Guid id, ResetPasswordRequest request, string? ip, CancellationToken cancellationToken);
 
     Task<Result<UserDto>> RevokeSessionsAsync(Guid id, string? ip, CancellationToken cancellationToken);
+
+    Task<Result<UserDto>> SetPasswordNeverExpiresAsync(Guid id, bool neverExpires, string? ip, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<RoleDto>> ListRolesAsync(CancellationToken cancellationToken);
 

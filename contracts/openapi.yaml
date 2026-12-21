@@ -25,6 +25,7 @@ tags:
   - name: crm
   - name: pos
   - name: iam
+  - name: rpt
 paths:
   /health:
     get:
@@ -5074,6 +5075,182 @@ paths:
           content:
             application/json:
               schema: { type: object }
+  /api/v1/rpt/reports:
+    get:
+      tags: [rpt]
+      operationId: listReports
+      summary: Reports of the switched-on modules that you may run (each report has its own permission).
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReportDefinition" } }
+  /api/v1/rpt/reports/{code}:
+    get:
+      tags: [rpt]
+      operationId: getReport
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportDefinition" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/rpt/reports/{code}/run:
+    post:
+      tags: [rpt]
+      operationId: runReport
+      summary: Rows as JSON for the screen (first Reporting:PreviewRows). Nothing stored.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunReportRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportResultDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/rpt/reports/{code}/export:
+    post:
+      tags: [rpt]
+      operationId: exportReport
+      summary: Renders csv or html, stores it as a run (with SHA-256). Download with GET runs/{id}/file.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExportReportRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportRunDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/rpt/runs:
+    get:
+      tags: [rpt]
+      operationId: listReportRuns
+      summary: Your runs; all runs with rpt.runs.view_all.
+      parameters:
+        - { name: reportCode, in: query, required: false, schema: { type: string } }
+        - { name: take, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReportRunDto" } }
+  /api/v1/rpt/runs/{id}:
+    get:
+      tags: [rpt]
+      operationId: getReportRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportRunDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/rpt/runs/{id}/file:
+    get:
+      tags: [rpt]
+      operationId: downloadReportRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The stored file.
+          content:
+            text/csv: { schema: { type: string } }
+            text/html: { schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/rpt/schedules:
+    get:
+      tags: [rpt]
+      operationId: listReportSchedules
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReportScheduleDto" } }
+    post:
+      tags: [rpt]
+      operationId: createReportSchedule
+      summary: Runs for you (UTC), re-checking your permission at every run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateReportScheduleRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportScheduleDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/rpt/schedules/{id}/active:
+    post:
+      tags: [rpt]
+      operationId: setReportScheduleActive
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetScheduleActiveRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportScheduleDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/users/{id}/password-never-expires:
+    post:
+      tags: [iam]
+      operationId: setPasswordNeverExpires
+      summary: Super users / service accounts. Needs core.users.approve; never on yourself.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordNeverExpiresRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -7417,7 +7594,7 @@ components:
         payments: { type: array, items: { $ref: "#/components/schemas/SalePaymentDto" } }
     SecurityEventKind:
       type: string
-      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap]
+      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap, PasswordExpiryChanged, SessionExpired]
     LoginRequest:
       type: object
       required: [userName, password]
@@ -7499,6 +7676,7 @@ components:
         isDisabled: { type: boolean }
         isLocked: { type: boolean }
         lockReason: { type: [string, "null"] }
+        passwordNeverExpires: { type: boolean }
         lastLoginAt: { type: [string, "null"], format: date-time }
         activatedAt: { type: [string, "null"], format: date-time }
         roles: { type: array, items: { type: string } }
@@ -7552,3 +7730,121 @@ components:
         ip: { type: [string, "null"] }
         detail: { type: [string, "null"] }
         at: { type: string, format: date-time }
+    ReportParameterType:
+      type: string
+      enum: [Date, Text, Number, Boolean]
+    ReportColumnType:
+      type: string
+      enum: [Text, Number, Money, Date]
+    ReportRunStatus:
+      type: string
+      enum: [Succeeded, Failed]
+    ScheduleFrequency:
+      type: string
+      enum: [Daily, Weekly, Monthly]
+    ReportParameter:
+      type: object
+      required: [name, label, type, required]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        type: { $ref: "#/components/schemas/ReportParameterType" }
+        required: { type: boolean }
+    ReportColumn:
+      type: object
+      required: [key, label, type]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        type: { $ref: "#/components/schemas/ReportColumnType" }
+    ReportDefinition:
+      type: object
+      required: [code, name, module, permission, description, parameters, columns]
+      properties:
+        code: { type: string, examples: [fin.trial_balance] }
+        name: { type: string }
+        module: { type: string }
+        permission: { type: string }
+        description: { type: string }
+        parameters: { type: array, items: { $ref: "#/components/schemas/ReportParameter" } }
+        columns: { type: array, items: { $ref: "#/components/schemas/ReportColumn" } }
+    RunReportRequest:
+      type: object
+      properties:
+        parameters: { type: object, additionalProperties: { type: [string, "null"] }, description: "Raw values by parameter name. Dates: yyyy-MM-dd or @today, @yesterday, @monthStart, @monthEnd, @prevMonthStart, @prevMonthEnd, @yearStart, @prevYearEnd." }
+    ExportReportRequest:
+      type: object
+      required: [format]
+      properties:
+        format: { type: string, enum: [csv, html] }
+        parameters: { type: object, additionalProperties: { type: [string, "null"] }, description: "Raw values by parameter name. Dates: yyyy-MM-dd or @today, @yesterday, @monthStart, @monthEnd, @prevMonthStart, @prevMonthEnd, @yearStart, @prevYearEnd." }
+    ReportResultDto:
+      type: object
+      required: [report, parameters, rows, notes, totalRows, truncated]
+      properties:
+        report: { $ref: "#/components/schemas/ReportDefinition" }
+        parameters: { type: object, additionalProperties: true }
+        rows: { type: array, items: { type: array, items: {} }, description: "One value per column, in column order." }
+        totals: { type: [array, "null"], items: {} }
+        notes: { type: array, items: { type: string } }
+        totalRows: { type: integer }
+        truncated: { type: boolean }
+    ReportRunDto:
+      type: object
+      required: [id, reportCode, format, parameters, requestedBy, status, rowCount, sizeBytes, startedAt, finishedAt]
+      properties:
+        id: { type: string, format: uuid }
+        reportCode: { type: string }
+        format: { type: string }
+        parameters: { type: object, additionalProperties: { type: [string, "null"] } }
+        scheduleId: { type: [string, "null"], format: uuid }
+        requestedBy: { type: string }
+        status: { $ref: "#/components/schemas/ReportRunStatus" }
+        rowCount: { type: integer }
+        error: { type: [string, "null"] }
+        fileName: { type: [string, "null"] }
+        contentType: { type: [string, "null"] }
+        sizeBytes: { type: integer }
+        sha256: { type: [string, "null"] }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+    CreateReportScheduleRequest:
+      type: object
+      required: [name, reportCode, format, frequency, timeOfDayUtc]
+      properties:
+        name: { type: string, maxLength: 100 }
+        reportCode: { type: string }
+        format: { type: string, enum: [csv, html] }
+        parameters: { type: object, additionalProperties: { type: [string, "null"] }, description: "Raw values by parameter name. Dates: yyyy-MM-dd or @today, @yesterday, @monthStart, @monthEnd, @prevMonthStart, @prevMonthEnd, @yearStart, @prevYearEnd." }
+        frequency: { $ref: "#/components/schemas/ScheduleFrequency" }
+        timeOfDayUtc: { type: string, examples: ["06:00:00"] }
+        dayOfWeek: { type: [string, "null"], enum: [Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, null] }
+        dayOfMonth: { type: [integer, "null"], minimum: 1, maximum: 28 }
+    SetScheduleActiveRequest:
+      type: object
+      required: [isActive]
+      properties:
+        isActive: { type: boolean }
+    ReportScheduleDto:
+      type: object
+      required: [id, name, reportCode, format, parameters, frequency, timeOfDayUtc, owner, isActive, nextRunAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        reportCode: { type: string }
+        format: { type: string }
+        parameters: { type: object, additionalProperties: { type: [string, "null"] } }
+        frequency: { $ref: "#/components/schemas/ScheduleFrequency" }
+        timeOfDayUtc: { type: string }
+        dayOfWeek: { type: [string, "null"] }
+        dayOfMonth: { type: [integer, "null"] }
+        owner: { type: string }
+        isActive: { type: boolean }
+        nextRunAt: { type: string, format: date-time }
+        lastRunAt: { type: [string, "null"], format: date-time }
+        lastRunId: { type: [string, "null"], format: uuid }
+    PasswordNeverExpiresRequest:
+      type: object
+      required: [neverExpires]
+      properties:
+        neverExpires: { type: boolean }

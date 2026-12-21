@@ -25,8 +25,10 @@ public static class IdentityErrors
 
     public static readonly Error NoRoles = Error.Validation("iam.no_roles", "Give at least one role.");
 
-    public static Error PasswordWeak(int minLength) => Error.Validation(
-        "iam.password_weak", $"Passwords need at least {minLength} characters with letters and digits, and must not contain the user name.");
+    public static Error PasswordWeak(string rules) => Error.Validation(
+        "iam.password_weak", $"Passwords need {rules}, at most 128 characters, and must not contain the user name.");
+
+    public static readonly Error SessionExpired = Error.Unauthorized("iam.session_expired", "Session ended (inactive too long, or older than the session limit). Sign in again.");
 
     public static Error PasswordReused(int history) => Error.Validation("iam.password_reused", $"Use a password different from your last {history}.");
 
@@ -291,6 +293,11 @@ public sealed class UserCredential : Entity
 
     public bool IsLocked => LockedAt is not null;
 
+    /// <summary>For super users and service accounts: Iam:PasswordExpiryDays does not apply.</summary>
+    public bool PasswordNeverExpires { get; private set; }
+
+    public void SetPasswordNeverExpires(bool value) => PasswordNeverExpires = value;
+
     /// <returns>True when this failure locked the account.</returns>
     public bool RecordFailure(int maxAttempts, DateTimeOffset now)
     {
@@ -313,7 +320,7 @@ public sealed class UserCredential : Entity
     {
         FailedAttempts = 0;
         LastLoginAt = now;
-        if (passwordExpiryDays > 0 && PasswordChangedAt.AddDays(passwordExpiryDays) <= now)
+        if (!PasswordNeverExpires && passwordExpiryDays > 0 && PasswordChangedAt.AddDays(passwordExpiryDays) <= now)
         {
             MustChangePassword = true;
         }
@@ -420,6 +427,8 @@ public enum SecurityEventKind
     SessionsRevoked,
     RefreshReuseDetected,
     Bootstrap,
+    PasswordExpiryChanged,
+    SessionExpired,
 }
 
 /// <summary>Sign-in and account-security history (who, what, when, from where). Append-only.</summary>

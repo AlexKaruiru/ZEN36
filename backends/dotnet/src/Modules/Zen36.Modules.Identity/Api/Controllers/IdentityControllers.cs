@@ -127,6 +127,12 @@ public sealed class UsersController(IUserAdminService admin) : IdentityControlle
     [HttpPost("{id:guid}/revoke-sessions")]
     public async Task<ActionResult<UserDto>> RevokeSessions(Guid id, CancellationToken cancellationToken) =>
         Respond(await admin.RevokeSessionsAsync(id, Ip, cancellationToken));
+
+    /// <summary>Super users / service accounts: password never expires. Needs the approve right; never on yourself.</summary>
+    [RequirePermission("core.users.approve")]
+    [HttpPost("{id:guid}/password-never-expires")]
+    public async Task<ActionResult<UserDto>> PasswordNeverExpires(Guid id, PasswordNeverExpiresRequest request, CancellationToken cancellationToken) =>
+        Respond(await admin.SetPasswordNeverExpiresAsync(id, request.NeverExpires, Ip, cancellationToken));
 }
 
 [Route("iam/roles")]

@@ -197,6 +197,19 @@ public sealed class UserAdminService(
             return Result.Success();
         }, cancellationToken);
 
+    public Task<Result<UserDto>> SetPasswordNeverExpiresAsync(Guid id, bool neverExpires, string? ip, CancellationToken cancellationToken) =>
+        WithCredentialAsync(id, (user, credential, now, _) =>
+        {
+            if (IsSelf(user))
+            {
+                return Task.FromResult<Result>(IdentityErrors.CannotApproveSelf);
+            }
+
+            credential.SetPasswordNeverExpires(neverExpires);
+            store.Add(new SecurityEvent(SecurityEventKind.PasswordExpiryChanged, user.Id, user.UserName, currentUser.UserName, ip, neverExpires ? "Never expires" : "Expires", now));
+            return Task.FromResult(Result.Success());
+        }, cancellationToken);
+
     public async Task<IReadOnlyList<RoleDto>> ListRolesAsync(CancellationToken cancellationToken) =>
         (await store.ListRolesAsync(cancellationToken)).Select(r => r.ToDto()).ToList();
 

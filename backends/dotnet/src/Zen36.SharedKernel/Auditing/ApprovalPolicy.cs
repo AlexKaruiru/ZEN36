@@ -10,6 +10,18 @@ public interface IApprovalPolicy
     bool IsRequired(string recordType);
 }
 
+/// <summary>
+/// Supervision per role per module: a role entry "supervised:&lt;module&gt;" (e.g. supervised:fin) makes every record its
+/// holders create or edit in that module wait for a checker, even where the module's Approvals config says no approval.
+/// It only ever adds a check, never removes one.
+/// </summary>
+public static class Supervision
+{
+    public const string Prefix = "supervised:";
+
+    public static string For(string module) => Prefix + module;
+}
+
 public static class ApprovalPolicyExtensions
 {
     public const string NotRequiredReason = "Auto-approved: approval not required by configuration.";
@@ -22,7 +34,9 @@ public static class ApprovalPolicyExtensions
     public static void ApplyApprovalPolicy(
         this ApprovableEntity record, IApprovalPolicy policy, string recordType, ICurrentUser maker, DateTimeOffset now)
     {
-        if (record.Status == ApprovalStatus.Pending && !policy.IsRequired(recordType))
+        var dot = recordType.IndexOf('.');
+        var module = dot > 0 ? recordType[..dot] : recordType;
+        if (record.Status == ApprovalStatus.Pending && !policy.IsRequired(recordType) && !maker.IsSupervisedIn(module))
         {
             record.AutoApprove(maker.UserName ?? "system", NotRequiredReason, now);
         }

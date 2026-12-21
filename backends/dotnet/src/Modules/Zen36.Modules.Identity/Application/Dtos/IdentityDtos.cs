@@ -30,8 +30,10 @@ public sealed record ReasonRequest(string Reason);
 
 public sealed record ResetPasswordRequest(string TemporaryPassword);
 
+public sealed record PasswordNeverExpiresRequest(bool NeverExpires);
+
 public sealed record UserDto(
-    Guid Id, string UserName, string Email, string DisplayName, bool IsDisabled, bool IsLocked, string? LockReason, DateTimeOffset? LastLoginAt,
+    Guid Id, string UserName, string Email, string DisplayName, bool IsDisabled, bool IsLocked, string? LockReason, bool PasswordNeverExpires, DateTimeOffset? LastLoginAt,
     DateTimeOffset? ActivatedAt, IReadOnlyList<string> Roles, IReadOnlyList<string> ProposedRoles, ApprovalStatus Status, string CreatedBy,
     string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks);
 
@@ -50,7 +52,7 @@ public sealed record SecurityEventDto(SecurityEventKind Kind, Guid? UserId, stri
 internal static class IdentityMappings
 {
     public static UserDto ToDto(this AppUser u, UserCredential? c, IReadOnlyDictionary<Guid, string> roleCodes) => new(
-        u.Id, u.UserName, u.Email, u.DisplayName, u.IsDisabled, c?.IsLocked ?? false, c?.LockReason, c?.LastLoginAt, u.ActivatedAt,
+        u.Id, u.UserName, u.Email, u.DisplayName, u.IsDisabled, c?.IsLocked ?? false, c?.LockReason, c?.PasswordNeverExpires ?? false, c?.LastLoginAt, u.ActivatedAt,
         u.ActiveRoleIds.Select(id => roleCodes.GetValueOrDefault(id, id.ToString())).Order().ToList(),
         u.ProposedRoleIds.Select(id => roleCodes.GetValueOrDefault(id, id.ToString())).Order().ToList(),
         u.Status, u.CreatedBy, u.VerifiedBy, u.VerifiedAt, u.VerifierRemarks);

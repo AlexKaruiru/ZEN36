@@ -163,7 +163,17 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   alone. External: any OIDC provider, permissions still from ZEN36 roles. Users and roles maker-checker (proposed rows sit
   beside approved ones until approval). `POST iam/bootstrap` makes the first ADMIN once (`Iam:BootstrapToken`).
   Every endpoint needs a signed-in user; `[RequirePermission]` on iam endpoints only so far. Security event log.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 259/259 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos and iam); migration generator dry run OK.
+- **2026-12-21: Reporting (`rpt`)**: `Zen36.Modules.Reporting`, schema `rpt`, routes `rpt/...`. Modules declare reports
+  with `IReportSource` (SharedKernel, so no module references rpt); a switched-off module has no reports. Ledger declares
+  trial balance, P&L, balance sheet (`fin.reports.view`, new). Preview (JSON, capped), export via engines (CSV with
+  formula-injection guard, printable HTML) stored as write-once runs + files with SHA-256; schedules (UTC daily/weekly/
+  monthly, date tokens) claimed once per slot across hosts, run for the owner with the owner's current permissions.
+- **2026-12-21: IAM additions** (user request): supervision per role per module (role entry `supervised:<module>` puts
+  holders' records through a checker even when that module's Approvals config is off; adds checks, never removes them),
+  password strength flags, history default 3 (`Iam:PasswordHistory`), never-expiring password per user (needs
+  core.users.approve, not on yourself), `Iam:IdleTimeoutMinutes` 30 and `Iam:SessionMaxHours` 12. Lockout after
+  `Iam:MaxFailedLogins` with admin-only unlock was already there.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 271/271 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam and rpt); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
@@ -281,11 +291,21 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 
 **Identity and access (core / iam)**
 - [ ] `[RequirePermission]` on every other module's endpoints (today they only need sign-in; TODO(auth) in services)
-- [ ] Forgot password by e-mail, MFA (TOTP), IP/terminal restrictions, access-token deny-list on lock
+- [ ] 2FA: TOTP (authenticator app) with recovery codes, `Iam:MfaRequired` per role; SMS/e-mail OTP as an option
+- [ ] Biometric / passkeys (WebAuthn: fingerprint or face on the device), as a second factor or password-less sign-in
+- [ ] Forgot password by e-mail, IP/terminal restrictions, access-token deny-list on lock (today a locked user keeps a valid access token up to 15 min)
+- [ ] Supervision per role per module is all-or-nothing per module; per record type (e.g. only journals) if a client asks
 - [ ] Branch/department data scope (row-level), SCIM provisioning, cache External-mode permissions
 - [ ] Signed licence file for `EnabledModules` (today plain config)
 - [ ] Check on PostgreSQL: approval of a role change deletes old rows before flipping is_proposed (unique index)
 - [ ] Production: generate the RSA key (`Auth:SigningKeyPath`) and set `Iam:BootstrapToken` via env/secrets, never git
+
+**Reporting (rpt)**
+- [ ] Excel (ClosedXML) and PDF (Gotenberg/QuestPDF) engines; per-client templates (`reports/templates/`); golden-file tests per engine
+- [ ] Reports from the other modules (aged AR/AP, stock valuation, payroll register, depreciation schedule, POS Z report, CRM pipeline)
+- [ ] `reporting` schema views on a read replica; row-level scope (branch/department) in data providers
+- [ ] Deliver scheduled output by e-mail and into EDMS (today: stored run + download); retention/clean-up of old files
+- [ ] Background jobs with progress for big reports (today every run is synchronous); BI dashboards (Superset) with signed embed tokens
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

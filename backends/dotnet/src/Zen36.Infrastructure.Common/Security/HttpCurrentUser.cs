@@ -33,4 +33,7 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 
     public bool HasPermission(string permission) =>
         SystemActor.Current is not null || accessor.HttpContext?.User.HasClaim(PermissionClaim, permission) == true;
+
+    public bool IsSupervisedIn(string module) =>
+        SystemActor.Current is null && accessor.HttpContext?.User.HasClaim(PermissionClaim, Zen36.SharedKernel.Auditing.Supervision.For(module)) == true;
 }

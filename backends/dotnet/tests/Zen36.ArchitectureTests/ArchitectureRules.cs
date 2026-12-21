@@ -11,6 +11,7 @@ using Zen36.Modules.Inventory;
 using Zen36.Modules.Ledger;
 using Zen36.Modules.Legal;
 using Zen36.Modules.Pos;
+using Zen36.Modules.Reporting;
 using Zen36.Modules.Procurement;
 using Zen36.Modules.Sales;
 using Zen36.SharedKernel;
@@ -35,6 +36,7 @@ public sealed class ArchitectureRules
         typeof(CrmModule).Assembly.GetName().Name!,
         typeof(PosModule).Assembly.GetName().Name!,
         typeof(IdentityModule).Assembly.GetName().Name!,
+        typeof(ReportingModule).Assembly.GetName().Name!,
     };
 
     private static Assembly Load(string name) => Assembly.Load(name);

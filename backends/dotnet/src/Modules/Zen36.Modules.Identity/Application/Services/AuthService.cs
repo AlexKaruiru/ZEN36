@@ -21,17 +21,20 @@ public sealed class PermissionResolver(IIdentityRepository store, ModuleRegistry
     {
         var roles = await store.GetRolesAsync(user.ActiveRoleIds.ToList(), cancellationToken);
         var granted = roles.Where(r => r.ActivatedAt is not null && !r.IsDeleted).SelectMany(r => r.ActivePermissions).ToHashSet(StringComparer.Ordinal);
-        return granted.Contains(Role.AllPermissions)
-            ? registry.Permissions.Order(StringComparer.Ordinal).ToList()
-            : granted.Where(registry.Permissions.Contains).Order(StringComparer.Ordinal).ToList();
+        var supervised = granted.Where(IsEnabledSupervision);
+        return (granted.Contains(Role.AllPermissions) ? registry.Permissions : granted.Where(registry.Permissions.Contains))
+            .Concat(supervised).Distinct().Order(StringComparer.Ordinal).ToList();
     }
 
     public async Task<IReadOnlyCollection<string>?> GetPermissionsAsync(string userName, CancellationToken cancellationToken) =>
         await store.FindUserAsync(userName.Trim().ToLowerInvariant(), cancellationToken) is { CanSignIn: true } user ? await ForUserAsync(user, cancellationToken) : null;
 
-    /// <summary>Unknown names, or names of switched-off modules, among <paramref name="permissions"/>.</summary>
+    /// <summary>Unknown names, or names of switched-off modules, among <paramref name="permissions"/> ("supervised:&lt;module&gt;" allowed).</summary>
     public IReadOnlyList<string> Unknown(IEnumerable<string> permissions) =>
-        permissions.Select(p => p.Trim()).Where(p => p != Role.AllPermissions && !registry.Permissions.Contains(p)).Distinct().ToList();
+        permissions.Select(p => p.Trim()).Where(p => p != Role.AllPermissions && !registry.Permissions.Contains(p) && !IsEnabledSupervision(p)).Distinct().ToList();
+
+    private bool IsEnabledSupervision(string entry) =>
+        entry.StartsWith(Supervision.Prefix, StringComparison.Ordinal) && registry.IsEnabled(entry[Supervision.Prefix.Length..]);
 }
 
 /// <summary>
@@ -133,6 +136,21 @@ public sealed class AuthService(
         if (!token.IsActive(now) || user is not { CanSignIn: true } || credential is null || credential.IsLocked)
         {
             return IdentityErrors.RefreshInvalid;
+        }
+
+        var o = options.CurrentValue;
+        var idle = o.IdleTimeoutMinutes > 0 && token.CreatedAt.AddMinutes(o.IdleTimeoutMinutes) < now;
+        var tooOld = o.SessionMaxHours > 0 && await store.FamilyStartedAtAsync(token.FamilyId, cancellationToken) is { } started && started.AddHours(o.SessionMaxHours) < now;
+        if (idle || tooOld)
+        {
+            foreach (var t in await store.ActiveRefreshTokensAsync(token.UserId, token.FamilyId, cancellationToken))
+            {
+                t.Revoke(idle ? "Idle timeout" : "Session limit", now);
+            }
+
+            store.Add(new SecurityEvent(SecurityEventKind.SessionExpired, user.Id, user.UserName, null, ip, idle ? "Idle timeout" : "Session limit", now));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return IdentityErrors.SessionExpired;
         }
 
         token.Revoke("Replaced", now);
@@ -272,11 +290,24 @@ public sealed class AuthService(
 
     internal Error? PasswordProblem(string? password, string userName)
     {
-        var min = options.CurrentValue.PasswordMinLength;
-        return password is null || password.Length < min || password.Length > 128 || !password.Any(char.IsLetter) || !password.Any(char.IsDigit)
-            || password.Contains(userName, StringComparison.OrdinalIgnoreCase)
-            ? IdentityErrors.PasswordWeak(min)
-            : null;
+        var o = options.CurrentValue;
+        var min = Math.Max(8, o.PasswordMinLength);
+        var weak = password is null || password.Length < min || password.Length > 128 || password.Contains(userName, StringComparison.OrdinalIgnoreCase)
+            || (o.PasswordRequireLetter && !password.Any(char.IsLetter)) || (o.PasswordRequireDigit && !password.Any(char.IsDigit))
+            || (o.PasswordRequireUppercase && !password.Any(char.IsUpper)) || (o.PasswordRequireLowercase && !password.Any(char.IsLower))
+            || (o.PasswordRequireSymbol && password.All(char.IsLetterOrDigit));
+        return weak ? IdentityErrors.PasswordWeak(PasswordRules(o, min)) : null;
+    }
+
+    private static string PasswordRules(IamOptions o, int min)
+    {
+        var needs = new List<string> { $"at least {min} characters" };
+        if (o.PasswordRequireLetter) needs.Add("a letter");
+        if (o.PasswordRequireUppercase) needs.Add("an upper-case letter");
+        if (o.PasswordRequireLowercase) needs.Add("a lower-case letter");
+        if (o.PasswordRequireDigit) needs.Add("a digit");
+        if (o.PasswordRequireSymbol) needs.Add("a symbol");
+        return string.Join(", ", needs);
     }
 
     internal string HashPassword(string password) => hasher.Hash(password);

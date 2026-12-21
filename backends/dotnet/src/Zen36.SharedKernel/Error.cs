@@ -1,6 +1,6 @@
 namespace Zen36.SharedKernel;
 
-/// <summary>How an error maps to HTTP: Validation 400, Unauthorized 401, NotFound 404, Conflict 409, Rule 422, Failure 500.</summary>
+/// <summary>How an error maps to HTTP: Validation 400, Unauthorized 401, Forbidden 403, NotFound 404, Conflict 409, Rule 422, Failure 500.</summary>
 public enum ErrorType
 {
     Validation,
@@ -9,6 +9,7 @@ public enum ErrorType
     Rule,
     Failure,
     Unauthorized,
+    Forbidden,
 }
 
 /// <summary>An expected failure. <see cref="Code"/> is stable (e.g. ledger.journal_unbalanced) and goes to ProblemDetails.</summary>
@@ -32,4 +33,6 @@ public sealed record Error(
 
     /// <summary>Not signed in, or the credentials/token were not accepted.</summary>
     public static Error Unauthorized(string code, string message) => new(code, message, ErrorType.Unauthorized);
+
+    public static Error Forbidden(string code, string message) => new(code, message, ErrorType.Forbidden);
 }

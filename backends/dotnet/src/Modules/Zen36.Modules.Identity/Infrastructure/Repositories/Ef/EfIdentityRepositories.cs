@@ -61,6 +61,9 @@ internal sealed class EfIdentityRepository(IdentityDbContext db) : IIdentityRepo
     public async Task<IReadOnlyList<RefreshToken>> ActiveRefreshTokensAsync(Guid userId, Guid? familyId, CancellationToken cancellationToken) =>
         await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null && (familyId == null || t.FamilyId == familyId)).ToListAsync(cancellationToken);
 
+    public async Task<DateTimeOffset?> FamilyStartedAtAsync(Guid familyId, CancellationToken cancellationToken) =>
+        await db.RefreshTokens.Where(t => t.FamilyId == familyId).MinAsync(t => (DateTimeOffset?)t.CreatedAt, cancellationToken);
+
     public void Add(RefreshToken token) => db.RefreshTokens.Add(token);
 
     public void Add(SecurityEvent securityEvent) => db.SecurityEvents.Add(securityEvent);

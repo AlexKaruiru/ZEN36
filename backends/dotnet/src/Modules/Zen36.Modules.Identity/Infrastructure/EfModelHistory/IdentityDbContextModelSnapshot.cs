@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221103628_InitialIdentity";
+    public override string LastMigrationId => "20261221112913_AddPasswordNeverExpires";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -426,6 +426,10 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("password_hash");
+
+                b.Property<bool>("PasswordNeverExpires")
+                    .HasColumnType("boolean")
+                    .HasColumnName("password_never_expires");
 
                 b.HasKey("Id")
                     .HasName("pk_user_credentials");

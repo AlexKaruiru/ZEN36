@@ -151,12 +151,73 @@ public sealed class IdentityTests
     }
 
     [Fact]
+    public async Task Supervision_password_rules_never_expiring_passwords_and_session_limits()
+    {
+        await BootstrapAsync();
+        user.Name = "admin";
+
+        // Supervision per role per module: only for switched-on modules; it travels in the token.
+        Assert.Equal("iam.permissions_unknown", (await Admin.CreateRoleAsync(new("JR", "Junior", ["pos.sales.create", "supervised:fin"]), Ct)).Error.Code);
+        Ok(await Admin.CreateRoleAsync(new("JR", "Junior", ["pos.sales.create", "supervised:pos"]), Ct));
+        var jr = Ok(await Admin.CreateUserAsync(new("jr.k", "jr@zen36.local", "Junior", ["JR"], "Temp-pass-123"), Ct));
+
+        // A supervised maker's record waits for a checker even where config says no approval.
+        var record = Role.Create("X1", "X", ["pos.sales.void"]).Value;
+        user.Supervised = "core";
+        record.ApplyApprovalPolicy(policy, "core.role", user, clock.UtcNow);
+        Assert.Equal(ApprovalStatus.Pending, record.Status);
+        user.Supervised = null;
+        record.ApplyApprovalPolicy(policy, "core.role", user, clock.UtcNow);
+        Assert.Equal(ApprovalStatus.Approved, record.Status);
+
+        // Password strength comes from config.
+        options.CurrentValue.PasswordRequireSymbol = true;
+        user.Name = "jr.k";
+        var weak = (await Auth.ChangePasswordAsync(new("Temp-pass-123", "Junior2027pw"), null, Ct)).Error;
+        Assert.Equal("iam.password_weak", weak.Code);
+        Assert.Contains("a symbol", weak.Message);
+        Ok(await Auth.ChangePasswordAsync(new("Temp-pass-123", "Junior-2027-pw"), null, Ct));
+        Assert.Equal(["pos.sales.create", "supervised:pos"], Issuer.Permissions(Ok(await Auth.LoginAsync(new("jr.k", "Junior-2027-pw"), null, Ct)).AccessToken));
+
+        // Never-expiring password: set by another admin only; others still expire after Iam:PasswordExpiryDays.
+        user.Name = "admin";
+        Assert.True((await Admin.SetPasswordNeverExpiresAsync(store.Users[0].Id, true, null, Ct)).IsFailure); // not on yourself
+        Assert.True(Ok(await Admin.SetPasswordNeverExpiresAsync(jr.Id, true, null, Ct)).PasswordNeverExpires);
+        clock.UtcNow = clock.UtcNow.AddDays(100);
+        Assert.False(Ok(await Auth.LoginAsync(new("jr.k", "Junior-2027-pw"), null, Ct)).MustChangePassword);
+        Assert.True(Ok(await Auth.LoginAsync(new("admin", AdminPassword), null, Ct)).MustChangePassword);
+
+        // Inactivity ends a session; so does the session limit however active it is.
+        var idle = Ok(await Auth.LoginAsync(new("jr.k", "Junior-2027-pw"), null, Ct));
+        clock.UtcNow = clock.UtcNow.AddMinutes(31);
+        Assert.Equal("iam.session_expired", (await Auth.RefreshAsync(new(idle.RefreshToken), null, Ct)).Error.Code);
+
+        var busy = Ok(await Auth.LoginAsync(new("jr.k", "Junior-2027-pw"), null, Ct));
+        var refreshes = 0;
+        while (true)
+        {
+            clock.UtcNow = clock.UtcNow.AddMinutes(20);
+            var next = await Auth.RefreshAsync(new(busy.RefreshToken), null, Ct);
+            if (next.IsFailure)
+            {
+                Assert.Equal("iam.session_expired", next.Error.Code);
+                break;
+            }
+
+            busy = next.Value;
+            refreshes++;
+        }
+
+        Assert.Equal(36, refreshes); // 12 hours of 20-minute refreshes
+    }
+
+    [Fact]
     public void Every_module_declares_the_permissions_of_its_manifest()
     {
         IModule[] modules =
         [
             new IdentityModule(), new LedgerModule(), new FixedAssetsModule(), new InventoryModule(), new ProcurementModule(), new SalesModule(), new HrModule(),
-            new EdmsModule(), new LegalModule(), new CrmModule(), new PosModule(),
+            new EdmsModule(), new LegalModule(), new CrmModule(), new PosModule(), new Zen36.Modules.Reporting.ReportingModule(),
         ];
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "modules", "core.json")))
@@ -228,6 +289,9 @@ public sealed class IdentityTests
         public Task<IReadOnlyList<RefreshToken>> ActiveRefreshTokensAsync(Guid userId, Guid? familyId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<RefreshToken>>(Tokens.Where(t => t.UserId == userId && t.RevokedAt == null && (familyId == null || t.FamilyId == familyId)).ToList());
 
+        public Task<DateTimeOffset?> FamilyStartedAtAsync(Guid familyId, CancellationToken cancellationToken) =>
+            Task.FromResult(Tokens.Where(t => t.FamilyId == familyId).Select(t => (DateTimeOffset?)t.CreatedAt).Min());
+
         public void Add(RefreshToken token) => Tokens.Add(token);
 
         public void Add(SecurityEvent securityEvent) => Events.Add(securityEvent);
@@ -282,6 +346,10 @@ public sealed class IdentityTests
         public string? UserName => Name;
 
         public bool HasPermission(string permission) => true;
+
+        public string? Supervised { get; set; }
+
+        public bool IsSupervisedIn(string module) => module == Supervised;
     }
 
     private sealed class Policy : IApprovalPolicy
@@ -293,7 +361,7 @@ public sealed class IdentityTests
 
     private sealed class Clock : IClock
     {
-        public DateTimeOffset UtcNow => new(2027, 4, 10, 9, 0, 0, TimeSpan.Zero);
+        public DateTimeOffset UtcNow { get; set; } = new(2027, 4, 10, 9, 0, 0, TimeSpan.Zero);
     }
 
     private sealed class Options : IOptionsMonitor<IamOptions>

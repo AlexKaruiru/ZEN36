@@ -21,7 +21,7 @@ public sealed class LedgerModule : IModule
     /// <summary>Same as modules/fin.json (a unit test keeps them equal).</summary>
     public IReadOnlyList<string> Permissions =>
     [
-        "fin.accounts.view", "fin.accounts.edit", "fin.journals.post", "fin.journals.reverse",
+        "fin.accounts.view", "fin.accounts.edit", "fin.journals.post", "fin.journals.reverse", "fin.reports.view",
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -77,6 +77,7 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IBankService, BankService>();
         services.AddScoped<IBankReconciliationService, BankReconciliationService>();
         services.AddScoped<IFinancialReportService, FinancialReportService>();
+        services.AddScoped<Zen36.SharedKernel.Reporting.IReportSource, LedgerReportSource>();
         services.AddScoped<BudgetService>();
         services.AddScoped<IBudgetAdminService>(sp => sp.GetRequiredService<BudgetService>());
         services.AddScoped<IBudgetService>(sp => sp.GetRequiredService<BudgetService>());
