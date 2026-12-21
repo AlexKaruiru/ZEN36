@@ -146,7 +146,16 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   (by stage and currency), activities (call/meeting/email/task/note on one lead, account or opportunity; overdue flag),
   tickets `TKT-` (resolve-by from `Crm:<Priority>ResolveHours`, assign, comments incl. internal, resolve, reopen, close).
   002 triggers: no deletes, stage history and comments frozen, closed leads/opportunities/tickets and done activities unchanged.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 238/238 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal and crm); migration generator dry run OK.
+- **2026-12-21: POS module (`pos`)**: `Zen36.Modules.Pos`, schema `pos`, routes `pos/...`, uses `Ledger.Contracts`
+  (`IPostingService`, `IChartOfAccounts`, `ITaxService`) and `Inventory.Contracts` (`IInventoryCatalog`, `IStockIssuing`).
+  Payment methods (cash lands in the till's cash account, others in their own Asset account), tills (warehouse + cash
+  account), shifts `SHIFT-` (one open per till; X totals; cash-up: expected = float + cash taken - change, variance),
+  sales `RCPT-` (tax-inclusive prices, tax split per line, change only from cash, `clientReference` makes offline resync
+  safe, void only while the shift is open). Close posts ONE journal (Dr drawer cash and payment accounts, Cr revenue and
+  output tax, Dr/Cr cash over/short) and ONE stock issue at cost, both keyed `pos:shift:<id>`; `POST shifts/{id}/post`
+  retries only what is missing. Accounts in `Pos:RevenueAccountCode`, `CostOfSalesAccountCode`, `CashOverShortAccountCode`.
+  002 triggers: no deletes, sale lines/payments frozen, sales only Completed->Voided while open, closed shift cash-up fixed.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 248/248 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm and pos); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?
@@ -251,6 +260,16 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Customer portal for tickets; ticket attachments via `Edms.Contracts.IDocumentAttachments`
 - [ ] Edit account/contact/lead/opportunity details after creation (only lifecycle actions today); merge duplicate accounts
 - [ ] Pipeline in a base currency (FX), forecast by expected close month, win/loss reports
+
+**POS (pos)**
+- [ ] Permissions: cashiers sell only on their own open shift; supervisors void, close and retry (TODO(auth) in PosService)
+- [ ] Refunds/returns after cash-up (credit receipt, stock back in), exchanges
+- [ ] Price lists and item prices from Inventory/Sales (today the till sends the price), discounts and promotions, barcode lookup
+- [ ] Customers on account (sale to an AR customer via `IReceivablesService`), loyalty points
+- [ ] Cash drops / pay-outs / float top-ups during a shift; denomination count at cash-up; variance approval above a limit
+- [ ] Offline mode proper: device registration, per-device receipt series, sync endpoint for a batch of sales
+- [ ] Receipt print/e-mail templates, fiscal device / e-TIMS (KRA) signing
+- [ ] Tax per line is rounded per line; per-receipt rounding rule if a tax authority asks for it
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

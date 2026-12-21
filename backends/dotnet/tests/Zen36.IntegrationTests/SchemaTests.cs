@@ -10,6 +10,7 @@ using Zen36.Modules.Hr.Infrastructure;
 using Zen36.Modules.Inventory.Infrastructure;
 using Zen36.Modules.Ledger.Infrastructure;
 using Zen36.Modules.Legal.Infrastructure;
+using Zen36.Modules.Pos.Infrastructure;
 using Zen36.Modules.Procurement.Infrastructure;
 using Zen36.Modules.Sales.Infrastructure;
 
@@ -50,6 +51,9 @@ public sealed class SchemaTests(PostgresApiFixture fixture) : IClassFixture<Post
 
     [Fact]
     public async Task Crm_schema_matches_the_EF_model() => await AssertSchemaMatches<CrmDbContext>();
+
+    [Fact]
+    public async Task Pos_schema_matches_the_EF_model() => await AssertSchemaMatches<PosDbContext>();
 
     [Fact]
     public async Task Running_migrations_again_changes_nothing()

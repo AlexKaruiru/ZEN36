@@ -1,0 +1,67 @@
+using Zen36.Modules.Pos.Domain;
+
+namespace Zen36.Modules.Pos.Application.Dtos;
+
+public sealed record CreatePaymentMethodRequest(string Code, string Name, PaymentKind Kind, string? AccountCode);
+
+public sealed record PaymentMethodDto(string Code, string Name, PaymentKind Kind, string? AccountCode, bool IsActive);
+
+public sealed record CreateTillRequest(string Code, string Name, string WarehouseCode, string CashAccountCode);
+
+public sealed record TillDto(Guid Id, string Code, string Name, string WarehouseCode, string CashAccountCode, bool IsActive, Guid? OpenShiftId);
+
+public sealed record SetActiveRequest(bool IsActive);
+
+public sealed record OpenShiftRequest(string TillCode, string Cashier, decimal OpeningFloat);
+
+public sealed record CloseShiftRequest(decimal CountedCash, string? Note);
+
+public sealed record PaymentTotalDto(string MethodCode, PaymentKind Kind, decimal Amount);
+
+/// <summary>Running (X) totals while open; the final (Z) figures once closed. Voided sales are counted apart.</summary>
+public sealed record ShiftDto(
+    Guid Id, string Number, string TillCode, string Cashier, ShiftStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, decimal OpeningFloat,
+    int SalesCount, int VoidedCount, decimal GrossSales, decimal TaxTotal, decimal CashTaken, IReadOnlyList<PaymentTotalDto> Payments,
+    decimal? ExpectedCash, decimal? CountedCash, decimal? Variance, string? CloseNote, bool Posted, long? JournalNumber, string? StockIssueNumber, string? PostingError);
+
+public sealed record SaleLineRequest(string ItemCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
+
+public sealed record SalePaymentRequest(string MethodCode, decimal Amount, string? Reference);
+
+/// <param name="ClientReference">The till's own unique id for this sale; sending it again returns the first sale (offline sync).</param>
+/// <param name="SoldAt">When the till sold it (offline); default now.</param>
+public sealed record CreateSaleRequest(
+    Guid ShiftId, string ClientReference, DateTimeOffset? SoldAt, string? CustomerName, IReadOnlyList<SaleLineRequest> Lines, IReadOnlyList<SalePaymentRequest> Payments);
+
+public sealed record VoidSaleRequest(string Reason);
+
+public sealed record SaleLineDto(int LineNo, string ItemCode, string Description, decimal Quantity, decimal UnitPrice, decimal Gross, decimal Net, decimal Tax, string? TaxCode);
+
+public sealed record SalePaymentDto(string MethodCode, PaymentKind Kind, decimal Amount, string? Reference);
+
+public sealed record SaleDto(
+    Guid Id, string Number, Guid ShiftId, string ClientReference, DateTimeOffset SoldAt, string? CustomerName, decimal Total, decimal Change, SaleStatus Status,
+    string? VoidReason, string CreatedBy, IReadOnlyList<SaleLineDto> Lines, IReadOnlyList<SalePaymentDto> Payments);
+
+internal static class PosMappings
+{
+    public static PaymentMethodDto ToDto(this PaymentMethod m) => new(m.Code, m.Name, m.Kind, m.AccountCode, m.IsActive);
+
+    public static TillDto ToDto(this Till t, Guid? openShiftId) => new(t.Id, t.Code, t.Name, t.WarehouseCode, t.CashAccountCode, t.IsActive, openShiftId);
+
+    public static SaleDto ToDto(this PosSale s) => new(
+        s.Id, s.Number, s.ShiftId, s.ClientReference, s.SoldAt, s.CustomerName, s.Total, s.Change, s.Status, s.VoidReason, s.CreatedBy,
+        s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineDto(l.LineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.Gross, l.Net, l.Tax, l.TaxCode)).ToList(),
+        s.Payments.Select(p => new SalePaymentDto(p.MethodCode, p.Kind, p.Amount, p.Reference)).ToList());
+
+    public static ShiftDto ToDto(this Shift s, IReadOnlyList<PosSale> sales)
+    {
+        var done = sales.Where(x => x.Status == SaleStatus.Completed).ToList();
+        var payments = done.SelectMany(x => x.Payments).GroupBy(p => (p.MethodCode, p.Kind))
+            .Select(g => new PaymentTotalDto(g.Key.MethodCode, g.Key.Kind, g.Sum(p => p.Amount))).OrderBy(p => p.MethodCode).ToList();
+        return new ShiftDto(
+            s.Id, s.Number, s.TillCode, s.Cashier, s.Status, s.OpenedAt, s.ClosedAt, s.OpeningFloat, done.Count, sales.Count - done.Count, done.Sum(x => x.Total),
+            done.SelectMany(x => x.Lines).Sum(l => l.Tax), done.Sum(x => x.CashTaken), payments, s.ExpectedCash, s.CountedCash, s.Variance, s.CloseNote, s.Posted,
+            s.JournalNumber, s.StockIssueNumber, s.PostingError);
+    }
+}

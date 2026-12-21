@@ -15,7 +15,8 @@ these manifests describe each module (id, dependencies, permissions, menus).
 | `edms` | Document management | **v1 built** (.NET): folders, versioned documents in a content-addressed file store, links to records in any module (`Edms.Contracts`), retention and legal hold |
 | `legal` | Legal | **v1 built** (.NET): contracts register (approval, renewals, notice dates, termination), cases with events, compliance obligations (recurring due dates), legal fees booked as AP bills, reminders |
 | `crm` | CRM | **v1 built** (.NET): accounts, contacts, leads (qualify, disqualify, convert to account + contact + opportunity), opportunity pipeline with stage history and weighted amounts, activities, service tickets with priority resolve-by times |
-| `pos` `rpt` | see plan.md §6 | not started |
+| `pos` | Point of Sale | **v1 built** (.NET): tills (warehouse + cash account), payment methods, shifts with cash-up (expected vs counted, variance), tax-inclusive sales with change and offline-safe resync, void while open, one journal and one stock issue per shift (retryable, never twice) |
+| `rpt` | see plan.md §6 | not started |
 
 Dev licence: `backends/dotnet/src/Zen36.Host/appsettings.json` → `Licensing:EnabledModules`.
 Signed entitlements come later (plan.md §6, "How locking and unlocking works").

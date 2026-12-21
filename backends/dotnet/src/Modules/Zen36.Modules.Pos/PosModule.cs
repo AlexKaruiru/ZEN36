@@ -1,0 +1,35 @@
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zen36.Infrastructure.Common.Modularity;
+using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Pos.Application.Interfaces;
+using Zen36.Modules.Pos.Application.Services;
+using Zen36.Modules.Pos.Infrastructure;
+using Zen36.Modules.Pos.Infrastructure.Repositories.Ef;
+
+namespace Zen36.Modules.Pos;
+
+/// <summary>Registers Point of Sale (licence code "pos"). Needs the Ledger ("fin") and Inventory ("inv").</summary>
+public sealed class PosModule : IModule
+{
+    public string Code => "pos";
+
+    public string Name => "Point of Sale";
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<PosDbContext>(configuration);
+        services.Configure<PosOptions>(configuration.GetSection(PosOptions.SectionName));
+
+        services.AddScoped<IPosRepository, EfPosRepository>();
+        services.AddScoped<IPosUnitOfWork, EfPosUnitOfWork>();
+        services.AddScoped<IPosService, PosService>();
+
+        services.AddValidatorsFromAssemblyContaining<PosModule>(includeInternalTypes: true);
+    }
+
+    /// <summary>Runs db/postgres/migrations/pos/*.sql (embedded in this assembly by the csproj).</summary>
+    public Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.RunSqlMigrationsAsync(typeof(PosModule).Assembly, PosDbContext.SchemaName, cancellationToken);
+}

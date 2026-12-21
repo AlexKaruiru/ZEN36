@@ -21,6 +21,7 @@ tags:
   - name: edms
   - name: legal
   - name: crm
+  - name: pos
 paths:
   /health:
     get:
@@ -4373,6 +4374,247 @@ paths:
               schema: { $ref: "#/components/schemas/TicketDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/pos/payment-methods:
+    get:
+      tags: [pos]
+      operationId: listPaymentMethods
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PaymentMethodDto" } }
+    post:
+      tags: [pos]
+      operationId: createPaymentMethod
+      summary: Cash methods have no account (cash lands in the till's cash account); other methods need an active Asset account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePaymentMethodRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentMethodDto" }
+        "400": { name: code, in: path, required: true, schema: { type: string } }
+        "409": { name: code, in: path, required: true, schema: { type: string } }
+        "422": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/payment-methods/{code}/active:
+    post:
+      tags: [pos]
+      operationId: setPaymentMethodActive
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetActiveRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentMethodDto" }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/tills:
+    get:
+      tags: [pos]
+      operationId: listTills
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TillDto" } }
+    post:
+      tags: [pos]
+      operationId: createTill
+      summary: Warehouse must exist (Inventory); cash account an active Asset account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTillRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TillDto" }
+        "400": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "409": { name: code, in: path, required: true, schema: { type: string } }
+        "422": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/tills/{code}/active:
+    post:
+      tags: [pos]
+      operationId: setTillActive
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetActiveRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TillDto" }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/shifts:
+    get:
+      tags: [pos]
+      operationId: listShifts
+      parameters:
+        - { name: tillCode, in: query, required: false, schema: { type: string } }
+        - { name: openOnly, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ShiftDto" } }
+    post:
+      tags: [pos]
+      operationId: openShift
+      summary: Number SHIFT-nnnnnn. One open shift per till.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenShiftRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShiftDto" }
+        "400": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "409": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/shifts/{id}:
+    get:
+      tags: [pos]
+      operationId: getShift
+      summary: Running (X) totals while open, final (Z) figures once closed.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShiftDto" }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/shifts/{id}/close:
+    post:
+      tags: [pos]
+      operationId: closeShift
+      summary: Cash-up: expected = float + cash taken - change. Then one journal (drawer cash, payment accounts, revenue, output tax, cash over/short) and one stock issue, both keyed pos:shift:<id>. A refusal leaves the shift closed with postingError.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CloseShiftRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShiftDto" }
+        "400": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "422": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/shifts/{id}/post:
+    post:
+      tags: [pos]
+      operationId: retryShiftPosting
+      summary: Retry what is still unposted for a closed shift; never posts twice.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShiftDto" }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "422": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/shifts/{id}/sales:
+    get:
+      tags: [pos]
+      operationId: listShiftSales
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SaleDto" } }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/sales:
+    post:
+      tags: [pos]
+      operationId: createPosSale
+      summary: Number RCPT-nnnnnn. Prices are tax-inclusive; tax split per line. 200 (not 201) with the first sale when clientReference was already synced.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSaleRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SaleDto" }
+        "400": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "409": { name: code, in: path, required: true, schema: { type: string } }
+        "422": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/sales/{id}:
+    get:
+      tags: [pos]
+      operationId: getPosSale
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SaleDto" }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/sales/{id}/void:
+    post:
+      tags: [pos]
+      operationId: voidPosSale
+      summary: Only while the shift is open.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VoidSaleRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SaleDto" }
+        "400": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "422": { name: code, in: path, required: true, schema: { type: string } }
 components:
   responses:
     Problem:
@@ -6543,3 +6785,168 @@ components:
         resolution: { type: [string, "null"] }
         overdue: { type: boolean }
         comments: { type: array, items: { $ref: "#/components/schemas/TicketCommentDto" } }
+    PaymentKind:
+      type: string
+      enum: [Cash, Card, Mobile, Voucher, Other]
+    ShiftStatus:
+      type: string
+      enum: [Open, Closed]
+    SaleStatus:
+      type: string
+      enum: [Completed, Voided]
+    CreatePaymentMethodRequest:
+      type: object
+      required: [code, name, kind]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 100 }
+        kind: { $ref: "#/components/schemas/PaymentKind" }
+        accountCode: { type: [string, "null"], maxLength: 20 }
+    PaymentMethodDto:
+      type: object
+      required: [code, name, kind, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/PaymentKind" }
+        accountCode: { type: [string, "null"] }
+        isActive: { type: boolean }
+    SetActiveRequest:
+      type: object
+      required: [isActive]
+      properties:
+        isActive: { type: boolean }
+    CreateTillRequest:
+      type: object
+      required: [code, name, warehouseCode, cashAccountCode]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 100 }
+        warehouseCode: { type: string, maxLength: 20 }
+        cashAccountCode: { type: string, maxLength: 20 }
+    TillDto:
+      type: object
+      required: [id, code, name, warehouseCode, cashAccountCode, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        warehouseCode: { type: string }
+        cashAccountCode: { type: string }
+        isActive: { type: boolean }
+        openShiftId: { type: [string, "null"], format: uuid }
+    OpenShiftRequest:
+      type: object
+      required: [tillCode, cashier, openingFloat]
+      properties:
+        tillCode: { type: string, maxLength: 20 }
+        cashier: { type: string, maxLength: 100 }
+        openingFloat: { type: number, minimum: 0 }
+    CloseShiftRequest:
+      type: object
+      required: [countedCash]
+      properties:
+        countedCash: { type: number, minimum: 0 }
+        note: { type: [string, "null"], maxLength: 500 }
+    PaymentTotalDto:
+      type: object
+      required: [methodCode, kind, amount]
+      properties:
+        methodCode: { type: string }
+        kind: { $ref: "#/components/schemas/PaymentKind" }
+        amount: { type: number }
+    ShiftDto:
+      type: object
+      required: [id, number, tillCode, cashier, status, openedAt, openingFloat, salesCount, voidedCount, grossSales, taxTotal, cashTaken, payments, posted]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        tillCode: { type: string }
+        cashier: { type: string }
+        status: { $ref: "#/components/schemas/ShiftStatus" }
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: [string, "null"], format: date-time }
+        openingFloat: { type: number }
+        salesCount: { type: integer }
+        voidedCount: { type: integer }
+        grossSales: { type: number }
+        taxTotal: { type: number }
+        cashTaken: { type: number }
+        payments: { type: array, items: { $ref: "#/components/schemas/PaymentTotalDto" } }
+        expectedCash: { type: [number, "null"] }
+        countedCash: { type: [number, "null"] }
+        variance: { type: [number, "null"], description: "counted - expected; negative = short" }
+        closeNote: { type: [string, "null"] }
+        posted: { type: boolean }
+        journalNumber: { type: [integer, "null"] }
+        stockIssueNumber: { type: [string, "null"] }
+        postingError: { type: [string, "null"] }
+    SaleLineRequest:
+      type: object
+      required: [itemCode, description, quantity, unitPrice]
+      properties:
+        itemCode: { type: string, maxLength: 20 }
+        description: { type: string, maxLength: 200 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitPrice: { type: number, minimum: 0, description: "Tax-inclusive." }
+        taxCode: { type: [string, "null"] }
+    SalePaymentRequest:
+      type: object
+      required: [methodCode, amount]
+      properties:
+        methodCode: { type: string }
+        amount: { type: number, exclusiveMinimum: 0 }
+        reference: { type: [string, "null"], maxLength: 100 }
+    CreateSaleRequest:
+      type: object
+      required: [shiftId, clientReference, lines, payments]
+      properties:
+        shiftId: { type: string, format: uuid }
+        clientReference: { type: string, maxLength: 100, description: "Till-made unique id; resending returns the first sale." }
+        soldAt: { type: [string, "null"], format: date-time }
+        customerName: { type: [string, "null"], maxLength: 100 }
+        lines: { type: array, items: { $ref: "#/components/schemas/SaleLineRequest" } }
+        payments: { type: array, items: { $ref: "#/components/schemas/SalePaymentRequest" } }
+    VoidSaleRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 500 }
+    SaleLineDto:
+      type: object
+      required: [lineNo, itemCode, description, quantity, unitPrice, gross, net, tax]
+      properties:
+        lineNo: { type: integer }
+        itemCode: { type: string }
+        description: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        gross: { type: number }
+        net: { type: number }
+        tax: { type: number }
+        taxCode: { type: [string, "null"] }
+    SalePaymentDto:
+      type: object
+      required: [methodCode, kind, amount]
+      properties:
+        methodCode: { type: string }
+        kind: { $ref: "#/components/schemas/PaymentKind" }
+        amount: { type: number }
+        reference: { type: [string, "null"] }
+    SaleDto:
+      type: object
+      required: [id, number, shiftId, clientReference, soldAt, total, change, status, createdBy, lines, payments]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        shiftId: { type: string, format: uuid }
+        clientReference: { type: string }
+        soldAt: { type: string, format: date-time }
+        customerName: { type: [string, "null"] }
+        total: { type: number }
+        change: { type: number }
+        status: { $ref: "#/components/schemas/SaleStatus" }
+        voidReason: { type: [string, "null"] }
+        createdBy: { type: string }
+        lines: { type: array, items: { $ref: "#/components/schemas/SaleLineDto" } }
+        payments: { type: array, items: { $ref: "#/components/schemas/SalePaymentDto" } }
