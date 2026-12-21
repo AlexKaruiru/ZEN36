@@ -2,6 +2,7 @@ using System.Reflection;
 using NetArchTest.Rules;
 using TestResult = NetArchTest.Rules.TestResult;
 using Zen36.Infrastructure.Common.Modularity;
+using Zen36.Modules.Crm;
 using Zen36.Modules.Edms;
 using Zen36.Modules.FixedAssets;
 using Zen36.Modules.Hr;
@@ -29,6 +30,7 @@ public sealed class ArchitectureRules
         typeof(HrModule).Assembly.GetName().Name!,
         typeof(EdmsModule).Assembly.GetName().Name!,
         typeof(LegalModule).Assembly.GetName().Name!,
+        typeof(CrmModule).Assembly.GetName().Name!,
     };
 
     private static Assembly Load(string name) => Assembly.Load(name);

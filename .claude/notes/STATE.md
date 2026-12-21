@@ -139,7 +139,14 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   legal fees `FEE-` booked as AP bills (reference = FEE number, relink after a lost save; expense account defaults to
   `Legal:FeesExpenseAccountCode`), `GET legal/reminders` (contract notice dates, obligations, case actions; overdue flag).
   002 triggers: no deletes, history rows frozen, closed contracts/cases unchanged, contract end date only extends.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 228/228 (2026-12-19; fakes-based service tests for fa, inv, proc, sales, hr, edms and legal); migration generator dry run OK.
+- **2026-12-21: CRM module (`crm`)**: `Zen36.Modules.Crm`, schema `crm`, routes `crm/...`, no other module needed.
+  Accounts (name unique, case ignored; `customerCode` to link an AR customer), contacts, leads `LEAD-` (qualify,
+  disqualify, convert in one transaction to existing/new account + contact + optional opportunity), opportunities `OPP-`
+  (stage moves with history, default probability 10/25/50/75, win/lose, weighted amount), `GET crm/opportunities/pipeline`
+  (by stage and currency), activities (call/meeting/email/task/note on one lead, account or opportunity; overdue flag),
+  tickets `TKT-` (resolve-by from `Crm:<Priority>ResolveHours`, assign, comments incl. internal, resolve, reopen, close).
+  002 triggers: no deletes, stage history and comments frozen, closed leads/opportunities/tickets and done activities unchanged.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 238/238 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal and crm); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, auth provider, hosting). Must every posting date sit in an Open period?
@@ -234,6 +241,16 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Matter budgets vs fees; fees in foreign currency; fees for matters without a case/contract
 - [ ] Case parties/witnesses list, court calendar sync, provisions for litigation (IAS 37 journal) from exposure
 - [ ] Edit contract/case/obligation details after creation (only lifecycle actions today)
+
+**CRM (crm)**
+- [ ] Permissions: owners see their own leads/opportunities, managers all (TODO(auth) in CrmService)
+- [ ] Won opportunity -> Sales quotation/order; create the AR customer from an account (today `customerCode` is typed in, not checked)
+- [ ] Case-insensitive unique index on account name in SQL (service checks case-insensitively; the index is case-sensitive)
+- [ ] Campaigns (plan.md §6), lead scoring and auto-assignment rules, web-to-lead form, duplicate lead detection
+- [ ] E-mail/calendar sync, activity reminders/notifications, ticket SLA breach alerts and escalation, business-hours SLA clock
+- [ ] Customer portal for tickets; ticket attachments via `Edms.Contracts.IDocumentAttachments`
+- [ ] Edit account/contact/lead/opportunity details after creation (only lifecycle actions today); merge duplicate accounts
+- [ ] Pipeline in a base currency (FX), forecast by expected close month, win/loss reports
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

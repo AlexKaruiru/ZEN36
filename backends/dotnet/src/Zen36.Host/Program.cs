@@ -3,6 +3,7 @@ using Serilog;
 using Zen36.Infrastructure.Common;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Security;
+using Zen36.Modules.Crm;
 using Zen36.Modules.Edms;
 using Zen36.Modules.FixedAssets;
 using Zen36.Modules.Hr;
@@ -34,7 +35,8 @@ builder.AddZen36Modules(
     new SalesModule(),
     new HrModule(),
     new EdmsModule(),
-    new LegalModule());
+    new LegalModule(),
+    new CrmModule());
 
 var app = builder.Build();
 

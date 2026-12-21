@@ -1,0 +1,16 @@
+{
+  "code": "crm",
+  "name": "CRM",
+  "alwaysOn": false,
+  "dependsOn": ["core"],
+  "dbSchema": "crm",
+  "permissions": ["crm.accounts.view", "crm.accounts.manage", "crm.leads.manage", "crm.opportunities.manage", "crm.opportunities.view_all", "crm.activities.manage", "crm.tickets.manage"],
+  "menus": [
+    { "id": "crm.accounts", "label": "menu.crm.accounts", "route": "/crm/accounts" },
+    { "id": "crm.leads", "label": "menu.crm.leads", "route": "/crm/leads" },
+    { "id": "crm.opportunities", "label": "menu.crm.opportunities", "route": "/crm/opportunities" },
+    { "id": "crm.pipeline", "label": "menu.crm.pipeline", "route": "/crm/pipeline" },
+    { "id": "crm.activities", "label": "menu.crm.activities", "route": "/crm/activities" },
+    { "id": "crm.tickets", "label": "menu.crm.tickets", "route": "/crm/tickets" }
+  ]
+}
