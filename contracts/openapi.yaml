@@ -6070,6 +6070,184 @@ paths:
               schema: { $ref: "#/components/schemas/ExeatDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables:
+    post:
+      tags: [edu]
+      operationId: createTimetable
+      summary: Settings, lessons per week per stream and subject (teachers from the year's assignments), teacher unavailability. Generated at once unless autoGenerate is false (build by hand).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTimetableRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimetableDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables/{code}:
+    get:
+      tags: [edu]
+      operationId: getTimetable
+      summary: Whole week or filtered by stream, grade, subject department, teacher (staff no) or one slot. Drafts only for timetable managers.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: stream, in: query, required: false, schema: { type: string } }
+        - { name: grade, in: query, required: false, schema: { type: string } }
+        - { name: department, in: query, required: false, schema: { type: string } }
+        - { name: teacher, in: query, required: false, schema: { type: string } }
+        - { name: day, in: query, required: false, schema: { type: integer } }
+        - { name: period, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimetableDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables/{code}/mine:
+    get:
+      tags: [edu]
+      operationId: getMyTimetable
+      summary: The signed-in teacher's week (matched by userName on teaching assignments); with date, the cover they take and the cover for their lessons.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: date, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyTimetableDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables/{code}/generate:
+    post:
+      tags: [edu]
+      operationId: generateTimetable
+      summary: Fresh week (seed varies it); keepExisting keeps lessons already placed (e.g. by hand) and fills only the missing ones. Not after publishing.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GenerateTimetableRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimetableDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables/{code}/lessons:
+    post:
+      tags: [edu]
+      operationId: addTimetableLesson
+      summary: Place one lesson by hand; every clash refused.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddLessonRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimetableDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables/{code}/lessons/{stream}/{day}/{period}:
+    delete:
+      tags: [edu]
+      operationId: removeTimetableLesson
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: stream, in: path, required: true, schema: { type: string } }
+        - { name: day, in: path, required: true, schema: { type: integer } }
+        - { name: period, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimetableDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables/{code}/move:
+    post:
+      tags: [edu]
+      operationId: moveTimetableLesson
+      summary: Move a stream's lesson; swaps with the stream's lesson in the target slot; clashes refused.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoveLessonRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimetableDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables/{code}/publish:
+    post:
+      tags: [edu]
+      operationId: publishTimetable
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimetableDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/timetables/{code}/cover:
+    get:
+      tags: [edu]
+      operationId: listLessonCover
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CoverDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [edu]
+      operationId: planLessonCover
+      summary: Teacher away from..to: each lesson gets a teacher free that period (same subject first, fewest covers); coverStaffNo null = nobody free. Replaces earlier cover for that teacher and dates.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CoverRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CoverDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -8778,6 +8956,7 @@ components:
       properties:
         code: { type: string }
         name: { type: string }
+        department: { type: [string, "null"], maxLength: 50 }
     SubjectDto:
       type: object
       required: [id, code, name, isActive]
@@ -8785,6 +8964,7 @@ components:
         id: { type: string, format: uuid }
         code: { type: string }
         name: { type: string }
+        department: { type: [string, "null"], maxLength: 50 }
         isActive: { type: boolean }
     AssignTeacherRequest:
       type: object
@@ -9231,3 +9411,118 @@ components:
         collectedBy: { type: [string, "null"] }
         returnedAt: { type: [string, "null"], format: date-time }
         overdue: { type: boolean }
+    RequirementInput:
+      type: object
+      required: [streamCode, subjectCode, lessonsPerWeek]
+      properties:
+        streamCode: { type: string }
+        subjectCode: { type: string }
+        lessonsPerWeek: { type: integer }
+    UnavailableInput:
+      type: object
+      required: [staffNo, day]
+      properties:
+        staffNo: { type: string }
+        day: { type: integer }
+        period: { type: [integer, "null"] }
+    CreateTimetableRequest:
+      type: object
+      required: [code, name, termCode, daysPerWeek, periodsPerDay, maxSubjectPerDay, teacherMaxPerDay]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        termCode: { type: string }
+        daysPerWeek: { type: integer }
+        periodsPerDay: { type: integer }
+        maxSubjectPerDay: { type: integer }
+        teacherMaxPerDay: { type: integer }
+        requirements: { type: [array, "null"], items: { $ref: "#/components/schemas/RequirementInput" } }
+        unavailable: { type: [array, "null"], items: { $ref: "#/components/schemas/UnavailableInput" } }
+        autoGenerate: { type: boolean }
+    GenerateTimetableRequest:
+      type: object
+      required: []
+      properties:
+        seed: { type: [integer, "null"] }
+        keepExisting: { type: boolean }
+    AddLessonRequest:
+      type: object
+      required: [streamCode, subjectCode, day, period]
+      properties:
+        streamCode: { type: string }
+        subjectCode: { type: string }
+        day: { type: integer }
+        period: { type: integer }
+        staffNo: { type: [string, "null"] }
+    MoveLessonRequest:
+      type: object
+      required: [streamCode, day, period, toDay, toPeriod]
+      properties:
+        streamCode: { type: string }
+        day: { type: integer }
+        period: { type: integer }
+        toDay: { type: integer }
+        toPeriod: { type: integer }
+    CoverRequest:
+      type: object
+      required: [staffNo, from, to]
+      properties:
+        staffNo: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+    LessonDto:
+      type: object
+      required: [day, period, streamCode, subjectCode, staffNo, teacherName]
+      properties:
+        day: { type: integer }
+        period: { type: integer }
+        streamCode: { type: string }
+        subjectCode: { type: string }
+        staffNo: { type: string }
+        teacherName: { type: string }
+    UnplacedDto:
+      type: object
+      required: [streamCode, subjectCode, staffNo, lessons]
+      properties:
+        streamCode: { type: string }
+        subjectCode: { type: string }
+        staffNo: { type: string }
+        lessons: { type: integer }
+    TimetableDto:
+      type: object
+      required: [code, name, termCode, daysPerWeek, periodsPerDay, maxSubjectPerDay, teacherMaxPerDay, published, requirements, unavailable, lessons, unplaced]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        termCode: { type: string }
+        daysPerWeek: { type: integer }
+        periodsPerDay: { type: integer }
+        maxSubjectPerDay: { type: integer }
+        teacherMaxPerDay: { type: integer }
+        published: { type: boolean }
+        requirements: { type: array, items: { $ref: "#/components/schemas/RequirementInput" } }
+        unavailable: { type: array, items: { $ref: "#/components/schemas/UnavailableInput" } }
+        lessons: { type: array, items: { $ref: "#/components/schemas/LessonDto" } }
+        unplaced: { type: array, items: { $ref: "#/components/schemas/UnplacedDto" } }
+    CoverDto:
+      type: object
+      required: [date, period, streamCode, subjectCode, absentStaffNo]
+      properties:
+        date: { type: string, format: date }
+        period: { type: integer }
+        streamCode: { type: string }
+        subjectCode: { type: string }
+        absentStaffNo: { type: string }
+        coverStaffNo: { type: [string, "null"] }
+        coverName: { type: [string, "null"] }
+    MyTimetableDto:
+      type: object
+      required: [timetableCode, staffNo, teacherName, lessons, covering, coveredForMe]
+      properties:
+        timetableCode: { type: string }
+        staffNo: { type: string }
+        teacherName: { type: string }
+        lessons: { type: array, items: { $ref: "#/components/schemas/LessonDto" } }
+        date: { type: [string, "null"], format: date }
+        covering: { type: array, items: { $ref: "#/components/schemas/CoverDto" } }
+        coveredForMe: { type: array, items: { $ref: "#/components/schemas/CoverDto" } }

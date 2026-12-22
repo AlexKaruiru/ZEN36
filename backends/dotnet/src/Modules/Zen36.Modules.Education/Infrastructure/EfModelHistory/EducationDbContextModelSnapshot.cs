@@ -16,7 +16,7 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221164022_AddDutyAndBoarding";
+    public override string LastMigrationId => "20261221172112_AddTimetables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -937,6 +937,70 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("grading_scales", "edu");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.LessonCover", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AbsentStaffNo")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("absent_staff_no");
+
+                b.Property<string>("CoverName")
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("cover_name");
+
+                b.Property<string>("CoverStaffNo")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("cover_staff_no");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<int>("Period")
+                    .HasColumnType("integer")
+                    .HasColumnName("period");
+
+                b.Property<Guid>("StreamId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("stream_id");
+
+                b.Property<Guid>("SubjectId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
+
+                b.Property<Guid>("TimetableId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("timetable_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_lesson_covers");
+
+                b.HasIndex("StreamId")
+                    .HasDatabaseName("ix_lesson_covers_stream_id");
+
+                b.HasIndex("SubjectId")
+                    .HasDatabaseName("ix_lesson_covers_subject_id");
+
+                b.HasIndex("TimetableId", "Date", "Period", "CoverStaffNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_lesson_covers_timetable_id_date_period_cover_staff_no")
+                    .HasFilter("cover_staff_no IS NOT NULL");
+
+                b.HasIndex("TimetableId", "Date", "Period", "StreamId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_lesson_covers_timetable_id_date_period_stream_id");
+
+                b.ToTable("lesson_covers", "edu");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Education.Domain.Mark", b =>
             {
                 b.Property<Guid>("Id")
@@ -1132,6 +1196,11 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("created_by");
 
+                b.Property<string>("Department")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("department");
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
@@ -1159,6 +1228,43 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_subjects_code");
 
                 b.ToTable("subjects", "edu");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.TeacherUnavailability", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Day")
+                    .HasColumnType("integer")
+                    .HasColumnName("day");
+
+                b.Property<int?>("Period")
+                    .HasColumnType("integer")
+                    .HasColumnName("period");
+
+                b.Property<string>("StaffNo")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("staff_no");
+
+                b.Property<Guid>("TimetableId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("timetable_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_teacher_unavailability");
+
+                var index = b.HasIndex("TimetableId", "StaffNo", "Day", "Period")
+                    .IsUnique()
+                    .HasDatabaseName("ix_teacher_unavailability_timetable_id_staff_no_day_period");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("teacher_unavailability", "edu");
             });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.TeachingAssignment", b =>
@@ -1302,6 +1408,192 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("terms", "edu", t =>
                     {
                         t.HasCheckConstraint("ck_terms_valid", "number BETWEEN 1 AND 4 AND end_date >= start_date");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.Timetable", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<int>("DaysPerWeek")
+                    .HasColumnType("integer")
+                    .HasColumnName("days_per_week");
+
+                b.Property<int>("MaxSubjectPerDay")
+                    .HasColumnType("integer")
+                    .HasColumnName("max_subject_per_day");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<int>("PeriodsPerDay")
+                    .HasColumnType("integer")
+                    .HasColumnName("periods_per_day");
+
+                b.Property<DateTimeOffset?>("PublishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("published_at");
+
+                b.Property<int>("TeacherMaxPerDay")
+                    .HasColumnType("integer")
+                    .HasColumnName("teacher_max_per_day");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.HasKey("Id")
+                    .HasName("pk_timetables");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_timetables_code");
+
+                b.HasIndex("TermId")
+                    .HasDatabaseName("ix_timetables_term_id");
+
+                b.ToTable("timetables", "edu", t =>
+                    {
+                        t.HasCheckConstraint("ck_timetables_shape", "days_per_week BETWEEN 1 AND 6 AND periods_per_day BETWEEN 1 AND 14");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.TimetableLesson", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Day")
+                    .HasColumnType("integer")
+                    .HasColumnName("day");
+
+                b.Property<int>("Period")
+                    .HasColumnType("integer")
+                    .HasColumnName("period");
+
+                b.Property<string>("StaffNo")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("staff_no");
+
+                b.Property<Guid>("StreamId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("stream_id");
+
+                b.Property<Guid>("SubjectId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
+
+                b.Property<string>("TeacherName")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("teacher_name");
+
+                b.Property<Guid>("TimetableId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("timetable_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_timetable_lessons");
+
+                b.HasIndex("StreamId")
+                    .HasDatabaseName("ix_timetable_lessons_stream_id");
+
+                b.HasIndex("SubjectId")
+                    .HasDatabaseName("ix_timetable_lessons_subject_id");
+
+                b.HasIndex("TimetableId", "Day", "Period", "StaffNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_timetable_lessons_timetable_id_day_period_staff_no");
+
+                b.HasIndex("TimetableId", "Day", "Period", "StreamId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_timetable_lessons_timetable_id_day_period_stream_id");
+
+                b.ToTable("timetable_lessons", "edu", t =>
+                    {
+                        t.HasCheckConstraint("ck_timetable_lessons_slot", "day BETWEEN 1 AND 6 AND period BETWEEN 1 AND 14");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.TimetableRequirement", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("LessonsPerWeek")
+                    .HasColumnType("integer")
+                    .HasColumnName("lessons_per_week");
+
+                b.Property<Guid>("StreamId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("stream_id");
+
+                b.Property<Guid>("SubjectId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
+
+                b.Property<Guid>("TimetableId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("timetable_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_timetable_requirements");
+
+                b.HasIndex("StreamId")
+                    .HasDatabaseName("ix_timetable_requirements_stream_id");
+
+                b.HasIndex("SubjectId")
+                    .HasDatabaseName("ix_timetable_requirements_subject_id");
+
+                b.HasIndex("TimetableId", "StreamId", "SubjectId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_timetable_requirements_timetable_id_stream_id_subject_id");
+
+                b.ToTable("timetable_requirements", "edu", t =>
+                    {
+                        t.HasCheckConstraint("ck_timetable_requirements_lessons", "lessons_per_week BETWEEN 1 AND 40");
                     });
             });
 
@@ -1534,6 +1826,30 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_grade_bands_grading_scales_scale_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.LessonCover", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.ClassStream", null)
+                    .WithMany()
+                    .HasForeignKey("StreamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_lesson_covers_streams_stream_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Subject", null)
+                    .WithMany()
+                    .HasForeignKey("SubjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_lesson_covers_subject_subject_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Timetable", null)
+                    .WithMany()
+                    .HasForeignKey("TimetableId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_lesson_covers_timetable_timetable_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Education.Domain.Mark", b =>
             {
                 b.HasOne("Zen36.Modules.Education.Domain.Exam", null)
@@ -1558,6 +1874,16 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_marks_subject_subject_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.TeacherUnavailability", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.Timetable", null)
+                    .WithMany()
+                    .HasForeignKey("TimetableId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_teacher_unavailability_timetable_timetable_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Education.Domain.TeachingAssignment", b =>
             {
                 b.HasOne("Zen36.Modules.Education.Domain.ClassStream", null)
@@ -1572,6 +1898,64 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SubjectId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_teaching_assignments_subjects_subject_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.Timetable", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.Term", null)
+                    .WithMany()
+                    .HasForeignKey("TermId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_timetables_terms_term_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.TimetableLesson", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.ClassStream", null)
+                    .WithMany()
+                    .HasForeignKey("StreamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_timetable_lessons_streams_stream_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Subject", null)
+                    .WithMany()
+                    .HasForeignKey("SubjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_timetable_lessons_subjects_subject_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Timetable", null)
+                    .WithMany()
+                    .HasForeignKey("TimetableId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_timetable_lessons_timetables_timetable_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.TimetableRequirement", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.ClassStream", null)
+                    .WithMany()
+                    .HasForeignKey("StreamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_timetable_requirements_streams_stream_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Subject", null)
+                    .WithMany()
+                    .HasForeignKey("SubjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_timetable_requirements_subjects_subject_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Timetable", null)
+                    .WithMany()
+                    .HasForeignKey("TimetableId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_timetable_requirements_timetables_timetable_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.Combination", b =>

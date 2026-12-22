@@ -48,6 +48,7 @@ internal sealed class SubjectConfiguration : IEntityTypeConfiguration<Subject>
     {
         b.ToTable("subjects");
         b.Property(x => x.Code).HasMaxLength(10);
+        b.Property(x => x.Department).HasMaxLength(50);
         b.Property(x => x.Name).HasMaxLength(100);
         b.HasIndex(x => x.Code).IsUnique();
     }
@@ -286,5 +287,71 @@ internal sealed class DutyAssignmentConfiguration : IEntityTypeConfiguration<Dut
         b.HasIndex(x => new { x.RosterId, x.FromDate, x.StaffNo }).IsUnique();
         b.HasIndex(x => new { x.FromDate, x.ToDate });
         b.HasOne<DutyRoster>().WithMany().HasForeignKey(x => x.RosterId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class TimetableConfiguration : IEntityTypeConfiguration<Timetable>
+{
+    public void Configure(EntityTypeBuilder<Timetable> b)
+    {
+        b.ToTable("timetables", t => t.HasCheckConstraint("ck_timetables_shape", "days_per_week BETWEEN 1 AND 6 AND periods_per_day BETWEEN 1 AND 14"));
+        b.Property(x => x.Code).HasMaxLength(30);
+        b.Property(x => x.Name).HasMaxLength(100);
+        b.HasIndex(x => x.Code).IsUnique();
+        b.HasOne<Term>().WithMany().HasForeignKey(x => x.TermId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class TimetableRequirementConfiguration : IEntityTypeConfiguration<TimetableRequirement>
+{
+    public void Configure(EntityTypeBuilder<TimetableRequirement> b)
+    {
+        b.ToTable("timetable_requirements", t => t.HasCheckConstraint("ck_timetable_requirements_lessons", "lessons_per_week BETWEEN 1 AND 40"));
+        b.HasIndex(x => new { x.TimetableId, x.StreamId, x.SubjectId }).IsUnique();
+        b.HasOne<Timetable>().WithMany().HasForeignKey(x => x.TimetableId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ClassStream>().WithMany().HasForeignKey(x => x.StreamId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Subject>().WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class TeacherUnavailabilityConfiguration : IEntityTypeConfiguration<TeacherUnavailability>
+{
+    public void Configure(EntityTypeBuilder<TeacherUnavailability> b)
+    {
+        b.ToTable("teacher_unavailability");
+        b.Property(x => x.StaffNo).HasMaxLength(20);
+        b.HasIndex(x => new { x.TimetableId, x.StaffNo, x.Day, x.Period }).IsUnique().AreNullsDistinct(false);
+        b.HasOne<Timetable>().WithMany().HasForeignKey(x => x.TimetableId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class TimetableLessonConfiguration : IEntityTypeConfiguration<TimetableLesson>
+{
+    public void Configure(EntityTypeBuilder<TimetableLesson> b)
+    {
+        b.ToTable("timetable_lessons", t => t.HasCheckConstraint("ck_timetable_lessons_slot", "day BETWEEN 1 AND 6 AND period BETWEEN 1 AND 14"));
+        b.Property(x => x.StaffNo).HasMaxLength(20);
+        b.Property(x => x.TeacherName).HasMaxLength(150);
+        b.HasIndex(x => new { x.TimetableId, x.Day, x.Period, x.StreamId }).IsUnique();
+        b.HasIndex(x => new { x.TimetableId, x.Day, x.Period, x.StaffNo }).IsUnique();
+        b.HasOne<Timetable>().WithMany().HasForeignKey(x => x.TimetableId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ClassStream>().WithMany().HasForeignKey(x => x.StreamId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Subject>().WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class LessonCoverConfiguration : IEntityTypeConfiguration<LessonCover>
+{
+    public void Configure(EntityTypeBuilder<LessonCover> b)
+    {
+        b.ToTable("lesson_covers");
+        b.Property(x => x.AbsentStaffNo).HasMaxLength(20);
+        b.Property(x => x.CoverStaffNo).HasMaxLength(20);
+        b.Property(x => x.CoverName).HasMaxLength(150);
+        b.HasIndex(x => new { x.TimetableId, x.Date, x.Period, x.StreamId }).IsUnique();
+        b.HasIndex(x => new { x.TimetableId, x.Date, x.Period, x.CoverStaffNo }).IsUnique().HasFilter("cover_staff_no IS NOT NULL");
+        b.HasOne<Timetable>().WithMany().HasForeignKey(x => x.TimetableId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ClassStream>().WithMany().HasForeignKey(x => x.StreamId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Subject>().WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
     }
 }

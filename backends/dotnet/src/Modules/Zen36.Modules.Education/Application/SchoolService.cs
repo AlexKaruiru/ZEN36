@@ -82,11 +82,11 @@ public sealed class SchoolService(
     }
 
     public async Task<IReadOnlyList<SubjectDto>> ListSubjectsAsync(CancellationToken cancellationToken) =>
-        [.. (await store.ListAsync<Subject>(null, cancellationToken)).OrderBy(s => s.Code).Select(s => new SubjectDto(s.Id, s.Code, s.Name, s.IsActive))];
+        [.. (await store.ListAsync<Subject>(null, cancellationToken)).OrderBy(s => s.Code).Select(s => new SubjectDto(s.Id, s.Code, s.Name, s.IsActive, s.Department))];
 
     public async Task<Result<SubjectDto>> CreateSubjectAsync(CreateSubjectRequest request, CancellationToken cancellationToken)
     {
-        var created = Subject.Create(request.Code, request.Name);
+        var created = Subject.Create(request.Code, request.Name, request.Department);
         if (created.IsFailure)
         {
             return created.Error;
@@ -98,7 +98,7 @@ public sealed class SchoolService(
             return EduErrors.Exists("Subject", s.Code);
         }
 
-        return await AddAsync(s, s.Code, new SubjectDto(s.Id, s.Code, s.Name, s.IsActive), cancellationToken);
+        return await AddAsync(s, s.Code, new SubjectDto(s.Id, s.Code, s.Name, s.IsActive, s.Department), cancellationToken);
     }
 
     public async Task<IReadOnlyList<AssignmentDto>> ListAssignmentsAsync(int year, CancellationToken cancellationToken)

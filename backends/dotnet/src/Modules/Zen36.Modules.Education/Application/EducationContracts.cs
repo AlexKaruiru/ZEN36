@@ -18,9 +18,9 @@ public sealed record StreamDto(Guid Id, string Code, string GradeCode, string Na
 
 public sealed record SetActiveRequest(bool IsActive);
 
-public sealed record CreateSubjectRequest(string Code, string Name);
+public sealed record CreateSubjectRequest(string Code, string Name, string? Department = null);
 
-public sealed record SubjectDto(Guid Id, string Code, string Name, bool IsActive);
+public sealed record SubjectDto(Guid Id, string Code, string Name, bool IsActive, string? Department = null);
 
 /// <summary>SubjectCode null = class teacher of the stream.</summary>
 public sealed record AssignTeacherRequest(int Year, string StreamCode, string? SubjectCode, string StaffNo, string TeacherName, string? UserName);

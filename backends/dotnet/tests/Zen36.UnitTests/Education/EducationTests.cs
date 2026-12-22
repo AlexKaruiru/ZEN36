@@ -28,6 +28,8 @@ public sealed class EducationTests
 
     private BoardingService Boarding => new(store, store, user, new Clock());
 
+    private TimetableService Timetables => new(store, store, user, new Clock());
+
     private static T Ok<T>(Result<T> result)
     {
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
@@ -125,7 +127,7 @@ public sealed class EducationTests
         var math = slip.Subjects.Single(s => s.SubjectCode == "MATH");
         Assert.Equal((73m, "B", "Mary W", 2), (math.Score, math.Grade, math.Teacher, math.GradePosition)); // 0.3 x 80 + 0.7 x 70
 
-        var reports = new EduReportSource(Exams, store, Boarding);
+        var reports = new EduReportSource(Exams, store, Boarding, Timetables);
         var streams = Ok(await reports.RunAsync("edu.stream_ranking", Args(("source", "T1-2027"), ("grade", "G6")), Ct));
         Assert.Equal(new object?[] { 1, "West", "Ruth N", 2, 71.5m, "B", 3.25m }, streams.Rows[0]); // leading stream; grade mean 68.25
         Assert.Equal(new object?[] { 2, "East", "Peter O", 2, 65m, "C", -3.25m }, streams.Rows[1]);
@@ -216,7 +218,7 @@ public sealed class EducationTests
         Assert.Equal(new DateOnly(2027, 4, 4), weekly.Slots[^1].To);
         Assert.Equal("edu.invalid", (await Boarding.CreateRosterAsync(new("TOD-X", "Too many", "2027-T1", null, null, 5, DutySlotLength.Day, null, null), Ct)).Error.Code);
 
-        var report = Ok(await new EduReportSource(Exams, store, Boarding).RunAsync("edu.duty_roster", Args(("roster", "TOD-T1")), Ct));
+        var report = Ok(await new EduReportSource(Exams, store, Boarding, Timetables).RunAsync("edu.duty_roster", Args(("roster", "TOD-T1")), Ct));
         Assert.Equal(10, report.Rows.Count);
     }
 
@@ -253,6 +255,119 @@ public sealed class EducationTests
         Assert.Equal("3", Assert.Single(Ok(await Boarding.ListBoardersAsync("2027-T2", null, Ct))).BedNo);
         Ok(await Boarding.MakeDayScholarAsync("A1", "2027-T2", Ct));
         Assert.Empty(Ok(await Boarding.ListBoardersAsync("2027-T2", null, Ct)));
+    }
+
+    private async Task TimetableSetUpAsync()
+    {
+        await SetUpAsync();
+        Ok(await School.CreateSubjectAsync(new("SCI", "Science", "Sciences"), Ct));
+        Ok(await School.AssignTeacherAsync(new(2027, "G6E", "SCI", "T03", "Peter O", "peter"), Ct));
+        Ok(await School.AssignTeacherAsync(new(2027, "G6W", "SCI", "T03", "Peter O", "peter"), Ct));
+        user.Permissions.Add(TimetableService.ManageTimetables);
+    }
+
+    private static void AssertNoClashes(IReadOnlyList<LessonDto> lessons)
+    {
+        Assert.Equal(lessons.Count, lessons.Select(l => (l.Day, l.Period, l.StreamCode)).Distinct().Count());
+        Assert.Equal(lessons.Count, lessons.Select(l => (l.Day, l.Period, l.StaffNo)).Distinct().Count());
+        Assert.All(lessons.GroupBy(l => (l.Day, l.StreamCode, l.SubjectCode)), g => Assert.True(g.Count() <= 2));
+    }
+
+    [Fact]
+    public async Task Timetable_generates_a_clash_free_week_and_moves_by_hand()
+    {
+        await TimetableSetUpAsync();
+        var tt = Ok(await Timetables.CreateAsync(new("TT-T1", "Term 1 timetable", "2027-T1", 5, 4, 2, 0,
+            [new("G6E", "MATH", 6), new("G6E", "ENG", 5), new("G6E", "SCI", 4), new("G6W", "MATH", 6), new("G6W", "ENG", 5), new("G6W", "SCI", 4)],
+            [new("T01", 5, null), new("T03", 1, 1)]), Ct)); // Mary off on Fridays; Peter busy Monday first period
+        Assert.Empty(tt.Unplaced);
+        Assert.Equal(30, tt.Lessons.Count);
+        AssertNoClashes(tt.Lessons);
+        Assert.DoesNotContain(tt.Lessons, l => l.StaffNo == "T01" && l.Day == 5);
+        Assert.DoesNotContain(tt.Lessons, l => l.StaffNo == "T03" && l.Day == 1 && l.Period == 1);
+        Assert.Equal(8, Ok(await Timetables.GetAsync("TT-T1", new(Department: "sciences"), Ct)).Lessons.Count);
+        Assert.Equal(15, Ok(await Timetables.GetAsync("TT-T1", new(Stream: "G6W"), Ct)).Lessons.Count);
+        Assert.Equal(30, Ok(await Timetables.GetAsync("TT-T1", new(Grade: "G6"), Ct)).Lessons.Count);
+        Assert.Equal(2, Ok(await Timetables.GetAsync("TT-T1", new(Day: 1, Period: 2), Ct)).Lessons.Count);
+
+        var maths = tt.Lessons.First(l => l.StreamCode == "G6E" && l.StaffNo == "T01");
+        Assert.Equal("edu.invalid", (await Timetables.MoveAsync("TT-T1", new("G6E", maths.Day, maths.Period, 5, 1), Ct)).Error.Code); // Mary is off on Friday
+
+        var moved = false;
+        foreach (var target in tt.Lessons.Where(l => l.StreamCode == "G6E" && l.Day != maths.Day))
+        {
+            if ((await Timetables.MoveAsync("TT-T1", new("G6E", maths.Day, maths.Period, target.Day, target.Period), Ct)) is { IsSuccess: true } swapped)
+            {
+                AssertNoClashes(swapped.Value.Lessons);
+                Assert.Equal("MATH", swapped.Value.Lessons.Single(l => l.StreamCode == "G6E" && l.Day == target.Day && l.Period == target.Period).SubjectCode);
+                Assert.Equal(target.SubjectCode, swapped.Value.Lessons.Single(l => l.StreamCode == "G6E" && l.Day == maths.Day && l.Period == maths.Period).SubjectCode);
+                moved = true;
+                break;
+            }
+        }
+
+        Assert.True(moved);
+        Assert.Equal(30, Ok(await Timetables.GenerateAsync("TT-T1", new(7), Ct)).Lessons.Count); // another seed, another valid week
+    }
+
+    [Fact]
+    public async Task Timetable_built_by_hand_then_the_rest_filled_in()
+    {
+        await TimetableSetUpAsync();
+        var tt = Ok(await Timetables.CreateAsync(new("TT-M", "By hand", "2027-T1", 5, 4, 2, 0, [new("G6E", "MATH", 3)], null, AutoGenerate: false), Ct));
+        Assert.Empty(tt.Lessons);
+        Assert.Equal(3, Assert.Single(tt.Unplaced).Lessons);
+
+        Ok(await Timetables.AddLessonAsync("TT-M", new("G6E", "MATH", 1, 1, null), Ct));
+        Assert.Equal("edu.invalid", (await Timetables.AddLessonAsync("TT-M", new("G6W", "MATH", 1, 1, null), Ct)).Error.Code); // Mary is busy
+        Assert.Equal("edu.invalid", (await Timetables.AddLessonAsync("TT-M", new("G6E", "ENG", 1, 1, null), Ct)).Error.Code); // G6E is busy
+        var withExtra = Ok(await Timetables.AddLessonAsync("TT-M", new("G6W", "SCI", 1, 1, null), Ct)); // not required, still allowed
+        Assert.Equal(2, Assert.Single(withExtra.Unplaced).Lessons);
+
+        var filled = Ok(await Timetables.GenerateAsync("TT-M", new(null, KeepExisting: true), Ct));
+        Assert.Empty(filled.Unplaced);
+        Assert.Equal(4, filled.Lessons.Count);
+        Assert.Contains(filled.Lessons, l => l is { StreamCode: "G6E", Day: 1, Period: 1, SubjectCode: "MATH" }); // hand-placed lesson kept
+        Assert.Equal(3, Ok(await Timetables.RemoveLessonAsync("TT-M", "G6W", 1, 1, Ct)).Lessons.Count);
+    }
+
+    [Fact]
+    public async Task Teachers_see_their_published_week_and_cover_for_a_colleague_away()
+    {
+        await TimetableSetUpAsync();
+        Ok(await Timetables.CreateAsync(new("TT-T1", "Term 1", "2027-T1", 5, 4, 2, 0,
+            [new("G6E", "MATH", 6), new("G6E", "ENG", 5), new("G6E", "SCI", 4), new("G6W", "MATH", 6), new("G6W", "ENG", 5), new("G6W", "SCI", 4)], null), Ct));
+        user.Permissions.Clear();
+        user.Name = "mary";
+        Assert.Equal("edu.not_published", (await Timetables.MineAsync("TT-T1", null, Ct)).Error.Code);
+        user.Permissions.Add(TimetableService.ManageTimetables);
+        Ok(await Timetables.PublishAsync("TT-T1", Ct));
+        user.Permissions.Clear();
+        var mine = Ok(await Timetables.MineAsync("TT-T1", null, Ct));
+        Assert.Equal(("T01", 12), (mine.StaffNo, mine.Lessons.Count));
+        Assert.All(mine.Lessons, l => Assert.Equal("MATH", l.SubjectCode));
+
+        var monday = new DateOnly(2027, 1, 11);
+        var covers = Ok(await Timetables.PlanCoverAsync("TT-T1", new("T01", monday, monday), Ct));
+        var all = Ok(await Timetables.GetAsync("TT-T1", new(), Ct)).Lessons;
+        Assert.Equal(all.Count(l => l.StaffNo == "T01" && l.Day == 1), covers.Count);
+        Assert.All(covers, c =>
+        {
+            Assert.NotNull(c.CoverStaffNo);
+            Assert.DoesNotContain(all, l => l.Day == 1 && l.Period == c.Period && l.StaffNo == c.CoverStaffNo); // free that period
+        });
+        Assert.Equal(covers.Count, Ok(await Timetables.MineAsync("TT-T1", monday, Ct)).CoveredForMe.Count);
+
+        user.Name = covers[0].CoverStaffNo switch { "T02" => "john", "T03" => "peter", _ => "nobody" };
+        if (user.Name != "nobody")
+        {
+            Assert.Contains(Ok(await Timetables.MineAsync("TT-T1", monday, Ct)).Covering, c => c.Period == covers[0].Period);
+        }
+
+        Assert.Equal(covers.Count, Ok(await Timetables.PlanCoverAsync("TT-T1", new("T01", monday, monday), Ct)).Count); // replanning replaces, not doubles
+        Assert.Equal(covers.Count, Ok(await Timetables.CoversAsync("TT-T1", monday, Ct)).Count);
+        var report = Ok(await new EduReportSource(Exams, store, Boarding, Timetables).RunAsync("edu.timetable", Args(("timetable", "TT-T1"), ("teacher", "T01")), Ct));
+        Assert.Equal(12, report.Rows.Count);
     }
 
     [Fact]

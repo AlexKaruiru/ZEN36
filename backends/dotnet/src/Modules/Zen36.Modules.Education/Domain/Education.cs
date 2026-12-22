@@ -142,14 +142,22 @@ public sealed class Subject : AuditableEntity
 
     public bool IsActive { get; private set; } = true;
 
-    public static Result<Subject> Create(string code, string name)
+    /// <summary>Academic department (Sciences, Languages, Humanities...) for department timetables and reports.</summary>
+    public string? Department { get; private set; }
+
+    public static Result<Subject> Create(string code, string name, string? department = null)
     {
         if (EduErrors.Code(code, 10, "Subject code", out var c) is { IsFailure: true } bad)
         {
             return bad.Error;
         }
 
-        return EduErrors.Text(name, 100, "Subject name") is { IsFailure: true } badName ? badName.Error : new Subject { Code = c, Name = name.Trim() };
+        if (EduErrors.Text(name, 100, "Subject name").IsFailure || department?.Trim().Length > 50)
+        {
+            return EduErrors.Invalid("Subject: a name up to 100 characters, department up to 50.");
+        }
+
+        return new Subject { Code = c, Name = name.Trim(), Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim() };
     }
 
     public void SetActive(bool active) => IsActive = active;

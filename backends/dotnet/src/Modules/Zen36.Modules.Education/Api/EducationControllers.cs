@@ -237,3 +237,54 @@ public sealed class BoardingController(IBoardingService boarding) : EduControlle
     [RequirePermission("edu.boarding.manage")]
     public async Task<ActionResult<ExeatDto>> Return(Guid id, CancellationToken ct) => Respond(await boarding.ReturnAsync(id, ct));
 }
+
+[Route("edu/timetables")]
+public sealed class TimetablesController(ITimetableService timetables) : EduControllerBase
+{
+    /// <summary>Settings, lessons per week per stream and subject, teacher unavailability; generated at once unless autoGenerate is false (build by hand).</summary>
+    [HttpPost]
+    [RequirePermission("edu.timetable.manage")]
+    public async Task<ActionResult<TimetableDto>> Create(CreateTimetableRequest request, CancellationToken ct) => Created(await timetables.CreateAsync(request, ct));
+
+    /// <summary>The whole week, or filtered by stream, grade, subject department, teacher or one slot. Drafts only for timetable managers.</summary>
+    [HttpGet("{code}")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<TimetableDto>> Get(
+        string code, [FromQuery] string? stream, [FromQuery] string? grade, [FromQuery] string? department, [FromQuery] string? teacher,
+        [FromQuery] int? day, [FromQuery] int? period, CancellationToken ct) =>
+        Respond(await timetables.GetAsync(code, new(stream, grade, department, teacher, day, period), ct));
+
+    /// <summary>The signed-in teacher's own week; with a date, also the cover they take and the cover for their lessons.</summary>
+    [HttpGet("{code}/mine")]
+    public async Task<ActionResult<MyTimetableDto>> Mine(string code, [FromQuery] DateOnly? date, CancellationToken ct) => Respond(await timetables.MineAsync(code, date, ct));
+
+    [HttpPost("{code}/generate")]
+    [RequirePermission("edu.timetable.manage")]
+    public async Task<ActionResult<TimetableDto>> Generate(string code, GenerateTimetableRequest request, CancellationToken ct) => Respond(await timetables.GenerateAsync(code, request, ct));
+
+    [HttpPost("{code}/lessons")]
+    [RequirePermission("edu.timetable.manage")]
+    public async Task<ActionResult<TimetableDto>> AddLesson(string code, AddLessonRequest request, CancellationToken ct) => Respond(await timetables.AddLessonAsync(code, request, ct));
+
+    [HttpDelete("{code}/lessons/{stream}/{day:int}/{period:int}")]
+    [RequirePermission("edu.timetable.manage")]
+    public async Task<ActionResult<TimetableDto>> RemoveLesson(string code, string stream, int day, int period, CancellationToken ct) =>
+        Respond(await timetables.RemoveLessonAsync(code, stream, day, period, ct));
+
+    [HttpPost("{code}/move")]
+    [RequirePermission("edu.timetable.manage")]
+    public async Task<ActionResult<TimetableDto>> Move(string code, MoveLessonRequest request, CancellationToken ct) => Respond(await timetables.MoveAsync(code, request, ct));
+
+    [HttpPost("{code}/publish")]
+    [RequirePermission("edu.timetable.manage")]
+    public async Task<ActionResult<TimetableDto>> Publish(string code, CancellationToken ct) => Respond(await timetables.PublishAsync(code, ct));
+
+    /// <summary>Teacher away From..To: each of their lessons gets a free teacher (same subject first, fewest covers).</summary>
+    [HttpPost("{code}/cover")]
+    [RequirePermission("edu.timetable.manage")]
+    public async Task<ActionResult<IReadOnlyList<CoverDto>>> Cover(string code, CoverRequest request, CancellationToken ct) => Respond(await timetables.PlanCoverAsync(code, request, ct));
+
+    [HttpGet("{code}/cover")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<CoverDto>>> Covers(string code, [FromQuery] DateOnly date, CancellationToken ct) => Respond(await timetables.CoversAsync(code, date, ct));
+}

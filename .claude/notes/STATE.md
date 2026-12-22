@@ -185,7 +185,9 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   per-student billing run, exams with teacher-only marks entry and publish lock, combinations per term or year, results
   with positions in stream and grade (`ResultsEngine`, `Education:RankBy` Mean/Total/Points), slips, 7 reports.
   Then teacher-on-duty rosters and boarding (dormitories, beds per term, boarders-only fee lines, roll-over, exeats), 2 more reports.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 286/286 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt and edu); migration generator dry run OK.
+  Then class timetables: generated or built by hand (add/remove/move with clash checks, fill the rest), publish, views per
+  teacher (`mine`), stream, grade, subject department or slot, and cover for teachers away (user requests 2026-12-21).
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 289/289 (2026-12-21; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt and edu); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
@@ -326,7 +328,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 **Education (edu)**
 - [ ] Duty roster: read teachers' leave from `hr` (today away dates are passed in), weekend/boarding duty slots, duty types (gate, dining, games) with their own counts
 - [ ] Boarding: becoming a boarder after the term is billed does not add the boarding fee (adjust in AR); dormitory masters/matrons, room inspections, sick bay
-- [ ] Timetable: periods/days, lessons per week per subject per stream, generator (no teacher or room clash, teacher load limits), manual edits with clash checks, regenerate around a teacher's leave (substitutes)
+- [ ] Timetable: rooms/labs (room clashes), double periods, period times and breaks, a teacher's preferred/free periods as soft rules, editing requirements and unavailability after creation (today: new timetable), departments as their own list (today free text on subjects), cover from `hr` leave automatically
 - [ ] Optional fee items per student (transport, lunch, boarding), bursaries/scholarships and sibling discounts, fee balance carried into promotion/clearance, fee statements per student and per family
 - [ ] Kenyan tax and filing (all industries, in `fin`): eTIMS invoice transmission to KRA, withholding tax/VAT returns and iTax exports, P9/P10 from `hr` payroll; tracking money in and out for filing
 - [ ] Payroll for private schools and non-teaching staff: already in `hr`; link teachers (`StaffNo`) to `hr` employees through an `Hr.Contracts` lookup (today free text)

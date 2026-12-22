@@ -5,7 +5,7 @@ using Zen36.SharedKernel.Reporting;
 namespace Zen36.Modules.Education.Application;
 
 /// <summary>Exam analysis for the rpt catalogue: merit list, leading stream, subject and teacher performance, trends.</summary>
-public sealed class EduReportSource(ExamService exams, IEducationRepository store, IBoardingService boarding) : IReportSource
+public sealed class EduReportSource(ExamService exams, IEducationRepository store, IBoardingService boarding, ITimetableService timetables) : IReportSource
 {
     public const string Permission = "edu.reports.view";
 
@@ -48,6 +48,10 @@ public sealed class EduReportSource(ExamService exams, IEducationRepository stor
         new("edu.duty_roster", "Teacher on duty roster", "edu", Permission, "Who is on duty in each slot of a roster.",
             [new("roster", "Roster", ReportParameterType.Text, Required: true)],
             [new("from", "From", ReportColumnType.Date), new("to", "To", ReportColumnType.Date), new("teachers", "Teachers on duty")]),
+        new("edu.timetable", "Timetable", "edu", Permission, "Lessons of a timetable by day and period, for a stream, grade, department or teacher.",
+            [new("timetable", "Timetable", ReportParameterType.Text, Required: true), new("stream", "Stream", ReportParameterType.Text), new("grade", "Grade", ReportParameterType.Text),
+                new("department", "Department", ReportParameterType.Text), new("teacher", "Teacher staff no", ReportParameterType.Text)],
+            [Num("day", "Day"), Num("period", "Period"), new("stream", "Stream"), new("subject", "Subject"), new("teacher", "Teacher")]),
         new("edu.boarding_list", "Boarding list", "edu", Permission, "Boarders of a term by dormitory and bed.",
             [new("term", "Term", ReportParameterType.Text, Required: true), new("dormitory", "Dormitory", ReportParameterType.Text)],
             [new("dormitory", "Dormitory"), new("bed", "Bed"), new("admissionNo", "Adm no"), new("name", "Name"), new("gender", "Gender")]),
@@ -65,6 +69,10 @@ public sealed class EduReportSource(ExamService exams, IEducationRepository stor
                 var roster = await boarding.GetRosterAsync(args.Text("roster")!, cancellationToken);
                 return roster.IsFailure ? roster.Error : new ReportDataset([.. roster.Value.Slots.Select(s => (IReadOnlyList<object?>)[s.From, s.To,
                     string.Join(", ", s.Teachers.Select(t => t.Name))])], Notes: roster.Value.ShortSlots.Count == 0 ? null : [$"{roster.Value.ShortSlots.Count} slot(s) short of teachers"]);
+            case "edu.timetable":
+                var tt = await timetables.GetAsync(args.Text("timetable")!, new(args.Text("stream"), args.Text("grade"), args.Text("department"), args.Text("teacher")), cancellationToken);
+                return tt.IsFailure ? tt.Error : new ReportDataset([.. tt.Value.Lessons.OrderBy(l => l.Day).ThenBy(l => l.Period).ThenBy(l => l.StreamCode)
+                    .Select(l => (IReadOnlyList<object?>)[l.Day, l.Period, l.StreamCode, l.SubjectCode, l.TeacherName])]);
             case "edu.boarding_list":
                 var boarders = await boarding.ListBoardersAsync(args.Text("term")!, args.Text("dormitory"), cancellationToken);
                 return boarders.IsFailure ? boarders.Error : new ReportDataset([.. boarders.Value.Select(b => (IReadOnlyList<object?>)[b.DormitoryName, b.BedNo, b.AdmissionNo, b.Name, b.Gender])],

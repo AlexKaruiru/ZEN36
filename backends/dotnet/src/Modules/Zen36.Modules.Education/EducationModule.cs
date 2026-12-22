@@ -18,7 +18,7 @@ public sealed class EducationModule : IModule
     public IReadOnlyList<string> Permissions =>
     [
         "edu.setup.manage", "edu.students.view", "edu.students.manage", "edu.fees.manage", "edu.fees.bill",
-        "edu.exams.manage", "edu.marks.enter", "edu.exams.publish", "edu.results.view", "edu.reports.view", "edu.duty.manage", "edu.boarding.manage",
+        "edu.exams.manage", "edu.marks.enter", "edu.exams.publish", "edu.results.view", "edu.reports.view", "edu.duty.manage", "edu.boarding.manage", "edu.timetable.manage",
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -30,6 +30,7 @@ public sealed class EducationModule : IModule
         services.AddScoped<IEducationUnitOfWork, EfEducationUnitOfWork>();
         services.AddScoped<ISchoolService, SchoolService>();
         services.AddScoped<IBoardingService, BoardingService>();
+        services.AddScoped<ITimetableService, TimetableService>();
         services.AddScoped<ExamService>();
         services.AddScoped<IExamService>(sp => sp.GetRequiredService<ExamService>());
         services.AddScoped<Zen36.SharedKernel.Reporting.IReportSource, EduReportSource>();
