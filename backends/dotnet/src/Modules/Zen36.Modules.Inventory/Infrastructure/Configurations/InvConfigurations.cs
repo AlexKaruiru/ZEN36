@@ -73,6 +73,7 @@ internal sealed class StockDocumentLineConfiguration : IEntityTypeConfiguration<
     {
         b.ToTable("stock_document_lines", t => t.HasCheckConstraint(
             "ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0)"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(30).IsRequired();
         b.Property(x => x.Quantity).HasPrecision(19, 4);

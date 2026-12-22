@@ -30,6 +30,7 @@ internal sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
     public void Configure(EntityTypeBuilder<UserRole> b)
     {
         b.ToTable("user_roles");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.HasIndex(x => new { x.UserId, x.RoleId, x.IsProposed }).IsUnique();
         b.HasOne<Role>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
@@ -58,6 +59,7 @@ internal sealed class RolePermissionConfiguration : IEntityTypeConfiguration<Rol
     public void Configure(EntityTypeBuilder<RolePermission> b)
     {
         b.ToTable("role_permissions");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Permission).HasMaxLength(100).IsRequired();
         b.HasIndex(x => new { x.RoleId, x.Permission, x.IsProposed }).IsUnique();

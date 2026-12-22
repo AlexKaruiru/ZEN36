@@ -16,6 +16,7 @@ public sealed class ApBillService(
     ISupplierRepository suppliers,
     ICurrencyRepository currencies,
     ITaxCodeRepository taxCodes,
+    IAccountRepository accounts,
     IDocumentNumbers numbers,
     IExchangeRateService exchange,
     IPostingService posting,
@@ -189,6 +190,13 @@ public sealed class ApBillService(
             }
 
             specs.Add(new BillLineSpec(l.Description, l.ExpenseAccountCode, l.Quantity, l.UnitPrice, taxCode, net, tax));
+        }
+
+        var codes = specs.Select(x => x.ExpenseAccountCode.Trim()).Distinct().ToList();
+        var known = (await accounts.GetByCodesAsync(codes, cancellationToken)).Select(a => a.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (codes.FirstOrDefault(c => !known.Contains(c)) is { } unknown)
+        {
+            return LedgerErrors.AccountNotFound(unknown);
         }
 
         return await unitOfWork.InTransactionAsync<ApBill>(async ct =>

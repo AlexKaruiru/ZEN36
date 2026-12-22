@@ -16,6 +16,7 @@ public sealed class ArInvoiceService(
     ICustomerRepository customers,
     ICurrencyRepository currencies,
     ITaxCodeRepository taxCodes,
+    IAccountRepository accounts,
     IDocumentNumbers numbers,
     IExchangeRateService exchange,
     IPostingService posting,
@@ -183,6 +184,13 @@ public sealed class ArInvoiceService(
             }
 
             specs.Add(new InvoiceLineSpec(l.Description, l.IncomeAccountCode, l.Quantity, l.UnitPrice, taxCode, net, tax));
+        }
+
+        var codes = specs.Select(x => x.IncomeAccountCode.Trim()).Distinct().ToList();
+        var known = (await accounts.GetByCodesAsync(codes, cancellationToken)).Select(a => a.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (codes.FirstOrDefault(c => !known.Contains(c)) is { } unknown)
+        {
+            return LedgerErrors.AccountNotFound(unknown);
         }
 
         if (customer.CreditLimit is { } limit)

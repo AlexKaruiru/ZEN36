@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Infrastructure.Common.Persistence;
@@ -37,6 +38,16 @@ public abstract class ModuleDbContext(DbContextOptions options) : DbContext(opti
         ApplyAuditConventions(modelBuilder);
     }
 
+    /// <summary>
+    /// Times are stored in UTC: PostgreSQL's timestamptz only takes offset 0 from Npgsql, and clients send local times
+    /// (Nairobi +03:00). Same instant, so nothing about the meaning changes.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
+        configurationBuilder.Properties<DateTimeOffset?>().HaveConversion<UtcDateTimeOffsetConverter>();
+    }
+
     /// <summary>The module's own entity configuration.</summary>
     protected abstract void ConfigureModel(ModelBuilder modelBuilder);
 
@@ -70,3 +81,6 @@ public abstract class ModuleDbContext(DbContextOptions options) : DbContext(opti
         }
     }
 }
+
+/// <summary>Writes any DateTimeOffset as the same instant in UTC.</summary>
+public sealed class UtcDateTimeOffsetConverter() : ValueConverter<DateTimeOffset, DateTimeOffset>(v => v.ToUniversalTime(), v => v);

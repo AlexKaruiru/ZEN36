@@ -39,7 +39,8 @@ public sealed class TaxController(ITaxComplianceService tax) : TaxControllerBase
 
     [HttpGet("calendar")]
     [RequirePermission("tax.view")]
-    public async Task<ActionResult<IReadOnlyList<CalendarEntryDto>>> Calendar([FromQuery] int year, CancellationToken ct) => Ok(await tax.CalendarAsync(year, ct));
+    public async Task<ActionResult<IReadOnlyList<CalendarEntryDto>>> Calendar([FromQuery] int? year, CancellationToken ct) =>
+        year is null or (>= 2000 and <= 2100) ? Ok(await tax.CalendarAsync(year ?? 0, ct)) : BadRequest("Year: 2000-2100, or leave it out for this year.");
 
     [HttpPost("returns")]
     [RequirePermission("tax.returns.prepare")]

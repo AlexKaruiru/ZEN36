@@ -6492,7 +6492,7 @@ paths:
       operationId: getTaxCalendar
       summary: Each active obligation per month of the year with due date and status Filed, Paid, Due, Overdue or Upcoming.
       parameters:
-        - { name: year, in: query, required: true, schema: { type: integer } }
+        - { name: year, in: query, required: false, description: "2000-2100; left out = this year (400 outside the range).", schema: { type: integer } }
       responses:
         "200":
           description: OK.

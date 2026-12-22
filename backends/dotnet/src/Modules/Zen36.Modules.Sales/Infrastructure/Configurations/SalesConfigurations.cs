@@ -35,6 +35,7 @@ internal sealed class SalesOrderLineConfiguration : IEntityTypeConfiguration<Sal
         b.ToTable("sales_order_lines", t =>
         {
             t.HasCheckConstraint("ck_sales_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND delivered >= 0 AND delivered <= quantity AND invoiced >= 0 AND invoiced <= delivered");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         });
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(30);
@@ -83,6 +84,7 @@ internal sealed class DeliveryLineConfiguration : IEntityTypeConfiguration<Deliv
     public void Configure(EntityTypeBuilder<DeliveryLine> b)
     {
         b.ToTable("delivery_lines", t => t.HasCheckConstraint("ck_delivery_lines_quantity", "quantity > 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(30);
         b.Property(x => x.Description).HasMaxLength(200).IsRequired();
@@ -118,6 +120,7 @@ internal sealed class SalesInvoiceLineConfiguration : IEntityTypeConfiguration<S
     public void Configure(EntityTypeBuilder<SalesInvoiceLine> b)
     {
         b.ToTable("sales_invoice_lines", t => t.HasCheckConstraint("ck_sales_invoice_lines_amounts", "quantity > 0 AND unit_price >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Quantity).HasPrecision(19, 4);
         b.Property(x => x.UnitPrice).HasPrecision(19, 6);

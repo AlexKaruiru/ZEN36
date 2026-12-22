@@ -1,11 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Needs Docker (Testcontainers starts a real PostgreSQL). Skipped on PCs without Docker:
-       dotnet test with filter Category!=Integration (see STARTING.md) -->
+  <!-- Needs PostgreSQL: a local server (ZEN36_TEST_DB or appsettings.Test.local.json, git-ignored; login with CREATEDB)
+       or Docker (Testcontainers). Skipped on PCs with neither: dotnet test with filter Category!=Integration (see STARTING.md) -->
   <ItemGroup>
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Zen36.Host\Zen36.Host.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="appsettings.Test.local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('appsettings.Test.local.json')" />
   </ItemGroup>
 </Project>

@@ -41,6 +41,7 @@ internal sealed class PostingRuleLineConfiguration : IEntityTypeConfiguration<Po
     {
         b.ToTable("posting_rule_lines");
         b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: replaced lines on a tracked rule are inserts, not updates
         b.Property(x => x.Side).HasConversion<string>().HasMaxLength(10);
         b.Property(x => x.AccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.AmountKey).HasMaxLength(30).IsRequired();
@@ -230,6 +231,7 @@ internal sealed class ArInvoiceLineConfiguration : IEntityTypeConfiguration<ArIn
     public void Configure(EntityTypeBuilder<ArInvoiceLine> b)
     {
         b.ToTable("ar_invoice_lines", t => t.HasCheckConstraint("ck_ar_invoice_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Description).HasMaxLength(200).IsRequired();
         b.Property(x => x.IncomeAccountCode).HasMaxLength(20).IsRequired();
@@ -270,6 +272,7 @@ internal sealed class ArReceiptAllocationConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<ArReceiptAllocation> b)
     {
         b.ToTable("ar_receipt_allocations", t => t.HasCheckConstraint("ck_ar_receipt_allocations_amount", "amount > 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Amount).HasPrecision(19, 4);
         b.HasIndex(x => new { x.ArReceiptId, x.ArInvoiceId }).IsUnique();
@@ -333,6 +336,7 @@ internal sealed class ApBillLineConfiguration : IEntityTypeConfiguration<ApBillL
     public void Configure(EntityTypeBuilder<ApBillLine> b)
     {
         b.ToTable("ap_bill_lines", t => t.HasCheckConstraint("ck_ap_bill_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Description).HasMaxLength(200).IsRequired();
         b.Property(x => x.ExpenseAccountCode).HasMaxLength(20).IsRequired();
@@ -373,6 +377,7 @@ internal sealed class ApPaymentAllocationConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<ApPaymentAllocation> b)
     {
         b.ToTable("ap_payment_allocations", t => t.HasCheckConstraint("ck_ap_payment_allocations_amount", "amount > 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Amount).HasPrecision(19, 4);
         b.HasIndex(x => new { x.ApPaymentId, x.ApBillId }).IsUnique();
@@ -462,6 +467,7 @@ internal sealed class BudgetLineConfiguration : IEntityTypeConfiguration<BudgetL
     public void Configure(EntityTypeBuilder<BudgetLine> b)
     {
         b.ToTable("budget_lines", t => t.HasCheckConstraint("ck_budget_lines_values", "month_index BETWEEN 0 AND 23 AND amount >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.AccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.Amount).HasPrecision(19, 4);

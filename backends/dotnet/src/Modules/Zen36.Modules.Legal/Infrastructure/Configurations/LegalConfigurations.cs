@@ -36,6 +36,7 @@ internal sealed class ContractRenewalConfiguration : IEntityTypeConfiguration<Co
     public void Configure(EntityTypeBuilder<ContractRenewal> b)
     {
         b.ToTable("contract_renewals", t => t.HasCheckConstraint("ck_contract_renewals_dates", "new_end_date > previous_end_date"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Note).HasMaxLength(1000);
     }
@@ -70,6 +71,7 @@ internal sealed class CaseEventConfiguration : IEntityTypeConfiguration<CaseEven
     public void Configure(EntityTypeBuilder<CaseEvent> b)
     {
         b.ToTable("case_events");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Description).HasMaxLength(1000).IsRequired();
         b.Property(x => x.NextAction).HasMaxLength(500);
@@ -100,6 +102,7 @@ internal sealed class ObligationCompletionConfiguration : IEntityTypeConfigurati
     public void Configure(EntityTypeBuilder<ObligationCompletion> b)
     {
         b.ToTable("obligation_completions");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Note).HasMaxLength(1000);
         b.Property(x => x.EvidenceReference).HasMaxLength(100);

@@ -99,6 +99,7 @@ internal sealed class OpportunityStageChangeConfiguration : IEntityTypeConfigura
     public void Configure(EntityTypeBuilder<OpportunityStageChange> b)
     {
         b.ToTable("opportunity_stage_changes");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.FromStage).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.ToStage).HasConversion<string>().HasMaxLength(20);
@@ -158,6 +159,7 @@ internal sealed class TicketCommentConfiguration : IEntityTypeConfiguration<Tick
     public void Configure(EntityTypeBuilder<TicketComment> b)
     {
         b.ToTable("ticket_comments");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Body).HasMaxLength(2000).IsRequired();
     }

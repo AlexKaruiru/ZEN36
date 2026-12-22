@@ -91,6 +91,7 @@ internal sealed class PosSaleLineConfiguration : IEntityTypeConfiguration<PosSal
     public void Configure(EntityTypeBuilder<PosSaleLine> b)
     {
         b.ToTable("sale_lines", t => t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net + tax = gross"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.Description).HasMaxLength(200).IsRequired();
@@ -110,6 +111,7 @@ internal sealed class PosPaymentConfiguration : IEntityTypeConfiguration<PosPaym
     public void Configure(EntityTypeBuilder<PosPayment> b)
     {
         b.ToTable("sale_payments", t => t.HasCheckConstraint("ck_sale_payments_amount", "amount > 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.MethodCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);

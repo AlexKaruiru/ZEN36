@@ -92,6 +92,7 @@ internal sealed class DepreciationRunLineConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<DepreciationRunLine> b)
     {
         b.ToTable("depreciation_run_lines", t => t.HasCheckConstraint("ck_depreciation_run_lines_amount", "amount > 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.AssetNumber).HasMaxLength(20).IsRequired();
         b.Property(x => x.ExpenseAccountCode).HasMaxLength(20).IsRequired();

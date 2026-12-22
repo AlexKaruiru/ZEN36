@@ -44,6 +44,7 @@ internal sealed class DocumentVersionConfiguration : IEntityTypeConfiguration<Do
     public void Configure(EntityTypeBuilder<DocumentVersion> b)
     {
         b.ToTable("document_versions", t => t.HasCheckConstraint("ck_document_versions_file", "size_bytes > 0 AND length(sha256) = 64"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.FileName).HasMaxLength(255).IsRequired();
         b.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
@@ -59,6 +60,7 @@ internal sealed class DocumentLinkConfiguration : IEntityTypeConfiguration<Docum
     public void Configure(EntityTypeBuilder<DocumentLink> b)
     {
         b.ToTable("document_links");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Module).HasMaxLength(20).IsRequired();
         b.Property(x => x.RecordType).HasMaxLength(50).IsRequired();

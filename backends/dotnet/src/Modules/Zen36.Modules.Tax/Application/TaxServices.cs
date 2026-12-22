@@ -67,6 +67,7 @@ public sealed class TaxComplianceService(ITaxRepository store, ITaxUnitOfWork un
     /// <summary>Every active obligation for each month of the year: Filed / Paid, Overdue (past due, not filed), Due (month ended, not yet due) or Upcoming.</summary>
     public async Task<IReadOnlyList<CalendarEntryDto>> CalendarAsync(int year, CancellationToken cancellationToken)
     {
+        year = year == 0 ? clock.Today.Year : year; // 0 = this year
         var obligations = (await store.ListAsync<TaxObligation>(o => o.IsActive, cancellationToken)).OrderBy(o => o.Code).ToList();
         var returns = (await store.ListAsync<TaxReturn>(r => r.Year == year, cancellationToken)).ToDictionary(r => (r.ObligationCode, r.Month));
         var today = clock.Today;

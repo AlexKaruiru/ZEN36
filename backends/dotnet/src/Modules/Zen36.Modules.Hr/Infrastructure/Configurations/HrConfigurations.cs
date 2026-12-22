@@ -27,6 +27,7 @@ internal sealed class EmployeePayItemConfiguration : IEntityTypeConfiguration<Em
     public void Configure(EntityTypeBuilder<EmployeePayItem> b)
     {
         b.ToTable("employee_pay_items");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.PayItemCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.Amount).HasPrecision(19, 4);
@@ -58,6 +59,7 @@ internal sealed class PayItemRateConfiguration : IEntityTypeConfiguration<PayIte
     public void Configure(EntityTypeBuilder<PayItemRate> b)
     {
         b.ToTable("pay_item_rates", t => t.HasCheckConstraint("ck_pay_item_rates_values", "(rate IS NULL OR rate BETWEEN 0 AND 100) AND (cap IS NULL OR cap >= 0) AND (relief IS NULL OR relief >= 0)"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Rate).HasPrecision(9, 4);
         b.Property(x => x.Cap).HasPrecision(19, 4);
@@ -73,6 +75,7 @@ internal sealed class PayItemBandConfiguration : IEntityTypeConfiguration<PayIte
     public void Configure(EntityTypeBuilder<PayItemBand> b)
     {
         b.ToTable("pay_item_bands", t => t.HasCheckConstraint("ck_pay_item_bands_values", "from_amount >= 0 AND rate BETWEEN 0 AND 100"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.FromAmount).HasPrecision(19, 4);
         b.Property(x => x.Rate).HasPrecision(9, 4);
@@ -106,6 +109,7 @@ internal sealed class PayslipConfiguration : IEntityTypeConfiguration<Payslip>
     public void Configure(EntityTypeBuilder<Payslip> b)
     {
         b.ToTable("payslips", t => t.HasCheckConstraint("ck_payslips_net", "net = gross - deductions AND net >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.EmployeeCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.EmployeeName).HasMaxLength(200).IsRequired();
@@ -127,6 +131,7 @@ internal sealed class PayslipLineConfiguration : IEntityTypeConfiguration<Paysli
     public void Configure(EntityTypeBuilder<PayslipLine> b)
     {
         b.ToTable("payslip_lines", t => t.HasCheckConstraint("ck_payslip_lines_amount", "amount >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.PayItemCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.PayItemName).HasMaxLength(200).IsRequired();

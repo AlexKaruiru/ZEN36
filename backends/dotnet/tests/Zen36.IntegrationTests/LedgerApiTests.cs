@@ -5,32 +5,122 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Testcontainers.PostgreSql;
 using Zen36.Modules.Ledger.Infrastructure;
 
 namespace Zen36.IntegrationTests;
 
+/// <summary>
+/// A fresh PostgreSQL database per test class: a throw-away database on the local server when ZEN36_TEST_DB (or
+/// appsettings.Test.local.json, git-ignored) gives a connection string, else a Docker container (Testcontainers).
+/// The local login needs CREATEDB; the database it names is only used to create and drop the throw-away ones.
+/// </summary>
 public sealed class PostgresApiFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
+    private PostgreSqlContainer? _postgres;
+    private string? _localServer;
+    private string? _localDatabase;
+
+    /// <summary>Throw-away EDMS file store for this class, deleted afterwards.</summary>
+    public string FilesPath { get; } = Path.Combine(Path.GetTempPath(), $"zen36-edms-{Guid.NewGuid():N}");
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
     {
-        await _postgres.StartAsync();
+        string connection;
+        _localServer = LocalTestDatabase.ConnectionString();
+        if (_localServer is not null)
+        {
+            var b = new NpgsqlConnectionStringBuilder(_localServer);
+            _localDatabase = $"{b.Database}_{Guid.NewGuid():N}"[..Math.Min(63, (b.Database?.Length ?? 0) + 33)];
+            await using (var admin = new NpgsqlConnection(_localServer))
+            {
+                await admin.OpenAsync();
+                await using var create = new NpgsqlCommand($"CREATE DATABASE \"{_localDatabase}\"", admin);
+                await create.ExecuteNonQueryAsync();
+            }
+
+            b.Database = _localDatabase;
+            connection = b.ConnectionString;
+        }
+        else
+        {
+            _postgres = new PostgreSqlBuilder("postgres:18").Build();
+            await _postgres.StartAsync();
+            connection = _postgres.GetConnectionString();
+        }
+
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Development");
-            b.UseSetting("ConnectionStrings:Zen36", _postgres.GetConnectionString());
+            b.UseSetting("ConnectionStrings:Zen36", connection);
             b.UseSetting("Database:MigrateOnStartup", "true");
+            b.UseSetting("Procurement:GoodsReceivedNotInvoicedAccountCode", "2150"); // used by the sales and procurement tests
+            b.UseSetting("Sales:CostOfSalesAccountCode", "5100");
+            b.UseSetting("Hr:SalariesExpenseAccountCode", "6000");
+            b.UseSetting("Hr:NetPayAccountCode", "2300");
+            b.UseSetting("Iam:BootstrapToken", "integration-setup-token");
+            b.UseSetting("Legal:FeesExpenseAccountCode", "6300");
+            b.UseSetting("Pos:RevenueAccountCode", "4500");
+            b.UseSetting("Pos:CostOfSalesAccountCode", "5100");
+            b.UseSetting("Pos:CashOverShortAccountCode", "5800");
+            b.UseSetting("Education:CurrencyCode", "KES");
+            b.UseSetting("Education:ReceivableAccountCode", "1100");
+            b.UseSetting("Healthcare:CurrencyCode", "KES");
+            b.UseSetting("Healthcare:ReceivableAccountCode", "1100");
+            b.UseSetting("Healthcare:PharmacyWarehouseCode", "PHARM");
+            b.UseSetting("Healthcare:DrugCostAccountCode", "5100");
+            b.UseSetting("Banking:DefaultCoreBranch", "001");
+            b.UseSetting("Banking:Gateway:Mode", "Simulate");
+            b.UseSetting("Edms:StoragePath", FilesPath);
+
         });
     }
 
     public async ValueTask DisposeAsync()
     {
         await Factory.DisposeAsync();
-        await _postgres.DisposeAsync();
+        if (Directory.Exists(FilesPath))
+        {
+            Directory.Delete(FilesPath, recursive: true);
+        }
+        if (_postgres is not null)
+        {
+            await _postgres.DisposeAsync();
+        }
+
+        if (_localServer is not null && _localDatabase is not null)
+        {
+            NpgsqlConnection.ClearAllPools();
+            await using var admin = new NpgsqlConnection(_localServer);
+            await admin.OpenAsync();
+            await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_localDatabase}\" WITH (FORCE)", admin);
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+}
+
+internal static class LocalTestDatabase
+{
+    /// <summary>ZEN36_TEST_DB, else ConnectionStrings:Zen36Test in appsettings.Test.local.json next to the test assembly; null = use Docker.</summary>
+    public static string? ConnectionString()
+    {
+        var env = Environment.GetEnvironmentVariable("ZEN36_TEST_DB");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            return env;
+        }
+
+        var file = Path.Combine(AppContext.BaseDirectory, "appsettings.Test.local.json");
+        if (!File.Exists(file))
+        {
+            return null;
+        }
+
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        return doc.RootElement.TryGetProperty("ConnectionStrings", out var cs) && cs.TryGetProperty("Zen36Test", out var v) && v.GetString() is { Length: > 0 } s ? s : null;
     }
 }
 

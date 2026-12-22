@@ -35,6 +35,7 @@ internal sealed class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<
         b.ToTable("purchase_order_lines", t =>
         {
             t.HasCheckConstraint("ck_purchase_order_lines_kind", "(item_code IS NULL) <> (expense_account_code IS NULL)");
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
             t.HasCheckConstraint("ck_purchase_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND received >= 0 AND received <= quantity AND invoiced >= 0 AND invoiced <= received");
         });
         b.HasKey(x => x.Id);
@@ -84,6 +85,7 @@ internal sealed class GoodsReceiptLineConfiguration : IEntityTypeConfiguration<G
     public void Configure(EntityTypeBuilder<GoodsReceiptLine> b)
     {
         b.ToTable("goods_receipt_lines", t => t.HasCheckConstraint("ck_goods_receipt_lines_quantity", "quantity > 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(30);
         b.Property(x => x.Description).HasMaxLength(200).IsRequired();
@@ -120,6 +122,7 @@ internal sealed class SupplierInvoiceLineConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<SupplierInvoiceLine> b)
     {
         b.ToTable("supplier_invoice_lines", t => t.HasCheckConstraint("ck_supplier_invoice_lines_amounts", "quantity > 0 AND unit_price >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Quantity).HasPrecision(19, 4);
         b.Property(x => x.UnitPrice).HasPrecision(19, 6);

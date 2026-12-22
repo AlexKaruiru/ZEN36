@@ -24,6 +24,21 @@ using Zen36.SharedKernel;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Per-PC settings such as the local database password (appsettings.<Environment>.local.json, git-ignored). Placed right
+// after appsettings.<Environment>.json so environment variables, the command line and test hosts still override it.
+{
+    var local = new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+    {
+        Path = $"appsettings.{builder.Environment.EnvironmentName}.local.json",
+        Optional = true,
+        FileProvider = builder.Environment.ContentRootFileProvider,
+    };
+    var sources = ((Microsoft.Extensions.Configuration.IConfigurationBuilder)builder.Configuration).Sources;
+    var envFile = sources.ToList().FindLastIndex(x => x is Microsoft.Extensions.Configuration.Json.JsonConfigurationSource j
+        && string.Equals(j.Path, $"appsettings.{builder.Environment.EnvironmentName}.json", StringComparison.OrdinalIgnoreCase));
+    sources.Insert(envFile + 1, local);
+}
+
 builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration).WriteTo.Console());
 
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>

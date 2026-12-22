@@ -52,8 +52,8 @@ on per customer by licence; the backend enforces it.
 |---|---|---|
 | Build .NET + run unit/architecture tests | **yes** (NuGet works) | yes |
 | Generate SQL migrations from model changes | **yes** | yes |
-| Run integration tests (Testcontainers) | no (no Docker) | needs Docker |
-| Run PostgreSQL / psql | no (IT policy) | Docker or local PostgreSQL 18 |
+| Run integration tests | yes: local PostgreSQL 19 (since 2026-12-22) | local PostgreSQL or Docker |
+| Run PostgreSQL / psql | yes: PostgreSQL 19, DBs zen36_dev and zen36_test | Docker or local PostgreSQL 18+ |
 | `pnpm install` / run the frontend | no (npm blocked) | needs Node 22+ and npm access |
 | Build Java | no (no JDK) | JDK 25 + Maven |
 
@@ -69,7 +69,7 @@ Run `.\tools\zen.ps1 check` on any PC to see what it can do. Record every run on
    `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d`
    (or install PostgreSQL 18 and create user `zen36` / password `zen36_dev` / database `zen36`, then run
    `db/postgres/000_bootstrap.sql` as superuser).
-3. **Backend:** `.\tools\zen.ps1 build`, `.\tools\zen.ps1 test`, then `.\tools\zen.ps1 test-all` (integration, Docker).
+3. **Backend:** `.\tools\zen.ps1 build`, `.\tools\zen.ps1 test`, then `.\tools\zen.ps1 test-all` (integration: local PostgreSQL via git-ignored `tests/Zen36.IntegrationTests/appsettings.Test.local.json` or `ZEN36_TEST_DB`, login with CREATEDB, each test class gets a throw-away database; else Docker). The API reads `src/Zen36.Host/appsettings.Development.local.json` (git-ignored) for the dev database.
 4. `.\tools\zen.ps1 migrate` (applies `db/postgres/migrations`), then `.\tools\zen.ps1 run` → open
    http://localhost:5080/scalar. (`run` in Development also applies pending migrations on startup.)
    Try: create accounts `1000` Asset and `4000` Income, post a balanced journal, post an unbalanced one (expect 422
