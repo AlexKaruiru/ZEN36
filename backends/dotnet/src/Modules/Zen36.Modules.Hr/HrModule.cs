@@ -31,6 +31,7 @@ public sealed class HrModule : IModule
 
         services.AddScoped<IHrRepository, EfHrRepository>();
         services.AddScoped<IHrUnitOfWork, EfHrUnitOfWork>();
+        services.AddScoped<Contracts.IStaffDirectory, EfStaffDirectory>();
         services.AddScoped<IHrSetupService, HrSetupService>();
         services.AddScoped<IPayrollService, PayrollService>();
 

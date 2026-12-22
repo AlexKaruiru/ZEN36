@@ -258,7 +258,7 @@ public sealed class IdentityTests
         IModule[] modules =
         [
             new IdentityModule(), new LedgerModule(), new FixedAssetsModule(), new InventoryModule(), new ProcurementModule(), new SalesModule(), new HrModule(),
-            new EdmsModule(), new LegalModule(), new CrmModule(), new PosModule(), new Zen36.Modules.Reporting.ReportingModule(), new Zen36.Modules.Education.EducationModule(), new Zen36.Modules.Tax.TaxModule(), new Zen36.Modules.Healthcare.HealthcareModule(), new Zen36.Modules.Projects.ProjectsModule(),
+            new EdmsModule(), new LegalModule(), new CrmModule(), new PosModule(), new Zen36.Modules.Reporting.ReportingModule(), new Zen36.Modules.Education.EducationModule(), new Zen36.Modules.Tax.TaxModule(), new Zen36.Modules.Healthcare.HealthcareModule(), new Zen36.Modules.Projects.ProjectsModule(), new Zen36.Modules.Banking.BankingModule(),
         ];
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "modules", "core.json")))

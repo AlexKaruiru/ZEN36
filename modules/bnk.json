@@ -1,0 +1,14 @@
+{
+  "code": "bnk",
+  "name": "Banking (core banking link)",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin", "hr"],
+  "dbSchema": "bnk",
+  "permissions": ["bnk.setup.manage", "bnk.access.view", "bnk.access.request", "bnk.access.approve", "bnk.gl.import", "bnk.gl.post", "bnk.reports.view"],
+  "menus": [
+    { "id": "bnk.access", "label": "menu.bnk.access", "route": "/banking/access" },
+    { "id": "bnk.approvals", "label": "menu.bnk.approvals", "route": "/banking/approvals" },
+    { "id": "bnk.gl", "label": "menu.bnk.gl", "route": "/banking/gl" },
+    { "id": "bnk.maps", "label": "menu.bnk.maps", "route": "/banking/maps" }
+  ]
+}

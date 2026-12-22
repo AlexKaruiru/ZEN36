@@ -30,6 +30,7 @@ tags:
   - name: tax
   - name: hms
   - name: prj
+  - name: bnk
 paths:
   /health:
     get:
@@ -7634,6 +7635,277 @@ paths:
           description: Deleted.
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/maps/branches:
+    get:
+      tags: [bnk]
+      operationId: listBranchMaps
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BranchMapDto" } }
+    put:
+      tags: [bnk]
+      operationId: setBranchMap
+      summary: ERP branch (org unit) to core banking branch code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BranchMapRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BranchMapDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/maps/roles:
+    get:
+      tags: [bnk]
+      operationId: listRoleMaps
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RoleMapDto" } }
+    put:
+      tags: [bnk]
+      operationId: setRoleMap
+      summary: Core banking roles of a job title, in a department (wins) or anywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoleMapRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoleMapDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/maps/roles/{id}:
+    delete:
+      tags: [bnk]
+      operationId: removeRoleMap
+      summary: Removes a role map.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Deleted.
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/maps/gl:
+    get:
+      tags: [bnk]
+      operationId: listGlMaps
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GlMapDto" } }
+    put:
+      tags: [bnk]
+      operationId: setGlMap
+      summary: Core banking GL account to ERP ledger account (many to one allowed).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GlMapRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GlMapDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/access/users:
+    get:
+      tags: [bnk]
+      operationId: listCoreUsers
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [Active, Disabled] } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CoreUserDto" } }
+    post:
+      tags: [bnk]
+      operationId: registerCoreUser
+      summary: First load of a user that already exists in core banking (starts its access history).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterCoreUserRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CoreUserDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/access/sync:
+    post:
+      tags: [bnk]
+      operationId: syncCoreAccess
+      summary: Raises create/enable (joiners), change (movers) and disable (leavers, approved at once) requests from HR; lists staff without a role or branch map and core users unknown to HR.
+      parameters:
+        - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessSyncDto" }
+  /api/v1/bnk/access/requests:
+    get:
+      tags: [bnk]
+      operationId: listAccessRequests
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [PendingApproval, Approved, Done, Failed, Rejected] } }
+        - { name: staff, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AccessRequestDto" } }
+    post:
+      tags: [bnk]
+      operationId: raiseAccessRequest
+      summary: Manual request; branch and roles default to the mapped ones. One open request per staff member.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RaiseAccessRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/access/requests/{number}/approve:
+    post:
+      tags: [bnk]
+      operationId: approveAccessRequest
+      summary: By someone other than who raised it.
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestDto" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/access/requests/{number}/reject:
+    post:
+      tags: [bnk]
+      operationId: rejectAccessRequest
+      summary: Pending or failed requests; disables are not rejected.
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RejectAccessRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/access/process:
+    post:
+      tags: [bnk]
+      operationId: processAccessRequests
+      summary: Sends approved and retryable failed requests to core banking, disables first.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessProcessDto" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/gl:
+    get:
+      tags: [bnk]
+      operationId: listCoreGlBatches
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GlBatchDto" } }
+    post:
+      tags: [bnk]
+      operationId: importCoreGlBatch
+      summary: One balanced batch of core banking GL totals per business day.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportGlRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GlBatchDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/gl/{date}:
+    get:
+      tags: [bnk]
+      operationId: getCoreGlBatch
+      parameters:
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GlBatchDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/gl/{date}/post:
+    post:
+      tags: [bnk]
+      operationId: postCoreGlBatch
+      summary: Posts the day as one journal (summed per ledger account); refused while a core account has no map. Safe to retry.
+      parameters:
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GlBatchDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -11743,3 +12015,152 @@ components:
         amount: { type: number }
         invoiceDate: { type: string, format: date }
         upTo: { type: [string, "null"], format: date }
+    BranchMapRequest:
+      type: object
+      required: [orgUnitCode, coreBranchCode]
+      properties:
+        orgUnitCode: { type: string }
+        coreBranchCode: { type: string }
+    BranchMapDto:
+      type: object
+      required: [orgUnitCode, coreBranchCode]
+      properties:
+        orgUnitCode: { type: string }
+        coreBranchCode: { type: string }
+    RoleMapRequest:
+      type: object
+      required: [jobTitle, roles]
+      properties:
+        jobTitle: { type: string }
+        roles: { type: array, items: { type: string } }
+        department: { type: [string, "null"] }
+    RoleMapDto:
+      type: object
+      required: [id, jobTitle, roles]
+      properties:
+        id: { type: string, format: uuid }
+        jobTitle: { type: string }
+        department: { type: [string, "null"] }
+        roles: { type: array, items: { type: string } }
+    GlMapRequest:
+      type: object
+      required: [coreAccount, accountCode]
+      properties:
+        coreAccount: { type: string }
+        accountCode: { type: string }
+    GlMapDto:
+      type: object
+      required: [coreAccount, accountCode]
+      properties:
+        coreAccount: { type: string }
+        accountCode: { type: string }
+    RegisterCoreUserRequest:
+      type: object
+      required: [staffCode, name, coreUserId, coreBranchCode, roles]
+      properties:
+        staffCode: { type: string }
+        name: { type: string }
+        coreUserId: { type: string }
+        coreBranchCode: { type: string }
+        roles: { type: array, items: { type: string } }
+    CoreUserDto:
+      type: object
+      required: [staffCode, name, coreUserId, coreBranchCode, roles, status]
+      properties:
+        staffCode: { type: string }
+        name: { type: string }
+        coreUserId: { type: string }
+        coreBranchCode: { type: string }
+        roles: { type: array, items: { type: string } }
+        status: { type: string, enum: [Active, Disabled] }
+        disabledAt: { type: [string, "null"], format: date-time }
+    RaiseAccessRequest:
+      type: object
+      required: [staffCode, kind]
+      properties:
+        staffCode: { type: string }
+        kind: { type: string, enum: [Create, Change, Disable, Enable] }
+        coreBranchCode: { type: [string, "null"] }
+        roles: { type: [array, "null"], items: { type: string } }
+        note: { type: [string, "null"] }
+    RejectAccessRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
+    AccessRequestDto:
+      type: object
+      required: [number, kind, reason, staffCode, name, coreBranchCode, roles, status, requestedBy, attempts, createdAt]
+      properties:
+        number: { type: string }
+        kind: { type: string, enum: [Create, Change, Disable, Enable] }
+        reason: { type: string, enum: [Joiner, Mover, Leaver, Manual] }
+        staffCode: { type: string }
+        name: { type: string }
+        coreBranchCode: { type: string }
+        roles: { type: array, items: { type: string } }
+        note: { type: [string, "null"] }
+        status: { type: string, enum: [PendingApproval, Approved, Done, Failed, Rejected] }
+        requestedBy: { type: string }
+        approvedBy: { type: [string, "null"] }
+        attempts: { type: integer }
+        lastError: { type: [string, "null"] }
+        coreUserId: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+    SkippedStaffDto:
+      type: object
+      required: [staffCode, name, reason]
+      properties:
+        staffCode: { type: string }
+        name: { type: string }
+        reason: { type: string }
+    AccessSyncDto:
+      type: object
+      required: [asOf, raised, skipped, unknownStaff]
+      properties:
+        asOf: { type: string, format: date }
+        raised: { type: array, items: { $ref: "#/components/schemas/AccessRequestDto" } }
+        skipped: { type: array, items: { $ref: "#/components/schemas/SkippedStaffDto" } }
+        unknownStaff: { type: array, items: { type: string } }
+    AccessProcessDto:
+      type: object
+      required: [done, failed, requests]
+      properties:
+        done: { type: integer }
+        failed: { type: integer }
+        requests: { type: array, items: { $ref: "#/components/schemas/AccessRequestDto" } }
+    GlLineInput:
+      type: object
+      required: [coreAccount, debit, credit]
+      properties:
+        coreAccount: { type: string }
+        debit: { type: number }
+        credit: { type: number }
+        name: { type: [string, "null"] }
+    ImportGlRequest:
+      type: object
+      required: [businessDate, lines]
+      properties:
+        businessDate: { type: string, format: date }
+        lines: { type: array, items: { $ref: "#/components/schemas/GlLineInput" } }
+    GlLineDto:
+      type: object
+      required: [coreAccount, debit, credit]
+      properties:
+        coreAccount: { type: string }
+        name: { type: [string, "null"] }
+        debit: { type: number }
+        credit: { type: number }
+        accountCode: { type: [string, "null"] }
+    GlBatchDto:
+      type: object
+      required: [businessDate, status, debit, credit, lines]
+      properties:
+        businessDate: { type: string, format: date }
+        status: { type: string, enum: [Imported, Posted] }
+        debit: { type: number }
+        credit: { type: number }
+        journalNumber: { type: [integer, "null"] }
+        postedBy: { type: [string, "null"] }
+        lines: { type: array, items: { $ref: "#/components/schemas/GlLineDto" } }

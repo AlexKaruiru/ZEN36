@@ -23,6 +23,7 @@
     <ProjectReference Include="..\Modules\Zen36.Modules.Tax\Zen36.Modules.Tax.csproj" />
     <ProjectReference Include="..\Modules\Zen36.Modules.Healthcare\Zen36.Modules.Healthcare.csproj" />
     <ProjectReference Include="..\Modules\Zen36.Modules.Projects\Zen36.Modules.Projects.csproj" />
+    <ProjectReference Include="..\Modules\Zen36.Modules.Banking\Zen36.Modules.Banking.csproj" />
     <ProjectReference Include="..\Modules\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
   </ItemGroup>
 </Project>

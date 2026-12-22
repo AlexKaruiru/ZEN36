@@ -16,6 +16,7 @@ using Zen36.Modules.Education.Infrastructure;
 using Zen36.Modules.Tax.Infrastructure;
 using Zen36.Modules.Healthcare.Infrastructure;
 using Zen36.Modules.Projects.Infrastructure;
+using Zen36.Modules.Banking.Infrastructure;
 using Zen36.Modules.Reporting.Infrastructure;
 using Zen36.Modules.Procurement.Infrastructure;
 using Zen36.Modules.Sales.Infrastructure;
@@ -75,6 +76,9 @@ public sealed class SchemaTests(PostgresApiFixture fixture) : IClassFixture<Post
 
     [Fact]
     public async Task Projects_schema_matches_the_EF_model() => await AssertSchemaMatches<ProjectsDbContext>();
+
+    [Fact]
+    public async Task Banking_schema_matches_the_EF_model() => await AssertSchemaMatches<BankingDbContext>();
 
     [Fact]
     public async Task Identity_schema_matches_the_EF_model() => await AssertSchemaMatches<IdentityDbContext>();

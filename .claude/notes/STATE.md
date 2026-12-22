@@ -196,8 +196,10 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 - **Hospital pack (`hms`, 2026-12-22):** patients and covers, appointments, visits and queue, triage/notes/ICD-10, orders,
   lab results with verification, pharmacy from inventory, wards and bed days, billing split patient/payer via AR, claims, 5 reports.
 - **Projects (`prj`, 2026-12-22):** tasks with budgets, team rates, timesheets with approval, costs (manual + `IProjectCosting`),
-  T&M and milestone billing via AR, 4 reports. PostgreSQL DBs `zen36_dev` and `zen36_test` created by the user (connection strings pending).
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 316/316 (2026-12-22; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt, edu, tax, hms and prj); migration generator dry run OK.
+  T&M and milestone billing via AR, 4 reports.
+- **Banking pack (`bnk`, 2026-12-22):** link to an independent core banking system: staff access from HR (joiners, movers, leavers)
+  with maker-checker and a gateway (Off/Simulate), maps for branches/roles/GL, daily GL totals posted, 4 audit reports. PostgreSQL DBs `zen36_dev` and `zen36_test` created by the user (connection strings pending).
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 324/324 (2026-12-22; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt, edu, tax, hms, prj and bnk); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
@@ -356,6 +358,14 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Retentions on milestone invoices, progress billing by % complete, credit notes for a project invoice, multi-currency projects
 - [ ] Team members linked to `iam` users / `hr` staff (today free-text user names)
 
+**Banking (bnk)**
+- [ ] Real gateway adapters per core banking product (T24, Flexcube, Finacle, BR.NET, Craft Silicon cores): API or file drop (CSV/SFTP) for user admin; read back the core's user list to reconcile (today our register is trusted)
+- [ ] Automatic GL fetch from core banking (scheduled job, file formats per product) instead of the import API; reconciliation report of core totals vs ledger balances per account
+- [ ] Scheduled sync and process jobs (today API calls), same-day leaver alerts (needs notifications), dormant-user and password-age reports from the core
+- [ ] Periodic access recertification (managers confirm their staff's roles), segregation-of-duties rules (role pairs no one may hold), temporary/acting roles with an end date
+- [ ] HR employee branch field (today branch comes from the department org unit or the default); link ERP `iam` users to staff so leavers lose ERP access too
+- [ ] Bank-specific setup template (chart of accounts, posting rules, roles, wording) and regulator reports (CBK) fed from the ERP side
+
 **Tax (tax)**
 - [ ] Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes; today Off or Simulate only
 - [ ] PAYE/NSSF/SHIF/AHL returns from `hr` payroll through an `Hr.Contracts` lookup (P10 monthly CSV, P9 yearly per employee); today entered by hand
@@ -381,7 +391,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 **Planned modules (user questions 2026-12-21)**
 - [x] `tax`: built 2026-12-22 (v1; gaps under "Tax (tax)")
 - [x] `prj`: built 2026-12-22 (v1; gaps under "Projects (prj)")
-- [ ] Banking pack (user 2026-12-22): ERP for banks that integrates with an independent core banking system (staff, roles, users), not core banking itself
+- [x] Banking pack: built 2026-12-22 (v1; gaps under "Banking (bnk)")
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)
