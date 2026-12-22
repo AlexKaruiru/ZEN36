@@ -1,0 +1,140 @@
+using System.Linq.Expressions;
+using Zen36.Modules.Tax.Domain;
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.Tax.Application;
+
+public interface ITaxRepository
+{
+    Task<List<T>> ListAsync<T>(Expression<Func<T, bool>>? where, CancellationToken cancellationToken)
+        where T : Entity;
+
+    void Add<T>(T entity)
+        where T : Entity;
+}
+
+public interface ITaxUnitOfWork
+{
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>False on a unique-key clash (nothing saved).</summary>
+    Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>The tax authority's e-invoicing system (KRA eTIMS OSCU/VSCU in Kenya). Mode Off or Simulate today.</summary>
+public interface IEtimsGateway
+{
+    bool Enabled { get; }
+
+    Task<Result<EtimsReceipt>> SendAsync(EtimsInvoice invoice, CancellationToken cancellationToken);
+}
+
+public sealed record EtimsInvoiceLine(string Description, string? TaxCode, decimal TaxRate, decimal Net, decimal Tax);
+
+public sealed record EtimsInvoice(string SellerPin, string Number, DateOnly Date, string CustomerName, string? CustomerPin, IReadOnlyList<EtimsInvoiceLine> Lines);
+
+public sealed record EtimsReceipt(string ControlNumber, string? Signature);
+
+public sealed record CreateObligationRequest(string Code, string Name, ObligationKind Kind, int DueDay);
+
+public sealed record UpdateObligationRequest(string Name, int DueDay, bool IsActive);
+
+public sealed record ObligationDto(string Code, string Name, ObligationKind Kind, int DueDay, bool IsActive);
+
+public sealed record CalendarEntryDto(string ObligationCode, string Name, string Period, DateOnly DueDate, string Status, decimal? Payable, string? AcknowledgementNo);
+
+/// <param name="Amount">Manual obligations only (PAYE, NSSF, SHIF, housing levy...).</param>
+public sealed record PrepareReturnRequest(string ObligationCode, int Year, int Month, decimal? Amount = null);
+
+public sealed record FileReturnRequest(string AcknowledgementNo);
+
+public sealed record PayReturnRequest(string PaymentReference, DateOnly PaidOn);
+
+public sealed record TaxReturnDto(
+    string ObligationCode,
+    string Period,
+    ReturnStatus Status,
+    decimal TaxableSales,
+    decimal ZeroRatedSales,
+    decimal ExemptSales,
+    decimal OutputTax,
+    decimal TaxablePurchases,
+    decimal InputTax,
+    decimal WithholdingCredits,
+    decimal CreditBroughtForward,
+    decimal Payable,
+    decimal CreditCarriedForward,
+    string? AcknowledgementNo,
+    DateTimeOffset? FiledAt,
+    string? FiledBy,
+    string? PaymentReference,
+    DateOnly? PaidOn,
+    IReadOnlyList<string> Warnings);
+
+public sealed record CreateCertificateRequest(
+    CertificateDirection Direction,
+    WithholdingKind Kind,
+    string CertificateNo,
+    DateOnly Date,
+    string PartyPin,
+    string PartyName,
+    string? InvoiceNumber,
+    decimal GrossAmount,
+    decimal TaxWithheld);
+
+public sealed record CertificateDto(
+    CertificateDirection Direction,
+    WithholdingKind Kind,
+    string CertificateNo,
+    DateOnly Date,
+    string PartyPin,
+    string PartyName,
+    string? InvoiceNumber,
+    decimal GrossAmount,
+    decimal TaxWithheld);
+
+public sealed record QueueEtimsRequest(DateOnly From, DateOnly To);
+
+public sealed record EtimsQueueResultDto(int Queued, int AlreadyQueued);
+
+public sealed record EtimsSendResultDto(int Sent, int Failed, IReadOnlyList<string> Errors);
+
+public sealed record EtimsDocumentDto(string DocumentNumber, DateOnly Date, string CustomerName, string? CustomerPin, decimal Net, decimal Tax, EtimsStatus Status,
+    int Attempts, string? LastError, string? ControlNumber, DateTimeOffset? SentAt);
+
+public interface ITaxComplianceService
+{
+    Task<IReadOnlyList<ObligationDto>> ListObligationsAsync(CancellationToken cancellationToken);
+
+    Task<Result<ObligationDto>> CreateObligationAsync(CreateObligationRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ObligationDto>> UpdateObligationAsync(string code, UpdateObligationRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Adds the usual Kenyan monthly obligations that are missing (VAT, PAYE, NSSF, SHIF, housing levy, WHT, WH VAT, turnover tax).</summary>
+    Task<IReadOnlyList<ObligationDto>> AddKenyaDefaultsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CalendarEntryDto>> CalendarAsync(int year, CancellationToken cancellationToken);
+
+    Task<Result<TaxReturnDto>> PrepareAsync(PrepareReturnRequest request, CancellationToken cancellationToken);
+
+    Task<Result<TaxReturnDto>> GetReturnAsync(string obligationCode, int year, int month, CancellationToken cancellationToken);
+
+    Task<Result<TaxReturnDto>> FileAsync(string obligationCode, int year, int month, FileReturnRequest request, CancellationToken cancellationToken);
+
+    Task<Result<TaxReturnDto>> PayAsync(string obligationCode, int year, int month, PayReturnRequest request, CancellationToken cancellationToken);
+
+    Task<Result<CertificateDto>> AddCertificateAsync(CreateCertificateRequest request, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CertificateDto>> ListCertificatesAsync(int year, int month, CertificateDirection? direction, CancellationToken cancellationToken);
+}
+
+public interface IEtimsService
+{
+    /// <summary>Queues posted sales invoices dated from..to that are not queued yet.</summary>
+    Task<Result<EtimsQueueResultDto>> QueueAsync(QueueEtimsRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Sends pending and failed documents (below the attempt limit), oldest first, up to 200 a run.</summary>
+    Task<Result<EtimsSendResultDto>> SendAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<EtimsDocumentDto>> ListAsync(EtimsStatus? status, DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
+}

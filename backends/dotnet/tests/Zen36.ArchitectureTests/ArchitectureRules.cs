@@ -12,6 +12,7 @@ using Zen36.Modules.Ledger;
 using Zen36.Modules.Legal;
 using Zen36.Modules.Pos;
 using Zen36.Modules.Education;
+using Zen36.Modules.Tax;
 using Zen36.Modules.Reporting;
 using Zen36.Modules.Procurement;
 using Zen36.Modules.Sales;
@@ -39,6 +40,7 @@ public sealed class ArchitectureRules
         typeof(IdentityModule).Assembly.GetName().Name!,
         typeof(ReportingModule).Assembly.GetName().Name!,
         typeof(EducationModule).Assembly.GetName().Name!,
+        typeof(TaxModule).Assembly.GetName().Name!,
     };
 
     private static Assembly Load(string name) => Assembly.Load(name);

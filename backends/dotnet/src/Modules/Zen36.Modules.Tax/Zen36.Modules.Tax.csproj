@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- tax: Kenya tax compliance (VAT returns from the ledger, withholding certificates, filing calendar, eTIMS queue). Uses Ledger.Contracts only. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+    <!-- For Zen36.Modules.Ledger.Contracts only (ITaxRegister); architecture tests enforce it. -->
+    <ProjectReference Include="..\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)db/postgres/migrations/tax/*.sql" LogicalName="migrations/tax/%(Filename)%(Extension)" Link="Migrations/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

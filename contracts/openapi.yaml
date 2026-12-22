@@ -27,6 +27,7 @@ tags:
   - name: iam
   - name: rpt
   - name: edu
+  - name: tax
 paths:
   /health:
     get:
@@ -6428,6 +6429,231 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/AttendanceSummaryDto" } }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/obligations:
+    get:
+      tags: [tax]
+      operationId: listTaxObligations
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TaxObligationDto" } }
+    post:
+      tags: [tax]
+      operationId: createTaxObligation
+      summary: A monthly obligation: kind Vat (from the ledger), WithholdingTax / WithholdingVat (from certificates issued) or Manual (amount entered); due day 1-28 of the next month.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTaxObligationRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxObligationDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/obligations/{code}:
+    put:
+      tags: [tax]
+      operationId: updateTaxObligation
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTaxObligationRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxObligationDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/obligations/kenya-defaults:
+    post:
+      tags: [tax]
+      operationId: addKenyaTaxObligations
+      summary: Adds the missing usual Kenyan obligations: VAT (20th), PAYE, NSSF, SHIF, housing levy (9th), WHT and WH VAT (5th), turnover tax (20th). Check due days with KRA.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TaxObligationDto" } }
+  /api/v1/tax/calendar:
+    get:
+      tags: [tax]
+      operationId: getTaxCalendar
+      summary: Each active obligation per month of the year with due date and status Filed, Paid, Due, Overdue or Upcoming.
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CalendarEntryDto" } }
+  /api/v1/tax/returns:
+    post:
+      tags: [tax]
+      operationId: prepareTaxReturn
+      summary: Works out (again, while Draft) a month's return after the month end. VAT: posted sales/purchases from the ledger, withholding VAT received, the previous filed month's credit; warnings list gaps (e.g. purchases without supplier PIN).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PrepareReturnRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxReturnDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/returns/{code}/{year}/{month}:
+    get:
+      tags: [tax]
+      operationId: getTaxReturn
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: year, in: path, required: true, schema: { type: integer } }
+        - { name: month, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxReturnDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/returns/{code}/{year}/{month}/file:
+    post:
+      tags: [tax]
+      operationId: fileTaxReturn
+      summary: Marks it filed with the acknowledgement number; figures are then locked.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: year, in: path, required: true, schema: { type: integer } }
+        - { name: month, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FileReturnRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxReturnDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/returns/{code}/{year}/{month}/pay:
+    post:
+      tags: [tax]
+      operationId: payTaxReturn
+      summary: Records payment (reference and date) of a filed return.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: year, in: path, required: true, schema: { type: integer } }
+        - { name: month, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PayReturnRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxReturnDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/certificates:
+    get:
+      tags: [tax]
+      operationId: listWithholdingCertificates
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer } }
+        - { name: month, in: query, required: true, schema: { type: integer } }
+        - { name: direction, in: query, required: false, schema: { type: string, enum: [Received, Issued] } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CertificateDto" } }
+    post:
+      tags: [tax]
+      operationId: addWithholdingCertificate
+      summary: A withholding certificate received from a customer or issued to a supplier. Refused once the return it feeds is filed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCertificateRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CertificateDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/etims:
+    get:
+      tags: [tax]
+      operationId: listEtimsDocuments
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [Pending, Sent, Failed] } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EtimsDocumentDto" } }
+  /api/v1/tax/etims/queue:
+    post:
+      tags: [tax]
+      operationId: queueEtims
+      summary: Queues posted sales invoices dated from..to not queued yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QueueEtimsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EtimsQueueResultDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/etims/send:
+    post:
+      tags: [tax]
+      operationId: sendEtims
+      summary: Sends pending and failed documents below the attempt limit (200 a run). Tax:Etims:Mode Off refuses (422); Simulate returns made-up control numbers; live OSCU/VSCU not built yet.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EtimsSendResultDto" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -9831,3 +10057,140 @@ components:
         absent: { type: integer }
         excused: { type: integer }
         rate: { type: number }
+    CreateTaxObligationRequest:
+      type: object
+      required: [code, name, kind, dueDay]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [Vat, WithholdingTax, WithholdingVat, Manual] }
+        dueDay: { type: integer }
+    UpdateTaxObligationRequest:
+      type: object
+      required: [name, dueDay, isActive]
+      properties:
+        name: { type: string }
+        dueDay: { type: integer }
+        isActive: { type: boolean }
+    TaxObligationDto:
+      type: object
+      required: [code, name, kind, dueDay, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [Vat, WithholdingTax, WithholdingVat, Manual] }
+        dueDay: { type: integer }
+        isActive: { type: boolean }
+    CalendarEntryDto:
+      type: object
+      required: [obligationCode, name, period, dueDate, status]
+      properties:
+        obligationCode: { type: string }
+        name: { type: string }
+        period: { type: string }
+        dueDate: { type: string, format: date }
+        status: { type: string }
+        payable: { type: [number, "null"] }
+        acknowledgementNo: { type: [string, "null"] }
+    PrepareReturnRequest:
+      type: object
+      required: [obligationCode, year, month]
+      properties:
+        obligationCode: { type: string }
+        year: { type: integer }
+        month: { type: integer }
+        amount: { type: [number, "null"] }
+    FileReturnRequest:
+      type: object
+      required: [acknowledgementNo]
+      properties:
+        acknowledgementNo: { type: string }
+    PayReturnRequest:
+      type: object
+      required: [paymentReference, paidOn]
+      properties:
+        paymentReference: { type: string }
+        paidOn: { type: string, format: date }
+    TaxReturnDto:
+      type: object
+      required: [obligationCode, period, status, taxableSales, zeroRatedSales, exemptSales, outputTax, taxablePurchases, inputTax, withholdingCredits, creditBroughtForward, payable, creditCarriedForward, warnings]
+      properties:
+        obligationCode: { type: string }
+        period: { type: string }
+        status: { type: string, enum: [Draft, Filed, Paid] }
+        taxableSales: { type: number }
+        zeroRatedSales: { type: number }
+        exemptSales: { type: number }
+        outputTax: { type: number }
+        taxablePurchases: { type: number }
+        inputTax: { type: number }
+        withholdingCredits: { type: number }
+        creditBroughtForward: { type: number }
+        payable: { type: number }
+        creditCarriedForward: { type: number }
+        acknowledgementNo: { type: [string, "null"] }
+        filedAt: { type: [string, "null"], format: date-time }
+        filedBy: { type: [string, "null"] }
+        paymentReference: { type: [string, "null"] }
+        paidOn: { type: [string, "null"], format: date }
+        warnings: { type: array, items: { type: string } }
+    CreateCertificateRequest:
+      type: object
+      required: [direction, kind, certificateNo, date, partyPin, partyName, grossAmount, taxWithheld]
+      properties:
+        direction: { type: string, enum: [Received, Issued] }
+        kind: { type: string, enum: [IncomeTax, Vat] }
+        certificateNo: { type: string }
+        date: { type: string, format: date }
+        partyPin: { type: string }
+        partyName: { type: string }
+        invoiceNumber: { type: [string, "null"] }
+        grossAmount: { type: number }
+        taxWithheld: { type: number }
+    CertificateDto:
+      type: object
+      required: [direction, kind, certificateNo, date, partyPin, partyName, grossAmount, taxWithheld]
+      properties:
+        direction: { type: string, enum: [Received, Issued] }
+        kind: { type: string, enum: [IncomeTax, Vat] }
+        certificateNo: { type: string }
+        date: { type: string, format: date }
+        partyPin: { type: string }
+        partyName: { type: string }
+        invoiceNumber: { type: [string, "null"] }
+        grossAmount: { type: number }
+        taxWithheld: { type: number }
+    QueueEtimsRequest:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+    EtimsQueueResultDto:
+      type: object
+      required: [queued, alreadyQueued]
+      properties:
+        queued: { type: integer }
+        alreadyQueued: { type: integer }
+    EtimsSendResultDto:
+      type: object
+      required: [sent, failed, errors]
+      properties:
+        sent: { type: integer }
+        failed: { type: integer }
+        errors: { type: array, items: { type: string } }
+    EtimsDocumentDto:
+      type: object
+      required: [documentNumber, date, customerName, net, tax, status, attempts]
+      properties:
+        documentNumber: { type: string }
+        date: { type: string, format: date }
+        customerName: { type: string }
+        customerPin: { type: [string, "null"] }
+        net: { type: number }
+        tax: { type: number }
+        status: { type: string, enum: [Pending, Sent, Failed] }
+        attempts: { type: integer }
+        lastError: { type: [string, "null"] }
+        controlNumber: { type: [string, "null"] }
+        sentAt: { type: [string, "null"], format: date-time }

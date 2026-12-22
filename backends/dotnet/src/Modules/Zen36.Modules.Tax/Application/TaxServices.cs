@@ -1,0 +1,357 @@
+using Microsoft.Extensions.Options;
+using Zen36.Modules.Ledger.Contracts;
+using Zen36.Modules.Tax.Domain;
+using Zen36.SharedKernel;
+
+namespace Zen36.Modules.Tax.Application;
+
+public sealed class TaxComplianceService(ITaxRepository store, ITaxUnitOfWork unitOfWork, ITaxRegister register, ICurrentUser currentUser, IClock clock, IOptions<TaxOptions> options)
+    : ITaxComplianceService
+{
+    private static readonly (string Code, string Name, ObligationKind Kind, int DueDay)[] KenyaDefaults =
+    [
+        ("VAT", "Value added tax", ObligationKind.Vat, 20),
+        ("PAYE", "Pay as you earn", ObligationKind.Manual, 9),
+        ("NSSF", "NSSF contributions", ObligationKind.Manual, 9),
+        ("SHIF", "Social health insurance", ObligationKind.Manual, 9),
+        ("AHL", "Affordable housing levy", ObligationKind.Manual, 9),
+        ("WHT", "Withholding income tax", ObligationKind.WithholdingTax, 5),
+        ("WHVAT", "Withholding VAT", ObligationKind.WithholdingVat, 5),
+        ("TOT", "Turnover tax", ObligationKind.Manual, 20),
+    ];
+
+    public async Task<IReadOnlyList<ObligationDto>> ListObligationsAsync(CancellationToken cancellationToken) =>
+        [.. (await store.ListAsync<TaxObligation>(null, cancellationToken)).OrderBy(o => o.Code).Select(Dto)];
+
+    public async Task<Result<ObligationDto>> CreateObligationAsync(CreateObligationRequest request, CancellationToken cancellationToken)
+    {
+        var created = TaxObligation.Create(request.Code, request.Name, request.Kind, request.DueDay);
+        if (created.IsFailure)
+        {
+            return created.Error;
+        }
+
+        store.Add(created.Value);
+        return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? Dto(created.Value) : TaxErrors.Exists("Obligation", created.Value.Code);
+    }
+
+    public async Task<Result<ObligationDto>> UpdateObligationAsync(string code, UpdateObligationRequest request, CancellationToken cancellationToken)
+    {
+        if (await ObligationAsync(code, cancellationToken) is not { } obligation)
+        {
+            return TaxErrors.NotFound("Obligation", code);
+        }
+
+        var updated = obligation.Update(request.Name, request.DueDay, request.IsActive);
+        if (updated.IsFailure)
+        {
+            return updated.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Dto(obligation);
+    }
+
+    public async Task<IReadOnlyList<ObligationDto>> AddKenyaDefaultsAsync(CancellationToken cancellationToken)
+    {
+        var existing = (await store.ListAsync<TaxObligation>(null, cancellationToken)).Select(o => o.Code).ToHashSet();
+        foreach (var d in KenyaDefaults.Where(d => !existing.Contains(d.Code)))
+        {
+            store.Add(TaxObligation.Create(d.Code, d.Name, d.Kind, d.DueDay).Value);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await ListObligationsAsync(cancellationToken);
+    }
+
+    /// <summary>Every active obligation for each month of the year: Filed / Paid, Overdue (past due, not filed), Due (month ended, not yet due) or Upcoming.</summary>
+    public async Task<IReadOnlyList<CalendarEntryDto>> CalendarAsync(int year, CancellationToken cancellationToken)
+    {
+        var obligations = (await store.ListAsync<TaxObligation>(o => o.IsActive, cancellationToken)).OrderBy(o => o.Code).ToList();
+        var returns = (await store.ListAsync<TaxReturn>(r => r.Year == year, cancellationToken)).ToDictionary(r => (r.ObligationCode, r.Month));
+        var today = clock.Today;
+        var result = new List<CalendarEntryDto>();
+        foreach (var month in Enumerable.Range(1, 12))
+        {
+            foreach (var o in obligations)
+            {
+                var due = o.DueDate(year, month);
+                returns.TryGetValue((o.Code, month), out var r);
+                var status = r?.Status switch
+                {
+                    ReturnStatus.Filed => "Filed",
+                    ReturnStatus.Paid => "Paid",
+                    _ when today > due => "Overdue",
+                    _ when today >= new DateOnly(year, month, 1).AddMonths(1) => "Due",
+                    _ => "Upcoming",
+                };
+                result.Add(new(o.Code, o.Name, $"{year:0000}-{month:00}", due, status, r?.Payable, r?.AcknowledgementNo));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Works the return out (again, while Draft). VAT: posted sales and purchases of the month from the ledger, withholding VAT
+    /// certificates received in the month, and the previous month's filed credit carried forward.
+    /// </summary>
+    public async Task<Result<TaxReturnDto>> PrepareAsync(PrepareReturnRequest request, CancellationToken cancellationToken)
+    {
+        if (await ObligationAsync(request.ObligationCode, cancellationToken) is not { } obligation)
+        {
+            return TaxErrors.NotFound("Obligation", request.ObligationCode);
+        }
+
+        if (request.Year is < 2000 or > 2100 || request.Month is < 1 or > 12)
+        {
+            return TaxErrors.Invalid("Period: a year and a month 1-12.");
+        }
+
+        var from = new DateOnly(request.Year, request.Month, 1);
+        var to = from.AddMonths(1).AddDays(-1);
+        if (clock.Today <= to)
+        {
+            return TaxErrors.PeriodOpen($"{request.Year:0000}-{request.Month:00}");
+        }
+
+        var warnings = new List<string>();
+        VatFigures figures;
+        switch (obligation.Kind)
+        {
+            case ObligationKind.Vat:
+                var documents = await register.ListAsync(from, to, cancellationToken);
+                var credits = (await Certificates(from, to, CertificateDirection.Received, WithholdingKind.Vat, cancellationToken)).Sum(c => c.TaxWithheld);
+                var previous = (await store.ListAsync<TaxReturn>(r => r.ObligationCode == obligation.Code, cancellationToken))
+                    .FirstOrDefault(r => new DateOnly(r.Year, r.Month, 1) == from.AddMonths(-1));
+                decimal broughtForward = 0;
+                if (previous is { Status: not ReturnStatus.Draft })
+                {
+                    broughtForward = previous.CreditCarriedForward;
+                }
+                else if (previous is not null)
+                {
+                    warnings.Add($"The {previous.Period} return is not filed: its credit is not brought forward.");
+                }
+
+                figures = VatCalculator.Compute(documents.SelectMany(d => d.Lines.Select(l => new VatCalculator.Line(d.Kind == TaxDocumentKind.Sale, l.TaxCode, l.TaxRate, l.Net, l.Tax))),
+                    options.Value.ExemptTaxCodes.Select(c => c.ToUpperInvariant()).ToHashSet(), credits, broughtForward);
+                var noPin = documents.Where(d => d.Kind == TaxDocumentKind.Purchase && d.Tax > 0 && string.IsNullOrWhiteSpace(d.PartyPin)).Select(d => d.Number).ToList();
+                if (noPin.Count > 0)
+                {
+                    warnings.Add($"Purchases with input VAT but no supplier PIN (needed in the purchases schedule): {string.Join(", ", noPin.Take(20))}.");
+                }
+
+                break;
+            case ObligationKind.WithholdingTax or ObligationKind.WithholdingVat:
+                var kind = obligation.Kind == ObligationKind.WithholdingTax ? WithholdingKind.IncomeTax : WithholdingKind.Vat;
+                figures = VatFigures.Amount((await Certificates(from, to, CertificateDirection.Issued, kind, cancellationToken)).Sum(c => c.TaxWithheld));
+                break;
+            default:
+                if (request.Amount is not { } amount || !TaxErrors.Money(amount))
+                {
+                    return TaxErrors.Invalid($"{obligation.Code} is entered by hand: give the amount (0 or more, 2 decimals).");
+                }
+
+                figures = VatFigures.Amount(amount);
+                break;
+        }
+
+        var period = (await store.ListAsync<TaxReturn>(r => r.ObligationCode == obligation.Code && r.Year == request.Year && r.Month == request.Month, cancellationToken)).FirstOrDefault();
+        if (period is null)
+        {
+            store.Add(period = new TaxReturn(obligation.Code, request.Year, request.Month));
+        }
+
+        var set = period.SetFigures(figures);
+        if (set.IsFailure)
+        {
+            return set.Error;
+        }
+
+        return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? Dto(period, warnings) : TaxErrors.Exists("Return", $"{obligation.Code} {period.Period}");
+    }
+
+    public async Task<Result<TaxReturnDto>> GetReturnAsync(string obligationCode, int year, int month, CancellationToken cancellationToken) =>
+        await ReturnAsync(obligationCode, year, month, cancellationToken) is { } r ? Dto(r, []) : TaxErrors.NotFound("Return", $"{Norm(obligationCode)} {year:0000}-{month:00}");
+
+    public async Task<Result<TaxReturnDto>> FileAsync(string obligationCode, int year, int month, FileReturnRequest request, CancellationToken cancellationToken)
+    {
+        if (await ReturnAsync(obligationCode, year, month, cancellationToken) is not { } r)
+        {
+            return TaxErrors.NotFound("Return", $"{Norm(obligationCode)} {year:0000}-{month:00}");
+        }
+
+        var filed = r.File(request.AcknowledgementNo, currentUser.UserName ?? string.Empty, clock.UtcNow);
+        if (filed.IsFailure)
+        {
+            return filed.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Dto(r, []);
+    }
+
+    public async Task<Result<TaxReturnDto>> PayAsync(string obligationCode, int year, int month, PayReturnRequest request, CancellationToken cancellationToken)
+    {
+        if (await ReturnAsync(obligationCode, year, month, cancellationToken) is not { } r)
+        {
+            return TaxErrors.NotFound("Return", $"{Norm(obligationCode)} {year:0000}-{month:00}");
+        }
+
+        if (request.PaidOn > clock.Today)
+        {
+            return TaxErrors.Invalid("The payment date cannot be in the future.");
+        }
+
+        var paid = r.Pay(request.PaymentReference, request.PaidOn);
+        if (paid.IsFailure)
+        {
+            return paid.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Dto(r, []);
+    }
+
+    public async Task<Result<CertificateDto>> AddCertificateAsync(CreateCertificateRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Date > clock.Today)
+        {
+            return TaxErrors.Invalid("A certificate cannot be dated in the future.");
+        }
+
+        var created = WithholdingCertificate.Create(request.Direction, request.Kind, request.CertificateNo, request.Date, request.PartyPin, request.PartyName,
+            request.InvoiceNumber, request.GrossAmount, request.TaxWithheld);
+        if (created.IsFailure)
+        {
+            return created.Error;
+        }
+
+        var c = created.Value;
+        var usedBy = (c.Direction, c.Kind) switch
+        {
+            (CertificateDirection.Received, WithholdingKind.Vat) => "VAT",
+            (CertificateDirection.Issued, WithholdingKind.Vat) => "WHVAT",
+            (CertificateDirection.Issued, _) => "WHT",
+            _ => null, // income tax withheld from us: a credit for the annual return
+        };
+        if (usedBy is not null && await ReturnAsync(usedBy, c.Date.Year, c.Date.Month, cancellationToken) is { Status: not ReturnStatus.Draft } filed)
+        {
+            return TaxErrors.ReturnFiled(filed.ObligationCode, filed.Period);
+        }
+
+        store.Add(c);
+        return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? Dto(c) : TaxErrors.Exists("Certificate", c.CertificateNo);
+    }
+
+    public async Task<IReadOnlyList<CertificateDto>> ListCertificatesAsync(int year, int month, CertificateDirection? direction, CancellationToken cancellationToken)
+    {
+        var from = new DateOnly(year, Math.Clamp(month, 1, 12), 1);
+        var to = from.AddMonths(1).AddDays(-1);
+        return [.. (await store.ListAsync<WithholdingCertificate>(c => c.Date >= from && c.Date <= to && (direction == null || c.Direction == direction), cancellationToken))
+            .OrderBy(c => c.Date).ThenBy(c => c.CertificateNo).Select(Dto)];
+    }
+
+    internal static string Norm(string? code) => (code ?? string.Empty).Trim().ToUpperInvariant();
+
+    private async Task<List<WithholdingCertificate>> Certificates(DateOnly from, DateOnly to, CertificateDirection direction, WithholdingKind kind, CancellationToken ct) =>
+        await store.ListAsync<WithholdingCertificate>(c => c.Date >= from && c.Date <= to && c.Direction == direction && c.Kind == kind, ct);
+
+    private async Task<TaxObligation?> ObligationAsync(string? code, CancellationToken ct) =>
+        (await store.ListAsync<TaxObligation>(o => o.Code == Norm(code), ct)).FirstOrDefault();
+
+    private async Task<TaxReturn?> ReturnAsync(string? code, int year, int month, CancellationToken ct) =>
+        (await store.ListAsync<TaxReturn>(r => r.ObligationCode == Norm(code) && r.Year == year && r.Month == month, ct)).FirstOrDefault();
+
+    private static ObligationDto Dto(TaxObligation o) => new(o.Code, o.Name, o.Kind, o.DueDay, o.IsActive);
+
+    private static CertificateDto Dto(WithholdingCertificate c) =>
+        new(c.Direction, c.Kind, c.CertificateNo, c.Date, c.PartyPin, c.PartyName, c.InvoiceNumber, c.GrossAmount, c.TaxWithheld);
+
+    private static TaxReturnDto Dto(TaxReturn r, IReadOnlyList<string> warnings) =>
+        new(r.ObligationCode, r.Period, r.Status, r.TaxableSales, r.ZeroRatedSales, r.ExemptSales, r.OutputTax, r.TaxablePurchases, r.InputTax, r.WithholdingCredits,
+            r.CreditBroughtForward, r.Payable, r.CreditCarriedForward, r.AcknowledgementNo, r.FiledAt, r.FiledBy, r.PaymentReference, r.PaidOn, warnings);
+}
+
+public sealed class EtimsService(ITaxRepository store, ITaxUnitOfWork unitOfWork, ITaxRegister register, IEtimsGateway gateway, IClock clock, IOptions<TaxOptions> options)
+    : IEtimsService
+{
+    public async Task<Result<EtimsQueueResultDto>> QueueAsync(QueueEtimsRequest request, CancellationToken cancellationToken)
+    {
+        if (request.To < request.From || request.To.DayNumber - request.From.DayNumber > 366)
+        {
+            return TaxErrors.Invalid("Queue: from on or before to, at most a year.");
+        }
+
+        var sales = (await register.ListAsync(request.From, request.To, cancellationToken)).Where(d => d.Kind == TaxDocumentKind.Sale).ToList();
+        var numbers = sales.Select(s => s.Number).ToList();
+        var queued = (await store.ListAsync<EtimsDocument>(e => numbers.Contains(e.DocumentNumber), cancellationToken)).Select(e => e.DocumentNumber).ToHashSet();
+        var added = 0;
+        foreach (var s in sales.Where(s => !queued.Contains(s.Number)))
+        {
+            store.Add(new EtimsDocument(s.Number, s.Date, s.PartyName, s.PartyPin, s.Net, s.Tax));
+            added++;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new EtimsQueueResultDto(added, queued.Count);
+    }
+
+    public async Task<Result<EtimsSendResultDto>> SendAsync(CancellationToken cancellationToken)
+    {
+        if (!gateway.Enabled)
+        {
+            return TaxErrors.EtimsOff;
+        }
+
+        var max = options.Value.Etims.MaxAttempts;
+        var due = (await store.ListAsync<EtimsDocument>(e => e.Status != EtimsStatus.Sent && e.Attempts < max, cancellationToken))
+            .OrderBy(e => e.Date).ThenBy(e => e.DocumentNumber).Take(200).ToList();
+        int sent = 0, failed = 0;
+        var errors = new List<string>();
+        foreach (var group in due.GroupBy(d => d.Date))
+        {
+            var source = (await register.ListAsync(group.Key, group.Key, cancellationToken)).Where(d => d.Kind == TaxDocumentKind.Sale).ToDictionary(d => d.Number);
+            foreach (var doc in group)
+            {
+                if (!source.TryGetValue(doc.DocumentNumber, out var invoice))
+                {
+                    doc.Failed("The invoice is no longer posted in the ledger.");
+                }
+                else
+                {
+                    var result = await gateway.SendAsync(new(options.Value.Pin, invoice.Number, invoice.Date, invoice.PartyName, invoice.PartyPin,
+                        [.. invoice.Lines.Select(l => new EtimsInvoiceLine(l.Description, l.TaxCode, l.TaxRate, l.Net, l.Tax))]), cancellationToken);
+                    if (result.IsSuccess)
+                    {
+                        doc.Sent(result.Value.ControlNumber, result.Value.Signature, clock.UtcNow);
+                    }
+                    else
+                    {
+                        doc.Failed(result.Error.Message);
+                    }
+                }
+
+                if (doc.Status == EtimsStatus.Sent)
+                {
+                    sent++;
+                }
+                else
+                {
+                    failed++;
+                    errors.Add($"{doc.DocumentNumber}: {doc.LastError}");
+                }
+
+                await unitOfWork.SaveChangesAsync(cancellationToken); // per document: a crash keeps what was sent
+            }
+        }
+
+        return new EtimsSendResultDto(sent, failed, errors);
+    }
+
+    public async Task<IReadOnlyList<EtimsDocumentDto>> ListAsync(EtimsStatus? status, DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        [.. (await store.ListAsync<EtimsDocument>(e => (status == null || e.Status == status) && (from == null || e.Date >= from) && (to == null || e.Date <= to), cancellationToken))
+            .OrderBy(e => e.Date).ThenBy(e => e.DocumentNumber)
+            .Select(e => new EtimsDocumentDto(e.DocumentNumber, e.Date, e.CustomerName, e.CustomerPin, e.Net, e.Tax, e.Status, e.Attempts, e.LastError, e.ControlNumber, e.SentAt))];
+}

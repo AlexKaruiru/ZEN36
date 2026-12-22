@@ -584,3 +584,28 @@ internal sealed class EfAccountBalanceQuery(LedgerDbContext db) : IAccountBalanc
             .ToList();
     }
 }
+
+internal sealed class EfTaxRegister(LedgerDbContext db) : Contracts.ITaxRegister
+{
+    public async Task<IReadOnlyList<Contracts.TaxDocument>> ListAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var rates = await db.TaxCodes.AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Rate, cancellationToken);
+        var customers = await db.Customers.AsNoTracking().ToDictionaryAsync(c => c.Id, c => (c.Name, c.TaxNumber), cancellationToken);
+        var suppliers = await db.Suppliers.AsNoTracking().ToDictionaryAsync(s => s.Id, s => (s.Name, s.TaxNumber), cancellationToken);
+        var invoices = await db.ArInvoices.AsNoTracking().Include(i => i.Lines)
+            .Where(i => i.JournalId != null && i.InvoiceDate >= from && i.InvoiceDate <= to).ToListAsync(cancellationToken);
+        var bills = await db.ApBills.AsNoTracking().Include(b => b.Lines)
+            .Where(b => b.JournalId != null && b.BillDate >= from && b.BillDate <= to).ToListAsync(cancellationToken);
+
+        static decimal Base(decimal amount, decimal? rate) => rate is { } r ? decimal.Round(amount * r, 2, MidpointRounding.AwayFromZero) : amount;
+        decimal Rate(string? code) => code is not null && rates.TryGetValue(code, out var r) ? r : 0;
+
+        var sales = invoices.Select(i => new Contracts.TaxDocument(Contracts.TaxDocumentKind.Sale, i.Number, null, i.InvoiceDate, i.CustomerCode,
+            customers[i.CustomerId].Name, customers[i.CustomerId].TaxNumber, i.CurrencyCode, i.Description,
+            [.. i.Lines.OrderBy(l => l.LineNo).Select(l => new Contracts.TaxDocumentLine(l.Description, l.TaxCode, Rate(l.TaxCode), Base(l.Net, i.ExchangeRate), Base(l.Tax, i.ExchangeRate)))]));
+        var purchases = bills.Select(b => new Contracts.TaxDocument(Contracts.TaxDocumentKind.Purchase, b.Number, b.SupplierInvoiceNumber, b.BillDate, b.SupplierCode,
+            suppliers[b.SupplierId].Name, suppliers[b.SupplierId].TaxNumber, b.CurrencyCode, b.Description,
+            [.. b.Lines.OrderBy(l => l.LineNo).Select(l => new Contracts.TaxDocumentLine(l.Description, l.TaxCode, Rate(l.TaxCode), Base(l.Net, b.ExchangeRate), Base(l.Tax, b.ExchangeRate)))]));
+        return [.. sales.Concat(purchases).OrderBy(d => d.Date).ThenBy(d => d.Kind).ThenBy(d => d.Number)];
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "code": "tax",
+  "name": "Tax compliance (Kenya)",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin"],
+  "dbSchema": "tax",
+  "permissions": ["tax.view", "tax.manage", "tax.returns.prepare", "tax.returns.file", "tax.etims.send"],
+  "menus": [
+    { "id": "tax.calendar", "label": "menu.tax.calendar", "route": "/tax/calendar" },
+    { "id": "tax.returns", "label": "menu.tax.returns", "route": "/tax/returns" },
+    { "id": "tax.certificates", "label": "menu.tax.certificates", "route": "/tax/certificates" },
+    { "id": "tax.etims", "label": "menu.tax.etims", "route": "/tax/etims" }
+  ]
+}

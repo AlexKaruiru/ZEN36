@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Pos\Zen36.Modules.Pos.csproj" />
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Reporting\Zen36.Modules.Reporting.csproj" />
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Education\Zen36.Modules.Education.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Tax\Zen36.Modules.Tax.csproj" />
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
   </ItemGroup>
 </Project>

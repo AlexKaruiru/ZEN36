@@ -190,7 +190,10 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   Then (2026-12-22) school gaps: optional fee items (bus/van routes, lunch) with opt-ins, bursaries and discounts, top-up
   invoices for lines owed after billing (late boarders, new opt-ins), fee slabs per grade range and copy term with %,
   fee statement per student; daily class registers, term attendance summary and report.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 291/291 (2026-12-22; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt and edu); migration generator dry run OK.
+- **Tax module (`tax`, 2026-12-22):** Kenya compliance beside `fin`: obligations and filing calendar, VAT returns from
+  posted AR/AP via `Ledger.Contracts.ITaxRegister`, withholding certificates (WHT/WH VAT returns), manual returns
+  (PAYE, NSSF, SHIF, AHL, TOT) until payroll feeds them, file/pay tracking, eTIMS queue (Off/Simulate), iTax-shaped schedules.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 300/300 (2026-12-22; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt, edu and tax); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
@@ -328,12 +331,21 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Deliver scheduled output by e-mail and into EDMS (today: stored run + download); retention/clean-up of old files
 - [ ] Background jobs with progress for big reports (today every run is synchronous); BI dashboards (Superset) with signed embed tokens
 
+**Tax (tax)**
+- [ ] Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes; today Off or Simulate only
+- [ ] PAYE/NSSF/SHIF/AHL returns from `hr` payroll through an `Hr.Contracts` lookup (P10 monthly CSV, P9 yearly per employee); today entered by hand
+- [ ] iTax upload files in the exact VAT3/WHT templates (today rpt CSV with the same columns), annual income tax and installment tax, amended returns, penalties and interest
+- [ ] Due dates moved for weekends/public holidays (today the plain day), reminders through notifications
+- [ ] Withholding deducted automatically on AP payments (rates per supplier/service) and posted to a WHT payable account; WHT received matched to AR receipts
+- [ ] Input VAT time limit (claim within 6 months), excluding purchases without PIN, multi-company / branch PINs
+- [ ] Other countries (Uganda EFRIS, Tanzania VFD...) as swap-in gateways and obligation sets
+
 **Education (edu)**
 - [ ] Duty roster: read teachers' leave from `hr` (today away dates are passed in), weekend/boarding duty slots, duty types (gate, dining, games) with their own counts
 - [ ] Boarding: a boarder becoming a day scholar after billing is not credited (do it in AR; top-ups only add); dormitory masters/matrons, room inspections, sick bay
 - [ ] Timetable: rooms/labs (room clashes), double periods, period times and breaks, a teacher's preferred/free periods as soft rules, editing requirements and unavailability after creation (today: new timetable), departments as their own list (today free text on subjects), cover from `hr` leave automatically
 - [ ] Fees: credit notes from edu when an item/bursary changes after billing (needs an AR credit contract), bursaries over several terms or a year, automatic sibling discount by guardian, balances and payments in the fee statement (needs an AR balance contract), family statements, clearance before promotion, bus routes as their own list with pickup points
-- [ ] Kenyan tax and filing (all industries, in `fin`): eTIMS invoice transmission to KRA, withholding tax/VAT returns and iTax exports, P9/P10 from `hr` payroll; tracking money in and out for filing
+- [x] Kenyan tax and filing: moved to the `tax` module (built 2026-12-22; its gaps under "Tax (tax)"); school fee invoices are posted AR invoices, so they reach VAT schedules and the eTIMS queue
 - [ ] Payroll for private schools and non-teaching staff: already in `hr`; link teachers (`StaffNo`) to `hr` employees through an `Hr.Contracts` lookup (today free text)
 - [ ] School stores (books, food, uniforms): already `inv`; issue to students charged to their AR account
 - [ ] Applicant pipeline before admission (apply, interview, offer), documents in EDMS, CBC/8-4-4 competency (rubric) grading besides percentage scales
@@ -342,7 +354,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Reports filter by campus scope (today slips/merit list/students list do; reports show every stream)
 
 **Planned modules (user questions 2026-12-21)**
-- [ ] `tax`: Kenya tax compliance as its own module beside `fin` (country-specific, licensable; other countries swap in EFRIS/VFD etc.): eTIMS invoice signing for AR/POS/edu invoices and purchase validation, VAT3 and withholding returns, PAYE P10/P9 from `hr` payroll via contracts, iTax export files. `fin` keeps tax codes and VAT maths
+- [x] `tax`: built 2026-12-22 (v1; gaps under "Tax (tax)")
 - [ ] `prj` Projects & job costing (not covered by any built module): projects/WBS, budgets, timesheets, costs from AP/inventory issues/payroll tagged by project (needs a project dimension on journals in `fin`), milestone or time-and-materials billing via AR, WIP
 
 **Cross-cutting**
