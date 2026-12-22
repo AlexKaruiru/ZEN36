@@ -53,7 +53,6 @@
       <artifactId>spring-modulith-starter-core</artifactId>
     </dependency>
 
-    <!-- Turn on when the Ledger is ported:
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -63,7 +62,6 @@
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
     </dependency>
-    -->
 
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -78,6 +76,25 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- The one schema source, shared with .NET: db/postgres/migrations/<schema>/NNN_*.sql on the classpath. -->
+      <resource>
+        <directory>${project.basedir}/../../db/postgres</directory>
+        <includes>
+          <include>migrations/**/*.sql</include>
+        </includes>
+      </resource>
+      <!-- Module manifests (code, dbSchema, alwaysOn), shared with .NET. -->
+      <resource>
+        <directory>${project.basedir}/../..</directory>
+        <includes>
+          <include>modules/*.json</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

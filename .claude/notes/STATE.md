@@ -390,6 +390,22 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Teaching assignments per term (today per year: a mid-year change credits the whole year to the new teacher); attendance per lesson (today one daily register), absence alerts to guardians; parent portal APIs; result slips as PDF in bulk; SMS results to guardians (needs notifications)
 - [ ] Reports filter by campus scope (today slips/merit list/students list do; reports show every stream)
 
+**Java backend (backends/java)**
+- [x] Maven wrapper, migration runner (same contract and checksums as .NET; fresh Java-built DB identical to .NET-built), dev sign-in + `@RequirePermission`, problem+json, audit stamps + `audit_log`, UUID v7 ids (2026-12-22)
+- [x] Ledger: accounts, fiscal periods, journals post/get/reverse; `LedgerApiTests` (MockMvc, throw-away DB)
+- [x] Sign-in port (2026-12-22): login, RS256 tokens (same claims, issuer, audience, key id; `zen36.auth.signing-key-path` = .NET `Auth:SigningKeyPath` makes tokens work on both), JWKS, refresh rotation + reuse detection, idle/session limits, logout, lockout, password rules/history/expiry/change, `/iam/me`, security events; .NET password hashes verify in Java; `IdentityApiTests`
+- [ ] Identity admin in Java: users, roles, maker-checker, unlock, reset, bootstrap, org units and branch scope (`org_unit` claim), permission list, security-event list, `seed-demo`
+- [ ] Java `@RequirePermission` architecture test (like .NET `Every_endpoint_needs_a_permission`)
+- [ ] Rest of ledger: currencies, exchange rates, tax codes, posting rules (+ post by rule, `PostingService` contract), AR, AP, cash and bank, budgets, reports, year-end
+- [ ] Every other module (hr, inv, fa, proc, sales, pos, crm, edms, legal, rpt, tax, edu, hms, prj, bnk)
+- [ ] Shared contract test suite: run the same HTTP checks against .NET (5080) and Java (5081)
+- [ ] Audit JSON: Java writes the same PascalCase names and enum numbers, but only the fields listed per entity (not EF's full snapshot on update)
+- [ ] Not tried on this PC: the Java server on a real port (the tool sandbox blocks loopback sockets; tests use MockMvc in memory)
+
+**Frontend**
+- [x] `frontend/package.json` widened 2026-12-22 (UI kit, icons, themes, tables, forms, charts, PDF/Excel/CSV export, print, QR/barcodes, i18n, tests); not installed yet (npm blocked on the office network): user runs `pnpm install` elsewhere, then fix any version that does not resolve
+- [ ] Screens: login with demo users, menus per role, first end-to-end flow
+
 **Planned modules (user questions 2026-12-21)**
 - [x] `tax`: built 2026-12-22 (v1; gaps under "Tax (tax)")
 - [x] `prj`: built 2026-12-22 (v1; gaps under "Projects (prj)")

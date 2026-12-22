@@ -20,6 +20,7 @@ desktop.ini
 *.pfx
 *.key
 appsettings.*.local.json
+application-local.yml
 secrets.json
 
 # Node / Next.js

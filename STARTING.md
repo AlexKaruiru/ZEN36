@@ -55,7 +55,7 @@ on per customer by licence; the backend enforces it.
 | Run integration tests | yes: local PostgreSQL 19 (since 2026-12-22) | local PostgreSQL or Docker |
 | Run PostgreSQL / psql | yes: PostgreSQL 19, DBs zen36_dev and zen36_test | Docker or local PostgreSQL 18+ |
 | `pnpm install` / run the frontend | no (npm blocked) | needs Node 22+ and npm access |
-| Build Java | no (no JDK) | JDK 25 + Maven |
+| Build Java | yes: JDK 25 (since 2026-12-22), `backends/java/mvnw.cmd verify` (Maven via wrapper) | JDK 25 |
 
 Run `.\tools\zen.ps1 check` on any PC to see what it can do. Record every run on another PC in
 `docs/TEST_LOG.md`.
@@ -81,7 +81,7 @@ Run `.\tools\zen.ps1 check` on any PC to see what it can do. Record every run on
    `pnpm-lock.yaml`), `pnpm dev` → http://localhost:3000. Check: menu shows Finance; accounts list; post a journal;
    an unbalanced journal shows the backend's error. Then `pnpm typecheck`, `pnpm lint`, `pnpm build`
    (or `.\tools\zen.ps1 front`).
-7. **Java (optional):** `cd backends/java`, `mvn verify` (modularity test only).
+7. **Java:** `cd backends/java`, `.\mvnw.cmd verify` (modularity test + ledger API tests on PostgreSQL; see `backends/java/README.md`).
 8. Write the results in `docs/TEST_LOG.md`, fix what failed, then `/zen-handoff` and commit.
 
 ## Test data on the dev database (zen36_dev)
