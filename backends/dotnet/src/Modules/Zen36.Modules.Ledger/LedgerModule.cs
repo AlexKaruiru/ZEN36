@@ -22,6 +22,9 @@ public sealed class LedgerModule : IModule
     public IReadOnlyList<string> Permissions =>
     [
         "fin.accounts.view", "fin.accounts.edit", "fin.journals.post", "fin.journals.reverse", "fin.reports.view",
+        "fin.ar.view", "fin.ar.edit", "fin.ar.approve", "fin.ap.view", "fin.ap.edit",
+        "fin.ap.approve", "fin.bank.view", "fin.bank.edit", "fin.bank.approve", "fin.budgets.view",
+        "fin.budgets.edit", "fin.budgets.approve", "fin.setup.edit", "fin.setup.approve", "fin.periods.close",
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

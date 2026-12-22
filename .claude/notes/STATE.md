@@ -317,7 +317,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Tax per line is rounded per line; per-receipt rounding rule if a tax authority asks for it
 
 **Identity and access (core / iam)**
-- [ ] `[RequirePermission]` on every other module's endpoints (today they only need sign-in; TODO(auth) in services). Confirmed in API testing 2026-12-22: ledger, HR, inventory, FA, procurement, sales, POS, CRM, EDMS and legal (~280 endpoints) check sign-in only; iam, tax, edu, hms, prj, bnk, rpt enforce. Do before any go-live
+- [x] `[RequirePermission]` on every endpoint (2026-12-22): ledger, HR, inventory, FA, procurement, sales, POS, CRM, EDMS, legal added; new fin.ar/ap/bank/budgets/setup/periods and pos.view permissions; architecture test `Every_endpoint_needs_a_permission` keeps it so (sign-in-only list: own session/password, own timetable, reporting checks per report, stock create checks per kind)
 - [ ] 2FA: TOTP (authenticator app) with recovery codes, `Iam:MfaRequired` per role; SMS/e-mail OTP as an option
 - [ ] Biometric / passkeys (WebAuthn: fingerprint or face on the device), as a second factor or password-less sign-in
 - [ ] Forgot password by e-mail, IP/terminal restrictions, access-token deny-list on lock (today a locked user keeps a valid access token up to 15 min)
@@ -396,6 +396,9 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] Banking pack: built 2026-12-22 (v1; gaps under "Banking (bnk)")
 
 **Cross-cutting**
+- [x] Demo users for Development: `Zen36.Host seed-demo` (9 levels, password 123456; STARTING.md "Test data")
+- [x] Demo business data in `seed-demo` (`DemoDataSeeder`, through the API; STARTING.md table)
+- [ ] Demo data not seeded yet: pay items and a payroll run, fee structures, exams, fixed assets, projects, legal contracts, banking maps, purchase/sales orders
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)
 - [ ] Outbox/event bus to replace the idempotent cross-module posting stand-in
 - [x] Integration tests, migrations and triggers on PostgreSQL: every module, 51 tests (2026-12-22, `docs/TEST_LOG.md`)

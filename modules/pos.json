@@ -4,7 +4,7 @@
   "alwaysOn": false,
   "dependsOn": ["core", "fin", "inv"],
   "dbSchema": "pos",
-  "permissions": ["pos.setup.manage", "pos.shifts.open", "pos.shifts.close", "pos.sales.create", "pos.sales.void", "pos.shifts.view_all", "pos.posting.retry"],
+  "permissions": ["pos.setup.manage", "pos.shifts.open", "pos.shifts.close", "pos.sales.create", "pos.sales.void", "pos.shifts.view_all", "pos.posting.retry", "pos.view"],
   "menus": [
     { "id": "pos.till", "label": "menu.pos.till", "route": "/pos/till" },
     { "id": "pos.shifts", "label": "menu.pos.shifts", "route": "/pos/shifts" },

@@ -8,6 +8,8 @@ using Zen36.Modules.Edms;
 using Zen36.Modules.FixedAssets;
 using Zen36.Modules.Hr;
 using Zen36.Modules.Identity;
+using Zen36.Host;
+using Zen36.Modules.Identity.Application.Services;
 using Zen36.Modules.Inventory;
 using Zen36.Modules.Ledger;
 using Zen36.Modules.Legal;
@@ -98,6 +100,52 @@ app.MapZen36Jwks();
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await app.MigrateModulesAsync();
+}
+
+// `Zen36.Host seed-demo`: Development only. Applies migrations, adds the demo roles and users (one per user level, all with
+// Seed:DemoPassword, default 123456, no forced change), then starts the API on a loopback port for a moment and puts in demo
+// business data through it as those users (DemoDataSeeder). Safe to run again: existing users and data are left alone.
+if (args.Contains("seed-demo"))
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        Console.Error.WriteLine("seed-demo runs only in Development: demo users skip the password rules.");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    await app.MigrateModulesAsync();
+    using (var scope = app.Services.CreateScope())
+    {
+        var created = await scope.ServiceProvider.GetRequiredService<DemoUserSeeder>().SeedAsync(app.Configuration["Seed:DemoPassword"] ?? "123456", CancellationToken.None);
+        if (created.IsFailure)
+        {
+            Console.Error.WriteLine($"seed-demo failed: {created.Error.Message}");
+            Environment.ExitCode = 1;
+            return;
+        }
+
+        Console.WriteLine(created.Value.Count == 0 ? "Demo users already there." : $"Demo users added: {string.Join(", ", created.Value)}");
+    }
+
+    app.Urls.Clear();
+    app.Urls.Add("http://127.0.0.1:0");
+    await app.StartAsync();
+    var address = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features
+        .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()!.Addresses.First();
+    try
+    {
+        var seeder = new DemoDataSeeder(DemoDataSeeder.DevClients(() => new HttpClient { BaseAddress = new Uri(address) }), Console.WriteLine);
+        Console.WriteLine(await seeder.SeedAsync(CancellationToken.None) ? "Demo data added." : "Demo data already there.");
+    }
+    catch (InvalidOperationException e)
+    {
+        Console.Error.WriteLine($"seed-demo failed: {e.Message}");
+        Environment.ExitCode = 1;
+    }
+
+    await app.StopAsync();
+    return;
 }
 
 await app.RunAsync();

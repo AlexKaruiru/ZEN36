@@ -22,6 +22,7 @@ public sealed class PosModule : IModule
     [
         "pos.setup.manage", "pos.shifts.open", "pos.shifts.close", "pos.sales.create",
         "pos.sales.void", "pos.shifts.view_all", "pos.posting.retry",
+        "pos.view",
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

@@ -84,6 +84,58 @@ Run `.\tools\zen.ps1 check` on any PC to see what it can do. Record every run on
 7. **Java (optional):** `cd backends/java`, `mvn verify` (modularity test only).
 8. Write the results in `docs/TEST_LOG.md`, fix what failed, then `/zen-handoff` and commit.
 
+## Test data on the dev database (zen36_dev)
+
+Tests never touch `zen36_dev`: each test class makes its own `zen36_test_<guid>` database and drops it. `zen36_dev` gets its
+tables the first time the API runs in Development (or with the command below).
+
+**Demo users and demo data** (Development only; whatever is already there is left alone, so run it as often as you like). From `backends/dotnet`:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"; dotnet run --project src/Zen36.Host --no-launch-profile -- seed-demo
+```
+
+It applies the migrations, then adds one role and one user per level, then the demo data below. All of them use password **123456** (set `Seed:DemoPassword`
+to change it), with no forced change and no expiry. It refuses to run outside Development, because these users skip the password rules.
+
+| User | Role | Can do |
+|---|---|---|
+| admin | ADMIN | everything |
+| accountant | ACCOUNTANT | all finance except approvals, period close, reversals; tax returns prepare; project billing |
+| approver | APPROVER | every approval and every view, period close, reversals, tax filing, timesheet approval, lab verification; creates nothing |
+| hrofficer | HR_OFFICER | HR and payroll except payroll approval |
+| store | STOREKEEPER | inventory (no approvals), goods receipts, deliveries |
+| cashier | CASHIER | POS: open/close shift, sell |
+| teacher | TEACHER | students view, marks, attendance, results |
+| doctor | DOCTOR | patients, appointments, triage, clinical notes |
+| viewer | VIEWER | every business view; no users or security |
+
+Maker-checker: let one user create and another approve, e.g. `accountant` creates an invoice and `approver` approves it.
+A teacher only enters marks for subjects where the teacher record has `userName = teacher`.
+
+**Check it** from PowerShell:
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -h localhost -U postgres -d zen36_dev -c "\dn"
+```
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -h localhost -U postgres -d zen36_dev -c "select user_name, display_name from iam.users order by 1"
+```
+
+**Demo data** goes in through the real API as the demo users (accountant creates, approver approves), so every rule and journal
+applies. It is skipped when account 1010 already exists. Account codes match `appsettings.Development.json`.
+
+| Area | What you get |
+|---|---|
+| Finance | KES; monthly periods 2026-2027; 32 accounts; VAT 16% (V16); bank KCB → 1010; opening capital 2,000,000; customers C001-C003; suppliers S001-S003; AR invoice LPO-101 approved, LPO-202 waiting for `approver` |
+| Stock and shop | warehouses MAIN, SHOP, PHARM; items SODA, BREAD, PAPER, AMOX with opening stock; payment methods CASH, MPESA; till T1 (SHOP) for `cashier` |
+| HR and CRM | employees E001-E005; leads Jane Wambui, Paul Odhiambo |
+| School | term 2026-T3, grade G7, streams 7E/7W, subjects MAT/ENG/SCI, students A001-A006; `teacher` is class teacher of 7E and teaches MAT there |
+| Hospital | payers CASH and INS1 (10% co-pay), services CONS/FBC/AMOX/BED, ward GEN (6 beds), patients P001 (insured) and P002 |
+
+To start again from nothing: drop and recreate `zen36_dev`, then run `seed-demo` again.
+
 ## Upgrading versions (keep it a one-file change)
 
 Everything that names a version lives in **one place**, so an upgrade is a few lines plus a build:

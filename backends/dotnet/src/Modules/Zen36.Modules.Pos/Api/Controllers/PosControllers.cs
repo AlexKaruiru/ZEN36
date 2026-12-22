@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Zen36.Infrastructure.Common.Api;
+using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Pos.Application.Dtos;
 using Zen36.Modules.Pos.Application.Interfaces;
 using Zen36.SharedKernel;
@@ -17,12 +18,17 @@ public abstract class PosControllerBase : ApiControllerBase
 [Route("pos/payment-methods")]
 public sealed class PaymentMethodsController(IPosService pos) : PosControllerBase
 {
+    [RequirePermission("pos.view")]
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<PaymentMethodDto>>> List(CancellationToken cancellationToken) => Ok(await pos.ListMethodsAsync(cancellationToken));
+
+    [RequirePermission("pos.setup.manage")]
 
     [HttpPost]
     public async Task<ActionResult<PaymentMethodDto>> Create(CreatePaymentMethodRequest request, CancellationToken cancellationToken) =>
         Created(await pos.CreateMethodAsync(request, cancellationToken));
+
+    [RequirePermission("pos.setup.manage")]
 
     [HttpPost("{code}/active")]
     public async Task<ActionResult<PaymentMethodDto>> SetActive(string code, SetActiveRequest request, CancellationToken cancellationToken) =>
@@ -32,12 +38,17 @@ public sealed class PaymentMethodsController(IPosService pos) : PosControllerBas
 [Route("pos/tills")]
 public sealed class TillsController(IPosService pos) : PosControllerBase
 {
+    [RequirePermission("pos.view")]
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<TillDto>>> List(CancellationToken cancellationToken) => Ok(await pos.ListTillsAsync(cancellationToken));
+
+    [RequirePermission("pos.setup.manage")]
 
     [HttpPost]
     public async Task<ActionResult<TillDto>> Create(CreateTillRequest request, CancellationToken cancellationToken) =>
         Created(await pos.CreateTillAsync(request, cancellationToken));
+
+    [RequirePermission("pos.setup.manage")]
 
     [HttpPost("{code}/active")]
     public async Task<ActionResult<TillDto>> SetActive(string code, SetActiveRequest request, CancellationToken cancellationToken) =>
@@ -47,26 +58,34 @@ public sealed class TillsController(IPosService pos) : PosControllerBase
 [Route("pos/shifts")]
 public sealed class ShiftsController(IPosService pos) : PosControllerBase
 {
+    [RequirePermission("pos.view")]
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ShiftDto>>> List([FromQuery] string? tillCode, [FromQuery] bool openOnly, CancellationToken cancellationToken) =>
         Ok(await pos.ListShiftsAsync(tillCode, openOnly, cancellationToken));
 
     /// <summary>Running (X) totals while open, final (Z) figures once closed.</summary>
+    [RequirePermission("pos.view")]
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ShiftDto>> Get(Guid id, CancellationToken cancellationToken) => Respond(await pos.GetShiftAsync(id, cancellationToken));
+
+    [RequirePermission("pos.shifts.open")]
 
     [HttpPost]
     public async Task<ActionResult<ShiftDto>> Open(OpenShiftRequest request, CancellationToken cancellationToken) =>
         Created(await pos.OpenShiftAsync(request, cancellationToken));
 
     /// <summary>Cash-up: counted cash vs expected, then one journal and one stock issue for the shift.</summary>
+    [RequirePermission("pos.shifts.close")]
     [HttpPost("{id:guid}/close")]
     public async Task<ActionResult<ShiftDto>> Close(Guid id, CloseShiftRequest request, CancellationToken cancellationToken) =>
         Respond(await pos.CloseShiftAsync(id, request, cancellationToken));
 
     /// <summary>Retry a closed shift's posting after the ledger or stock refused it (never posts twice).</summary>
+    [RequirePermission("pos.posting.retry")]
     [HttpPost("{id:guid}/post")]
     public async Task<ActionResult<ShiftDto>> Post(Guid id, CancellationToken cancellationToken) => Respond(await pos.RetryShiftPostingAsync(id, cancellationToken));
+
+    [RequirePermission("pos.view")]
 
     [HttpGet("{id:guid}/sales")]
     public async Task<ActionResult<IReadOnlyList<SaleDto>>> Sales(Guid id, CancellationToken cancellationToken) => Respond(await pos.ListSalesAsync(id, cancellationToken));
@@ -75,10 +94,12 @@ public sealed class ShiftsController(IPosService pos) : PosControllerBase
 [Route("pos/sales")]
 public sealed class PosSalesController(IPosService pos) : PosControllerBase
 {
+    [RequirePermission("pos.view")]
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<SaleDto>> Get(Guid id, CancellationToken cancellationToken) => Respond(await pos.GetSaleAsync(id, cancellationToken));
 
     /// <summary>201 for a new sale; 200 with the first sale when the clientReference was already synced (offline till retry).</summary>
+    [RequirePermission("pos.sales.create")]
     [HttpPost]
     public async Task<ActionResult<SaleDto>> Create(CreateSaleRequest request, CancellationToken cancellationToken)
     {
@@ -90,6 +111,8 @@ public sealed class PosSalesController(IPosService pos) : PosControllerBase
 
         return result.Value.Created ? StatusCode(StatusCodes.Status201Created, result.Value.Sale) : Ok(result.Value.Sale);
     }
+
+    [RequirePermission("pos.sales.void")]
 
     [HttpPost("{id:guid}/void")]
     public async Task<ActionResult<SaleDto>> Void(Guid id, VoidSaleRequest request, CancellationToken cancellationToken) =>

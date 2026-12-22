@@ -54,6 +54,33 @@ public sealed class ArchitectureRules
     private static void AssertOk(TestResult result) =>
         Assert.True(result.IsSuccessful, "Broken by: " + string.Join(", ", result.FailingTypeNames ?? []));
 
+    /// <summary>Endpoints that only need sign-in, on purpose: the user's own session and password, and a check made in the service.</summary>
+    private static readonly HashSet<string> SignInOnly =
+    [
+        "MeController.Me", "AuthController.ChangePassword", // the user's own session and password
+        "TimetablesController.Mine", // the signed-in teacher's own timetable
+        // Reporting checks each report's own permission, and lists only the user's own runs and schedules without rpt.runs.view_all.
+        "ReportsController.List", "ReportsController.Get", "ReportsController.Run", "ReportsController.Export",
+        "ReportRunsController.List", "ReportRunsController.Get", "ReportRunsController.File", "ReportSchedulesController.List",
+        "StockDocumentsController.Create", // the permission depends on the document kind (receipt, issue, transfer, count)
+    ];
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Every_endpoint_needs_a_permission(string module)
+    {
+        static bool Has(MemberInfo m, string name) => m.GetCustomAttributes(true).Any(a => a.GetType().Name == name);
+        var missing = Load(module).GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && t.Name.EndsWith("Controller", StringComparison.Ordinal))
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(m => (t, m)))
+            .Where(x => x.m.GetCustomAttributes(true).Any(a => a.GetType().Name.StartsWith("Http", StringComparison.Ordinal)))
+            .Where(x => !Has(x.m, "RequirePermissionAttribute") && !Has(x.t, "RequirePermissionAttribute")
+                && !Has(x.m, "AllowAnonymousAttribute") && !Has(x.t, "AllowAnonymousAttribute") && !SignInOnly.Contains($"{x.t.Name}.{x.m.Name}"))
+            .Select(x => $"{x.t.Name}.{x.m.Name}")
+            .ToList();
+        Assert.True(missing.Count == 0, "No [RequirePermission]: " + string.Join(", ", missing));
+    }
+
     [Fact]
     public void SharedKernel_depends_on_nothing_else_in_Zen36() =>
         AssertOk(Types.InAssembly(SharedKernel).Should().NotHaveDependencyOnAny(

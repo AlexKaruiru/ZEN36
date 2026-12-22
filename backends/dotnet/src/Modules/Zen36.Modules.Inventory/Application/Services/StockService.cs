@@ -46,6 +46,18 @@ public sealed class StockService(
 
     public async Task<Result<StockDocumentDto>> CreateAsync(CreateStockDocumentRequest request, CancellationToken cancellationToken)
     {
+        var needed = request.Kind switch
+        {
+            StockDocumentKind.Receipt => "inv.receipts.edit",
+            StockDocumentKind.Issue => "inv.issues.edit",
+            StockDocumentKind.Transfer => "inv.transfers.edit",
+            _ => "inv.counts.edit",
+        };
+        if (!currentUser.HasPermission(needed))
+        {
+            return Error.Forbidden("auth.permission_required", $"You need the permission {needed}.");
+        }
+
         var created = await CreateCoreAsync(request, null, cancellationToken);
         return created.IsFailure ? created.Error : created.Value.ToDto();
     }

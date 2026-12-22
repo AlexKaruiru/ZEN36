@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Zen36.Infrastructure.Common.Api;
+using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Inventory.Application.Dtos;
 using Zen36.Modules.Inventory.Application.Interfaces;
 using Zen36.Modules.Inventory.Domain;
@@ -10,9 +11,12 @@ namespace Zen36.Modules.Inventory.Api.Controllers;
 [Route("inv/stock-documents")]
 public sealed class StockDocumentsController(IStockService stock) : ApiControllerBase
 {
+    [RequirePermission("inv.stock.view")]
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<StockDocumentDto>>> List([FromQuery] StockDocumentKind? kind, CancellationToken cancellationToken) =>
         Ok(await stock.ListAsync(kind, cancellationToken));
+
+    [RequirePermission("inv.stock.view")]
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<StockDocumentDto>> Get(Guid id, CancellationToken cancellationToken) =>
@@ -25,15 +29,20 @@ public sealed class StockDocumentsController(IStockService stock) : ApiControlle
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
+    [RequirePermission("inv.documents.approve")]
+
     [HttpPost("{id:guid}/approve")]
     public async Task<ActionResult<StockDocumentDto>> Approve(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         Respond(await stock.ApproveAsync(id, request, cancellationToken));
+
+    [RequirePermission("inv.documents.approve")]
 
     [HttpPost("{id:guid}/reject")]
     public async Task<ActionResult<StockDocumentDto>> Reject(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         Respond(await stock.RejectAsync(id, request, cancellationToken));
 
     /// <summary>Retry sending an approved document to the ledger (after fixing why it was refused).</summary>
+    [RequirePermission("inv.documents.approve")]
     [HttpPost("{id:guid}/post")]
     public async Task<ActionResult<StockDocumentDto>> Post(Guid id, CancellationToken cancellationToken) =>
         Respond(await stock.PostAsync(id, cancellationToken));
@@ -45,12 +54,14 @@ public sealed class StockDocumentsController(IStockService stock) : ApiControlle
 public sealed class StockReportsController(IStockService stock) : ApiControllerBase
 {
     /// <summary>On hand, value and average cost per item per warehouse (stock valuation).</summary>
+    [RequirePermission("inv.stock.view")]
     [HttpGet("balances")]
     public async Task<ActionResult<IReadOnlyList<StockBalanceDto>>> Balances(
         [FromQuery] string? itemCode, [FromQuery] string? warehouseCode, [FromQuery] bool includeZero, CancellationToken cancellationToken) =>
         Ok(await stock.BalancesAsync(itemCode, warehouseCode, includeZero, cancellationToken));
 
     /// <summary>Active items at or below their reorder level (all warehouses together).</summary>
+    [RequirePermission("inv.stock.view")]
     [HttpGet("reorder")]
     public async Task<ActionResult<IReadOnlyList<ReorderRowDto>>> Reorder(CancellationToken cancellationToken) =>
         Ok(await stock.ReorderAsync(cancellationToken));

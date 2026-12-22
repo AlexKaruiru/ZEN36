@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Zen36.Infrastructure.Common.Api;
+using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Inventory.Application.Dtos;
 using Zen36.Modules.Inventory.Application.Interfaces;
 
@@ -9,13 +10,18 @@ namespace Zen36.Modules.Inventory.Api.Controllers;
 [Route("inv/warehouses")]
 public sealed class WarehousesController(IInventorySetupService setup) : ApiControllerBase
 {
+    [RequirePermission("inv.stock.view")]
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<WarehouseDto>>> List(CancellationToken cancellationToken) =>
         Ok(await setup.ListWarehousesAsync(cancellationToken));
 
+    [RequirePermission("inv.stock.view")]
+
     [HttpGet("{code}")]
     public async Task<ActionResult<WarehouseDto>> Get(string code, CancellationToken cancellationToken) =>
         Respond(await setup.GetWarehouseAsync(code, cancellationToken));
+
+    [RequirePermission("inv.setup.edit")]
 
     [HttpPost]
     public async Task<ActionResult<WarehouseDto>> Create(CreateWarehouseRequest request, CancellationToken cancellationToken)
@@ -23,6 +29,8 @@ public sealed class WarehousesController(IInventorySetupService setup) : ApiCont
         var result = await setup.CreateWarehouseAsync(request, cancellationToken);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
+
+    [RequirePermission("inv.setup.edit")]
 
     [HttpPut("{code}")]
     public async Task<ActionResult<WarehouseDto>> Update(string code, UpdateWarehouseRequest request, CancellationToken cancellationToken) =>
@@ -34,13 +42,18 @@ public sealed class WarehousesController(IInventorySetupService setup) : ApiCont
 [Route("inv/items")]
 public sealed class ItemsController(IInventorySetupService setup, IStockService stock) : ApiControllerBase
 {
+    [RequirePermission("inv.stock.view")]
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ItemDto>>> List([FromQuery] bool includeInactive, CancellationToken cancellationToken) =>
         Ok(await setup.ListItemsAsync(includeInactive, cancellationToken));
 
+    [RequirePermission("inv.stock.view")]
+
     [HttpGet("{code}")]
     public async Task<ActionResult<ItemDto>> Get(string code, CancellationToken cancellationToken) =>
         Respond(await setup.GetItemAsync(code, cancellationToken));
+
+    [RequirePermission("inv.setup.edit")]
 
     [HttpPost]
     public async Task<ActionResult<ItemDto>> Create(CreateItemRequest request, CancellationToken cancellationToken)
@@ -49,11 +62,14 @@ public sealed class ItemsController(IInventorySetupService setup, IStockService 
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
+    [RequirePermission("inv.setup.edit")]
+
     [HttpPut("{code}")]
     public async Task<ActionResult<ItemDto>> Update(string code, UpdateItemRequest request, CancellationToken cancellationToken) =>
         Respond(await setup.UpdateItemAsync(code, request, cancellationToken));
 
     /// <summary>Stock card: every movement of the item, with the balance after each.</summary>
+    [RequirePermission("inv.stock.view")]
     [HttpGet("{code}/moves")]
     public async Task<ActionResult<IReadOnlyList<StockMoveDto>>> Moves(
         string code, [FromQuery] string? warehouseCode, [FromQuery] DateOnly? start, [FromQuery] DateOnly? end, CancellationToken cancellationToken) =>

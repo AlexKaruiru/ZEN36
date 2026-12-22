@@ -44,6 +44,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<PermissionResolver>();
         services.AddScoped<IUserPermissionSource>(sp => sp.GetRequiredService<PermissionResolver>());
         services.AddScoped<AuthService>();
+        services.AddScoped<DemoUserSeeder>();
         services.AddScoped<IAuthService>(sp => sp.GetRequiredService<AuthService>());
         services.AddScoped<IUserAdminService, UserAdminService>();
         services.AddScoped<OrganisationService>();

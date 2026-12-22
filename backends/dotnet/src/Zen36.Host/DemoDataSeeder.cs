@@ -1,0 +1,241 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Zen36.Infrastructure.Common.Security;
+
+namespace Zen36.Host;
+
+/// <summary>
+/// Demo business data for Development (`Zen36.Host seed-demo`), put in through the real API so every rule, approval and
+/// journal applies: the demo users do the work (accountant creates, approver approves). Matches the account codes in
+/// appsettings.Development.json. Skipped when the chart of accounts already has 1010, so it runs once per database.
+/// </summary>
+public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<string> log)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>A client acting as a demo user through the Development user header.</summary>
+    public static Func<string, HttpClient> DevClients(Func<HttpClient> create) => user =>
+    {
+        var client = create();
+        client.DefaultRequestHeaders.Add(HttpCurrentUser.DevUserHeader, user);
+        return client;
+    };
+
+    private async Task<JsonElement> Send(string user, HttpMethod method, string path, object? body, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, "/api/v1/" + path) { Content = body is null ? null : JsonContent.Create(body, options: Json) };
+        using var response = await clientFor(user).SendAsync(request, ct);
+        var text = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"{user} {method} {path}: {(int)response.StatusCode} {text}");
+        }
+
+        return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    private Task<JsonElement> Post(string user, string path, object? body, CancellationToken ct) => Send(user, HttpMethod.Post, path, body, ct);
+
+    private Task<JsonElement> Put(string user, string path, object? body, CancellationToken ct) => Send(user, HttpMethod.Put, path, body, ct);
+
+    private Task Approve(string path, CancellationToken ct) => Post("approver", path + "/approve", new { remarks = "Demo data" }, ct);
+
+    /// <summary>Returns false when the data is already there.</summary>
+    public async Task<bool> SeedAsync(CancellationToken ct)
+    {
+        var accounts = await Send("accountant", HttpMethod.Get, "ledger/accounts", null, ct);
+        if (accounts.EnumerateArray().Any(a => a.GetProperty("code").GetString() == "1010"))
+        {
+            return false;
+        }
+
+        await LedgerAsync(ct);
+        await StockAndPosAsync(ct);
+        await PeopleAsync(ct);
+        await SchoolAsync(ct);
+        await HospitalAsync(ct);
+        return true;
+    }
+
+    private async Task LedgerAsync(CancellationToken ct)
+    {
+        log("Finance: currency, periods, chart of accounts, VAT, bank, customers, suppliers, opening balance, invoices");
+        const string a = "accountant";
+        await Post(a, "ledger/currencies", new { code = "KES", name = "Kenya shilling", decimalPlaces = 2, isBase = true }, ct);
+        for (var month = new DateOnly(2026, 1, 1); month.Year < 2028; month = month.AddMonths(1))
+        {
+            await Post("admin", "ledger/periods", new { code = $"{month:yyyy-MM}", startDate = month, endDate = month.AddMonths(1).AddDays(-1) }, ct);
+        }
+
+        (string Code, string Name, string Type)[] chart =
+        [
+            ("1010", "Bank - KCB", "Asset"), ("1020", "Cash on hand", "Asset"), ("1030", "M-Pesa float", "Asset"), ("1100", "Trade receivables", "Asset"),
+            ("1200", "Inventory", "Asset"), ("1300", "VAT input", "Asset"), ("1500", "Equipment", "Asset"),
+            ("2100", "Trade payables", "Liability"), ("2150", "Goods received not invoiced", "Liability"), ("2200", "VAT output", "Liability"),
+            ("2300", "Net pay due", "Liability"), ("2310", "Pension payable", "Liability"), ("2320", "PAYE payable", "Liability"), ("2330", "Staff loans payable", "Liability"),
+            ("3000", "Capital", "Equity"),
+            ("4000", "Sales", "Income"), ("4500", "Shop sales", "Income"), ("4600", "Consultation fees", "Income"), ("4610", "Laboratory fees", "Income"),
+            ("4620", "Pharmacy sales", "Income"), ("4630", "Ward fees", "Income"), ("4700", "Project income", "Income"), ("4800", "School fees", "Income"),
+            ("5100", "Cost of sales", "Expense"), ("5800", "Cash over/short", "Expense"), ("5900", "Stock adjustments", "Expense"),
+            ("6000", "Salaries", "Expense"), ("6010", "Allowances", "Expense"), ("6020", "Employer pension", "Expense"), ("6100", "Rent", "Expense"),
+            ("6200", "Electricity", "Expense"), ("6300", "Legal fees", "Expense"),
+        ];
+        var ids = new Dictionary<string, Guid>();
+        foreach (var (code, name, type) in chart)
+        {
+            ids[code] = (await Post(a, "ledger/accounts", new { code, name, type }, ct)).GetProperty("id").GetGuid();
+        }
+
+        await Post(a, "ledger/tax-codes", new { code = "V16", name = "VAT 16%", rate = 16m, outputAccountCode = "2200", inputAccountCode = "1300" }, ct);
+        await Approve("ledger/tax-codes/V16", ct);
+        await Post(a, "ledger/bank/accounts", new { code = "KCB", name = "KCB current", bankName = "KCB", accountNumberLast4 = "1234", glAccountCode = "1010" }, ct);
+        await Post(a, "ledger/journals", new
+        {
+            entryDate = "2026-01-02", description = "Opening capital",
+            lines = new object[] { new { accountId = ids["1010"], debit = 2_000_000m, credit = 0m }, new { accountId = ids["3000"], debit = 0m, credit = 2_000_000m } },
+        }, ct);
+
+        foreach (var (code, name) in new[] { ("C001", "Lakeside Hotel"), ("C002", "Ministry of Works"), ("C003", "Sunrise Traders") })
+        {
+            await Post(a, "ledger/ar/customers", new { code, name, currencyCode = "KES", receivableAccountCode = "1100", paymentTermsDays = 30, creditLimit = (decimal?)1_000_000m, taxNumber = (string?)null }, ct);
+        }
+
+        foreach (var (code, name) in new[] { ("S001", "Office Supplies Ltd"), ("S002", "Kenya Power"), ("S003", "Fresh Drinks Distributors") })
+        {
+            await Post(a, "ledger/ap/suppliers", new { code, name, currencyCode = "KES", payableAccountCode = "2100", paymentTermsDays = 30, taxNumber = (string?)null }, ct);
+        }
+
+        var approved = await Post(a, "ledger/ar/invoices", new
+        {
+            customerCode = "C001", invoiceDate = "2026-12-05", reference = "LPO-101", description = "Conference catering",
+            lines = new[] { new { description = "Catering, 50 guests", incomeAccountCode = "4000", quantity = 50m, unitPrice = 1_500m, taxCode = "V16" } },
+        }, ct);
+        await Approve($"ledger/ar/invoices/{approved.GetProperty("id").GetGuid()}", ct);
+        await Post(a, "ledger/ar/invoices", new // left pending: something in the approver's queue
+        {
+            customerCode = "C002", invoiceDate = "2026-12-20", reference = "LPO-202", description = "Site survey",
+            lines = new[] { new { description = "Survey days", incomeAccountCode = "4000", quantity = 4m, unitPrice = 25_000m, taxCode = "V16" } },
+        }, ct);
+    }
+
+    private async Task StockAndPosAsync(CancellationToken ct)
+    {
+        log("Stock and shop: warehouses, items, opening stock, payment methods, till");
+        const string s = "store";
+        foreach (var (code, name) in new[] { ("MAIN", "Main store"), ("SHOP", "Shop floor"), ("PHARM", "Pharmacy") })
+        {
+            await Post(s, "inv/warehouses", new { code, name }, ct);
+        }
+
+        (string Code, string Name, string Unit, string Warehouse, decimal Qty, decimal Cost)[] items =
+        [
+            ("SODA", "Soda 500ml", "btl", "SHOP", 200m, 60m), ("BREAD", "Bread 400g", "pc", "SHOP", 50m, 55m),
+            ("PAPER", "Printing paper A4", "ream", "MAIN", 40m, 450m), ("AMOX", "Amoxicillin 500mg", "cap", "PHARM", 500m, 10m),
+        ];
+        foreach (var (code, name, unit, _, _, _) in items)
+        {
+            await Post(s, "inv/items", new { code, name, unit, inventoryAccountCode = "1200", adjustmentAccountCode = "5900", reorderLevel = (decimal?)10m }, ct);
+        }
+
+        foreach (var warehouse in items.Select(i => i.Warehouse).Distinct())
+        {
+            var doc = await Post(s, "inv/stock-documents", new
+            {
+                kind = "Receipt", date = "2026-12-01", warehouseCode = warehouse, toWarehouseCode = (string?)null, contraAccountCode = (string?)"3000",
+                reference = "OPENING", notes = (string?)"Opening stock",
+                lines = items.Where(i => i.Warehouse == warehouse).Select(i => new { itemCode = i.Code, quantity = i.Qty, unitCost = (decimal?)i.Cost }).ToArray(),
+            }, ct);
+            await Approve($"inv/stock-documents/{doc.GetProperty("id").GetGuid()}", ct);
+        }
+
+        await Post("admin", "pos/payment-methods", new { code = "CASH", name = "Cash", kind = "Cash", accountCode = (string?)null }, ct);
+        await Post("admin", "pos/payment-methods", new { code = "MPESA", name = "M-Pesa", kind = "Mobile", accountCode = (string?)"1030" }, ct);
+        await Post("admin", "pos/tills", new { code = "T1", name = "Till 1", warehouseCode = "SHOP", cashAccountCode = "1020" }, ct);
+    }
+
+    private async Task PeopleAsync(CancellationToken ct)
+    {
+        log("HR and CRM: employees, leads");
+        (string Code, string Name, string Department, string Title, decimal Basic)[] staff =
+        [
+            ("E001", "Achieng Otieno", "Finance", "Accountant", 120_000m), ("E002", "Brian Mwangi", "Stores", "Storekeeper", 45_000m),
+            ("E003", "Cynthia Wanjiru", "Shop", "Cashier", 35_000m), ("E004", "David Kiprono", "School", "Teacher", 60_000m),
+            ("E005", "Esther Nduta", "Clinic", "Doctor", 250_000m),
+        ];
+        foreach (var (code, name, department, title, basic) in staff)
+        {
+            await Post("hrofficer", "hr/employees", new { code, name, department, jobTitle = title, hireDate = "2025-01-06", exitDate = (string?)null, basicSalary = basic }, ct);
+        }
+
+        foreach (var (name, company, value) in new[] { ("Jane Wambui", "Lakeside Hotel", 500_000m), ("Paul Odhiambo", "Kisumu Motors", 250_000m) })
+        {
+            await Post("admin", "crm/leads", new
+            {
+                fullName = name, company, email = $"{name.Split(' ')[0].ToLowerInvariant()}@demo.zen36.test", phone = "+254700000001", source = "Website", owner = "admin",
+                estimatedValue = (decimal?)value,
+            }, ct);
+        }
+    }
+
+    private async Task SchoolAsync(CancellationToken ct)
+    {
+        log("School: term, grade, streams, subjects, teacher, students");
+        const string a = "admin";
+        await Post(a, "edu/terms", new { code = "2026-T3", year = 2026, number = 3, name = "Term 3 2026", startDate = "2026-09-01", endDate = "2026-12-31" }, ct);
+        await Post(a, "edu/grades", new { code = "G7", name = "Grade 7", level = 7 }, ct);
+        await Post(a, "edu/streams", new { code = "7E", gradeCode = "G7", name = "7 East", campus = (string?)null }, ct);
+        await Post(a, "edu/streams", new { code = "7W", gradeCode = "G7", name = "7 West", campus = (string?)null }, ct);
+        foreach (var (code, name, department) in new[] { ("MAT", "Mathematics", "Sciences"), ("ENG", "English", "Languages"), ("SCI", "Integrated science", "Sciences") })
+        {
+            await Post(a, "edu/subjects", new { code, name, department }, ct);
+        }
+
+        // The demo user "teacher" is class teacher of 7E and teaches Mathematics there.
+        await Post(a, "edu/teachers", new { year = 2026, streamCode = "7E", subjectCode = (string?)null, staffNo = "E004", teacherName = "David Kiprono", userName = (string?)"teacher" }, ct);
+        await Post(a, "edu/teachers", new { year = 2026, streamCode = "7E", subjectCode = (string?)"MAT", staffNo = "E004", teacherName = "David Kiprono", userName = (string?)"teacher" }, ct);
+
+        (string No, string Stream, string First, string Last, string Gender)[] students =
+        [
+            ("A001", "7E", "Amina", "Hassan", "F"), ("A002", "7E", "Brian", "Kip", "M"), ("A003", "7E", "Faith", "Chebet", "F"),
+            ("A004", "7W", "Carol", "Njeri", "F"), ("A005", "7W", "Dennis", "Omondi", "M"), ("A006", "7W", "Grace", "Mutua", "F"),
+        ];
+        foreach (var (no, stream, first, last, gender) in students)
+        {
+            await Post(a, "edu/students", new
+            {
+                admissionNo = no, streamCode = stream, year = 2026, admittedOn = "2026-09-01", firstName = first, lastName = last, otherNames = (string?)null, gender,
+                dateOfBirth = (string?)"2014-03-01", guardianName = "Parent", guardianPhone = "+254700000000", guardianEmail = (string?)null,
+            }, ct);
+        }
+    }
+
+    private async Task HospitalAsync(CancellationToken ct)
+    {
+        log("Hospital: payers, services, ward, patients");
+        const string a = "admin";
+        await Post(a, "hms/payers", new { code = "CASH", name = "Cash patients", kind = "Cash", coPayPercent = 0m, requiresPreAuth = false }, ct);
+        await Post(a, "hms/payers", new { code = "INS1", name = "Afya Insurance", kind = "Insurer", coPayPercent = 10m, requiresPreAuth = false }, ct);
+        (string Code, string Name, string Department, string Income, decimal Price, string? Item)[] services =
+        [
+            ("CONS", "Consultation", "Consultation", "4600", 1_000m, null), ("FBC", "Full blood count", "Laboratory", "4610", 800m, null),
+            ("AMOX", "Amoxicillin", "Pharmacy", "4620", 50m, "AMOX"), ("BED", "General ward bed", "Ward", "4630", 3_000m, null),
+        ];
+        foreach (var (code, name, department, income, price, item) in services)
+        {
+            await Post(a, "hms/services", new { code, name, department, incomeAccountCode = income, price, itemCode = item }, ct);
+        }
+
+        await Post(a, "hms/wards", new { code = "GEN", name = "General ward", gender = (string?)null, bedCount = 6, bedServiceCode = "BED", branch = (string?)null }, ct);
+        await Post(a, "hms/patients", new
+        {
+            patientNo = "P001", firstName = "Grace", lastName = "Atieno", gender = "F", dateOfBirth = (string?)"1990-05-01", nationalId = (string?)"12345678",
+            phone = (string?)"+254711000000", nextOfKinName = (string?)"Tom Atieno", nextOfKinPhone = (string?)"+254722000000",
+        }, ct);
+        await Post(a, "hms/patients", new
+        {
+            patientNo = "P002", firstName = "Peter", lastName = "Ouma", gender = "M", dateOfBirth = (string?)"1985-11-12", nationalId = (string?)null,
+            phone = (string?)null, nextOfKinName = (string?)null, nextOfKinPhone = (string?)null,
+        }, ct);
+        await Put(a, "hms/patients/P001/cover", new { payerCode = "INS1", memberNo = "AFYA-7788", validTo = (string?)"2027-12-31" }, ct);
+    }
+}

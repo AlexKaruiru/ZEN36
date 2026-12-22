@@ -127,6 +127,17 @@ public sealed class IdentityApiTests(PostgresApiFixture fixture) : IClassFixture
             userName = "sneaky", email = "s@example.test", displayName = "S", roleCodes = Array.Empty<string>(), initialPassword = ClerkFirst,
         }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await clerk.GetAsync("/api/v1/iam/roles", Ct)).StatusCode);
+        foreach (var path in new[] { "/api/v1/ledger/accounts", "/api/v1/hr/employees", "/api/v1/inv/items", "/api/v1/fa/assets", "/api/v1/proc/purchase-orders",
+                     "/api/v1/sales/sales-orders", "/api/v1/pos/tills", "/api/v1/crm/leads", "/api/v1/edms/documents", "/api/v1/legal/contracts" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await clerk.GetAsync(path, Ct)).StatusCode); // every module checks permissions, not just sign-in
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await clerk.PostAsJsonAsync("/api/v1/inv/stock-documents", new
+        {
+            kind = "Receipt", date = "2026-12-22", warehouseCode = "W1", toWarehouseCode = (string?)null, contraAccountCode = (string?)"2150",
+            reference = (string?)null, notes = (string?)null, lines = Array.Empty<object>(),
+        }, Ct)).StatusCode);
 
         // ---- Refresh rotates; using the old refresh token again ends the whole session family.
         var oldRefresh = tokens.GetProperty("refreshToken").GetString()!;

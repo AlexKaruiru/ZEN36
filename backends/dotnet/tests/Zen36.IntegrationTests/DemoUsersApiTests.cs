@@ -1,0 +1,83 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Zen36.Host;
+using Zen36.Modules.Identity.Application.Services;
+
+namespace Zen36.IntegrationTests;
+
+/// <summary>
+/// The Development demo users (`Zen36.Host seed-demo`): every level signs in with the shared password without a forced
+/// change, each sees its own modules and gets 403 elsewhere, and seeding again adds nothing.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixture<PostgresApiFixture>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task<HttpClient> SignIn(string user)
+    {
+        var response = await fixture.Factory.CreateClient().PostAsJsonAsync("/api/v1/iam/auth/login", new { userName = user, password = "123456" }, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{user}: {(int)response.StatusCode} {text}");
+        var body = JsonDocument.Parse(text).RootElement;
+        Assert.False(body.GetProperty("mustChangePassword").GetBoolean());
+        var client = fixture.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.GetProperty("accessToken").GetString());
+        return client;
+    }
+
+    [Fact]
+    public async Task Each_demo_level_signs_in_and_sees_only_its_own_work()
+    {
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var seeder = scope.ServiceProvider.GetRequiredService<DemoUserSeeder>();
+            var first = await seeder.SeedAsync("123456", Ct);
+            Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Message : null);
+            Assert.Equal(DemoUserSeeder.Levels.Count, first.Value.Count);
+            Assert.Empty((await seeder.SeedAsync("123456", Ct)).Value); // already there
+        }
+
+        var checks = new (string User, string Allowed, string Refused)[]
+        {
+            ("admin", "/api/v1/iam/users", "/api/v1/no-such-thing"),
+            ("accountant", "/api/v1/ledger/accounts", "/api/v1/hr/employees"),
+            ("approver", "/api/v1/ledger/ar/invoices", "/api/v1/no-such-thing"), // sees everything, makes nothing
+            ("hrofficer", "/api/v1/hr/employees", "/api/v1/ledger/accounts"),
+            ("store", "/api/v1/inv/items", "/api/v1/hr/employees"),
+            ("cashier", "/api/v1/pos/tills", "/api/v1/ledger/accounts"),
+            ("teacher", "/api/v1/edu/students", "/api/v1/hr/employees"),
+            ("doctor", "/api/v1/hms/patients?q=a", "/api/v1/ledger/accounts"),
+            ("viewer", "/api/v1/ledger/accounts", "/api/v1/iam/security-events"),
+        };
+        foreach (var (user, allowed, refused) in checks)
+        {
+            var client = await SignIn(user);
+            var ok = await client.GetAsync(allowed, Ct);
+            Assert.True(ok.StatusCode == HttpStatusCode.OK, $"{user} {allowed}: {(int)ok.StatusCode} {await ok.Content.ReadAsStringAsync(Ct)}");
+            var no = (await client.GetAsync(refused, Ct)).StatusCode;
+            Assert.True(no is HttpStatusCode.Forbidden or HttpStatusCode.NotFound, $"{user} {refused}: {(int)no}");
+        }
+
+        // ---- Demo business data through the API as those users; a second run adds nothing.
+        var log = new List<string>();
+        var data = new DemoDataSeeder(DemoDataSeeder.DevClients(fixture.Factory.CreateClient), log.Add);
+        Assert.True(await data.SeedAsync(Ct));
+        Assert.False(await data.SeedAsync(Ct));
+        var accountant = await SignIn("accountant");
+        var tb = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/ledger/reports/trial-balance?to=2026-12-31", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
+        Assert.Contains("2000000", tb.GetRawText().Replace(".00", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal); // opening capital
+        var invoices = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/ledger/ar/invoices", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
+        Assert.Equal(2, invoices.GetArrayLength()); // one approved, one waiting for the approver
+        Assert.Equal(HttpStatusCode.OK, (await (await SignIn("teacher")).GetAsync("/api/v1/edu/students", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await (await SignIn("doctor")).GetAsync("/api/v1/hms/patients?q=Grace", Ct)).StatusCode);
+
+        var approver = await SignIn("approver");
+        Assert.Equal(HttpStatusCode.Forbidden, (await approver.PostAsJsonAsync("/api/v1/ledger/accounts", new { code = "1000", name = "Cash", type = "Asset" }, Ct)).StatusCode);
+        var cashier = await SignIn("cashier");
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PostAsJsonAsync("/api/v1/pos/tills", new { code = "T9", name = "Till", warehouseCode = "W1" }, Ct)).StatusCode);
+    }
+}
