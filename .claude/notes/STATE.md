@@ -195,7 +195,9 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   (PAYE, NSSF, SHIF, AHL, TOT) until payroll feeds them, file/pay tracking, eTIMS queue (Off/Simulate), iTax-shaped schedules.
 - **Hospital pack (`hms`, 2026-12-22):** patients and covers, appointments, visits and queue, triage/notes/ICD-10, orders,
   lab results with verification, pharmacy from inventory, wards and bed days, billing split patient/payer via AR, claims, 5 reports.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 308/308 (2026-12-22; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt, edu, tax and hms); migration generator dry run OK.
+- **Projects (`prj`, 2026-12-22):** tasks with budgets, team rates, timesheets with approval, costs (manual + `IProjectCosting`),
+  T&M and milestone billing via AR, 4 reports. PostgreSQL DBs `zen36_dev` and `zen36_test` created by the user (connection strings pending).
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 316/316 (2026-12-22; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt, edu, tax, hms and prj); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
@@ -345,6 +347,15 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Visit numbers per branch, doctor-specific consultation fees, packages (e.g. maternity package price), staff linked to `hr`/`iam` users (today free-text clinician)
 - [ ] Correcting a wrong diagnosis (today it stays; add another primary), cancelling a billed visit (credit in AR)
 
+**Projects (prj)**
+- [ ] Feed costs automatically: procurement bills, inventory issues and payroll calling `IProjectCosting` (contract built, callers not wired); a project dimension on GL journals in `fin` for project P&L in the ledger
+- [ ] WIP accounting entries (accrue unbilled revenue / capitalise costs) and revenue recognition by % complete
+- [ ] Sub-tasks (WBS hierarchy), task dependencies and Gantt dates, resource planning and capacity
+- [ ] Timesheet weeks (submit a week at once), leave/holidays from `hr`, approval through the shared approval settings, reminders (needs notifications)
+- [ ] Budgets by cost type and revisions with approval; purchase commitments (open POs) against budget
+- [ ] Retentions on milestone invoices, progress billing by % complete, credit notes for a project invoice, multi-currency projects
+- [ ] Team members linked to `iam` users / `hr` staff (today free-text user names)
+
 **Tax (tax)**
 - [ ] Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes; today Off or Simulate only
 - [ ] PAYE/NSSF/SHIF/AHL returns from `hr` payroll through an `Hr.Contracts` lookup (P10 monthly CSV, P9 yearly per employee); today entered by hand
@@ -369,7 +380,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 
 **Planned modules (user questions 2026-12-21)**
 - [x] `tax`: built 2026-12-22 (v1; gaps under "Tax (tax)")
-- [ ] `prj` Projects & job costing (not covered by any built module): projects/WBS, budgets, timesheets, costs from AP/inventory issues/payroll tagged by project (needs a project dimension on journals in `fin`), milestone or time-and-materials billing via AR, WIP
+- [x] `prj`: built 2026-12-22 (v1; gaps under "Projects (prj)")
+- [ ] Banking pack (user 2026-12-22): ERP for banks that integrates with an independent core banking system (staff, roles, users), not core banking itself
 
 **Cross-cutting**
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)

@@ -1,0 +1,14 @@
+{
+  "code": "prj",
+  "name": "Projects and job costing",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin"],
+  "dbSchema": "prj",
+  "permissions": ["prj.projects.view", "prj.projects.manage", "prj.time.log", "prj.time.approve", "prj.costs.manage", "prj.billing", "prj.reports.view"],
+  "menus": [
+    { "id": "prj.projects", "label": "menu.prj.projects", "route": "/projects" },
+    { "id": "prj.time", "label": "menu.prj.time", "route": "/projects/time" },
+    { "id": "prj.approvals", "label": "menu.prj.approvals", "route": "/projects/approvals" },
+    { "id": "prj.billing", "label": "menu.prj.billing", "route": "/projects/billing" }
+  ]
+}

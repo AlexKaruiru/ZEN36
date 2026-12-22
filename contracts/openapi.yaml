@@ -29,6 +29,7 @@ tags:
   - name: edu
   - name: tax
   - name: hms
+  - name: prj
 paths:
   /health:
     get:
@@ -6361,11 +6362,8 @@ paths:
         - { name: student, in: path, required: true, schema: { type: string } }
         - { name: name, in: path, required: true, schema: { type: string } }
       responses:
-        "200":
-          description: OK.
-          content:
-            application/json:
-              schema: None
+        "204":
+          description: Deleted.
         "404": { $ref: "#/components/responses/Problem" }
   /api/v1/edu/fees/statement/{student}:
     get:
@@ -7262,6 +7260,380 @@ paths:
               schema: { $ref: "#/components/schemas/ClaimSubmissionDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects:
+    get:
+      tags: [prj]
+      operationId: listProjects
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [Active, OnHold, Completed, Closed] } }
+        - { name: manager, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ProjectSummaryDto" } }
+    post:
+      tags: [prj]
+      operationId: createProject
+      summary: Billable projects need an AR customer and an income account; fixed price needs a contract value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}:
+    get:
+      tags: [prj]
+      operationId: getProject
+      summary: With tasks (budget vs approved actual), team, milestones, billed and unbilled.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [prj]
+      operationId: updateProject
+      summary: Billing method and customer stay once invoiced.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProjectRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/status:
+    post:
+      tags: [prj]
+      operationId: setProjectStatus
+      summary: Completed needs no time waiting for approval; Closed (from Completed) needs nothing left to bill and is final.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: status, in: query, required: true, schema: { type: string, enum: [Active, OnHold, Completed, Closed] } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/tasks:
+    post:
+      tags: [prj]
+      operationId: addProjectTask
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/tasks/{task}:
+    put:
+      tags: [prj]
+      operationId: updateProjectTask
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: task, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTaskRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/members:
+    put:
+      tags: [prj]
+      operationId: setProjectMember
+      summary: Adds a person or changes their hourly cost and bill rates (new time uses the new rates).
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemberRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/milestones:
+    post:
+      tags: [prj]
+      operationId: addMilestone
+      summary: Fixed-price projects; milestones never exceed the contract value.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MilestoneRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/milestones/{id}/reach:
+    post:
+      tags: [prj]
+      operationId: reachMilestone
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/milestones/{id}/invoice:
+    post:
+      tags: [prj]
+      operationId: invoiceMilestone
+      summary: AR invoice for a reached milestone. Safe to retry.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectInvoiceDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/costs:
+    get:
+      tags: [prj]
+      operationId: listProjectCosts
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ProjectCostDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [prj]
+      operationId: addProjectCost
+      summary: Billable costs on time-and-materials projects are recharged at amount plus markup.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CostRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectCostDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/costs/{id}:
+    delete:
+      tags: [prj]
+      operationId: deleteProjectCost
+      summary: Only a manual cost not yet invoiced.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Deleted.
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/invoices:
+    get:
+      tags: [prj]
+      operationId: listProjectInvoices
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ProjectInvoiceDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/bill:
+    post:
+      tags: [prj]
+      operationId: billProject
+      summary: Invoices approved billable time (per person and rate) and billable costs (per type) up to a date through AR. Safe to retry.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BillProjectRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectInvoiceDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/time:
+    get:
+      tags: [prj]
+      operationId: listTimeEntries
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+        - { name: person, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [Draft, Submitted, Approved, Rejected] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TimeEntryDto" } }
+    post:
+      tags: [prj]
+      operationId: logTime
+      summary: Own time, or for a team member by the project manager or an approver; quarters of an hour, at most 24 a day.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LogTimeRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimeEntryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/time/{id}/submit:
+    post:
+      tags: [prj]
+      operationId: submitTime
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimeEntryDto" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/time/{id}/approve:
+    post:
+      tags: [prj]
+      operationId: approveTime
+      summary: By the project manager or a holder of prj.time.approve, never one's own.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimeEntryDto" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/time/{id}/reject:
+    post:
+      tags: [prj]
+      operationId: rejectTime
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RejectTimeRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimeEntryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/time/{id}:
+    delete:
+      tags: [prj]
+      operationId: deleteTime
+      summary: Draft or rejected time only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Deleted.
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -11169,3 +11541,205 @@ components:
         batch: { type: string }
         claims: { type: integer }
         amount: { type: number }
+    CreateProjectRequest:
+      type: object
+      required: [code, name, manager, billing, startDate]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        manager: { type: string }
+        billing: { type: string, enum: [NonBillable, FixedPrice, TimeAndMaterials] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, "null"], format: date }
+        customerCode: { type: [string, "null"] }
+        contractValue: { type: number }
+        incomeAccountCode: { type: [string, "null"] }
+        taxCode: { type: [string, "null"] }
+        branch: { type: [string, "null"] }
+    UpdateProjectRequest:
+      type: object
+      required: [name, manager, billing, startDate]
+      properties:
+        name: { type: string }
+        manager: { type: string }
+        billing: { type: string, enum: [NonBillable, FixedPrice, TimeAndMaterials] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, "null"], format: date }
+        customerCode: { type: [string, "null"] }
+        contractValue: { type: number }
+        incomeAccountCode: { type: [string, "null"] }
+        taxCode: { type: [string, "null"] }
+        branch: { type: [string, "null"] }
+    TaskRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        budgetHours: { type: number }
+        budgetCost: { type: number }
+    UpdateTaskRequest:
+      type: object
+      required: [name, budgetHours, budgetCost]
+      properties:
+        name: { type: string }
+        budgetHours: { type: number }
+        budgetCost: { type: number }
+        closed: { type: boolean }
+    MemberRequest:
+      type: object
+      required: [userName, costRate, billRate]
+      properties:
+        userName: { type: string }
+        costRate: { type: number }
+        billRate: { type: number }
+        role: { type: [string, "null"] }
+    MilestoneRequest:
+      type: object
+      required: [name, dueDate, amount]
+      properties:
+        name: { type: string }
+        dueDate: { type: string, format: date }
+        amount: { type: number }
+    ProjectTaskDto:
+      type: object
+      required: [code, name, budgetHours, budgetCost, closed, hours, cost]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        budgetHours: { type: number }
+        budgetCost: { type: number }
+        closed: { type: boolean }
+        hours: { type: number }
+        cost: { type: number }
+    ProjectMemberDto:
+      type: object
+      required: [userName, costRate, billRate]
+      properties:
+        userName: { type: string }
+        role: { type: [string, "null"] }
+        costRate: { type: number }
+        billRate: { type: number }
+    MilestoneDto:
+      type: object
+      required: [id, sequence, name, dueDate, amount, status]
+      properties:
+        id: { type: string, format: uuid }
+        sequence: { type: integer }
+        name: { type: string }
+        dueDate: { type: string, format: date }
+        amount: { type: number }
+        status: { type: string, enum: [Pending, Reached, Invoiced] }
+        reachedOn: { type: [string, "null"], format: date }
+        invoiceNumber: { type: [string, "null"] }
+    ProjectDto:
+      type: object
+      required: [code, name, manager, billing, contractValue, startDate, status, budgetHours, budgetCost, hours, cost, billed, unbilled, tasks, members, milestones]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        manager: { type: string }
+        customerCode: { type: [string, "null"] }
+        branch: { type: [string, "null"] }
+        billing: { type: string, enum: [NonBillable, FixedPrice, TimeAndMaterials] }
+        contractValue: { type: number }
+        incomeAccountCode: { type: [string, "null"] }
+        taxCode: { type: [string, "null"] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, "null"], format: date }
+        status: { type: string, enum: [Active, OnHold, Completed, Closed] }
+        budgetHours: { type: number }
+        budgetCost: { type: number }
+        hours: { type: number }
+        cost: { type: number }
+        billed: { type: number }
+        unbilled: { type: number }
+        tasks: { type: array, items: { $ref: "#/components/schemas/ProjectTaskDto" } }
+        members: { type: array, items: { $ref: "#/components/schemas/ProjectMemberDto" } }
+        milestones: { type: array, items: { $ref: "#/components/schemas/MilestoneDto" } }
+    ProjectSummaryDto:
+      type: object
+      required: [code, name, manager, billing, status]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        manager: { type: string }
+        customerCode: { type: [string, "null"] }
+        billing: { type: string, enum: [NonBillable, FixedPrice, TimeAndMaterials] }
+        status: { type: string, enum: [Active, OnHold, Completed, Closed] }
+    LogTimeRequest:
+      type: object
+      required: [projectCode, taskCode, date, hours, description]
+      properties:
+        projectCode: { type: string }
+        taskCode: { type: string }
+        date: { type: string, format: date }
+        hours: { type: number }
+        description: { type: string }
+        billable: { type: boolean }
+        person: { type: [string, "null"] }
+    TimeEntryDto:
+      type: object
+      required: [id, projectCode, taskCode, person, date, hours, description, billable, cost, value, status]
+      properties:
+        id: { type: string, format: uuid }
+        projectCode: { type: string }
+        taskCode: { type: string }
+        person: { type: string }
+        date: { type: string, format: date }
+        hours: { type: number }
+        description: { type: string }
+        billable: { type: boolean }
+        cost: { type: number }
+        value: { type: number }
+        status: { type: string, enum: [Draft, Submitted, Approved, Rejected] }
+        approvedBy: { type: [string, "null"] }
+        rejectReason: { type: [string, "null"] }
+        invoiceNumber: { type: [string, "null"] }
+    RejectTimeRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
+    CostRequest:
+      type: object
+      required: [taskCode, date, type, description, amount]
+      properties:
+        taskCode: { type: string }
+        date: { type: string, format: date }
+        type: { type: string, enum: [Material, Expense, Subcontract, Labour, Other] }
+        description: { type: string }
+        amount: { type: number }
+        billable: { type: boolean }
+        markupPercent: { type: number }
+    ProjectCostDto:
+      type: object
+      required: [id, taskCode, date, type, description, amount, billable, billAmount, source]
+      properties:
+        id: { type: string, format: uuid }
+        taskCode: { type: string }
+        date: { type: string, format: date }
+        type: { type: string, enum: [Material, Expense, Subcontract, Labour, Other] }
+        description: { type: string }
+        amount: { type: number }
+        billable: { type: boolean }
+        billAmount: { type: number }
+        source: { type: string, enum: [Manual, Payables, Inventory, Payroll, Other] }
+        sourceKey: { type: [string, "null"] }
+        invoiceNumber: { type: [string, "null"] }
+    BillProjectRequest:
+      type: object
+      required: []
+      properties:
+        upTo: { type: [string, "null"], format: date }
+    ProjectInvoiceDto:
+      type: object
+      required: [sequence, reference, kind, invoiceNumber, amount, invoiceDate]
+      properties:
+        sequence: { type: integer }
+        reference: { type: string }
+        kind: { type: string, enum: [TimeAndMaterials, Milestone] }
+        invoiceNumber: { type: string }
+        amount: { type: number }
+        invoiceDate: { type: string, format: date }
+        upTo: { type: [string, "null"], format: date }
