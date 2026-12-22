@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- hms: hospital pack (patients, visits, clinical orders, lab, pharmacy via inventory, wards, billing and claims via AR). Uses Ledger.Contracts and Inventory.Contracts only. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+    <!-- Ledger.Contracts (AR) and Inventory.Contracts (dispensing) only; architecture tests enforce it. -->
+    <ProjectReference Include="..\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
+    <ProjectReference Include="..\Zen36.Modules.Inventory\Zen36.Modules.Inventory.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)db/postgres/migrations/hms/*.sql" LogicalName="migrations/hms/%(Filename)%(Extension)" Link="Migrations/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

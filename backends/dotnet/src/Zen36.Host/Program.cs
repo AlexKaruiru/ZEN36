@@ -14,6 +14,7 @@ using Zen36.Modules.Legal;
 using Zen36.Modules.Pos;
 using Zen36.Modules.Education;
 using Zen36.Modules.Tax;
+using Zen36.Modules.Healthcare;
 using Zen36.Modules.Reporting;
 using Zen36.Modules.Procurement;
 using Zen36.Modules.Sales;
@@ -46,7 +47,8 @@ builder.AddZen36Modules(
     new PosModule(),
     new ReportingModule(),
     new EducationModule(),
-    new TaxModule());
+    new TaxModule(),
+    new HealthcareModule());
 
 var app = builder.Build();
 

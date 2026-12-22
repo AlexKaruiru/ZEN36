@@ -193,7 +193,9 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 - **Tax module (`tax`, 2026-12-22):** Kenya compliance beside `fin`: obligations and filing calendar, VAT returns from
   posted AR/AP via `Ledger.Contracts.ITaxRegister`, withholding certificates (WHT/WH VAT returns), manual returns
   (PAYE, NSSF, SHIF, AHL, TOT) until payroll feeds them, file/pay tracking, eTIMS queue (Off/Simulate), iTax-shaped schedules.
-- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 300/300 (2026-12-22; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt, edu and tax); migration generator dry run OK.
+- **Hospital pack (`hms`, 2026-12-22):** patients and covers, appointments, visits and queue, triage/notes/ICD-10, orders,
+  lab results with verification, pharmacy from inventory, wards and bed days, billing split patient/payer via AR, claims, 5 reports.
+- **Verified here:** `zen.ps1 build` 0 warnings; `zen.ps1 test` 308/308 (2026-12-22; fakes-based service tests for fa, inv, proc, sales, hr, edms, legal, crm, pos, iam, rpt, edu, tax and hms); migration generator dry run OK.
 - **Untested:** SqlMigrator on real PostgreSQL, integration tests, running against PostgreSQL, the whole frontend, the Java shell. See `docs/TEST_LOG.md` open checks.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
@@ -330,6 +332,18 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] `reporting` schema views on a read replica; row-level scope (branch/department) in data providers
 - [ ] Deliver scheduled output by e-mail and into EDMS (today: stored run + download); retention/clean-up of old files
 - [ ] Background jobs with progress for big reports (today every run is synchronous); BI dashboards (Superset) with signed embed tokens
+
+**Healthcare (hms)**
+- [ ] Nursing: medication administration record (MAR), nursing notes and care plans, fluid charts; doctor's ward rounds
+- [ ] Theatre (bookings, procedures, anaesthesia notes), maternity (antenatal, delivery, newborn), dental, optical, physiotherapy
+- [ ] Deposits and advance payments at admission, interim bills, a cashier desk with receipts (today receipts in AR), credit limits per payer, waivers/discounts with approval
+- [ ] Claims: SHA/insurer APIs (e-claims, eligibility checks, pre-auth requests), claim rejections and resubmission, remittance matching to AR receipts; smart-card/biometric member verification
+- [ ] Lab: reference ranges per test, panels with parameters, specimen tracking and barcodes, analyser interfaces (HL7/ASTM); radiology reports with images (PACS/DICOM)
+- [ ] Pharmacy: prescriptions with dose/frequency/duration, drug interactions and allergies, returns to stock, controlled-drug register, expiry by batch (needs `inv` batches)
+- [ ] MOH reports (MOH 705/717, KHIS/DHIS2), notifiable diseases; ICD-10 code list (today free codes with a format check)
+- [ ] Patient portal, telemedicine, SMS/email reminders (needs notifications); HL7 FHIR API; merging duplicate patients
+- [ ] Visit numbers per branch, doctor-specific consultation fees, packages (e.g. maternity package price), staff linked to `hr`/`iam` users (today free-text clinician)
+- [ ] Correcting a wrong diagnosis (today it stays; add another primary), cancelling a billed visit (credit in AR)
 
 **Tax (tax)**
 - [ ] Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes; today Off or Simulate only

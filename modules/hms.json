@@ -1,0 +1,18 @@
+{
+  "code": "hms",
+  "name": "Healthcare (hospitals)",
+  "alwaysOn": false,
+  "dependsOn": ["core", "fin", "inv"],
+  "dbSchema": "hms",
+  "permissions": ["hms.setup.manage", "hms.patients.view", "hms.patients.manage", "hms.appointments", "hms.triage", "hms.clinical", "hms.lab", "hms.lab.verify", "hms.pharmacy", "hms.wards", "hms.billing", "hms.claims", "hms.reports.view"],
+  "menus": [
+    { "id": "hms.patients", "label": "menu.hms.patients", "route": "/hospital/patients" },
+    { "id": "hms.appointments", "label": "menu.hms.appointments", "route": "/hospital/appointments" },
+    { "id": "hms.queue", "label": "menu.hms.queue", "route": "/hospital/queue" },
+    { "id": "hms.lab", "label": "menu.hms.lab", "route": "/hospital/lab" },
+    { "id": "hms.pharmacy", "label": "menu.hms.pharmacy", "route": "/hospital/pharmacy" },
+    { "id": "hms.wards", "label": "menu.hms.wards", "route": "/hospital/wards" },
+    { "id": "hms.billing", "label": "menu.hms.billing", "route": "/hospital/billing" },
+    { "id": "hms.setup", "label": "menu.hms.setup", "route": "/hospital/setup" }
+  ]
+}

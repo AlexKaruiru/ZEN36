@@ -28,6 +28,7 @@ tags:
   - name: rpt
   - name: edu
   - name: tax
+  - name: hms
 paths:
   /health:
     get:
@@ -6654,6 +6655,613 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/EtimsSendResultDto" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/payers:
+    get:
+      tags: [hms]
+      operationId: listPayers
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PayerDto" } }
+    post:
+      tags: [hms]
+      operationId: createPayer
+      summary: Cash, insurer, scheme (SHA) or corporate; co-pay % the patient pays of what the payer covers; pre-authorisation required or not.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePayerRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayerDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/services:
+    get:
+      tags: [hms]
+      operationId: listMedicalServices
+      parameters:
+        - { name: department, in: query, required: false, schema: { type: string, enum: [Consultation, Laboratory, Imaging, Pharmacy, Ward, Procedure, Other] } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ServiceDto" } }
+    post:
+      tags: [hms]
+      operationId: createMedicalService
+      summary: Price list entry; pharmacy services name the inventory item dispensed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateServiceRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/services/{code}:
+    put:
+      tags: [hms]
+      operationId: updateMedicalService
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateServiceRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/services/{code}/payer-price:
+    put:
+      tags: [hms]
+      operationId: setPayerPrice
+      summary: A payer's own rate, or excluded (patient pays); price null and not excluded removes it.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetPayerPriceRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/wards:
+    get:
+      tags: [hms]
+      operationId: listWards
+      summary: With beds occupied and free.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WardDto" } }
+    post:
+      tags: [hms]
+      operationId: createWard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateWardRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WardDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/patients:
+    get:
+      tags: [hms]
+      operationId: searchPatients
+      summary: By patient number, name, phone or national ID (up to 50).
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PatientDto" } }
+    post:
+      tags: [hms]
+      operationId: registerPatient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterPatientRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/patients/{patientNo}:
+    get:
+      tags: [hms]
+      operationId: getPatient
+      parameters:
+        - { name: patientNo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/patients/{patientNo}/cover:
+    put:
+      tags: [hms]
+      operationId: setPatientCover
+      summary: Insurance/scheme membership (replaces that payer's cover).
+      parameters:
+        - { name: patientNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetCoverRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/patients/{patientNo}/death:
+    post:
+      tags: [hms]
+      operationId: recordPatientDeath
+      parameters:
+        - { name: patientNo, in: path, required: true, schema: { type: string } }
+        - { name: on, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/appointments:
+    get:
+      tags: [hms]
+      operationId: listAppointments
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: clinician, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AppointmentDto" } }
+    post:
+      tags: [hms]
+      operationId: bookAppointment
+      summary: Refused when it overlaps the clinician's booked slots or is in the past.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookAppointmentRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppointmentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/appointments/{id}/arrive:
+    post:
+      tags: [hms]
+      operationId: arriveAppointment
+      summary: Opens (or joins) the patient's visit.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppointmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/appointments/{id}/cancel:
+    post:
+      tags: [hms]
+      operationId: cancelAppointment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: noShow, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppointmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits:
+    post:
+      tags: [hms]
+      operationId: openVisit
+      summary: One open visit per patient; no payer = cash; a non-cash payer needs the patient's cover valid today.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenVisitRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/queue:
+    get:
+      tags: [hms]
+      operationId: getVisitQueue
+      summary: Open visits waiting at a stage, oldest first, with pending orders.
+      parameters:
+        - { name: stage, in: query, required: false, schema: { type: string, enum: [Triage, Consultation, Laboratory, Imaging, Pharmacy, Ward, Billing] } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/QueueEntryDto" } }
+  /api/v1/hms/visits/{visitNo}:
+    get:
+      tags: [hms]
+      operationId: getVisit
+      summary: The clinical record: vitals, notes, diagnoses, orders and charges with payer/patient shares.
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/stage:
+    post:
+      tags: [hms]
+      operationId: moveVisit
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+        - { name: stage, in: query, required: true, schema: { type: string, enum: [Triage, Consultation, Laboratory, Imaging, Pharmacy, Ward, Billing] } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/pre-auth:
+    put:
+      tags: [hms]
+      operationId: setVisitPreAuth
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+        - { name: number, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/vitals:
+    post:
+      tags: [hms]
+      operationId: takeVitals
+      summary: Moves a triage visit on to consultation.
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VitalsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/notes:
+    post:
+      tags: [hms]
+      operationId: addClinicalNote
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/diagnoses:
+    post:
+      tags: [hms]
+      operationId: addDiagnosis
+      summary: ICD-10 code; the first (or one marked primary) is the primary diagnosis.
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiagnosisRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/orders:
+    post:
+      tags: [hms]
+      operationId: orderService
+      summary: Charged at once at the payer's terms (pharmacy when dispensed).
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/admit:
+    post:
+      tags: [hms]
+      operationId: admitVisit
+      summary: To a ward bed (a free one when none given); moves an inpatient between beds.
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdmitRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/discharge:
+    post:
+      tags: [hms]
+      operationId: dischargeVisit
+      summary: Charges the bed days (nights, at least one).
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/bill:
+    get:
+      tags: [hms]
+      operationId: getVisitBill
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitBillDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [hms]
+      operationId: billVisit
+      summary: Invoices the patient's and the payer's shares through AR and closes the visit. Pre-authorisation required by the payer is checked. Safe to retry.
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitBillDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/orders/worklist:
+    get:
+      tags: [hms]
+      operationId: getOrderWorklist
+      parameters:
+        - { name: department, in: query, required: true, schema: { type: string, enum: [Consultation, Laboratory, Imaging, Pharmacy, Ward, Procedure, Other] } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WorklistEntryDto" } }
+  /api/v1/hms/orders/{id}/result:
+    post:
+      tags: [hms]
+      operationId: recordOrderResult
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResultRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/orders/{id}/verify:
+    post:
+      tags: [hms]
+      operationId: verifyOrderResult
+      summary: By someone other than who entered the result.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderDto" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/orders/{id}/dispense:
+    post:
+      tags: [hms]
+      operationId: dispenseOrder
+      summary: Issues the drug from the pharmacy store (inventory) and charges it; not enough stock is refused.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/orders/{id}/done:
+    post:
+      tags: [hms]
+      operationId: completeOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/orders/{id}/cancel:
+    post:
+      tags: [hms]
+      operationId: cancelOrder
+      summary: Only orders not yet worked on; the charge goes too.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/claims:
+    get:
+      tags: [hms]
+      operationId: listClaims
+      parameters:
+        - { name: payer, in: query, required: false, schema: { type: string } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [NotAClaim, Pending, Submitted] } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ClaimDto" } }
+  /api/v1/hms/claims/submit:
+    post:
+      tags: [hms]
+      operationId: submitClaims
+      summary: Marks the payer's pending claims billed in the month as submitted under one batch reference.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmitClaimsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimSubmissionDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -10194,3 +10802,370 @@ components:
         lastError: { type: [string, "null"] }
         controlNumber: { type: [string, "null"] }
         sentAt: { type: [string, "null"], format: date-time }
+    CreatePayerRequest:
+      type: object
+      required: [code, name, kind]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [Cash, Insurer, Scheme, Corporate] }
+        coPayPercent: { type: number }
+        requiresPreAuth: { type: boolean }
+    PayerDto:
+      type: object
+      required: [code, name, kind, coPayPercent, requiresPreAuth, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [Cash, Insurer, Scheme, Corporate] }
+        coPayPercent: { type: number }
+        requiresPreAuth: { type: boolean }
+        isActive: { type: boolean }
+        customerCode: { type: [string, "null"] }
+    CreateServiceRequest:
+      type: object
+      required: [code, name, department, incomeAccountCode, price]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        department: { type: string, enum: [Consultation, Laboratory, Imaging, Pharmacy, Ward, Procedure, Other] }
+        incomeAccountCode: { type: string }
+        price: { type: number }
+        itemCode: { type: [string, "null"] }
+    UpdateServiceRequest:
+      type: object
+      required: [name, price, isActive]
+      properties:
+        name: { type: string }
+        price: { type: number }
+        isActive: { type: boolean }
+    SetPayerPriceRequest:
+      type: object
+      required: [payerCode]
+      properties:
+        payerCode: { type: string }
+        price: { type: [number, "null"] }
+        excluded: { type: boolean }
+    PayerPriceDto:
+      type: object
+      required: [payerCode, excluded]
+      properties:
+        payerCode: { type: string }
+        price: { type: [number, "null"] }
+        excluded: { type: boolean }
+    ServiceDto:
+      type: object
+      required: [code, name, department, incomeAccountCode, price, isActive, payerPrices]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        department: { type: string, enum: [Consultation, Laboratory, Imaging, Pharmacy, Ward, Procedure, Other] }
+        incomeAccountCode: { type: string }
+        price: { type: number }
+        itemCode: { type: [string, "null"] }
+        isActive: { type: boolean }
+        payerPrices: { type: array, items: { $ref: "#/components/schemas/PayerPriceDto" } }
+    CreateWardRequest:
+      type: object
+      required: [code, name, bedCount, bedServiceCode]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        gender: { type: [string, "null"] }
+        bedCount: { type: integer }
+        bedServiceCode: { type: string }
+        branch: { type: [string, "null"] }
+    WardDto:
+      type: object
+      required: [code, name, bedCount, occupied, free, bedServiceCode]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        gender: { type: [string, "null"] }
+        bedCount: { type: integer }
+        occupied: { type: integer }
+        free: { type: integer }
+        bedServiceCode: { type: string }
+        branch: { type: [string, "null"] }
+    RegisterPatientRequest:
+      type: object
+      required: [patientNo, firstName, lastName, gender]
+      properties:
+        patientNo: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        gender: { type: string }
+        dateOfBirth: { type: [string, "null"], format: date }
+        nationalId: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        nextOfKinName: { type: [string, "null"] }
+        nextOfKinPhone: { type: [string, "null"] }
+    SetCoverRequest:
+      type: object
+      required: [payerCode, memberNo]
+      properties:
+        payerCode: { type: string }
+        memberNo: { type: string }
+        validTo: { type: [string, "null"], format: date }
+    PatientCoverDto:
+      type: object
+      required: [payerCode, memberNo]
+      properties:
+        payerCode: { type: string }
+        memberNo: { type: string }
+        validTo: { type: [string, "null"], format: date }
+    PatientDto:
+      type: object
+      required: [patientNo, name, gender, customerCode, status, covers]
+      properties:
+        patientNo: { type: string }
+        name: { type: string }
+        gender: { type: string }
+        dateOfBirth: { type: [string, "null"], format: date }
+        nationalId: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        nextOfKinName: { type: [string, "null"] }
+        nextOfKinPhone: { type: [string, "null"] }
+        customerCode: { type: string }
+        status: { type: string, enum: [Active, Deceased] }
+        covers: { type: array, items: { $ref: "#/components/schemas/PatientCoverDto" } }
+        openVisitNo: { type: [string, "null"] }
+    BookAppointmentRequest:
+      type: object
+      required: [patientNo, clinician, startsAt, minutes]
+      properties:
+        patientNo: { type: string }
+        clinician: { type: string }
+        startsAt: { type: string, format: date-time }
+        minutes: { type: integer }
+        reason: { type: [string, "null"] }
+        branch: { type: [string, "null"] }
+    AppointmentDto:
+      type: object
+      required: [id, patientNo, patientName, clinician, startsAt, minutes, status]
+      properties:
+        id: { type: string, format: uuid }
+        patientNo: { type: string }
+        patientName: { type: string }
+        clinician: { type: string }
+        startsAt: { type: string, format: date-time }
+        minutes: { type: integer }
+        reason: { type: [string, "null"] }
+        branch: { type: [string, "null"] }
+        status: { type: string, enum: [Booked, Arrived, Cancelled, NoShow] }
+        visitNo: { type: [string, "null"] }
+    OpenVisitRequest:
+      type: object
+      required: [patientNo]
+      properties:
+        patientNo: { type: string }
+        payerCode: { type: [string, "null"] }
+        branch: { type: [string, "null"] }
+        preAuthNo: { type: [string, "null"] }
+    VitalsRequest:
+      type: object
+      required: []
+      properties:
+        temperatureC: { type: [number, "null"] }
+        pulse: { type: [integer, "null"] }
+        systolic: { type: [integer, "null"] }
+        diastolic: { type: [integer, "null"] }
+        respiratoryRate: { type: [integer, "null"] }
+        spO2: { type: [integer, "null"] }
+        weightKg: { type: [number, "null"] }
+        heightCm: { type: [number, "null"] }
+    VitalsDto:
+      type: object
+      required: [takenAt, takenBy]
+      properties:
+        takenAt: { type: string, format: date-time }
+        takenBy: { type: string }
+        temperatureC: { type: [number, "null"] }
+        pulse: { type: [integer, "null"] }
+        systolic: { type: [integer, "null"] }
+        diastolic: { type: [integer, "null"] }
+        respiratoryRate: { type: [integer, "null"] }
+        spO2: { type: [integer, "null"] }
+        weightKg: { type: [number, "null"] }
+        heightCm: { type: [number, "null"] }
+        bmi: { type: [number, "null"] }
+    NoteRequest:
+      type: object
+      required: [kind, text]
+      properties:
+        kind: { type: string, enum: [Complaint, History, Examination, Plan, Progress, Discharge] }
+        text: { type: string }
+    NoteDto:
+      type: object
+      required: [kind, text, writtenBy, writtenAt]
+      properties:
+        kind: { type: string, enum: [Complaint, History, Examination, Plan, Progress, Discharge] }
+        text: { type: string }
+        writtenBy: { type: string }
+        writtenAt: { type: string, format: date-time }
+    DiagnosisRequest:
+      type: object
+      required: [icd10Code, description]
+      properties:
+        icd10Code: { type: string }
+        description: { type: string }
+        primary: { type: boolean }
+    DiagnosisDto:
+      type: object
+      required: [icd10Code, description, primary, diagnosedBy]
+      properties:
+        icd10Code: { type: string }
+        description: { type: string }
+        primary: { type: boolean }
+        diagnosedBy: { type: string }
+    OrderRequest:
+      type: object
+      required: [serviceCode]
+      properties:
+        serviceCode: { type: string }
+        quantity: { type: number }
+        instructions: { type: [string, "null"] }
+    ResultRequest:
+      type: object
+      required: [result]
+      properties:
+        result: { type: string }
+        abnormal: { type: boolean }
+    OrderDto:
+      type: object
+      required: [id, serviceCode, serviceName, department, quantity, status, orderedBy, orderedAt]
+      properties:
+        id: { type: string, format: uuid }
+        serviceCode: { type: string }
+        serviceName: { type: string }
+        department: { type: string, enum: [Consultation, Laboratory, Imaging, Pharmacy, Ward, Procedure, Other] }
+        quantity: { type: number }
+        instructions: { type: [string, "null"] }
+        status: { type: string, enum: [Ordered, Resulted, Verified, Dispensed, Done, Cancelled] }
+        orderedBy: { type: string }
+        orderedAt: { type: string, format: date-time }
+        result: { type: [string, "null"] }
+        abnormal: { type: [boolean, "null"] }
+        resultBy: { type: [string, "null"] }
+        verifiedBy: { type: [string, "null"] }
+    ChargeDto:
+      type: object
+      required: [description, department, quantity, unitPrice, amount, payerShare, patientShare, chargedOn]
+      properties:
+        description: { type: string }
+        department: { type: string, enum: [Consultation, Laboratory, Imaging, Pharmacy, Ward, Procedure, Other] }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        amount: { type: number }
+        payerShare: { type: number }
+        patientShare: { type: number }
+        chargedOn: { type: string, format: date }
+    AdmitRequest:
+      type: object
+      required: [wardCode]
+      properties:
+        wardCode: { type: string }
+        bedNo: { type: [string, "null"] }
+    VisitDto:
+      type: object
+      required: [visitNo, patientNo, patientName, type, stage, payerCode, startedAt, vitals, notes, diagnoses, orders, charges, total, payerTotal, patientTotal]
+      properties:
+        visitNo: { type: string }
+        patientNo: { type: string }
+        patientName: { type: string }
+        type: { type: string, enum: [Outpatient, Inpatient] }
+        stage: { type: string, enum: [Triage, Consultation, Laboratory, Imaging, Pharmacy, Ward, Billing] }
+        payerCode: { type: string }
+        memberNo: { type: [string, "null"] }
+        preAuthNo: { type: [string, "null"] }
+        branch: { type: [string, "null"] }
+        startedAt: { type: string, format: date-time }
+        wardCode: { type: [string, "null"] }
+        bedNo: { type: [string, "null"] }
+        admittedAt: { type: [string, "null"], format: date-time }
+        dischargedAt: { type: [string, "null"], format: date-time }
+        closedAt: { type: [string, "null"], format: date-time }
+        vitals: { type: array, items: { $ref: "#/components/schemas/VitalsDto" } }
+        notes: { type: array, items: { $ref: "#/components/schemas/NoteDto" } }
+        diagnoses: { type: array, items: { $ref: "#/components/schemas/DiagnosisDto" } }
+        orders: { type: array, items: { $ref: "#/components/schemas/OrderDto" } }
+        charges: { type: array, items: { $ref: "#/components/schemas/ChargeDto" } }
+        total: { type: number }
+        payerTotal: { type: number }
+        patientTotal: { type: number }
+    QueueEntryDto:
+      type: object
+      required: [visitNo, patientNo, patientName, stage, payerCode, startedAt, pendingOrders]
+      properties:
+        visitNo: { type: string }
+        patientNo: { type: string }
+        patientName: { type: string }
+        stage: { type: string, enum: [Triage, Consultation, Laboratory, Imaging, Pharmacy, Ward, Billing] }
+        payerCode: { type: string }
+        startedAt: { type: string, format: date-time }
+        pendingOrders: { type: integer }
+    WorklistEntryDto:
+      type: object
+      required: [orderId, visitNo, patientNo, patientName, serviceCode, serviceName, quantity, status, orderedAt]
+      properties:
+        orderId: { type: string, format: uuid }
+        visitNo: { type: string }
+        patientNo: { type: string }
+        patientName: { type: string }
+        serviceCode: { type: string }
+        serviceName: { type: string }
+        quantity: { type: number }
+        instructions: { type: [string, "null"] }
+        status: { type: string, enum: [Ordered, Resulted, Verified, Dispensed, Done, Cancelled] }
+        orderedAt: { type: string, format: date-time }
+    VisitInvoiceDto:
+      type: object
+      required: [party, payerCode, invoiceNumber, amount, billedOn, claimStatus]
+      properties:
+        party: { type: string, enum: [Patient, Payer] }
+        payerCode: { type: string }
+        invoiceNumber: { type: string }
+        amount: { type: number }
+        billedOn: { type: string, format: date }
+        claimStatus: { type: string, enum: [NotAClaim, Pending, Submitted] }
+        claimBatch: { type: [string, "null"] }
+    VisitBillDto:
+      type: object
+      required: [visitNo, total, payerTotal, patientTotal, invoices]
+      properties:
+        visitNo: { type: string }
+        total: { type: number }
+        payerTotal: { type: number }
+        patientTotal: { type: number }
+        invoices: { type: array, items: { $ref: "#/components/schemas/VisitInvoiceDto" } }
+    SubmitClaimsRequest:
+      type: object
+      required: [payerCode, year, month, batch]
+      properties:
+        payerCode: { type: string }
+        year: { type: integer }
+        month: { type: integer }
+        batch: { type: string }
+    ClaimDto:
+      type: object
+      required: [payerCode, visitNo, patientNo, patientName, invoiceNumber, amount, billedOn, status]
+      properties:
+        payerCode: { type: string }
+        visitNo: { type: string }
+        patientNo: { type: string }
+        patientName: { type: string }
+        memberNo: { type: [string, "null"] }
+        preAuthNo: { type: [string, "null"] }
+        invoiceNumber: { type: string }
+        amount: { type: number }
+        billedOn: { type: string, format: date }
+        status: { type: string, enum: [NotAClaim, Pending, Submitted] }
+        batch: { type: [string, "null"] }
+        submittedOn: { type: [string, "null"], format: date }
+    ClaimSubmissionDto:
+      type: object
+      required: [batch, claims, amount]
+      properties:
+        batch: { type: string }
+        claims: { type: integer }
+        amount: { type: number }
