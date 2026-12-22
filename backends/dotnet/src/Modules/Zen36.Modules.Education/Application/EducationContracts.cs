@@ -53,18 +53,23 @@ public sealed record PromoteRequest(int FromYear);
 
 public sealed record PromotionDto(int ToYear, int Promoted, int Graduated, IReadOnlyList<string> Unplaced);
 
-public sealed record FeeLineInput(string Description, string IncomeAccountCode, decimal Amount, bool BoardersOnly = false);
+public sealed record FeeLineInput(string Description, string IncomeAccountCode, decimal Amount, bool BoardersOnly = false, bool Optional = false);
 
 public sealed record SetFeeStructureRequest(string TermCode, string GradeCode, IReadOnlyList<FeeLineInput> Lines);
 
 public sealed record FeeStructureDto(string TermCode, string GradeCode, bool Billed, decimal Total, IReadOnlyList<FeeLineInput> Lines);
 
 /// <summary>GradeCode null = every grade that has a structure for the term.</summary>
+/// <summary>One set of lines for every grade from FromGradeCode to ToGradeCode (by level).</summary>
+public sealed record SetFeeSlabRequest(string TermCode, string FromGradeCode, string ToGradeCode, IReadOnlyList<FeeLineInput> Lines);
+
+public sealed record CopyFeeStructuresRequest(string FromTermCode, string ToTermCode, decimal? IncreasePercent);
+
 public sealed record BillFeesRequest(string TermCode, string? GradeCode);
 
 public sealed record BillingFailure(string AdmissionNo, string Code, string Message);
 
-public sealed record BillingRunDto(int Billed, int AlreadyBilled, decimal Amount, IReadOnlyList<BillingFailure> Failed);
+public sealed record BillingRunDto(int Billed, int AlreadyBilled, decimal Amount, IReadOnlyList<BillingFailure> Failed, decimal Discount = 0);
 
 public sealed record CreateExamRequest(string Code, string Name, string TermCode, DateOnly SatOn, decimal OutOf, string ScaleCode);
 
@@ -158,6 +163,10 @@ public interface ISchoolService
     Task<Result<FeeStructureDto>> GetFeeStructureAsync(string termCode, string gradeCode, CancellationToken cancellationToken);
 
     Task<Result<FeeStructureDto>> SetFeeStructureAsync(SetFeeStructureRequest request, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<FeeStructureDto>>> SetFeeSlabAsync(SetFeeSlabRequest request, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<FeeStructureDto>>> CopyFeeStructuresAsync(CopyFeeStructuresRequest request, CancellationToken cancellationToken);
 
     Task<Result<BillingRunDto>> BillFeesAsync(BillFeesRequest request, CancellationToken cancellationToken);
 }

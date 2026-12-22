@@ -16,7 +16,7 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221172112_AddTimetables";
+    public override string LastMigrationId => "20261222065336_AddFeeOptionsBursariesAttendance";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,78 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.AttendanceMark", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("note");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer")
+                    .HasColumnName("status");
+
+                b.Property<Guid>("StreamId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("stream_id");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("student_id");
+
+                b.Property<string>("TakenBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("taken_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_attendance_marks");
+
+                b.HasIndex("StudentId")
+                    .HasDatabaseName("ix_attendance_marks_student_id");
+
+                b.HasIndex("Date", "StudentId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_attendance_marks_date_student_id");
+
+                b.HasIndex("StreamId", "Date")
+                    .HasDatabaseName("ix_attendance_marks_stream_id_date");
+
+                b.ToTable("attendance_marks", "edu", t =>
+                    {
+                        t.HasCheckConstraint("ck_attendance_marks_status", "status BETWEEN 1 AND 4");
+                    });
+            });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.BoardingAllocation", b =>
             {
@@ -87,6 +159,72 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("bed_no IS NOT NULL");
 
                 b.ToTable("boarding_allocations", "edu");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.Bursary", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal?>("Amount")
+                    .HasPrecision(19, 2)
+                    .HasColumnType("numeric(19,2)")
+                    .HasColumnName("amount");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<decimal?>("Percent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("percent");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("student_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_bursaries");
+
+                b.HasIndex("StudentId")
+                    .HasDatabaseName("ix_bursaries_student_id");
+
+                b.HasIndex("TermId", "StudentId", "Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_bursaries_term_id_student_id_name");
+
+                b.ToTable("bursaries", "edu", t =>
+                    {
+                        t.HasCheckConstraint("ck_bursaries_one_kind", "(percent IS NULL) <> (amount IS NULL) AND (percent IS NULL OR (percent > 0 AND percent <= 100)) AND (amount IS NULL OR amount > 0)");
+                    });
             });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.ClassStream", b =>
@@ -659,6 +797,16 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("created_by");
 
+                b.Property<decimal>("Discount")
+                    .HasPrecision(19, 2)
+                    .HasColumnType("numeric(19,2)")
+                    .HasColumnName("discount");
+
+                b.Property<decimal>("FixedDiscount")
+                    .HasPrecision(19, 2)
+                    .HasColumnType("numeric(19,2)")
+                    .HasColumnName("fixed_discount");
+
                 b.Property<string>("InvoiceNumber")
                     .IsRequired()
                     .HasMaxLength(30)
@@ -674,6 +822,12 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("modified_by");
 
+                b.Property<int>("Sequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("sequence");
+
                 b.Property<Guid>("StudentId")
                     .HasColumnType("uuid")
                     .HasColumnName("student_id");
@@ -688,11 +842,47 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("StudentId")
                     .HasDatabaseName("ix_fee_billings_student_id");
 
-                b.HasIndex("TermId", "StudentId")
+                b.HasIndex("TermId", "StudentId", "Sequence")
                     .IsUnique()
-                    .HasDatabaseName("ix_fee_billings_term_id_student_id");
+                    .HasDatabaseName("ix_fee_billings_term_id_student_id_sequence");
 
-                b.ToTable("fee_billings", "edu");
+                b.ToTable("fee_billings", "edu", t =>
+                    {
+                        t.HasCheckConstraint("ck_fee_billings_sequence", "sequence >= 1");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeBillingItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BillingId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("billing_id");
+
+                b.Property<decimal>("Charged")
+                    .HasPrecision(19, 2)
+                    .HasColumnType("numeric(19,2)")
+                    .HasColumnName("charged");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.HasKey("Id")
+                    .HasName("pk_fee_billing_items");
+
+                b.HasIndex("BillingId")
+                    .HasDatabaseName("ix_fee_billing_items_billing_id");
+
+                b.ToTable("fee_billing_items", "edu", t =>
+                    {
+                        t.HasCheckConstraint("ck_fee_billing_items_charged", "charged >= 0");
+                    });
             });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeLine", b =>
@@ -722,6 +912,10 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("income_account_code");
 
+                b.Property<bool>("Optional")
+                    .HasColumnType("boolean")
+                    .HasColumnName("optional");
+
                 b.Property<Guid>("StructureId")
                     .HasColumnType("uuid")
                     .HasColumnName("structure_id");
@@ -736,6 +930,59 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_fee_lines_amount", "amount > 0");
                     });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeOptIn", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Item")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("item");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("student_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_fee_opt_ins");
+
+                b.HasIndex("StudentId")
+                    .HasDatabaseName("ix_fee_opt_ins_student_id");
+
+                b.HasIndex("TermId", "StudentId", "Item")
+                    .IsUnique()
+                    .HasDatabaseName("ix_fee_opt_ins_term_id_student_id_item");
+
+                b.ToTable("fee_opt_ins", "edu");
             });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeStructure", b =>
@@ -1655,6 +1902,23 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "edu");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.AttendanceMark", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.ClassStream", null)
+                    .WithMany()
+                    .HasForeignKey("StreamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_attendance_marks_class_stream_stream_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Student", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_attendance_marks_student_student_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Education.Domain.BoardingAllocation", b =>
             {
                 b.HasOne("Zen36.Modules.Education.Domain.Dormitory", null)
@@ -1677,6 +1941,23 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_boarding_allocations_term_term_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.Bursary", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.Student", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_bursaries_student_student_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Term", null)
+                    .WithMany()
+                    .HasForeignKey("TermId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_bursaries_term_term_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.ClassStream", b =>
@@ -1789,6 +2070,16 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_fee_billings_term_term_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeBillingItem", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.FeeBilling", null)
+                    .WithMany("Items")
+                    .HasForeignKey("BillingId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_fee_billing_items_fee_billings_billing_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeLine", b =>
             {
                 b.HasOne("Zen36.Modules.Education.Domain.FeeStructure", null)
@@ -1797,6 +2088,23 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_fee_lines_fee_structures_structure_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeOptIn", b =>
+            {
+                b.HasOne("Zen36.Modules.Education.Domain.Student", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_fee_opt_ins_student_student_id");
+
+                b.HasOne("Zen36.Modules.Education.Domain.Term", null)
+                    .WithMany()
+                    .HasForeignKey("TermId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_fee_opt_ins_term_term_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeStructure", b =>
@@ -1961,6 +2269,11 @@ partial class EducationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Education.Domain.Combination", b =>
             {
                 b.Navigation("Parts");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeBilling", b =>
+            {
+                b.Navigation("Items");
             });
 
         modelBuilder.Entity("Zen36.Modules.Education.Domain.FeeStructure", b =>

@@ -4,7 +4,7 @@
   "alwaysOn": false,
   "dependsOn": ["core", "fin"],
   "dbSchema": "edu",
-  "permissions": ["edu.setup.manage", "edu.students.view", "edu.students.manage", "edu.fees.manage", "edu.fees.bill", "edu.exams.manage", "edu.marks.enter", "edu.exams.publish", "edu.results.view", "edu.reports.view", "edu.duty.manage", "edu.boarding.manage", "edu.timetable.manage"],
+  "permissions": ["edu.setup.manage", "edu.students.view", "edu.students.manage", "edu.fees.manage", "edu.fees.bill", "edu.exams.manage", "edu.marks.enter", "edu.exams.publish", "edu.results.view", "edu.reports.view", "edu.duty.manage", "edu.boarding.manage", "edu.timetable.manage", "edu.attendance.take"],
   "menus": [
     { "id": "edu.setup", "label": "menu.edu.setup", "route": "/school/setup" },
     { "id": "edu.students", "label": "menu.edu.students", "route": "/school/students" },

@@ -354,7 +354,7 @@ public sealed class SchoolService(
         }
 
         var (term, grade, structure) = found.Value;
-        var lines = (request.Lines ?? []).Select(l => (l.Description, l.IncomeAccountCode, l.Amount, l.BoardersOnly)).ToList();
+        var lines = (request.Lines ?? []).Select(l => (l.Description, l.IncomeAccountCode, l.Amount, l.BoardersOnly, l.Optional)).ToList();
         if (structure is null)
         {
             var created = FeeStructure.Create(term.Id, grade.Id, lines);
@@ -382,8 +382,96 @@ public sealed class SchoolService(
     }
 
     /// <summary>
-    /// One AR invoice per enrolled active student per term (reference "FEES-term-admno"), from the grade's structure. Safe to
-    /// rerun: students already billed are skipped, and an invoice found in AR by reference is recorded instead of billed again.
+    /// A fee slab: the same lines for every grade from one level to another in a term (e.g. Grade 1-3 pay this). Refused
+    /// as a whole when any of those grades is already billed.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<FeeStructureDto>>> SetFeeSlabAsync(SetFeeSlabRequest request, CancellationToken cancellationToken)
+    {
+        if (await TermAsync(request.TermCode, cancellationToken) is not { } term)
+        {
+            return EduErrors.NotFound("Term", request.TermCode);
+        }
+
+        if (await GradeAsync(request.FromGradeCode, cancellationToken) is not { } from)
+        {
+            return EduErrors.NotFound("Grade", request.FromGradeCode);
+        }
+
+        if (await GradeAsync(request.ToGradeCode, cancellationToken) is not { } to)
+        {
+            return EduErrors.NotFound("Grade", request.ToGradeCode);
+        }
+
+        var (low, high) = from.Level <= to.Level ? (from.Level, to.Level) : (to.Level, from.Level);
+        var grades = (await store.ListAsync<Grade>(g => g.Level >= low && g.Level <= high, cancellationToken)).OrderBy(g => g.Level).ToList();
+        var ids = grades.Select(g => g.Id).ToList();
+        var billed = (await store.ListAsync<FeeStructure>(f => f.TermId == term.Id && ids.Contains(f.GradeId) && f.Billed, cancellationToken)).FirstOrDefault();
+        if (billed is not null)
+        {
+            return EduErrors.StructureBilled(term.Code, grades.First(g => g.Id == billed.GradeId).Code);
+        }
+
+        var result = new List<FeeStructureDto>();
+        foreach (var grade in grades)
+        {
+            var set = await SetFeeStructureAsync(new(term.Code, grade.Code, request.Lines), cancellationToken);
+            if (set.IsFailure)
+            {
+                return set.Error;
+            }
+
+            result.Add(set.Value);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Starts a new term's fees from another term's: every grade's lines copied, optionally raised by a percentage (rounded
+    /// to whole shillings). Grades that already have a structure in the new term are left as they are.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<FeeStructureDto>>> CopyFeeStructuresAsync(CopyFeeStructuresRequest request, CancellationToken cancellationToken)
+    {
+        if (await TermAsync(request.FromTermCode, cancellationToken) is not { } source)
+        {
+            return EduErrors.NotFound("Term", request.FromTermCode);
+        }
+
+        if (await TermAsync(request.ToTermCode, cancellationToken) is not { } target)
+        {
+            return EduErrors.NotFound("Term", request.ToTermCode);
+        }
+
+        if (source.Id == target.Id || request.IncreasePercent is < -100 or > 1000)
+        {
+            return EduErrors.Invalid("Copy fees: two different terms and an increase between -100% and 1000%.");
+        }
+
+        var factor = 1 + (request.IncreasePercent ?? 0) / 100;
+        var existing = (await store.ListAsync<FeeStructure>(f => f.TermId == target.Id, cancellationToken)).Select(f => f.GradeId).ToHashSet();
+        var grades = (await store.ListAsync<Grade>(null, cancellationToken)).ToDictionary(g => g.Id);
+        var result = new List<FeeStructureDto>();
+        foreach (var from in (await store.ListAsync<FeeStructure>(f => f.TermId == source.Id, cancellationToken)).Where(f => !existing.Contains(f.GradeId)).OrderBy(f => grades[f.GradeId].Level))
+        {
+            var lines = from.Lines.Select(l => (l.Description, l.IncomeAccountCode, Math.Max(1, decimal.Round(l.Amount * factor, 0, MidpointRounding.AwayFromZero)), l.BoardersOnly, l.Optional)).ToList();
+            var created = FeeStructure.Create(target.Id, from.GradeId, lines);
+            if (created.IsFailure)
+            {
+                return created.Error;
+            }
+
+            store.Add(created.Value);
+            result.Add(ToDto(created.Value, target, grades[from.GradeId]));
+        }
+
+        return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? result : EduErrors.Exists("Fee structure", target.Code);
+    }
+
+    /// <summary>
+    /// Bills each enrolled active student the lines they owe for the term and were not yet charged: the first run raises the
+    /// term invoice (reference "FEES-term-admno"), a later run a top-up invoice ("...-2") for lines owed since (became a
+    /// boarder, opted into an optional item). Bursaries come off each invoice. Safe to rerun: nothing owed is skipped, and an
+    /// invoice found in AR by reference is recorded instead of raised again.
     /// </summary>
     public async Task<Result<BillingRunDto>> BillFeesAsync(BillFeesRequest request, CancellationToken cancellationToken)
     {
@@ -412,60 +500,75 @@ public sealed class SchoolService(
 
         var streams = (await store.ListAsync<ClassStream>(null, cancellationToken)).ToDictionary(s => s.Id, s => s.GradeId);
         var enrolments = (await store.ListAsync<Enrolment>(e => e.Year == term.Year, cancellationToken)).Where(e => structures.ContainsKey(streams[e.StreamId])).ToList();
-        var billed = (await store.ListAsync<FeeBilling>(b => b.TermId == term.Id, cancellationToken)).Select(b => b.StudentId).ToHashSet();
+        var billings = (await store.ListAsync<FeeBilling>(b => b.TermId == term.Id, cancellationToken)).ToLookup(b => b.StudentId);
         var ids = enrolments.Select(e => e.StudentId).ToList();
         var students = (await store.ListAsync<Student>(s => ids.Contains(s.Id) && s.Status == StudentStatus.Active, cancellationToken)).ToDictionary(s => s.Id);
         var boarders = (await store.ListAsync<BoardingAllocation>(b => b.TermId == term.Id, cancellationToken)).Select(b => b.StudentId).ToHashSet();
+        var optIns = (await store.ListAsync<FeeOptIn>(f => f.TermId == term.Id, cancellationToken)).Select(f => (f.StudentId, f.Item)).ToHashSet();
+        var bursaries = (await store.ListAsync<Bursary>(b => b.TermId == term.Id, cancellationToken)).ToLookup(b => b.StudentId);
 
         int done = 0, skipped = 0;
-        decimal amount = 0;
+        decimal amount = 0, discounted = 0;
         var failed = new List<BillingFailure>();
         foreach (var e in enrolments.Where(e => students.ContainsKey(e.StudentId)).OrderBy(e => students[e.StudentId].AdmissionNo))
         {
             var student = students[e.StudentId];
-            if (billed.Contains(student.Id))
+            var structure = structures[streams[e.StreamId]];
+            var earlier = billings[student.Id].ToList();
+            var charged = earlier.SelectMany(b => b.Items).Select(i => i.Description.ToUpperInvariant()).ToHashSet();
+            var owed = structure.Lines.Where(l => (!l.BoardersOnly || boarders.Contains(student.Id)) && (!l.Optional || optIns.Contains((student.Id, l.Key))) && !charged.Contains(l.Key)).ToList();
+            if (owed.Count == 0 || earlier.Any(b => b.Items.Count == 0)) // billed before items were kept: treated as complete
             {
                 skipped++;
                 continue;
             }
 
-            var structure = structures[streams[e.StreamId]];
-            var reference = $"FEES-{term.Code}-{student.AdmissionNo}";
-            var ensured = await customers.EnsureCustomerAsync(new(student.CustomerCode, student.FullName, o.CurrencyCode, o.ReceivableAccountCode), cancellationToken);
-            if (ensured.IsFailure)
-            {
-                failed.Add(new(student.AdmissionNo, ensured.Error.Code, ensured.Error.Message));
-                continue;
-            }
+            var sequence = earlier.Count + 1;
+            var reference = sequence == 1 ? $"FEES-{term.Code}-{student.AdmissionNo}" : $"FEES-{term.Code}-{student.AdmissionNo}-{sequence}";
+            var grants = bursaries[student.Id].ToList();
+            var (lines, discount, fixedDiscount) = FeeCalculator.Apply([.. owed.Select(l => (l.Description, l.IncomeAccountCode, l.Amount))],
+                grants.Sum(g => g.Percent ?? 0), grants.Sum(g => g.Amount ?? 0) - earlier.Sum(b => b.FixedDiscount));
 
-            string number;
-            decimal gross;
-            if (await receivables.FindInvoiceAsync(student.CustomerCode, reference, cancellationToken) is { } existing)
+            string number = string.Empty;
+            decimal gross = 0;
+            if (lines.Any(l => l.Charged > 0))
             {
-                (number, gross) = (existing.Number, existing.GrossTotal);
-            }
-            else
-            {
-                var invoice = await receivables.CreateInvoiceAsync(new(student.CustomerCode, term.StartDate < clock.Today ? clock.Today : term.StartDate, reference,
-                    $"{term.Name} fees - {student.FullName} ({student.AdmissionNo})",
-                    [.. structure.Lines.Where(l => !l.BoardersOnly || boarders.Contains(student.Id)).Select(l => new ArInvoiceLineInput(l.Description, l.IncomeAccountCode, 1, l.Amount, null))], "edu"), cancellationToken);
-                if (invoice.IsFailure)
+                var ensured = await customers.EnsureCustomerAsync(new(student.CustomerCode, student.FullName, o.CurrencyCode, o.ReceivableAccountCode), cancellationToken);
+                if (ensured.IsFailure)
                 {
-                    failed.Add(new(student.AdmissionNo, invoice.Error.Code, invoice.Error.Message));
+                    failed.Add(new(student.AdmissionNo, ensured.Error.Code, ensured.Error.Message));
                     continue;
                 }
 
-                (number, gross) = (invoice.Value.Number, invoice.Value.GrossTotal);
+                if (await receivables.FindInvoiceAsync(student.CustomerCode, reference, cancellationToken) is { } existing)
+                {
+                    (number, gross) = (existing.Number, existing.GrossTotal);
+                }
+                else
+                {
+                    var invoice = await receivables.CreateInvoiceAsync(new(student.CustomerCode, term.StartDate < clock.Today ? clock.Today : term.StartDate, reference,
+                        $"{term.Name} fees{(sequence == 1 ? string.Empty : " (additional)")} - {student.FullName} ({student.AdmissionNo})"
+                            + (discount > 0 ? $"; bursary {discount:0.00} ({string.Join(", ", grants.Select(g => g.Name))})" : string.Empty),
+                        [.. lines.Where(l => l.Charged > 0).Select(l => new ArInvoiceLineInput(l.Description, l.IncomeAccountCode, 1, l.Charged, null))], "edu"), cancellationToken);
+                    if (invoice.IsFailure)
+                    {
+                        failed.Add(new(student.AdmissionNo, invoice.Error.Code, invoice.Error.Message));
+                        continue;
+                    }
+
+                    (number, gross) = (invoice.Value.Number, invoice.Value.GrossTotal);
+                }
             }
 
-            store.Add(new FeeBilling(term.Id, student.Id, number, gross));
+            store.Add(new FeeBilling(term.Id, student.Id, sequence, number, gross, discount, fixedDiscount, lines.Select(l => (l.Description, l.Charged))));
             structure.MarkBilled();
             await unitOfWork.SaveChangesAsync(cancellationToken); // per student: a crash mid-run loses nothing
             done++;
             amount += gross;
+            discounted += discount;
         }
 
-        return new BillingRunDto(done, skipped, amount, failed);
+        return new BillingRunDto(done, skipped, amount, failed, discounted);
     }
 
     internal async Task<Term?> TermAsync(string? code, CancellationToken ct) =>
@@ -538,5 +641,5 @@ public sealed class SchoolService(
     private static ScaleDto ToDto(GradingScale s) => new(s.Code, s.Name, [.. s.Bands.OrderByDescending(b => b.Min).Select(b => new GradeBandInput(b.Min, b.Grade, b.Points, b.Remark))]);
 
     private static FeeStructureDto ToDto(FeeStructure f, Term t, Grade g) =>
-        new(t.Code, g.Code, f.Billed, f.Total, [.. f.Lines.Select(l => new FeeLineInput(l.Description, l.IncomeAccountCode, l.Amount, l.BoardersOnly))]);
+        new(t.Code, g.Code, f.Billed, f.Total, [.. f.Lines.Select(l => new FeeLineInput(l.Description, l.IncomeAccountCode, l.Amount, l.BoardersOnly, l.Optional))]);
 }

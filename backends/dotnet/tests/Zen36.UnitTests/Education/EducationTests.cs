@@ -30,6 +30,10 @@ public sealed class EducationTests
 
     private TimetableService Timetables => new(store, store, user, new Clock());
 
+    private FeeAccountService Accounts => new(store, store, user);
+
+    private AttendanceService Attendance => new(store, store, user, new Clock());
+
     private static T Ok<T>(Result<T> result)
     {
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
@@ -127,7 +131,7 @@ public sealed class EducationTests
         var math = slip.Subjects.Single(s => s.SubjectCode == "MATH");
         Assert.Equal((73m, "B", "Mary W", 2), (math.Score, math.Grade, math.Teacher, math.GradePosition)); // 0.3 x 80 + 0.7 x 70
 
-        var reports = new EduReportSource(Exams, store, Boarding, Timetables);
+        var reports = new EduReportSource(Exams, store, Boarding, Timetables, Attendance);
         var streams = Ok(await reports.RunAsync("edu.stream_ranking", Args(("source", "T1-2027"), ("grade", "G6")), Ct));
         Assert.Equal(new object?[] { 1, "West", "Ruth N", 2, 71.5m, "B", 3.25m }, streams.Rows[0]); // leading stream; grade mean 68.25
         Assert.Equal(new object?[] { 2, "East", "Peter O", 2, 65m, "C", -3.25m }, streams.Rows[1]);
@@ -218,7 +222,7 @@ public sealed class EducationTests
         Assert.Equal(new DateOnly(2027, 4, 4), weekly.Slots[^1].To);
         Assert.Equal("edu.invalid", (await Boarding.CreateRosterAsync(new("TOD-X", "Too many", "2027-T1", null, null, 5, DutySlotLength.Day, null, null), Ct)).Error.Code);
 
-        var report = Ok(await new EduReportSource(Exams, store, Boarding, Timetables).RunAsync("edu.duty_roster", Args(("roster", "TOD-T1")), Ct));
+        var report = Ok(await new EduReportSource(Exams, store, Boarding, Timetables, Attendance).RunAsync("edu.duty_roster", Args(("roster", "TOD-T1")), Ct));
         Assert.Equal(10, report.Rows.Count);
     }
 
@@ -255,6 +259,80 @@ public sealed class EducationTests
         Assert.Equal("3", Assert.Single(Ok(await Boarding.ListBoardersAsync("2027-T2", null, Ct))).BedNo);
         Ok(await Boarding.MakeDayScholarAsync("A1", "2027-T2", Ct));
         Assert.Empty(Ok(await Boarding.ListBoardersAsync("2027-T2", null, Ct)));
+    }
+
+    [Fact]
+    public async Task Fee_slabs_optional_bus_bursaries_and_top_ups()
+    {
+        await SetUpAsync();
+        var slab = Ok(await School.SetFeeSlabAsync(new("2027-T1", "G7", "G6", [new("Tuition", "4100", 25_000), new("Bus - Route A", "4130", 8_000, Optional: true),
+            new("Bus - Route B", "4130", 10_000, Optional: true), new("Boarding", "4120", 20_000, BoardersOnly: true)]), Ct));
+        Assert.Equal(["G6", "G7"], slab.Select(f => f.GradeCode));
+
+        Assert.Equal("edu.invalid", (await Accounts.SetOptionsAsync(new("2027-T1", "A1", ["Swimming"]), Ct)).Error.Code);
+        Assert.Equal(["BUS - ROUTE A"], Ok(await Accounts.SetOptionsAsync(new("2027-T1", "A1", ["bus - route a"]), Ct)).Taken);
+        Assert.Equal("edu.invalid", (await Accounts.AddBursaryAsync(new("2027-T1", "A2", "Both", 10, 100), Ct)).Error.Code);
+        Ok(await Accounts.AddBursaryAsync(new("2027-T1", "A2", "County bursary", 50, null), Ct));
+        Ok(await Accounts.AddBursaryAsync(new("2027-T1", "B1", "Full scholarship", null, 30_000), Ct));
+        Ok(await Accounts.AddBursaryAsync(new("2027-T1", "B2", "Sibling", 10, null), Ct));
+        Assert.Equal(3, Ok(await Accounts.ListBursariesAsync("2027-T1", Ct)).Count);
+
+        // A1 25,000 + bus 8,000; A2 half of 25,000; B1 fully covered (no invoice, 5,000 of the scholarship left); B2 22,500.
+        var run = Ok(await School.BillFeesAsync(new("2027-T1", "G6"), Ct));
+        Assert.Equal((4, 0, 68_000m, 40_000m), (run.Billed, run.AlreadyBilled, run.Amount, run.Discount));
+        Assert.Equal(3, ledger.Invoices.Count);
+        Assert.Equal(2, ledger.Invoices.Single(i => i.CustomerCode == "SA1").Lines.Count);
+
+        // After billing: B1 becomes a boarder, A2 takes the Route B bus. The next run bills only that, as top-ups.
+        Ok(await Boarding.CreateDormitoryAsync(new("KIL", "Kilimanjaro", "F", 40, null), Ct));
+        Ok(await Boarding.AllocateAsync(new("B1", "2027-T1", "KIL", null), Ct));
+        Ok(await Accounts.SetOptionsAsync(new("2027-T1", "A2", ["Bus - Route B"]), Ct));
+        var topUp = Ok(await School.BillFeesAsync(new("2027-T1", null), Ct));
+        Assert.Equal((2, 2, 20_000m), (topUp.Billed, topUp.AlreadyBilled, topUp.Amount)); // B1 20,000 - 5,000 left; A2 half of 10,000
+        Assert.Equal(15_000m, Assert.Single(ledger.Invoices.Single(i => i.Reference == "FEES-2027-T1-B1-2").Lines).UnitPrice);
+        Assert.Equal(0, Ok(await School.BillFeesAsync(new("2027-T1", null), Ct)).Billed);
+        Assert.Equal("edu.item_billed", (await Accounts.SetOptionsAsync(new("2027-T1", "A2", []), Ct)).Error.Code);
+
+        var statement = Ok(await Accounts.StatementAsync("B1", Ct));
+        Assert.Equal((2, 15_000m, 30_000m), (statement.Invoices.Count, statement.Billed, statement.Discount));
+        Assert.Null(statement.Invoices[0].InvoiceNumber);
+        Assert.Equal(["TUITION"], statement.Invoices[0].Items.Select(i => i.Description.ToUpperInvariant()));
+
+        Assert.Equal("edu.structure_billed", (await School.SetFeeSlabAsync(new("2027-T1", "G6", "G7", [new("Tuition", "4100", 1)]), Ct)).Error.Code);
+        Ok(await School.CreateTermAsync(new("2027-T2", 2027, 2, "Term 2 2027", new(2027, 5, 3), new(2027, 8, 6)), Ct));
+        var copied = Ok(await School.CopyFeeStructuresAsync(new("2027-T1", "2027-T2", 10), Ct));
+        Assert.Equal(2, copied.Count);
+        Assert.Equal([27_500m, 8_800m, 11_000m, 22_000m], copied[0].Lines.Select(l => l.Amount));
+        Assert.True(copied[0].Lines[1].Optional);
+        Assert.Empty(Ok(await School.CopyFeeStructuresAsync(new("2027-T1", "2027-T2", null), Ct))); // already there
+    }
+
+    [Fact]
+    public async Task Attendance_register_by_the_class_teacher_and_term_summary()
+    {
+        await SetUpAsync();
+        TakeRegisterRequest Day(int day, params (string Adm, AttendanceStatus Status)[] marks) =>
+            new("G6E", new(2027, 1, day), [.. marks.Select(m => new AttendanceInput(m.Adm, m.Status, m.Status == AttendanceStatus.Absent ? "Sick" : null))]);
+
+        Assert.Equal("edu.not_class_teacher", (await Attendance.TakeAsync(Day(8, ("A1", AttendanceStatus.Present)), Ct)).Error.Code);
+        user.Permissions.Add(AttendanceService.ManageStudents);
+        Assert.Equal("edu.invalid", (await Attendance.TakeAsync(Day(11, ("A1", AttendanceStatus.Present)), Ct)).Error.Code); // future
+        Assert.Equal("edu.invalid", (await Attendance.TakeAsync(Day(8, ("B1", AttendanceStatus.Present)), Ct)).Error.Code); // other stream
+
+        var register = Ok(await Attendance.TakeAsync(Day(8, ("A1", AttendanceStatus.Present)), Ct));
+        Assert.Equal((1, 0, 1), (register.Present, register.Absent, register.NotMarked));
+        register = Ok(await Attendance.TakeAsync(Day(8, ("A2", AttendanceStatus.Absent)), Ct));
+        Assert.Equal((1, 1, 0, "Sick"), (register.Present, register.Absent, register.NotMarked, register.Students[1].Note));
+        Ok(await Attendance.TakeAsync(Day(8, ("A2", AttendanceStatus.Late)), Ct)); // retaken: updated, not doubled
+        Ok(await Attendance.TakeAsync(Day(7, ("A1", AttendanceStatus.Present), ("A2", AttendanceStatus.Absent)), Ct));
+
+        var summary = Ok(await Attendance.SummaryAsync("2027-T1", "G6E", null, Ct));
+        Assert.Equal([("A1", 2, 100m), ("A2", 2, 50m)], summary.Select(a => (a.AdmissionNo, a.Days, a.Rate)));
+        Assert.Equal((1, 1), (summary[1].Late, summary[1].Absent));
+        Assert.Single(Ok(await Attendance.SummaryAsync("2027-T1", null, "A2", Ct)));
+
+        var report = Ok(await new EduReportSource(Exams, store, Boarding, Timetables, Attendance).RunAsync("edu.attendance", Args(("term", "2027-T1")), Ct));
+        Assert.Equal("A2", report.Rows[0][1]);
     }
 
     private async Task TimetableSetUpAsync()
@@ -366,7 +444,7 @@ public sealed class EducationTests
 
         Assert.Equal(covers.Count, Ok(await Timetables.PlanCoverAsync("TT-T1", new("T01", monday, monday), Ct)).Count); // replanning replaces, not doubles
         Assert.Equal(covers.Count, Ok(await Timetables.CoversAsync("TT-T1", monday, Ct)).Count);
-        var report = Ok(await new EduReportSource(Exams, store, Boarding, Timetables).RunAsync("edu.timetable", Args(("timetable", "TT-T1"), ("teacher", "T01")), Ct));
+        var report = Ok(await new EduReportSource(Exams, store, Boarding, Timetables, Attendance).RunAsync("edu.timetable", Args(("timetable", "TT-T1"), ("teacher", "T01")), Ct));
         Assert.Equal(12, report.Rows.Count);
     }
 

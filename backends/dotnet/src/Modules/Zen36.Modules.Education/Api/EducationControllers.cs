@@ -102,7 +102,7 @@ public sealed class StudentsController(ISchoolService school) : EduControllerBas
 }
 
 [Route("edu/fees")]
-public sealed class FeesController(ISchoolService school) : EduControllerBase
+public sealed class FeesController(ISchoolService school, IFeeAccountService accounts) : EduControllerBase
 {
     [HttpGet("structures")]
     [RequirePermission("edu.students.view")]
@@ -113,10 +113,69 @@ public sealed class FeesController(ISchoolService school) : EduControllerBase
     [RequirePermission("edu.fees.manage")]
     public async Task<ActionResult<FeeStructureDto>> Set(SetFeeStructureRequest request, CancellationToken ct) => Respond(await school.SetFeeStructureAsync(request, ct));
 
-    /// <summary>One AR invoice per student for the term. Safe to rerun.</summary>
+    /// <summary>A fee slab: the same lines for grades X to Y in a term.</summary>
+    [HttpPut("structures/slab")]
+    [RequirePermission("edu.fees.manage")]
+    public async Task<ActionResult<IReadOnlyList<FeeStructureDto>>> SetSlab(SetFeeSlabRequest request, CancellationToken ct) => Respond(await school.SetFeeSlabAsync(request, ct));
+
+    /// <summary>Starts a term's fees from another term's, optionally raised by a percentage.</summary>
+    [HttpPost("structures/copy")]
+    [RequirePermission("edu.fees.manage")]
+    public async Task<ActionResult<IReadOnlyList<FeeStructureDto>>> Copy(CopyFeeStructuresRequest request, CancellationToken ct) => Respond(await school.CopyFeeStructuresAsync(request, ct));
+
+    /// <summary>Bills each student what they owe for the term and were not yet charged (top-ups after the first run). Safe to rerun.</summary>
     [HttpPost("bill")]
     [RequirePermission("edu.fees.bill")]
     public async Task<ActionResult<BillingRunDto>> Bill(BillFeesRequest request, CancellationToken ct) => Respond(await school.BillFeesAsync(request, ct));
+
+    [HttpGet("options")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<FeeOptionsDto>> Options([FromQuery] string term, [FromQuery] string student, CancellationToken ct) =>
+        Respond(await accounts.GetOptionsAsync(term, student, ct));
+
+    /// <summary>The student's optional items for the term (replaces the list). The next billing run charges the new ones.</summary>
+    [HttpPut("options")]
+    [RequirePermission("edu.fees.manage")]
+    public async Task<ActionResult<FeeOptionsDto>> SetOptions(SetFeeOptionsRequest request, CancellationToken ct) => Respond(await accounts.SetOptionsAsync(request, ct));
+
+    [HttpGet("bursaries")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<BursaryDto>>> Bursaries([FromQuery] string term, CancellationToken ct) => Respond(await accounts.ListBursariesAsync(term, ct));
+
+    [HttpPost("bursaries")]
+    [RequirePermission("edu.fees.manage")]
+    public async Task<ActionResult<BursaryDto>> AddBursary(AddBursaryRequest request, CancellationToken ct) => Created(await accounts.AddBursaryAsync(request, ct));
+
+    [HttpDelete("bursaries/{term}/{student}/{name}")]
+    [RequirePermission("edu.fees.manage")]
+    public async Task<IActionResult> RemoveBursary(string term, string student, string name, CancellationToken ct)
+    {
+        var removed = await accounts.RemoveBursaryAsync(term, student, name, ct);
+        return removed.IsSuccess ? NoContent() : ToProblem(removed.Error);
+    }
+
+    [HttpGet("statement/{student}")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<FeeStatementDto>> Statement(string student, CancellationToken ct) => Respond(await accounts.StatementAsync(student, ct));
+}
+
+/// <summary>Daily class registers: the class teacher (or edu.students.manage) takes them.</summary>
+[Route("edu/attendance")]
+public sealed class AttendanceController(IAttendanceService attendance) : EduControllerBase
+{
+    [HttpPost]
+    [RequirePermission("edu.attendance.take")]
+    public async Task<ActionResult<RegisterDto>> Take(TakeRegisterRequest request, CancellationToken ct) => Respond(await attendance.TakeAsync(request, ct));
+
+    [HttpGet]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<RegisterDto>> Register([FromQuery] string stream, [FromQuery] DateOnly date, CancellationToken ct) =>
+        Respond(await attendance.RegisterAsync(stream, date, ct));
+
+    [HttpGet("summary")]
+    [RequirePermission("edu.students.view")]
+    public async Task<ActionResult<IReadOnlyList<AttendanceSummaryDto>>> Summary([FromQuery] string term, [FromQuery] string? stream, [FromQuery] string? student, CancellationToken ct) =>
+        Respond(await attendance.SummaryAsync(term, stream, student, ct));
 }
 
 [Route("edu")]

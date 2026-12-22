@@ -216,10 +216,15 @@ internal sealed class FeeBillingConfiguration : IEntityTypeConfiguration<FeeBill
 {
     public void Configure(EntityTypeBuilder<FeeBilling> b)
     {
-        b.ToTable("fee_billings");
+        b.ToTable("fee_billings", t => t.HasCheckConstraint("ck_fee_billings_sequence", "sequence >= 1"));
         b.Property(x => x.InvoiceNumber).HasMaxLength(30);
         b.Property(x => x.Amount).HasPrecision(19, 2);
-        b.HasIndex(x => new { x.TermId, x.StudentId }).IsUnique();
+        b.Property(x => x.Discount).HasPrecision(19, 2);
+        b.Property(x => x.FixedDiscount).HasPrecision(19, 2);
+        b.Property(x => x.Sequence).HasDefaultValue(1);
+        b.HasIndex(x => new { x.TermId, x.StudentId, x.Sequence }).IsUnique();
+        b.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.BillingId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Items).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
         b.HasOne<Term>().WithMany().HasForeignKey(x => x.TermId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -353,5 +358,57 @@ internal sealed class LessonCoverConfiguration : IEntityTypeConfiguration<Lesson
         b.HasOne<Timetable>().WithMany().HasForeignKey(x => x.TimetableId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ClassStream>().WithMany().HasForeignKey(x => x.StreamId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Subject>().WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class FeeBillingItemConfiguration : IEntityTypeConfiguration<FeeBillingItem>
+{
+    public void Configure(EntityTypeBuilder<FeeBillingItem> b)
+    {
+        b.ToTable("fee_billing_items", t => t.HasCheckConstraint("ck_fee_billing_items_charged", "charged >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Description).HasMaxLength(200);
+        b.Property(x => x.Charged).HasPrecision(19, 2);
+    }
+}
+
+internal sealed class FeeOptInConfiguration : IEntityTypeConfiguration<FeeOptIn>
+{
+    public void Configure(EntityTypeBuilder<FeeOptIn> b)
+    {
+        b.ToTable("fee_opt_ins");
+        b.Property(x => x.Item).HasMaxLength(200);
+        b.HasIndex(x => new { x.TermId, x.StudentId, x.Item }).IsUnique();
+        b.HasOne<Term>().WithMany().HasForeignKey(x => x.TermId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class BursaryConfiguration : IEntityTypeConfiguration<Bursary>
+{
+    public void Configure(EntityTypeBuilder<Bursary> b)
+    {
+        b.ToTable("bursaries", t => t.HasCheckConstraint("ck_bursaries_one_kind",
+            "(percent IS NULL) <> (amount IS NULL) AND (percent IS NULL OR (percent > 0 AND percent <= 100)) AND (amount IS NULL OR amount > 0)"));
+        b.Property(x => x.Name).HasMaxLength(100);
+        b.Property(x => x.Percent).HasPrecision(5, 2);
+        b.Property(x => x.Amount).HasPrecision(19, 2);
+        b.HasIndex(x => new { x.TermId, x.StudentId, x.Name }).IsUnique();
+        b.HasOne<Term>().WithMany().HasForeignKey(x => x.TermId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class AttendanceMarkConfiguration : IEntityTypeConfiguration<AttendanceMark>
+{
+    public void Configure(EntityTypeBuilder<AttendanceMark> b)
+    {
+        b.ToTable("attendance_marks", t => t.HasCheckConstraint("ck_attendance_marks_status", "status BETWEEN 1 AND 4"));
+        b.Property(x => x.Note).HasMaxLength(200);
+        b.Property(x => x.TakenBy).HasMaxLength(100);
+        b.HasIndex(x => new { x.Date, x.StudentId }).IsUnique();
+        b.HasIndex(x => new { x.StreamId, x.Date });
+        b.HasOne<ClassStream>().WithMany().HasForeignKey(x => x.StreamId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
     }
 }

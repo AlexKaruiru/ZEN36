@@ -510,23 +510,24 @@ public sealed class FeeStructure : AuditableEntity
 
     public decimal Total => lines.Sum(l => l.Amount);
 
-    public static Result<FeeStructure> Create(Guid termId, Guid gradeId, IReadOnlyList<(string Description, string IncomeAccountCode, decimal Amount, bool BoardersOnly)> lines)
+    public static Result<FeeStructure> Create(Guid termId, Guid gradeId, IReadOnlyList<(string Description, string IncomeAccountCode, decimal Amount, bool BoardersOnly, bool Optional)> lines)
     {
         var s = new FeeStructure { TermId = termId, GradeId = gradeId };
         var set = s.Replace(lines);
         return set.IsFailure ? set.Error : s;
     }
 
-    public Result Replace(IReadOnlyList<(string Description, string IncomeAccountCode, decimal Amount, bool BoardersOnly)> newLines)
+    public Result Replace(IReadOnlyList<(string Description, string IncomeAccountCode, decimal Amount, bool BoardersOnly, bool Optional)> newLines)
     {
         if (newLines.Count is < 1 or > 50 || newLines.Any(l => EduErrors.Text(l.Description, 200, "Fee").IsFailure
-            || string.IsNullOrWhiteSpace(l.IncomeAccountCode) || l.IncomeAccountCode.Trim().Length > 20 || l.Amount <= 0 || decimal.Round(l.Amount, 2) != l.Amount))
+            || string.IsNullOrWhiteSpace(l.IncomeAccountCode) || l.IncomeAccountCode.Trim().Length > 20 || l.Amount <= 0 || decimal.Round(l.Amount, 2) != l.Amount)
+            || newLines.Select(l => l.Description.Trim().ToUpperInvariant()).Distinct().Count() != newLines.Count)
         {
-            return EduErrors.Invalid("Fee structure: 1-50 lines, each with a description, an income account and an amount above 0 (2 decimals).");
+            return EduErrors.Invalid("Fee structure: 1-50 lines, each with a description, an income account and an amount above 0 (2 decimals); descriptions unique.");
         }
 
         lines.Clear();
-        lines.AddRange(newLines.Select(l => new FeeLine(Id, l.Description.Trim(), l.IncomeAccountCode.Trim(), l.Amount, l.BoardersOnly)));
+        lines.AddRange(newLines.Select(l => new FeeLine(Id, l.Description.Trim(), l.IncomeAccountCode.Trim(), l.Amount, l.BoardersOnly, l.Optional)));
         return Result.Success();
     }
 
@@ -537,8 +538,8 @@ public sealed class FeeLine : Entity
 {
     private FeeLine() { } // EF Core
 
-    internal FeeLine(Guid structureId, string description, string incomeAccountCode, decimal amount, bool boardersOnly) =>
-        (StructureId, Description, IncomeAccountCode, Amount, BoardersOnly) = (structureId, description, incomeAccountCode, amount, boardersOnly);
+    internal FeeLine(Guid structureId, string description, string incomeAccountCode, decimal amount, bool boardersOnly, bool optional) =>
+        (StructureId, Description, IncomeAccountCode, Amount, BoardersOnly, Optional) = (structureId, description, incomeAccountCode, amount, boardersOnly, optional);
 
     public Guid StructureId { get; private set; }
 
@@ -550,21 +551,59 @@ public sealed class FeeLine : Entity
 
     /// <summary>Charged only to students with a boarding allocation in the term (boarding fee, meals for boarders).</summary>
     public bool BoardersOnly { get; private set; }
+
+    /// <summary>Charged only to students opted in for the term (transport, lunch, trips): see <see cref="FeeOptIn"/>.</summary>
+    public bool Optional { get; private set; }
+
+    public string Key => Description.ToUpperInvariant();
 }
 
-/// <summary>One fee invoice per student per term (the unique key makes billing runs safe to repeat).</summary>
+/// <summary>
+/// One fee invoice of a student for a term. The first carries the structure; later ones (Sequence 2, 3...) only the lines the
+/// student came to owe after it (became a boarder, opted into transport). Items say which lines each one charged.
+/// </summary>
 public sealed class FeeBilling : AuditableEntity
 {
+    private readonly List<FeeBillingItem> items = [];
+
     private FeeBilling() { } // EF Core
 
-    public FeeBilling(Guid termId, Guid studentId, string invoiceNumber, decimal amount) =>
-        (TermId, StudentId, InvoiceNumber, Amount) = (termId, studentId, invoiceNumber, amount);
+    public FeeBilling(Guid termId, Guid studentId, int sequence, string invoiceNumber, decimal amount, decimal discount, decimal fixedDiscount,
+        IEnumerable<(string Description, decimal Charged)> charged)
+    {
+        (TermId, StudentId, Sequence, InvoiceNumber, Amount, Discount, FixedDiscount) = (termId, studentId, sequence, invoiceNumber, amount, discount, fixedDiscount);
+        items.AddRange(charged.Select(c => new FeeBillingItem(Id, c.Description, c.Charged)));
+    }
 
     public Guid TermId { get; private set; }
 
     public Guid StudentId { get; private set; }
 
+    public int Sequence { get; private set; } = 1;
+
+    /// <summary>Empty when bursaries covered every line (nothing to invoice).</summary>
     public string InvoiceNumber { get; private set; } = string.Empty;
 
     public decimal Amount { get; private set; }
+
+    /// <summary>Bursaries taken off this invoice, of which <see cref="FixedDiscount"/> from fixed-amount bursaries.</summary>
+    public decimal Discount { get; private set; }
+
+    public decimal FixedDiscount { get; private set; }
+
+    public IReadOnlyList<FeeBillingItem> Items => items;
+}
+
+public sealed class FeeBillingItem : Entity
+{
+    private FeeBillingItem() { } // EF Core
+
+    internal FeeBillingItem(Guid billingId, string description, decimal charged) => (BillingId, Description, Charged) = (billingId, description, charged);
+
+    public Guid BillingId { get; private set; }
+
+    public string Description { get; private set; } = string.Empty;
+
+    /// <summary>After bursaries (0 when fully covered).</summary>
+    public decimal Charged { get; private set; }
 }

@@ -5,7 +5,7 @@ using Zen36.SharedKernel.Reporting;
 namespace Zen36.Modules.Education.Application;
 
 /// <summary>Exam analysis for the rpt catalogue: merit list, leading stream, subject and teacher performance, trends.</summary>
-public sealed class EduReportSource(ExamService exams, IEducationRepository store, IBoardingService boarding, ITimetableService timetables) : IReportSource
+public sealed class EduReportSource(ExamService exams, IEducationRepository store, IBoardingService boarding, ITimetableService timetables, IAttendanceService attendance) : IReportSource
 {
     public const string Permission = "edu.reports.view";
 
@@ -55,6 +55,10 @@ public sealed class EduReportSource(ExamService exams, IEducationRepository stor
         new("edu.boarding_list", "Boarding list", "edu", Permission, "Boarders of a term by dormitory and bed.",
             [new("term", "Term", ReportParameterType.Text, Required: true), new("dormitory", "Dormitory", ReportParameterType.Text)],
             [new("dormitory", "Dormitory"), new("bed", "Bed"), new("admissionNo", "Adm no"), new("name", "Name"), new("gender", "Gender")]),
+        new("edu.attendance", "Attendance", "edu", Permission, "Days present, late, absent and excused per student in a term, lowest attendance first (students with no register yet last).",
+            [new("term", "Term", ReportParameterType.Text, Required: true), new("stream", "Stream", ReportParameterType.Text)],
+            [new("stream", "Stream"), new("admissionNo", "Adm no"), new("name", "Name"), Num("days", "Days"), Num("present", "Present"), Num("late", "Late"),
+                Num("absent", "Absent"), Num("excused", "Excused"), Num("rate", "Attendance %")]),
     ];
 
     public async Task<Result<ReportDataset>> RunAsync(string code, ReportArgs args, CancellationToken cancellationToken)
@@ -73,6 +77,10 @@ public sealed class EduReportSource(ExamService exams, IEducationRepository stor
                 var tt = await timetables.GetAsync(args.Text("timetable")!, new(args.Text("stream"), args.Text("grade"), args.Text("department"), args.Text("teacher")), cancellationToken);
                 return tt.IsFailure ? tt.Error : new ReportDataset([.. tt.Value.Lessons.OrderBy(l => l.Day).ThenBy(l => l.Period).ThenBy(l => l.StreamCode)
                     .Select(l => (IReadOnlyList<object?>)[l.Day, l.Period, l.StreamCode, l.SubjectCode, l.TeacherName])]);
+            case "edu.attendance":
+                var summary = await attendance.SummaryAsync(args.Text("term")!, args.Text("stream"), null, cancellationToken);
+                return summary.IsFailure ? summary.Error : new ReportDataset([.. summary.Value.OrderBy(a => a.Days == 0).ThenBy(a => a.Rate).ThenBy(a => a.AdmissionNo)
+                    .Select(a => (IReadOnlyList<object?>)[a.StreamCode, a.AdmissionNo, a.Name, a.Days, a.Present, a.Late, a.Absent, a.Excused, a.Rate])]);
             case "edu.boarding_list":
                 var boarders = await boarding.ListBoardersAsync(args.Text("term")!, args.Text("dormitory"), cancellationToken);
                 return boarders.IsFailure ? boarders.Error : new ReportDataset([.. boarders.Value.Select(b => (IReadOnlyList<object?>)[b.DormitoryName, b.BedNo, b.AdmissionNo, b.Name, b.Gender])],

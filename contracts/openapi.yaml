@@ -6248,6 +6248,186 @@ paths:
               schema: { type: array, items: { $ref: "#/components/schemas/CoverDto" } }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/fees/structures/slab:
+    put:
+      tags: [edu]
+      operationId: setFeeSlab
+      summary: Fee slab: the same lines for every grade from fromGradeCode to toGradeCode (by level) in a term. Refused as a whole if any of them is billed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetFeeSlabRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/FeeStructureDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/fees/structures/copy:
+    post:
+      tags: [edu]
+      operationId: copyFeeStructures
+      summary: Start a term's fees from another term's, optionally raised by increasePercent (whole shillings). Grades already set in the target term are left alone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CopyFeeStructuresRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/FeeStructureDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/fees/options:
+    get:
+      tags: [edu]
+      operationId: getFeeOptions
+      summary: Optional fee items (bus routes, lunch, trips) of the student's grade this term and those the student takes.
+      parameters:
+        - { name: term, in: query, required: true, schema: { type: string } }
+        - { name: student, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeOptionsDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [edu]
+      operationId: setFeeOptions
+      summary: Replace the student's optional items for the term; the next billing run charges new ones. An item already billed cannot be dropped (credit it in AR).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetFeeOptionsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeOptionsDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/fees/bursaries:
+    get:
+      tags: [edu]
+      operationId: listBursaries
+      parameters:
+        - { name: term, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BursaryDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [edu]
+      operationId: addBursary
+      summary: Bursary, scholarship or discount (sibling, staff child) for a term: percent off each line or a fixed amount off the term's fees. Applies to invoices raised after it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddBursaryRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BursaryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/fees/bursaries/{term}/{student}/{name}:
+    delete:
+      tags: [edu]
+      operationId: removeBursary
+      summary: Stops it for invoices not yet raised.
+      parameters:
+        - { name: term, in: path, required: true, schema: { type: string } }
+        - { name: student, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: None
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/fees/statement/{student}:
+    get:
+      tags: [edu]
+      operationId: getFeeStatement
+      summary: Every fee invoice of the student by term (first and top-ups), discounts and the lines charged. Payments and balance: AR, customer code.
+      parameters:
+        - { name: student, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeStatementDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/attendance:
+    post:
+      tags: [edu]
+      operationId: takeAttendance
+      summary: Class register for a day (not future): the stream's class teacher, or edu.students.manage. Retaking updates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TakeRegisterRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegisterDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    get:
+      tags: [edu]
+      operationId: getAttendanceRegister
+      summary: The stream's register for a date, unmarked students included.
+      parameters:
+        - { name: stream, in: query, required: true, schema: { type: string } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegisterDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/edu/attendance/summary:
+    get:
+      tags: [edu]
+      operationId: getAttendanceSummary
+      summary: Per student over the term so far: days marked, present, late, absent, excused and rate ((present+late)/days).
+      parameters:
+        - { name: term, in: query, required: true, schema: { type: string } }
+        - { name: stream, in: query, required: false, schema: { type: string } }
+        - { name: student, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AttendanceSummaryDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -9091,6 +9271,7 @@ components:
         incomeAccountCode: { type: string }
         amount: { type: number }
         boardersOnly: { type: boolean, default: false, description: "Charged only to students with a bed in the term." }
+        optional: { type: boolean, default: false, description: "Charged only to students who opt in (bus route, lunch): PUT /edu/fees/options." }
     SetFeeStructureRequest:
       type: object
       required: [termCode, gradeCode, lines]
@@ -9128,6 +9309,7 @@ components:
         alreadyBilled: { type: integer }
         amount: { type: number }
         failed: { type: array, items: { $ref: "#/components/schemas/BillingFailure" } }
+        discount: { type: number, description: "Bursaries taken off this run." }
     CreateExamRequest:
       type: object
       required: [code, name, termCode, satOn, outOf, scaleCode]
@@ -9526,3 +9708,126 @@ components:
         date: { type: [string, "null"], format: date }
         covering: { type: array, items: { $ref: "#/components/schemas/CoverDto" } }
         coveredForMe: { type: array, items: { $ref: "#/components/schemas/CoverDto" } }
+    SetFeeSlabRequest:
+      type: object
+      required: [termCode, fromGradeCode, toGradeCode, lines]
+      properties:
+        termCode: { type: string }
+        fromGradeCode: { type: string }
+        toGradeCode: { type: string }
+        lines: { type: array, items: { $ref: "#/components/schemas/FeeLineInput" } }
+    CopyFeeStructuresRequest:
+      type: object
+      required: [fromTermCode, toTermCode]
+      properties:
+        fromTermCode: { type: string }
+        toTermCode: { type: string }
+        increasePercent: { type: [number, "null"] }
+    SetFeeOptionsRequest:
+      type: object
+      required: [termCode, admissionNo]
+      properties:
+        termCode: { type: string }
+        admissionNo: { type: string }
+        items: { type: [array, "null"], items: { type: string } }
+    FeeOptionsDto:
+      type: object
+      required: [termCode, admissionNo, available, taken]
+      properties:
+        termCode: { type: string }
+        admissionNo: { type: string }
+        available: { type: array, items: { type: string } }
+        taken: { type: array, items: { type: string } }
+    AddBursaryRequest:
+      type: object
+      required: [termCode, admissionNo, name]
+      properties:
+        termCode: { type: string }
+        admissionNo: { type: string }
+        name: { type: string }
+        percent: { type: [number, "null"] }
+        amount: { type: [number, "null"] }
+    BursaryDto:
+      type: object
+      required: [termCode, admissionNo, studentName, name]
+      properties:
+        termCode: { type: string }
+        admissionNo: { type: string }
+        studentName: { type: string }
+        name: { type: string }
+        percent: { type: [number, "null"] }
+        amount: { type: [number, "null"] }
+    StatementItemDto:
+      type: object
+      required: [description, charged]
+      properties:
+        description: { type: string }
+        charged: { type: number }
+    StatementInvoiceDto:
+      type: object
+      required: [termCode, sequence, billedAt, amount, discount, items]
+      properties:
+        termCode: { type: string }
+        sequence: { type: integer }
+        invoiceNumber: { type: [string, "null"] }
+        billedAt: { type: string, format: date-time }
+        amount: { type: number }
+        discount: { type: number }
+        items: { type: array, items: { $ref: "#/components/schemas/StatementItemDto" } }
+    FeeStatementDto:
+      type: object
+      required: [admissionNo, name, customerCode, billed, discount, invoices]
+      properties:
+        admissionNo: { type: string }
+        name: { type: string }
+        customerCode: { type: string }
+        billed: { type: number }
+        discount: { type: number }
+        invoices: { type: array, items: { $ref: "#/components/schemas/StatementInvoiceDto" } }
+    AttendanceInput:
+      type: object
+      required: [admissionNo, status]
+      properties:
+        admissionNo: { type: string }
+        status: { type: string, enum: [Present, Absent, Late, Excused] }
+        note: { type: [string, "null"] }
+    TakeRegisterRequest:
+      type: object
+      required: [streamCode, date, marks]
+      properties:
+        streamCode: { type: string }
+        date: { type: string, format: date }
+        marks: { type: array, items: { $ref: "#/components/schemas/AttendanceInput" } }
+    RegisterLineDto:
+      type: object
+      required: [admissionNo, name]
+      properties:
+        admissionNo: { type: string }
+        name: { type: string }
+        status: { type: [string, "null"], enum: [Present, Absent, Late, Excused, null] }
+        note: { type: [string, "null"] }
+    RegisterDto:
+      type: object
+      required: [streamCode, date, present, absent, late, excused, notMarked, students]
+      properties:
+        streamCode: { type: string }
+        date: { type: string, format: date }
+        present: { type: integer }
+        absent: { type: integer }
+        late: { type: integer }
+        excused: { type: integer }
+        notMarked: { type: integer }
+        students: { type: array, items: { $ref: "#/components/schemas/RegisterLineDto" } }
+    AttendanceSummaryDto:
+      type: object
+      required: [admissionNo, name, streamCode, days, present, late, absent, excused, rate]
+      properties:
+        admissionNo: { type: string }
+        name: { type: string }
+        streamCode: { type: string }
+        days: { type: integer }
+        present: { type: integer }
+        late: { type: integer }
+        absent: { type: integer }
+        excused: { type: integer }
+        rate: { type: number }
