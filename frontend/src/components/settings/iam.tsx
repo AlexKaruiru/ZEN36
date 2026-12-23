@@ -1,15 +1,47 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { rolesApi, type User, usersApi } from "@/lib/api/settings/users";
+import { organisationApi } from "@/lib/api/settings/organisation";
+import { rolesApi, type SecurityEvent, type User, usersApi } from "@/lib/api/settings/users";
+import { formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { makePassword } from "@/lib/temporary-password";
-import { Badge, Button, Field, PasswordInput } from "../ui";
+import { Badge, Button, type Column, Field, PasswordInput } from "../ui";
 
 export const useUsers = (enabled = true) =>
   useQuery({ queryKey: ["iam", "users"], queryFn: usersApi.list, enabled });
 export const useRoles = (enabled = true) =>
   useQuery({ queryKey: ["iam", "roles"], queryFn: rolesApi.list, enabled });
+
+/** Company, branches and departments. */
+export const useOrgUnits = (enabled = true) =>
+  useQuery({ queryKey: ["iam", "units"], queryFn: organisationApi.list, enabled });
+
+/** Someone was kept out, or something looks wrong. */
+export const alarmingEvents: SecurityEvent["kind"][] = [
+  "LoginFailed",
+  "LockedOut",
+  "Locked",
+  "RefreshReuseDetected",
+];
+
+export const eventColumns: Column<SecurityEvent>[] = [
+  { accessorKey: "at", header: msg("event.when"), cell: ({ row }) => formatDateTime(row.original.at) },
+  {
+    id: "kind",
+    header: msg("event.what"),
+    meta: { primary: true },
+    accessorFn: (e) => msg(`event.${e.kind}`),
+    cell: ({ row: { original: e } }) =>
+      alarmingEvents.includes(e.kind) ? (
+        <Badge tone="danger">{msg(`event.${e.kind}`)}</Badge>
+      ) : (
+        msg(`event.${e.kind}`)
+      ),
+  },
+  { accessorKey: "actor", header: msg("event.by") },
+  { accessorKey: "detail", header: msg("event.detail") },
+];
 
 /** The one thing that matters most about an account, and whether a change waits for approval. */
 export function UserBadges({ user }: { user: User }) {

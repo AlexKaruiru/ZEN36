@@ -63,8 +63,9 @@ public sealed class MeController(IAuthService auth, IUserAdminService admin) : I
 
     [RequirePermission("core.security.view")]
     [HttpGet("security-events")]
-    public async Task<ActionResult<IReadOnlyList<SecurityEventDto>>> SecurityEvents([FromQuery] Guid? userId, [FromQuery] int? take, CancellationToken cancellationToken) =>
-        Ok(await admin.SecurityEventsAsync(userId, take, cancellationToken));
+    public async Task<ActionResult<IReadOnlyList<SecurityEventDto>>> SecurityEvents(
+        [FromQuery] Guid? userId, [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] int? take, CancellationToken cancellationToken) =>
+        Ok(await admin.SecurityEventsAsync(userId, from, to, take, cancellationToken));
 }
 
 [Route("iam/users")]

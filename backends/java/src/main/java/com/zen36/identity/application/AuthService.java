@@ -231,12 +231,12 @@ public class AuthService {
             // Dev user without a local user: the token's (header's) view only.
             var caller = CurrentUser.get();
             var granted = registry.permissions().stream().filter(caller::has).sorted().toList();
-            return new MeDto(caller.userName(), null, null, false, granted, modules, caller.orgUnits());
+            return new MeDto(caller.userName(), null, null, false, granted, modules, caller.orgUnits(), options.branches());
         }
         var credential = credentials.findById(user.getId()).orElse(null);
         var mustChange = credential != null && credential.mustChangePassword();
         return new MeDto(user.getUserName(), user.getDisplayName(), user.getEmail(), mustChange, mustChange ? List.of() : permissionsFor(user), modules,
-            organisation.effectiveScope(user.getId()));
+            organisation.effectiveScope(user.getId()), options.branches());
     }
 
     /** What the user's approved, live roles grant among the switched-on modules ("*" = all), like PermissionResolver. */

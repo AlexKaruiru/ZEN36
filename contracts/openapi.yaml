@@ -4760,8 +4760,11 @@ paths:
     get:
       tags: [iam]
       operationId: listSecurityEvents
+      summary: Newest first.
       parameters:
         - { name: userId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, description: "This moment counts.", schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, description: "This moment does not count.", schema: { type: string, format: date-time } }
         - { name: take, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
       responses:
         "200":
@@ -10303,7 +10306,7 @@ components:
         payments: { type: array, items: { $ref: "#/components/schemas/SalePaymentDto" } }
     SecurityEventKind:
       type: string
-      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap, PasswordExpiryChanged, SessionExpired, ScopeChanged]
+      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap, PasswordExpiryChanged, SessionExpired, ScopeChanged, Enabled]
     LoginRequest:
       type: object
       required: [userName, password]
@@ -10342,7 +10345,7 @@ components:
         password: { type: string, minLength: 10, maxLength: 128, format: password }
     MeDto:
       type: object
-      required: [userName, mustChangePassword, permissions, modules]
+      required: [userName, mustChangePassword, permissions, modules, branches]
       properties:
         userName: { type: string }
         displayName: { type: [string, "null"] }
@@ -10351,6 +10354,7 @@ components:
         permissions: { type: array, items: { type: string } }
         modules: { type: array, items: { $ref: "#/components/schemas/ModuleEntitlementDto" } }
         orgUnits: { type: [array, "null"], items: { type: string }, description: "Units you may see; null = every unit." }
+        branches: { type: boolean, description: "The client has branches (Iam:Branches): branch units, and users limited to some of them." }
     CreateUserRequest:
       type: object
       required: [userName, email, displayName, roleCodes, initialPassword]
@@ -10433,7 +10437,7 @@ components:
         permission: { type: string }
     SecurityEventDto:
       type: object
-      required: [kind, userName, at]
+      required: [kind, userId, userName, actor, ip, detail, at]
       properties:
         kind: { $ref: "#/components/schemas/SecurityEventKind" }
         userId: { type: [string, "null"], format: uuid }
@@ -10565,7 +10569,7 @@ components:
       enum: [Company, Branch, Department]
     OrgUnitDto:
       type: object
-      required: [id, code, name, kind, isActive, createdBy, createdAt]
+      required: [id, code, name, kind, parentCode, isActive, createdBy, createdAt]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -10599,7 +10603,7 @@ components:
         unitCodes: { type: array, items: { type: string } }
     UserScopeDto:
       type: object
-      required: [userId, userName, assigned]
+      required: [userId, userName, assigned, effective]
       properties:
         userId: { type: string, format: uuid }
         userName: { type: string }

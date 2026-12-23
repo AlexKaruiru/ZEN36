@@ -17,6 +17,7 @@ import {
   GraduationCap,
   HandCoins,
   Handshake,
+  History,
   Home,
   Hourglass,
   KeyRound,
@@ -577,6 +578,26 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/settings/roles/role")),
   },
   {
+    path: "/settings/organisation",
+    title: "menu.core.organisation",
+    icon: Building2,
+    module: "core",
+    menu: true,
+    find: "find.core.organisation",
+    needs: ["core.org.view"],
+    component: lazy(() => import("@/screens/settings/organisation")),
+  },
+  {
+    path: "/settings/security-events",
+    title: "menu.core.security_events",
+    icon: History,
+    module: "core",
+    menu: true,
+    find: "find.core.security_events",
+    needs: ["core.security.view"],
+    component: lazy(() => import("@/screens/settings/security-events")),
+  },
+  {
     path: "/settings/appearance",
     title: "appearance.title",
     icon: Palette,
@@ -632,11 +653,14 @@ export interface Access {
   modules: ReadonlyMap<string, readonly string[] | null>;
   /** What the user's roles allow. */
   permissions: ReadonlySet<string>;
+  /** The client has branches, and users can be limited to some of them. */
+  branches: boolean;
 }
 
-export const toAccess = (modules: ModuleEntitlement[], permissions: string[]): Access => ({
+export const toAccess = (modules: ModuleEntitlement[], permissions: string[], branches = false): Access => ({
   modules: new Map(modules.map((m) => [m.code, m.screens ?? null])),
   permissions: new Set(permissions),
+  branches,
 });
 
 /**

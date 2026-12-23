@@ -82,8 +82,11 @@ internal sealed class EfIdentityRepository(IdentityDbContext db) : IIdentityRepo
 
     public void Add(SecurityEvent securityEvent) => db.SecurityEvents.Add(securityEvent);
 
-    public async Task<IReadOnlyList<SecurityEvent>> ListSecurityEventsAsync(Guid? userId, int take, CancellationToken cancellationToken) =>
-        await db.SecurityEvents.AsNoTracking().Where(e => userId == null || e.UserId == userId).OrderByDescending(e => e.At).Take(take).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<SecurityEvent>> ListSecurityEventsAsync(
+        Guid? userId, DateTimeOffset? from, DateTimeOffset? to, int take, CancellationToken cancellationToken) =>
+        await db.SecurityEvents.AsNoTracking()
+            .Where(e => (userId == null || e.UserId == userId) && (from == null || e.At >= from) && (to == null || e.At < to))
+            .OrderByDescending(e => e.At).Take(take).ToListAsync(cancellationToken);
 }
 
 internal sealed class EfIdentityUnitOfWork(IdentityDbContext db) : IIdentityUnitOfWork

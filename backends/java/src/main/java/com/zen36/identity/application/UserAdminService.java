@@ -162,6 +162,8 @@ public class UserAdminService {
             if (disabled) {
                 auth.revokeSessions(user.getId(), "Account disabled");
                 event(SecurityEvent.Kind.SessionsRevoked, user, "Account disabled");
+            } else {
+                event(SecurityEvent.Kind.Enabled, user, null);
             }
         });
     }
@@ -245,11 +247,15 @@ public class UserAdminService {
             .sorted(Comparator.comparing(PermissionDto::permission)).toList();
     }
 
-    public List<SecurityEventDto> securityEvents(UUID userId, Integer take) {
+    /** Newest first; "from" counts, "to" does not. */
+    public List<SecurityEventDto> securityEvents(UUID userId, OffsetDateTime from, OffsetDateTime to, Integer take) {
         var limit = Math.clamp(take == null ? 200 : take, 1, 1000);
+        var first = from == null ? OffsetDateTime.of(1970, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC) : from;
+        var end = to == null ? OffsetDateTime.of(9999, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC) : to;
+        var period = "select e from SecurityEvent e where e.at >= ?1 and e.at < ?2";
         var found = userId == null
-            ? store.top(SecurityEvent.class, limit, "select e from SecurityEvent e order by e.at desc")
-            : store.top(SecurityEvent.class, limit, "select e from SecurityEvent e where e.userId = ?1 order by e.at desc", userId);
+            ? store.top(SecurityEvent.class, limit, period + " order by e.at desc", first, end)
+            : store.top(SecurityEvent.class, limit, period + " and e.userId = ?3 order by e.at desc", first, end, userId);
         return found.stream().map(SecurityEventDto::of).toList();
     }
 

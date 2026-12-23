@@ -82,6 +82,9 @@ public sealed class MakerCheckerApiTests(PostgresApiFixture fixture) : IClassFix
         var path = $"iam/users/{user.GetProperty("id").GetGuid()}";
 
         await Send("bob", HttpMethod.Post, path + "/disable", null, HttpStatusCode.OK);
+        await Send("bob", HttpMethod.Post, path + "/enable", null, HttpStatusCode.OK);
+        var events = await Send("bob", HttpMethod.Get, $"iam/security-events?userId={user.GetProperty("id").GetGuid()}", null, HttpStatusCode.OK);
+        Assert.Equal("Enabled", events[0].GetProperty("kind").GetString());
         foreach (var name in new[] { "alice", "bob" })
         {
             var refused = await Send(name, HttpMethod.Post, path + "/approve", new { remarks = "mine" }, HttpStatusCode.UnprocessableEntity);

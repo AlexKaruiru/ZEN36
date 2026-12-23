@@ -216,13 +216,14 @@ public sealed class AuthService(
         {
             // Dev user or an external principal without a local user: report the token's view only.
             var name = currentUser.UserName ?? string.Empty;
-            return new MeDto(name, null, null, false, registry.Permissions.Where(currentUser.HasPermission).Order().ToList(), modules, currentUser.OrgUnits?.ToList());
+            return new MeDto(name, null, null, false, registry.Permissions.Where(currentUser.HasPermission).Order().ToList(), modules, currentUser.OrgUnits?.ToList(), options.CurrentValue.Branches);
         }
 
         var credential = await store.GetCredentialAsync(user.Id, cancellationToken);
         var mustChange = credential?.MustChangePassword ?? false;
         var granted = mustChange ? [] : await permissions.ForUserAsync(user, cancellationToken);
-        return new MeDto(user.UserName, user.DisplayName, user.Email, mustChange, granted.ToList(), modules, await permissions.OrgScopeAsync(user.Id, cancellationToken));
+        return new MeDto(user.UserName, user.DisplayName, user.Email, mustChange, granted.ToList(), modules, await permissions.OrgScopeAsync(user.Id, cancellationToken),
+            options.CurrentValue.Branches);
     }
 
     /// <summary>First administrator, once: no users yet and the right Iam:BootstrapToken. Creates role ADMIN ("*").</summary>

@@ -15,7 +15,11 @@ import { UserBar } from "./user-bar";
 export async function AppShell({ children }: { children: ReactNode }) {
   const userName = (await currentSession())?.userName ?? "";
   const loaded = await loadAccess();
-  const access = loaded && { modules: loaded.modules, permissions: loaded.me.permissions };
+  const access = loaded && {
+    modules: loaded.modules,
+    permissions: loaded.me.permissions,
+    branches: loaded.me.branches,
+  };
   return (
     <WorkspaceProvider userName={userName} loaded={access}>
       <SessionGuard userName={userName} />

@@ -118,7 +118,9 @@ class IdentityAdminApiTests extends ApiTest {
         var kinds = new TreeSet<String>();
         expect(200, admin, "GET", "iam/security-events", null).body().forEach(e -> kinds.add(e.get("kind").asString()));
         assertTrue(kinds.containsAll(List.of("Bootstrap", "LoginSucceeded", "LoginFailed", "LockedOut", "Locked", "Unlocked", "PasswordChanged", "PasswordReset", "SessionsRevoked",
-            "PasswordExpiryChanged", "ScopeChanged")), kinds.toString());
+            "PasswordExpiryChanged", "ScopeChanged", "Enabled")), kinds.toString());
+        assertTrue(expect(200, admin, "GET", "iam/security-events?from=2020-01-01T00:00:00Z&to=2099-01-01T00:00:00Z", null).body().size() > 10);
+        assertEquals(0, expect(200, admin, "GET", "iam/security-events?from=2099-01-01T00:00:00Z", null).body().size());
 
         // ---- The audit log: whole rows on create, only what changed on update; passwords never in it.
         assertEquals("clerk", scalar("SELECT new_values->>'UserName' FROM iam.audit_log WHERE entity_type = 'AppUser' AND action = 'Created' AND entity_id = '" + clerk.text("id") + "'"));

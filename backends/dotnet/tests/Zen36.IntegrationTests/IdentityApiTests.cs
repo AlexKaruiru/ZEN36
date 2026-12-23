@@ -176,6 +176,10 @@ public sealed class IdentityApiTests(PostgresApiFixture fixture) : IClassFixture
             Assert.Contains(kind, kinds);
         }
 
+        var hour = DateTimeOffset.UtcNow.AddHours(1).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(events.GetArrayLength(), (await Expect(await admin.GetAsync($"/api/v1/iam/security-events?to={hour}", Ct), HttpStatusCode.OK)).GetArrayLength());
+        Assert.Equal(0, (await Expect(await admin.GetAsync($"/api/v1/iam/security-events?from={hour}", Ct), HttpStatusCode.OK)).GetArrayLength());
+
         // ---- The database keeps identities and their history.
         Assert.True(await SqlRefused("UPDATE iam.users SET user_name = 'boss' WHERE user_name = 'clerk'"));
         Assert.True(await SqlRefused("DELETE FROM iam.users WHERE user_name = 'clerk'"));

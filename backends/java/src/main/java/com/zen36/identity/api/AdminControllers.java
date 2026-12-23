@@ -5,6 +5,7 @@ import com.zen36.identity.application.OrganisationService;
 import com.zen36.identity.application.UserAdminService;
 import com.zen36.infrastructure.security.AllowAnonymous;
 import com.zen36.infrastructure.security.RequirePermission;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -44,8 +45,9 @@ public final class AdminControllers {
 
         @GetMapping("/security-events")
         @RequirePermission("core.security.view")
-        public List<SecurityEventDto> securityEvents(@RequestParam(required = false) UUID userId, @RequestParam(required = false) Integer take) {
-            return admin.securityEvents(userId, take);
+        public List<SecurityEventDto> securityEvents(@RequestParam(required = false) UUID userId, @RequestParam(required = false) OffsetDateTime from,
+                                                     @RequestParam(required = false) OffsetDateTime to, @RequestParam(required = false) Integer take) {
+            return admin.securityEvents(userId, from, to, take);
         }
     }
 

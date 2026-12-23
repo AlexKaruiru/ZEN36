@@ -55,9 +55,9 @@ export function StatementTable({
             ))}
           </tr>
         </thead>
-        {parts.map((part) => (
+        {parts.map((part, i) => (
           <tbody
-            key={part.title ?? part.total?.label}
+            key={part.title ?? part.total?.label ?? `part ${i}`}
             className="[&>tr:first-child>*]:border-line [&>tr:first-child>*]:border-t"
           >
             {part.title && (

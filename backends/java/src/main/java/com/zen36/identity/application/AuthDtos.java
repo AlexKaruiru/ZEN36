@@ -20,5 +20,5 @@ public final class AuthDtos {
     public record ModuleEntitlementDto(String code, String name) { }
 
     public record MeDto(String userName, String displayName, String email, boolean mustChangePassword, List<String> permissions,
-                        List<ModuleEntitlementDto> modules, List<String> orgUnits) { }
+                        List<ModuleEntitlementDto> modules, List<String> orgUnits, boolean branches) { }
 }

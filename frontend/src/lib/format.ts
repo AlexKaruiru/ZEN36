@@ -38,6 +38,9 @@ export function today(now = new Date()): string {
   return asDay(new Date(now.getTime() - now.getTimezoneOffset() * 60_000));
 }
 
+/** The moment a day starts where the user is, for questions about times: "2026-12-23" -> "2026-12-22T21:00:00.000Z". */
+export const startOfDay = (value: string) => new Date(`${value}T00:00`).toISOString();
+
 export function addDays(value: string, days: number): string {
   const date = asDate(value);
   date.setUTCDate(date.getUTCDate() + days);

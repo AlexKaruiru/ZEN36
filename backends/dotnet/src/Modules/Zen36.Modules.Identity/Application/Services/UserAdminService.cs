@@ -166,6 +166,10 @@ public sealed class UserAdminService(
                 await RevokeAllAsync(user.Id, "Account disabled", now, ct);
                 store.Add(new SecurityEvent(SecurityEventKind.SessionsRevoked, user.Id, user.UserName, currentUser.UserName, ip, "Account disabled", now));
             }
+            else
+            {
+                store.Add(new SecurityEvent(SecurityEventKind.Enabled, user.Id, user.UserName, currentUser.UserName, ip, null, now));
+            }
 
             return Result.Success();
         }, cancellationToken);
@@ -281,8 +285,9 @@ public sealed class UserAdminService(
     public IReadOnlyList<PermissionDto> Permissions() =>
         registry.Enabled.SelectMany(m => m.Permissions.Select(p => new PermissionDto(m.Code, p))).OrderBy(p => p.Permission, StringComparer.Ordinal).ToList();
 
-    public async Task<IReadOnlyList<SecurityEventDto>> SecurityEventsAsync(Guid? userId, int? take, CancellationToken cancellationToken) =>
-        (await store.ListSecurityEventsAsync(userId, Math.Clamp(take ?? 200, 1, 1000), cancellationToken)).Select(e => e.ToDto()).ToList();
+    public async Task<IReadOnlyList<SecurityEventDto>> SecurityEventsAsync(
+        Guid? userId, DateTimeOffset? from, DateTimeOffset? to, int? take, CancellationToken cancellationToken) =>
+        (await store.ListSecurityEventsAsync(userId, from, to, Math.Clamp(take ?? 200, 1, 1000), cancellationToken)).Select(e => e.ToDto()).ToList();
 
     private bool IsSelf(AppUser user) => string.Equals(user.UserName, currentUser.UserName, StringComparison.OrdinalIgnoreCase);
 

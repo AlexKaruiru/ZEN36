@@ -26,8 +26,12 @@ export const usersApi = {
   endSessions: (id: string) => act(id, "revoke-sessions"),
   setNeverExpires: (id: string, neverExpires: boolean) => act(id, "password-never-expires", { neverExpires }),
   /** The newest first. */
-  events: (userId: string) => get<SecurityEvent[]>(`/v1/iam/security-events${query({ userId, take: 100 })}`),
+  events: (userId: string) => securityEvents({ userId, take: 100 }),
 };
+
+/** `from` and `to` are moments, not days; `to` itself does not count. */
+export const securityEvents = (filter: { userId?: string; from?: string; to?: string; take: number }) =>
+  get<SecurityEvent[]>(`/v1/iam/security-events${query(filter)}`);
 
 export const rolesApi = {
   list: () => get<Role[]>(roles),

@@ -54,6 +54,8 @@ in the right colours. `/design` (development only) shows every component. `skins
 | What a change adds and takes away | `ChangeBadges` (now, next) |
 | Permissions: ticking them, or their names | `PermissionPicker` (`components/settings`), `lib/permissions.ts`. A new permission needs its `perm.*` text; a test says when one is missing |
 | A first password for someone else | `TemporaryPassword` (typed or made up) |
+| Rows under each other: branches, folders | `toTree` (`lib/tree.ts`) + `TreeList` |
+| Only for clients with branches | `useWorkspace().access?.branches` |
 | Dates and money | `lib/format.ts`; a day is text ("2026-12-23"), never a `Date` in the user's time zone |
 
 Something a second screen would need becomes a component here: general ones in `components/ui` (and on `/design`), those of one

@@ -63,7 +63,7 @@ public interface IIdentityRepository
 
     void Add(SecurityEvent securityEvent);
 
-    Task<IReadOnlyList<SecurityEvent>> ListSecurityEventsAsync(Guid? userId, int take, CancellationToken cancellationToken);
+    Task<IReadOnlyList<SecurityEvent>> ListSecurityEventsAsync(Guid? userId, DateTimeOffset? from, DateTimeOffset? to, int take, CancellationToken cancellationToken);
 }
 
 public interface IIdentityUnitOfWork
@@ -149,5 +149,6 @@ public interface IUserAdminService
 
     IReadOnlyList<PermissionDto> Permissions();
 
-    Task<IReadOnlyList<SecurityEventDto>> SecurityEventsAsync(Guid? userId, int? take, CancellationToken cancellationToken);
+    /// <summary>Newest first; <paramref name="from"/> counts, <paramref name="to"/> does not.</summary>
+    Task<IReadOnlyList<SecurityEventDto>> SecurityEventsAsync(Guid? userId, DateTimeOffset? from, DateTimeOffset? to, int? take, CancellationToken cancellationToken);
 }

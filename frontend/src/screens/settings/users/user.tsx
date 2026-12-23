@@ -7,12 +7,11 @@ import { ActionDialog } from "@/components/action-dialog";
 import { ApprovalActions, changeFacts } from "@/components/approval-actions";
 import { ChangeBadges } from "@/components/change-badges";
 import { QueryState } from "@/components/query-state";
-import { TemporaryPassword, UserBadges, useRoles } from "@/components/settings/iam";
+import { eventColumns, TemporaryPassword, UserBadges, useRoles } from "@/components/settings/iam";
 import {
   Button,
   Card,
   CardBody,
-  type Column,
   DataTable,
   EmptyState,
   Facts,
@@ -25,10 +24,11 @@ import {
   toast,
 } from "@/components/ui";
 import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
-import { type SecurityEvent, type User, usersApi } from "@/lib/api/settings/users";
+import { type User, usersApi } from "@/lib/api/settings/users";
 import { formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { UserDialog } from "./user-dialog";
+import { UserScopeSection } from "./user-scope";
 
 export default function UserScreen() {
   const id = useScreenTab().params.id ?? "";
@@ -39,7 +39,9 @@ export default function UserScreen() {
 function UserPage({ user }: { user: User }) {
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(user.displayName), [setTitle, user.displayName]);
-  const isSelf = useWorkspace().userName.toLowerCase() === user.userName.toLowerCase();
+  const { userName, access } = useWorkspace();
+  const isSelf = userName.toLowerCase() === user.userName.toLowerCase();
+  const branches = access?.branches;
   const canManage = useCan("core.users.manage");
   const canApprove = useCan("core.users.approve");
   const canSeeEvents = useCan("core.security.view");
@@ -141,6 +143,7 @@ function UserPage({ user }: { user: User }) {
             </CardBody>
           </Card>
         </Section>
+        {branches && <UserScopeSection user={user} canChange={canApprove && !isSelf} />}
         {canSeeEvents && <Events userId={user.id} />}
       </div>
       {dialog === "roles" && <UserDialog user={user} onClose={close} />}
@@ -189,22 +192,6 @@ function AccountDialog({ user, action, onClose }: { user: User; action: Action; 
     </ActionDialog>
   );
 }
-
-const eventColumns: Column<SecurityEvent>[] = [
-  {
-    accessorKey: "at",
-    header: msg("event.when"),
-    cell: ({ row }) => formatDateTime(row.original.at),
-  },
-  {
-    accessorKey: "kind",
-    header: msg("event.what"),
-    meta: { primary: true },
-    accessorFn: (e) => msg(`event.${e.kind}`),
-  } as Column<SecurityEvent>,
-  { accessorKey: "actor", header: msg("event.by") },
-  { accessorKey: "detail", header: msg("event.detail") },
-];
 
 function Events({ userId }: { userId: string }) {
   const events = useQuery({

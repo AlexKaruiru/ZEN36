@@ -93,7 +93,7 @@ const readNames = (saved: string | null): Record<string, string> => {
 interface WorkspaceProviderProps {
   userName: string;
   /** From the backend; null when it cannot be reached. */
-  loaded: { modules: ModuleEntitlement[]; permissions: string[] } | null;
+  loaded: { modules: ModuleEntitlement[]; permissions: string[]; branches?: boolean } | null;
   children: ReactNode;
 }
 
@@ -195,7 +195,10 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
   const close = (paths: string[]) => (paths.some((p) => unsaved.has(p)) ? setAsking(paths) : closeNow(paths));
 
   const report = useMemo(() => ({ setUnsaved, setTitle }), [setUnsaved, setTitle]);
-  const access = useMemo(() => loaded && toAccess(loaded.modules, loaded.permissions), [loaded]);
+  const access = useMemo(
+    () => loaded && toAccess(loaded.modules, loaded.permissions, loaded.branches),
+    [loaded],
+  );
   const atRisk = asking.filter((p) => unsaved.has(p)).map(titleOf);
 
   return (

@@ -354,7 +354,7 @@ public sealed class IdentityTests
 
         public void Add(SecurityEvent securityEvent) => Events.Add(securityEvent);
 
-        public Task<IReadOnlyList<SecurityEvent>> ListSecurityEventsAsync(Guid? userId, int take, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<SecurityEvent>> ListSecurityEventsAsync(Guid? userId, DateTimeOffset? from, DateTimeOffset? to, int take, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SecurityEvent>>(Events.Where(e => userId == null || e.UserId == userId).Take(take).ToList());
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;

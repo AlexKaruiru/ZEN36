@@ -83,8 +83,6 @@ const planned: [
   ["/reports", "menu.rpt.reports", "rpt", ""],
   ["/reports/runs", "menu.rpt.runs", "rpt", ""],
   ["/reports/schedules", "menu.rpt.schedules", "rpt", "rpt.schedules.manage"],
-  ["/settings/organisation", "menu.core.organisation", "core", "core.org.view"],
-  ["/settings/security-events", "menu.core.security_events", "core", "core.security.view"],
   ["/settings", "menu.core.settings", "core", "core.settings.view"],
 ];
 

@@ -430,6 +430,7 @@ public enum SecurityEventKind
     PasswordExpiryChanged,
     SessionExpired,
     ScopeChanged,
+    Enabled,
 }
 
 /// <summary>Sign-in and account-security history (who, what, when, from where). Append-only.</summary>
