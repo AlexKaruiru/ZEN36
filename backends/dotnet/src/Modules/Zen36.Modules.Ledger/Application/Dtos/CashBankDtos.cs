@@ -25,7 +25,9 @@ public sealed record BankEntryDto(
     ApprovalStatus Status,
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
-    string? VerifierRemarks);
+    string? VerifierRemarks,
+    string CreatedBy,
+    DateTimeOffset CreatedAt);
 
 public sealed record CreateBankEntryRequest(
     string BankAccountCode,
@@ -45,7 +47,8 @@ public sealed record StatementLineDto(Guid Id, DateOnly LineDate, string Descrip
 
 public sealed record MatchRequest(Guid JournalLineId);
 
-public sealed record BookLineDto(Guid JournalLineId, long JournalNumber, DateOnly EntryDate, string Description, decimal Amount);
+/// <param name="Matched">Matched to a statement line dated after the reconciliation day: still open on that day.</param>
+public sealed record BookLineDto(Guid JournalLineId, long JournalNumber, DateOnly EntryDate, string Description, decimal Amount, bool Matched);
 
 public sealed record AutoMatchDto(int Matched);
 

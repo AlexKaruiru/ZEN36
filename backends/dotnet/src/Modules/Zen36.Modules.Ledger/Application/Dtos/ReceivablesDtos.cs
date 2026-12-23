@@ -52,6 +52,8 @@ public sealed record InvoiceDto(
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
     string? VerifierRemarks,
+    string CreatedBy,
+    DateTimeOffset CreatedAt,
     IReadOnlyList<InvoiceLineDto> Lines);
 
 public sealed record AllocationRequest(Guid InvoiceId, decimal Amount);
@@ -83,6 +85,8 @@ public sealed record ReceiptDto(
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
     string? VerifierRemarks,
+    string CreatedBy,
+    DateTimeOffset CreatedAt,
     IReadOnlyList<AllocationDto> Allocations);
 
 public sealed record AgingRowDto(

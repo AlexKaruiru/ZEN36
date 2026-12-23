@@ -1,31 +1,12 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { ProblemMessage } from "@/components/problem-message";
 import { Button, Field, Input, PasswordInput } from "@/components/ui";
+import { useSubmit } from "@/components/use-submit";
 import { sessionApi } from "@/lib/api/client";
-import { ApiProblem } from "@/lib/api/problem";
-import type { ProblemDetails } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { msg } from "@/lib/i18n/msg";
-
-/** Runs a form's action, showing that it is busy and what went wrong. */
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<ProblemDetails | null>(null);
-  const run = (action: () => Promise<void>) => async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setProblem(null);
-    try {
-      await action();
-    } catch (error) {
-      setProblem(error instanceof ApiProblem ? error.problem : { title: msg("backend.down") });
-    }
-    setBusy(false);
-  };
-  return { busy, problem, clear: () => setProblem(null), run };
-}
 
 /** New password, twice. currentPassword: known already right after signing in with it. */
 export function ChangePasswordForm({
@@ -38,7 +19,7 @@ export function ChangePasswordForm({
   const [current, setCurrent] = useState(currentPassword ?? "");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
-  const { busy, problem, run } = useAction();
+  const { busy, problem, run } = useSubmit();
   const differs = again !== "" && again !== next;
   const save = run(async () => {
     if (next !== again) return;
@@ -93,7 +74,7 @@ export function SignInForm({ userName: only, mustChange = false, demo, onDone }:
   const [userName, setUserName] = useState(only ?? "");
   const [password, setPassword] = useState("");
   const [changing, setChanging] = useState(mustChange);
-  const { busy, problem, clear, run } = useAction();
+  const { busy, problem, clear, run } = useSubmit();
 
   if (changing) {
     return (

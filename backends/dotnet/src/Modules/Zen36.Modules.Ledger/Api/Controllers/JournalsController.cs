@@ -10,6 +10,12 @@ namespace Zen36.Modules.Ledger.Api.Controllers;
 [Route("ledger/journals")]
 public sealed class JournalsController(IJournalService journals) : ApiControllerBase
 {
+    [RequirePermission("fin.accounts.view")]
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<JournalSummaryDto>>> List(
+        DateOnly? from, DateOnly? to, Guid? accountId, string? search, long? before, CancellationToken cancellationToken, int take = 50) =>
+        Ok(await journals.ListAsync(new JournalFilter(from, to, accountId, search, before, take), cancellationToken));
+
     [RequirePermission("fin.journals.post")]
     [HttpPost]
     public async Task<ActionResult<JournalEntryDto>> Post(PostJournalRequest request, CancellationToken cancellationToken)

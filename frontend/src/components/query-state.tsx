@@ -1,6 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { ApiProblem } from "@/lib/api/problem";
+import { toProblem } from "@/lib/api/problem";
 import { msg } from "@/lib/i18n/msg";
 import { ProblemMessage } from "./problem-message";
 import { Button, Skeleton } from "./ui";
@@ -10,16 +10,14 @@ export function QueryState<T>({
   query,
   children,
 }: {
-  query: UseQueryResult<T>;
+  query: Pick<UseQueryResult<T>, "data" | "error" | "isPending" | "isFetching" | "refetch">;
   children: (data: T) => ReactNode;
 }) {
   if (query.data !== undefined) return children(query.data);
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
   return (
     <div className="space-y-3">
-      <ProblemMessage
-        problem={query.error instanceof ApiProblem ? query.error.problem : { title: msg("backend.down") }}
-      />
+      <ProblemMessage problem={toProblem(query.error)} />
       <Button variant="secondary" onClick={() => query.refetch()} loading={query.isFetching}>
         {msg("common.retry")}
       </Button>

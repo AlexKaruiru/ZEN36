@@ -28,3 +28,4 @@ paths:
 - Before saying a frontend change is done: `tools/zen.ps1 front`, then look at it in a browser.
 - **Study `references/erp-react/` for patterns only** (idurar is AGPL: never copy its code).
 - **Session:** call the backend only through `clientApi` (browser) or `lib/api/server.ts` (server). Never hand a token to a client component. Every new screen states its permissions in `needs`.
+- **Reuse:** check "Shared pieces" in `frontend/README.md` first. Anything a second screen could use is built as a component, not inside the screen.

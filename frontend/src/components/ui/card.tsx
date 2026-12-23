@@ -28,3 +28,37 @@ export function CardHeader({
 export function CardBody({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("p-4 sm:p-5", className)} {...props} />;
 }
+
+/** The buttons at the end of a form; full width on phones. */
+export function CardFooter({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-2 border-line border-t px-4 py-3 sm:flex-row sm:justify-end sm:px-5",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** A part of a page under its own heading, e.g. a customer's invoices. */
+export function Section({
+  title,
+  actions,
+  children,
+}: {
+  title: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="font-semibold text-lg">{title}</h2>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}

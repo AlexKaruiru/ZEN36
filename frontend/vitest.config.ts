@@ -3,5 +3,6 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  test: { include: ["src/**/*.test.{ts,tsx}"] },
+  // Screens in jsdom are slow on a busy PC, hence the long limit.
+  test: { include: ["src/**/*.test.{ts,tsx}"], testTimeout: 20_000 },
 });

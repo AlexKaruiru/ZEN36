@@ -1,3 +1,4 @@
+using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.Modules.Ledger.Domain;
 
 namespace Zen36.Modules.Ledger.Application.Interfaces;
@@ -54,6 +55,9 @@ public interface IFiscalPeriodRepository
 
 public interface IJournalRepository
 {
+    /// <summary>Newest number first.</summary>
+    Task<IReadOnlyList<JournalSummaryDto>> ListAsync(JournalFilter filter, CancellationToken cancellationToken);
+
     Task<JournalEntry?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     Task<JournalEntry?> FindByIdempotencyKeyAsync(string key, CancellationToken cancellationToken);
@@ -216,6 +220,7 @@ public interface IBankAccountRepository
 
 public interface IBankEntryRepository
 {
+    /// <summary>For one account: also the transfers into it.</summary>
     Task<IReadOnlyList<BankEntry>> ListAsync(string? bankAccountCode, CancellationToken cancellationToken);
 
     Task<BankEntry?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
@@ -225,6 +230,9 @@ public interface IBankEntryRepository
 
 public interface IBankStatementRepository
 {
+    /// <summary>
+    /// Unmatched as of a day also counts a line matched to a journal dated after that day: on that day the books did not have it.
+    /// </summary>
     Task<IReadOnlyList<BankStatementLine>> ListAsync(Guid bankAccountId, DateOnly? asOf, bool unmatchedOnly, bool track, CancellationToken cancellationToken);
 
     Task<BankStatementLine?> GetAsync(Guid id, CancellationToken cancellationToken);
@@ -241,7 +249,10 @@ public interface IBankStatementRepository
 /// <summary>Read side over journal lines on one GL account, for bank reconciliation.</summary>
 public interface IBookLineQueries
 {
-    /// <summary>Lines on the account dated on or before <paramref name="asOf"/> (all dates when null) not matched to any statement line.</summary>
+    /// <summary>
+    /// Lines on the account dated on or before <paramref name="asOf"/> and not on the statement by then (a cheque the bank paid
+    /// later is still open on that day). All dates when null: lines not matched to any statement line.
+    /// </summary>
     Task<IReadOnlyList<BookLine>> UnmatchedAsync(string glAccountCode, DateOnly? asOf, CancellationToken cancellationToken);
 
     Task<(BookLine Line, string AccountCode)?> GetAsync(Guid journalLineId, CancellationToken cancellationToken);

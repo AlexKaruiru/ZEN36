@@ -64,7 +64,7 @@ export function useFieldControl() {
 }
 
 /** 16 px text on phones: smaller makes iOS zoom into the field. */
-const control =
+export const control =
   "w-full min-w-0 rounded-md border border-line-strong bg-surface px-3 text-base text-ink transition-colors placeholder:text-muted focus-visible:border-primary focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted aria-invalid:border-danger sm:text-sm";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
@@ -73,11 +73,13 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   );
 }
 
-/** An amount: right-aligned, equal-width digits, number keypad on phones. */
+/** An amount: right-aligned, equal-width digits, number keypad on phones. Read it with parseAmount ("1,250.50"). */
 export function AmountInput({ className, ...props }: ComponentProps<"input">) {
   return (
     <Input
       inputMode="decimal"
+      pattern="[0-9, ]*[.]?[0-9]*"
+      title={msg("field.amount")}
       autoComplete="off"
       className={cn("text-right tabular-nums", className)}
       {...props}

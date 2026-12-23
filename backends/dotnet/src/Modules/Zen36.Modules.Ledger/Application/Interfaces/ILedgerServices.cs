@@ -40,6 +40,8 @@ public interface IFiscalPeriodService
 
 public interface IJournalService
 {
+    Task<IReadOnlyList<JournalSummaryDto>> ListAsync(JournalFilter filter, CancellationToken cancellationToken);
+
     Task<Result<JournalEntryDto>> PostAsync(PostJournalRequest request, CancellationToken cancellationToken);
 
     Task<Result<JournalEntryDto>> PostByRuleAsync(PostByRuleRequest request, CancellationToken cancellationToken);

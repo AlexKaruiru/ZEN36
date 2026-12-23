@@ -170,6 +170,34 @@ public sealed class CashBankBudgetApiTests(PostgresApiFixture fixture) : IClassF
         rec = await Expect(await Maker.GetAsync("/api/v1/ledger/bank/accounts/BANK1/reconciliation?asOf=2026-12-31", Ct), HttpStatusCode.OK);
         Assert.Equal((6_750m, 6_750m, 0m), (rec.GetProperty("bookBalance").GetDecimal(), rec.GetProperty("statementBalance").GetDecimal(), rec.GetProperty("difference").GetDecimal()));
 
+        // Cut-off: the transfer left our books on the 6th and the bank on the 7th, so on the 6th it is still under way.
+        rec = await Expect(await Maker.GetAsync("/api/v1/ledger/bank/accounts/BANK1/reconciliation?asOf=2026-12-06", Ct), HttpStatusCode.OK);
+        Assert.Equal((6_750m, 9_750m, -3_000m, 0m), (rec.GetProperty("bookBalance").GetDecimal(), rec.GetProperty("statementBalance").GetDecimal(),
+            rec.GetProperty("unmatchedBookTotal").GetDecimal(), rec.GetProperty("difference").GetDecimal()));
+        Assert.True(rec.GetProperty("unmatchedBookLines").EnumerateArray().Single().GetProperty("matched").GetBoolean());
+
+        // The other way round: the bank had it on the 8th, our books on the 9th.
+        await PostedEntry(new
+        {
+            bankAccountCode = "BANK1", kind = "Receipt", entryDate = "2026-12-09", amount = 77m, counterAccountCode = "4100", toBankAccountCode = (string?)null,
+            description = "Late entry", reference = "LATE-1",
+        });
+        await Expect(await Maker.PostAsJsonAsync("/api/v1/ledger/bank/accounts/BANK1/statement-lines", new
+        {
+            lines = new[] { new { lineDate = "2026-12-08", description = "DEPOSIT", reference = (string?)null, amount = 77m } },
+        }, Ct), HttpStatusCode.Created);
+        matched = await Expect(await Maker.PostAsync("/api/v1/ledger/bank/accounts/BANK1/auto-match", null, Ct), HttpStatusCode.OK);
+        Assert.Equal(1, matched.GetProperty("matched").GetInt32());
+        rec = await Expect(await Maker.GetAsync("/api/v1/ledger/bank/accounts/BANK1/reconciliation?asOf=2026-12-08", Ct), HttpStatusCode.OK);
+        Assert.Equal((77m, 0m), (rec.GetProperty("unmatchedStatementTotal").GetDecimal(), rec.GetProperty("difference").GetDecimal()));
+        rec = await Expect(await Maker.GetAsync("/api/v1/ledger/bank/accounts/BANK1/reconciliation?asOf=2026-12-09", Ct), HttpStatusCode.OK);
+        Assert.Equal((0, 0, 0m), (rec.GetProperty("unmatchedBookLines").GetArrayLength(), rec.GetProperty("unmatchedStatementLines").GetArrayLength(),
+            rec.GetProperty("difference").GetDecimal()));
+
+        // Transfers show on both accounts.
+        var savings = await Expect(await Maker.GetAsync("/api/v1/ledger/bank/entries?bankAccount=BANK2", Ct), HttpStatusCode.OK);
+        Assert.Equal(("TRF-1", "maker"), (savings.EnumerateArray().Single().GetProperty("reference").GetString(), savings[0].GetProperty("createdBy").GetString()));
+
         Assert.True(await SqlRefused("UPDATE ledger.bank_entries SET amount = 1 WHERE reference = 'INT-12'"));
         Assert.True(await SqlRefused("DELETE FROM ledger.bank_entries WHERE reference = 'CHG-12'"));
         Assert.True(await SqlRefused("UPDATE ledger.bank_accounts SET gl_account_code = '1020' WHERE code = 'BANK1'"));

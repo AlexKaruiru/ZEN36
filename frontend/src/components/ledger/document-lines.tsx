@@ -1,0 +1,181 @@
+"use client";
+
+import { Plus, Trash2 } from "lucide-react";
+import { AmountInput, Button, Field, Input, Select } from "@/components/ui";
+import type { AccountType, TaxCode } from "@/lib/api/types";
+import { formatMoney, parseAmount } from "@/lib/format";
+import { msg } from "@/lib/i18n/msg";
+import { AccountSelect, useTaxCodes } from "./pickers";
+
+/** One line while it is typed. */
+export interface DraftLine {
+  key: number;
+  description: string;
+  accountCode: string;
+  quantity: string;
+  unitPrice: string;
+  taxCode: string;
+}
+
+export const emptyLine = (key = 1): DraftLine => ({
+  key,
+  description: "",
+  accountCode: "",
+  quantity: "1",
+  unitPrice: "",
+  taxCode: "",
+});
+
+const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/** What the lines come to while typing. Only a help: the backend works out the amounts that count. */
+export function estimate(lines: DraftLine[], taxCodes: Pick<TaxCode, "code" | "rate">[]) {
+  const rates = new Map(taxCodes.map((t) => [t.code, t.rate]));
+  let net = 0;
+  let tax = 0;
+  for (const l of lines) {
+    const amount = cents((parseAmount(l.quantity) || 0) * (parseAmount(l.unitPrice) || 0));
+    net += amount;
+    tax += cents((amount * (rates.get(l.taxCode) ?? 0)) / 100);
+  }
+  return { net: cents(net), tax: cents(tax), gross: cents(net + tax) };
+}
+
+interface DocumentLinesProps {
+  lines: DraftLine[];
+  onChange: (lines: DraftLine[]) => void;
+  /** Income for invoices, Expense and Asset for bills. */
+  accountType?: AccountType | AccountType[];
+  /** Which side of the tax code applies. */
+  tax: "output" | "input";
+  currency?: string;
+}
+
+const grid = "lg:grid-cols-[2fr_1.6fr_5rem_8rem_8rem_2.25rem]";
+
+/** The lines of an invoice, bill or order: what, which account, how many, price, tax; with totals. */
+export function DocumentLines({ lines, onChange, accountType, tax, currency }: DocumentLinesProps) {
+  const { data = [] } = useTaxCodes();
+  const taxCodes = data.filter(
+    (t) =>
+      t.isActive && t.status === "Approved" && (tax === "output" ? t.outputAccountCode : t.inputAccountCode),
+  );
+  const totals = estimate(lines, taxCodes);
+  const update = (key: number, patch: Partial<DraftLine>) =>
+    onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const add = () => {
+    const last = lines.at(-1);
+    // The next line is most often of the same kind.
+    onChange([
+      ...lines,
+      {
+        ...emptyLine(Math.max(...lines.map((l) => l.key)) + 1),
+        accountCode: last?.accountCode ?? "",
+        taxCode: last?.taxCode ?? "",
+      },
+    ]);
+  };
+  const label = "lg:[&>label]:sr-only";
+
+  return (
+    <div>
+      <div className={`mb-1.5 hidden gap-3 font-medium text-sm lg:grid ${grid}`} aria-hidden>
+        <span>{msg("doc.line")}</span>
+        <span>{msg("ledger.col.account")}</span>
+        <span className="text-right">{msg("doc.quantity")}</span>
+        <span className="text-right">{msg("doc.unitPrice")}</span>
+        <span>{msg("doc.tax")}</span>
+      </div>
+      <ul className="space-y-4 lg:space-y-2">
+        {lines.map((line, i) => (
+          <li
+            key={line.key}
+            className={`grid grid-cols-2 gap-3 border-line border-b pb-4 lg:border-0 lg:pb-0 ${grid}`}
+          >
+            <Field label={msg("doc.line")} required className={`col-span-2 lg:col-span-1 ${label}`}>
+              <Input
+                value={line.description}
+                maxLength={200}
+                onChange={(e) => update(line.key, { description: e.target.value })}
+              />
+            </Field>
+            <Field label={msg("ledger.col.account")} required className={`col-span-2 lg:col-span-1 ${label}`}>
+              <AccountSelect
+                by="code"
+                type={accountType}
+                value={line.accountCode}
+                onChange={(accountCode) => update(line.key, { accountCode })}
+              />
+            </Field>
+            <Field label={msg("doc.quantity")} required className={label}>
+              <AmountInput
+                value={line.quantity}
+                onChange={(e) => update(line.key, { quantity: e.target.value })}
+              />
+            </Field>
+            <Field label={msg("doc.unitPrice")} required className={label}>
+              <AmountInput
+                value={line.unitPrice}
+                onChange={(e) => update(line.key, { unitPrice: e.target.value })}
+              />
+            </Field>
+            <Field label={msg("doc.tax")} className={label}>
+              <Select value={line.taxCode} onChange={(e) => update(line.key, { taxCode: e.target.value })}>
+                <option value="">{msg("doc.noTax")}</option>
+                {taxCodes.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.code} ({t.rate}%)
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="justify-self-end self-end"
+              aria-label={msg("ledger.journal.removeLine", { line: i + 1 })}
+              disabled={lines.length === 1}
+              onClick={() => onChange(lines.filter((l) => l.key !== line.key))}
+            >
+              <Trash2 />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <Button variant="soft" size="sm" onClick={add}>
+          <Plus aria-hidden />
+          {msg("ledger.journal.addLine")}
+        </Button>
+        <Totals {...totals} currency={currency} />
+      </div>
+    </div>
+  );
+}
+
+export function Totals({
+  net,
+  tax,
+  gross,
+  currency,
+}: {
+  net: number;
+  tax: number;
+  gross: number;
+  currency?: string;
+}) {
+  return (
+    <dl className="grid grid-cols-[1fr_auto] gap-x-8 gap-y-1 text-sm sm:min-w-64">
+      <dt className="text-muted">{msg("doc.net")}</dt>
+      <dd className="text-right tabular-nums">{formatMoney(net)}</dd>
+      <dt className="text-muted">{msg("doc.tax")}</dt>
+      <dd className="text-right tabular-nums">{formatMoney(tax)}</dd>
+      <dt className="border-line border-t pt-1 font-semibold">
+        {msg("ledger.col.total")} {currency}
+      </dt>
+      <dd className="border-line border-t pt-1 text-right font-semibold tabular-nums">
+        {formatMoney(gross)}
+      </dd>
+    </dl>
+  );
+}

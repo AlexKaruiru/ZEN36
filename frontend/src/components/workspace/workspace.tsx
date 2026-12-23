@@ -33,6 +33,8 @@ interface Workspace {
   userName: string;
   /** What the user may use; null when the backend cannot be reached. */
   access: Access | null;
+  /** What its tab says: the screen's name, or the record's own ("Journal 6"). */
+  titleOf: (path: string) => string;
   open: (path: string) => void;
   /** Asks first when any of them has unsaved work. */
   close: (paths: string[]) => void;
@@ -48,6 +50,9 @@ export function useWorkspace(): Workspace {
   return value;
 }
 
+/** Does a role of this user allow it? For showing a button or not; the backend decides. */
+export const useCan = (permission: string) => useWorkspace().access?.permissions.has(permission) ?? false;
+
 interface ScreenTab {
   path: string;
   params: Record<string, string>;
@@ -56,6 +61,8 @@ interface ScreenTab {
    * a refused save must stay marked), and setUnsaved(true) for edits made outside a form.
    */
   setUnsaved: (unsaved: boolean) => void;
+  /** For a screen of one record: tells its tab apart from others of the same screen ("Journal 6"). */
+  setTitle: (title: string) => void;
   close: () => void;
 }
 
@@ -68,9 +75,19 @@ export function useScreenTab(): ScreenTab {
   return value;
 }
 
-const titleOf = (path: string) => {
+const screenTitle = (path: string) => {
   const match = matchScreen(path);
   return match ? msg(match.screen.title) : path;
+};
+
+const readNames = (saved: string | null): Record<string, string> => {
+  try {
+    return Object.fromEntries(
+      Object.entries(JSON.parse(saved ?? "{}")).filter(([, v]) => typeof v === "string"),
+    ) as Record<string, string>;
+  } catch {
+    return {};
+  }
 };
 
 interface WorkspaceProviderProps {
@@ -92,6 +109,8 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
   const [unsaved, setUnsavedTabs] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<string[]>([]);
   const leaving = useRef(false);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const titleOf = (tab: string) => names[tab] ?? screenTitle(tab);
 
   // The address decides which tab shows (menu, link, Back button, typed address). Done while rendering, not in an
   // effect, so the new tab is there in the same paint.
@@ -104,6 +123,7 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
     setState({ tabs: next.tabs, seen: active, evicted: next.closed });
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per closing, not again when a tab gets its name
   useEffect(() => {
     if (state.evicted.length === 0) return;
     toast.info(msg("tabs.closedOldest", { titles: state.evicted.map(titleOf).join(", ") }));
@@ -116,11 +136,17 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
       ...s,
       tabs: restoreTabs(s.tabs, sessionStorage.getItem(storageKey), (p) => matchScreen(p) !== null),
     }));
+    setNames((now) => ({ ...readNames(sessionStorage.getItem(`${storageKey}-names`)), ...now }));
     setRestored(true);
   }, [storageKey]);
   useEffect(() => {
     if (restored) sessionStorage.setItem(storageKey, JSON.stringify(state.tabs.map((t) => t.path)));
   }, [restored, state.tabs, storageKey]);
+  useEffect(() => {
+    if (!restored) return;
+    const open = Object.entries(names).filter(([p]) => state.tabs.some((t) => t.path === p));
+    sessionStorage.setItem(`${storageKey}-names`, JSON.stringify(Object.fromEntries(open)));
+  }, [restored, names, state.tabs, storageKey]);
 
   useEffect(() => {
     if (unsaved.size === 0) return;
@@ -129,9 +155,13 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
     return () => window.removeEventListener("beforeunload", ask);
   }, [unsaved]);
 
+  const activeTitle = active && titleOf(active);
   useEffect(() => {
-    if (active) document.title = `${titleOf(active)} · ${msg("app.title")}`;
-  }, [active]);
+    if (activeTitle) document.title = `${activeTitle} · ${msg("app.title")}`;
+  }, [activeTitle]);
+  const setTitle = useCallback((tab: string, title: string) => {
+    setNames((all) => (all[tab] === title ? all : { ...all, [tab]: title }));
+  }, []);
 
   const leaveWithoutAsking = useCallback(() => {
     leaving.current = true;
@@ -164,14 +194,25 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
   };
   const close = (paths: string[]) => (paths.some((p) => unsaved.has(p)) ? setAsking(paths) : closeNow(paths));
 
+  const report = useMemo(() => ({ setUnsaved, setTitle }), [setUnsaved, setTitle]);
   const access = useMemo(() => loaded && toAccess(loaded.modules, loaded.permissions), [loaded]);
   const atRisk = asking.filter((p) => unsaved.has(p)).map(titleOf);
 
   return (
     <WorkspaceContext
-      value={{ tabs: state.tabs, active, unsaved, userName, access, open, close, leaveWithoutAsking }}
+      value={{
+        tabs: state.tabs,
+        active,
+        unsaved,
+        userName,
+        access,
+        titleOf,
+        open,
+        close,
+        leaveWithoutAsking,
+      }}
     >
-      <SetUnsavedContext value={setUnsaved}>{children}</SetUnsavedContext>
+      <ReportContext value={report}>{children}</ReportContext>
       <ConfirmDialog
         open={asking.length > 0}
         onOpenChange={() => setAsking([])}
@@ -185,7 +226,11 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
   );
 }
 
-const SetUnsavedContext = createContext<(tab: string, unsaved: boolean) => void>(() => {});
+/** From a tab's screen to the workspace. */
+const ReportContext = createContext<{
+  setUnsaved: (tab: string, unsaved: boolean) => void;
+  setTitle: (tab: string, title: string) => void;
+}>({ setUnsaved: () => {}, setTitle: () => {} });
 
 /** Every open screen. Those not on show are hidden but alive, so what was typed in them stays. */
 export function WorkspaceScreens({ children }: { children: ReactNode }) {
@@ -223,16 +268,18 @@ export const panelId = (path: string) => `panel${path.replaceAll("/", "-")}`;
 
 function TabPanel({ path }: { path: string }) {
   const { access, close } = useWorkspace();
-  const report = useContext(SetUnsavedContext);
+  const report = useContext(ReportContext);
   const match = matchScreen(path);
+  const setTitle = useCallback((title: string) => report.setTitle(path, title), [path, report]);
   const tab = useMemo<ScreenTab>(
     () => ({
       path,
       params: matchScreen(path)?.params ?? {},
-      setUnsaved: (value) => report(path, value),
+      setUnsaved: (value) => report.setUnsaved(path, value),
+      setTitle,
       close: () => close([path]),
     }),
-    [path, report, close],
+    [path, report, setTitle, close],
   );
   if (!match) return null;
   const { component: Component } = match.screen;
@@ -240,7 +287,7 @@ function TabPanel({ path }: { path: string }) {
   // Search and filter forms opt out with data-unsaved-ignore.
   const typed = (event: FormEvent) => {
     const form = (event.target as Element).closest("form");
-    if (form && !form.closest("[data-unsaved-ignore]")) report(path, true);
+    if (form && !form.closest("[data-unsaved-ignore]")) report.setUnsaved(path, true);
   };
 
   return (

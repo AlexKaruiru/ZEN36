@@ -51,6 +51,8 @@ public sealed record BillDto(
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
     string? VerifierRemarks,
+    string CreatedBy,
+    DateTimeOffset CreatedAt,
     IReadOnlyList<BillLineDto> Lines);
 
 public sealed record PaymentAllocationRequest(Guid BillId, decimal Amount);
@@ -82,6 +84,8 @@ public sealed record PaymentDto(
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
     string? VerifierRemarks,
+    string CreatedBy,
+    DateTimeOffset CreatedAt,
     IReadOnlyList<PaymentAllocationDto> Allocations);
 
 public sealed record ApAgingRowDto(

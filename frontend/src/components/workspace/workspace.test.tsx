@@ -35,7 +35,7 @@ vi.mock("next/navigation", () => {
 
 /** A form whose save is refused the first time. */
 function FormScreen({ name }: { name: string }) {
-  const { setUnsaved } = useScreenTab();
+  const { setUnsaved, setTitle } = useScreenTab();
   const [saves, setSaves] = useState(0);
   return (
     <form
@@ -47,6 +47,9 @@ function FormScreen({ name }: { name: string }) {
     >
       <input aria-label={name} />
       <button type="submit">Save</button>
+      <button type="button" onClick={() => setTitle("Journal 6")}>
+        Name it
+      </button>
       <Dialog trigger={<button type="button">Details</button>} title={`Details of ${name}`} />
     </form>
   );
@@ -159,4 +162,16 @@ it("hides a screen's open dialog with the screen, and shows it again on return",
   expect(document.body.style.pointerEvents).not.toBe("none");
   await act(async () => go("/a"));
   await waitFor(() => expect(screen.getByText("Details of /a")).toBeVisible());
+});
+
+it("names a tab after its record, also after a reload", async () => {
+  const user = userEvent.setup();
+  const { unmount } = show("/a");
+  await user.click(await screen.findByRole("button", { name: "Name it" }));
+  expect(await tab(/Journal 6/)).toBeVisible();
+  expect(document.title).toContain("Journal 6");
+  unmount();
+  show("/b");
+  expect(await tab(/Journal 6/)).toBeVisible();
+  expect(await tab(/Post a journal/)).toBeVisible();
 });

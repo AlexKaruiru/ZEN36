@@ -1,6 +1,16 @@
 import { type LostReason, sessionLost } from "../session/lost";
 import { readProblem } from "./problem";
-import type { Account, JournalEntry, PostJournalRequest } from "./types";
+import type {
+  Account,
+  CreateFiscalPeriodRequest,
+  Currency,
+  FiscalPeriod,
+  JournalEntry,
+  JournalSummary,
+  PostJournalRequest,
+  ReverseJournalRequest,
+  TaxCode,
+} from "./types";
 
 let openedBy = "";
 
@@ -28,14 +38,49 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
   return response;
 }
 
-const get = async <T>(path: string) => (await (await call(path)).json()) as T;
+export const get = async <T>(path: string) => (await (await call(path)).json()) as T;
 
-const send = async <T>(method: "POST" | "PUT" | "DELETE", path: string, body: unknown) =>
-  (await (await call(path, { method, body: JSON.stringify(body) })).json()) as T;
+export async function send<T>(method: "POST" | "PUT" | "DELETE", path: string, body: unknown): Promise<T> {
+  const response = await call(path, { method, body: JSON.stringify(body) });
+  return (response.status === 204 ? undefined : await response.json()) as T; // 204: done, nothing to say
+}
+
+/** "?a=1&b=2" from the values that are filled in. */
+export function query(values: Record<string, string | number | boolean | null | undefined>): string {
+  const filled = Object.entries(values).filter(([, v]) => v !== undefined && v !== null && v !== "");
+  return filled.length === 0 ? "" : `?${new URLSearchParams(filled.map(([k, v]) => [k, String(v)]))}`;
+}
+
+/** How many rows a long list asks for at a time. */
+const pageSize = 50;
+
+/** "" = not filtered. */
+export interface JournalFilter {
+  from: string;
+  to: string;
+  accountId: string;
+  search: string;
+}
 
 export const clientApi = {
+  pageSize,
   accounts: () => get<Account[]>("/v1/ledger/accounts"),
   postJournal: (request: PostJournalRequest) => send<JournalEntry>("POST", "/v1/ledger/journals", request),
+  /** before: the last number already shown. */
+  journals: ({ from, to, accountId, search }: JournalFilter, before?: number) =>
+    get<JournalSummary[]>(
+      `/v1/ledger/journals${query({ from, to, accountId, search, before, take: pageSize })}`,
+    ),
+  journal: (id: string) => get<JournalEntry>(`/v1/ledger/journals/${id}`),
+  reverseJournal: (id: string, request: ReverseJournalRequest) =>
+    send<JournalEntry>("POST", `/v1/ledger/journals/${id}/reverse`, request),
+  periods: () => get<FiscalPeriod[]>("/v1/ledger/periods"),
+  createPeriod: (request: CreateFiscalPeriodRequest) =>
+    send<FiscalPeriod>("POST", "/v1/ledger/periods", request),
+  closePeriod: (id: string) => send<FiscalPeriod>("POST", `/v1/ledger/periods/${id}/close`, {}),
+  reopenPeriod: (id: string) => send<FiscalPeriod>("POST", `/v1/ledger/periods/${id}/reopen`, {}),
+  taxCodes: () => get<TaxCode[]>("/v1/ledger/tax-codes"),
+  currencies: () => get<Currency[]>("/v1/ledger/currencies"),
 };
 
 /** Sign-in calls: a 401 here is an answer (wrong password), not a lost session. */

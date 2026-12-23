@@ -18,7 +18,7 @@ function UnsavedDot() {
 
 /** The open screens under the header. Swipe or turn the mouse wheel to reach tabs that do not fit, or use the list. */
 export function TabBar() {
-  const { tabs, active, unsaved, open, close } = useWorkspace();
+  const { tabs, active, unsaved, titleOf, open, close } = useWorkspace();
   const strip = useRef<HTMLDivElement>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another tab shows, or one gets wider
@@ -65,7 +65,7 @@ export function TabBar() {
         {tabs.map(({ path }, index) => {
           const match = matchScreen(path);
           if (!match) return null;
-          const { title } = match.screen;
+          const title = titleOf(path);
           const Icon = iconOf(match.screen);
           const selected = path === active;
           return (
@@ -96,7 +96,7 @@ export function TabBar() {
               >
                 <Icon className={cn("size-4 shrink-0", selected && "text-primary")} aria-hidden />
                 <span className={cn("max-w-32 truncate sm:max-w-44", path === homePath && "max-sm:sr-only")}>
-                  {msg(title)}
+                  {title}
                 </span>
                 {unsaved.has(path) && <UnsavedDot />}
               </button>
@@ -104,7 +104,7 @@ export function TabBar() {
                 <button
                   type="button"
                   tabIndex={-1}
-                  aria-label={msg("tabs.close", { title: msg(title) })}
+                  aria-label={msg("tabs.close", { title })}
                   onClick={() => close([path])}
                   className="mr-1 flex size-6 items-center justify-center rounded text-muted hover:bg-line hover:text-ink pointer-coarse:size-9"
                 >
@@ -135,7 +135,7 @@ export function TabBar() {
                 className={cn(path === active && "font-medium")}
               >
                 <Icon className="text-muted" aria-hidden />
-                <span className="flex-1">{msg(match.screen.title)}</span>
+                <span className="flex-1">{titleOf(path)}</span>
                 {unsaved.has(path) && <UnsavedDot />}
               </MenuItem>
             );

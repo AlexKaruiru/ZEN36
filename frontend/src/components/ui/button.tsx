@@ -67,3 +67,9 @@ export function Button({
     </button>
   );
 }
+
+/** A link inside text or a list of facts; asChild with a <ScreenLink>. */
+export function TextLink({ asChild, className, ...props }: ComponentProps<"a"> & { asChild?: boolean }) {
+  const Tag = asChild ? Slot.Root : "a";
+  return <Tag className={cn("text-primary underline-offset-4 hover:underline", className)} {...props} />;
+}

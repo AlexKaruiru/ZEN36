@@ -83,6 +83,23 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/journals:
+    get:
+      tags: [ledger]
+      operationId: listJournals
+      summary: Newest number first. For the next part of a long list, send the last number received as `before`.
+      parameters:
+        - { name: from, in: query, required: false, description: Journal date from (inclusive)., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: Journal date to (inclusive)., schema: { type: string, format: date } }
+        - { name: accountId, in: query, required: false, description: Only journals with a line on this account., schema: { type: string, format: uuid } }
+        - { name: search, in: query, required: false, description: "The journal number, or part of the description or reference.", schema: { type: string, maxLength: 100 } }
+        - { name: before, in: query, required: false, description: Only numbers below this one., schema: { type: integer, format: int64 } }
+        - { name: take, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/JournalSummaryDto" } }
     post:
       tags: [ledger]
       operationId: postJournal
@@ -1241,7 +1258,7 @@ paths:
           description: OK.
           content:
             application/json:
-              schema: { type: array, items: { $ref: "#/components/schemas/AgingRowDto" } }
+              schema: { type: array, items: { $ref: "#/components/schemas/ApAgingRowDto" } }
   /api/v1/ledger/bank/accounts:
     get:
       tags: [ledger]
@@ -1379,7 +1396,7 @@ paths:
     get:
       tags: [ledger]
       operationId: bankReconciliation
-      summary: Book balance vs statement balance as of a date (default today), with the unmatched items on both sides.
+      summary: Book balance vs statement balance as of a date (default today), with the items on one side only on that day (also those matched to a later date).
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
         - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
@@ -1394,7 +1411,7 @@ paths:
     get:
       tags: [ledger]
       operationId: listBankEntries
-      summary: Newest first, at most 1000.
+      summary: Newest first, at most 1000. For one bank account also the transfers into it.
       parameters:
         - { name: bankAccount, in: query, required: false, schema: { type: string } }
       responses:
@@ -8056,6 +8073,20 @@ components:
         debit: { type: number, minimum: 0, description: "Exactly one of debit/credit is above zero." }
         credit: { type: number, minimum: 0 }
         memo: { type: [string, "null"], maxLength: 500 }
+    JournalSummaryDto:
+      type: object
+      required: [id, number, entryDate, description, status, total, sourceModule, postedBy, postedAt]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        entryDate: { type: string, format: date }
+        reference: { type: [string, "null"] }
+        description: { type: string }
+        status: { type: string, enum: [Posted, Reversed] }
+        total: { type: number, description: Total debit (equal to total credit). }
+        sourceModule: { type: string, description: "Module that posted it (fin, hr, sales...)." }
+        postedBy: { type: string }
+        postedAt: { type: string, format: date-time }
     PostJournalRequest:
       type: object
       required: [entryDate, description, lines]
@@ -8093,6 +8124,10 @@ components:
         description: { type: string }
         status: { type: string, enum: [Posted, Reversed] }
         reversesJournalId: { type: [string, "null"], format: uuid }
+        reversedByJournalId: { type: [string, "null"], format: uuid }
+        sourceModule: { type: string, description: "Module that posted it (fin, hr, sales...)." }
+        postedBy: { type: string }
+        postedAt: { type: string, format: date-time }
         totalDebit: { type: number }
         totalCredit: { type: number }
         lines:
@@ -8265,7 +8300,7 @@ components:
         tax: { type: number }
     InvoiceDto:
       type: object
-      required: [id, number, customerCode, invoiceDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      required: [id, number, customerCode, invoiceDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [INV-000001] }
@@ -8287,6 +8322,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string, description: The maker; someone else must approve. }
+        createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/InvoiceLineDto" } }
     AllocationRequest:
       type: object
@@ -8312,7 +8349,7 @@ components:
         amount: { type: number }
     ReceiptDto:
       type: object
-      required: [id, number, customerCode, receiptDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, allocations]
+      required: [id, number, customerCode, receiptDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, allocations]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [RCT-000001] }
@@ -8330,6 +8367,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string, description: The maker; someone else must approve. }
+        createdAt: { type: string, format: date-time }
         allocations: { type: array, items: { $ref: "#/components/schemas/AllocationDto" } }
     AgingRowDto:
       type: object
@@ -8406,7 +8445,7 @@ components:
         tax: { type: number }
     BillDto:
       type: object
-      required: [id, number, supplierInvoiceNumber, supplierCode, billDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      required: [id, number, supplierInvoiceNumber, supplierCode, billDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [BILL-000001] }
@@ -8429,6 +8468,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string, description: The maker; someone else must approve. }
+        createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/BillLineDto" } }
     PaymentAllocationRequest:
       type: object
@@ -8454,7 +8495,7 @@ components:
         amount: { type: number }
     PaymentDto:
       type: object
-      required: [id, number, supplierCode, paymentDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, allocations]
+      required: [id, number, supplierCode, paymentDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, allocations]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [PAY-000001] }
@@ -8472,6 +8513,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string, description: The maker; someone else must approve. }
+        createdAt: { type: string, format: date-time }
         allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationDto" } }
     ApAgingRowDto:
       type: object
@@ -8519,7 +8562,7 @@ components:
       enum: [Receipt, Payment, Transfer]
     BankEntryDto:
       type: object
-      required: [id, number, bankAccountCode, kind, entryDate, amount, counterAccountCode, toBankAccountCode, description, reference, journalId, status, verifiedBy, verifiedAt, verifierRemarks]
+      required: [id, number, bankAccountCode, kind, entryDate, amount, counterAccountCode, toBankAccountCode, description, reference, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [BNK-000001] }
@@ -8536,6 +8579,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string, description: The maker; someone else must approve. }
+        createdAt: { type: string, format: date-time }
     CreateBankEntryRequest:
       type: object
       required: [bankAccountCode, kind, entryDate, amount, description]
@@ -8578,13 +8623,14 @@ components:
         journalLineId: { type: string, format: uuid }
     BookLineDto:
       type: object
-      required: [journalLineId, journalNumber, entryDate, description, amount]
+      required: [journalLineId, journalNumber, entryDate, description, amount, matched]
       properties:
         journalLineId: { type: string, format: uuid }
         journalNumber: { type: integer, format: int64 }
         entryDate: { type: string, format: date }
         description: { type: string }
         amount: { type: number, description: "Debit minus credit on the bank's GL account." }
+        matched: { type: boolean, description: "Matched to a statement line dated after asOf, so still open on that day." }
     AutoMatchDto:
       type: object
       required: [matched]

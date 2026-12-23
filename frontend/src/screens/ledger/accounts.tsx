@@ -1,9 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useAccounts } from "@/components/ledger/pickers";
 import { QueryState } from "@/components/query-state";
 import { Badge, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
-import { clientApi } from "@/lib/api/client";
 import type { Account } from "@/lib/api/types";
 import { msg } from "@/lib/i18n/msg";
 
@@ -29,7 +28,7 @@ const columns: Column<Account>[] = [
 ];
 
 export default function AccountsScreen() {
-  const accounts = useQuery({ queryKey: ["ledger", "accounts"], queryFn: clientApi.accounts });
+  const accounts = useAccounts();
   return (
     <>
       <PageHeader title={msg("menu.fin.accounts")} description={msg("ledger.accounts.intro")} />

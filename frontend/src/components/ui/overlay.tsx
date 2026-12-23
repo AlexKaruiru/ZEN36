@@ -28,6 +28,16 @@ const shade =
 const panel =
   "fixed z-50 flex flex-col bg-raised text-ink shadow-xl data-[state=closed]:animate-out data-[state=open]:animate-in";
 
+/** Straight to the first field of a form, not to the close button; on touch screens no keyboard jumps up. */
+function focusFirstField(event: Event) {
+  const field = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
+    "form :is(input:not([tabindex='-1']), select, textarea, [role=combobox]):not(:disabled)",
+  );
+  if (!field || window.matchMedia?.("(pointer: coarse)").matches) return;
+  event.preventDefault();
+  field.focus();
+}
+
 function Overlay({
   open,
   onOpenChange,
@@ -47,6 +57,7 @@ function Overlay({
         <Radix.Overlay className={cn(shade, fixed && "bg-canvas")} />
         <Radix.Content
           className={cn(panel, className)}
+          onOpenAutoFocus={focusFirstField}
           onEscapeKeyDown={(e) => fixed && e.preventDefault()}
           onInteractOutside={(e) => fixed && e.preventDefault()}
           {...(description ? {} : { "aria-describedby": undefined })}

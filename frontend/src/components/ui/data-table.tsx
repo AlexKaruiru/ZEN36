@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type Cell,
   type ColumnDef,
   flexRender,
   getCoreRowModel,
@@ -12,13 +13,13 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { msg } from "@/lib/i18n/msg";
 import { Button } from "./button";
 import { Card } from "./card";
-import { Input } from "./field";
 import { EmptyState } from "./page";
+import { SearchInput } from "./search-input";
 
 declare module "@tanstack/react-table" {
   interface ColumnMeta<TData extends RowData, TValue> {
@@ -44,6 +45,20 @@ interface DataTableProps<T> {
   toolbar?: ReactNode;
   empty?: ReactNode;
   pageSize?: number;
+  /**
+   * For long lists the server filters and sends in parts: no search or sorting here (they would only see the rows loaded so
+   * far), and a "Show more" button. Put a <SearchInput delay> and other filters in the toolbar.
+   */
+  fromServer?: { more: boolean; loading: boolean; loadMore: () => void };
+}
+
+/**
+ * What a cell shows. Called, not rendered as a component of its own (flexRender does that): screens write their cells in
+ * place, so each redraw would swap the buttons in them for new ones and lose a click or the focus.
+ */
+function content<T>(cell: Cell<T, unknown>): ReactNode {
+  const { cell: show } = cell.column.columnDef;
+  return typeof show === "function" ? show(cell.getContext()) : show;
 }
 
 /** Search, sorting and pages in the browser. A table on wide screens; on phones each row becomes a card. */
@@ -53,22 +68,36 @@ export function DataTable<T>({
   rows,
   rowId,
   onRowClick,
-  searchable = true,
+  fromServer,
+  searchable = !fromServer,
   toolbar,
   empty,
   pageSize = 25,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [count, setCount] = useState(rows.length);
+  if (count !== rows.length) {
+    setCount(rows.length); // another list, e.g. a filter in the toolbar: from the start
+    setPage(0);
+  }
+  // TanStack keeps every cell's first value until the rows are new. Columns that look up a name (columns are new then) would
+  // never show one that loaded later.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: columns is the reason to copy
+  const data = useMemo(() => [...rows], [rows, columns]);
   const table = useReactTable({
-    data: rows,
+    data,
     columns,
     getRowId: rowId,
-    state: { sorting, globalFilter: search },
+    state: { sorting, globalFilter: search, pagination: { pageIndex: page, pageSize } },
     onSortingChange: setSorting,
-    onGlobalFilterChange: setSearch,
+    onPaginationChange: (change) =>
+      setPage((typeof change === "function" ? change({ pageIndex: page, pageSize }) : change).pageIndex),
+    autoResetPageIndex: false, // stay on page 3 when the screen around it draws again
     globalFilterFn: "includesString",
-    initialState: { pagination: { pageSize } },
+    enableSorting: !fromServer,
+    manualPagination: Boolean(fromServer),
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -85,20 +114,14 @@ export function DataTable<T>({
       {(searchable || toolbar) && (
         <div className="flex flex-col gap-2 border-line border-b p-3 sm:flex-row sm:items-center sm:justify-between">
           {searchable && (
-            <div className="relative sm:w-72">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-                aria-hidden
-              />
-              <Input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={msg("common.search")}
-                aria-label={`${msg("common.search")}: ${label}`}
-                className="pl-9"
-              />
-            </div>
+            <SearchInput
+              label={label}
+              value={search}
+              onChange={(text) => {
+                setSearch(text);
+                setPage(0);
+              }}
+            />
           )}
           {toolbar && <div className="flex flex-wrap gap-2">{toolbar}</div>}
         </div>
@@ -167,10 +190,10 @@ export function DataTable<T>({
                       >
                         {onRowClick && cell.column.columnDef.meta?.primary ? (
                           <button type="button" className="text-left font-medium">
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            {content(cell)}
                           </button>
                         ) : (
-                          flexRender(cell.column.columnDef.cell, cell.getContext())
+                          content(cell)
                         )}
                       </td>
                     ))}
@@ -186,12 +209,10 @@ export function DataTable<T>({
               const heading = cells.find((c) => c.column.columnDef.meta?.primary) ?? cells[0];
               const body = (
                 <>
-                  <div className="font-medium">
-                    {heading && flexRender(heading.column.columnDef.cell, heading.getContext())}
-                  </div>
+                  <div className="font-medium">{heading && content(heading)}</div>
                   <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                     {cells
-                      .filter((c) => c !== heading)
+                      .filter((c) => c !== heading && !(c.column.accessorFn && (c.getValue() ?? "") === ""))
                       .map((cell) => (
                         <div key={cell.id} className="contents">
                           <dt className="text-muted">{String(cell.column.columnDef.header)}</dt>
@@ -201,7 +222,7 @@ export function DataTable<T>({
                               cell.column.columnDef.meta?.numeric && "tabular-nums",
                             )}
                           >
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            {content(cell)}
                           </dd>
                         </div>
                       ))}
@@ -228,7 +249,14 @@ export function DataTable<T>({
         </>
       )}
 
-      {found > pageSize && (
+      {fromServer?.more && (
+        <div className="flex justify-center border-line border-t p-2">
+          <Button variant="ghost" loading={fromServer.loading} onClick={fromServer.loadMore}>
+            {msg("table.more")}
+          </Button>
+        </div>
+      )}
+      {!fromServer && found > pageSize && (
         <div className="flex items-center justify-between gap-3 border-line border-t px-4 py-2 text-muted text-sm">
           <span className="tabular-nums">
             {msg("table.range", { from, to: from + visible.length - 1, total: found })}

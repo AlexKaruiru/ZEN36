@@ -4,12 +4,13 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ModuleEntitlement } from "@/lib/api/types";
+import { finds } from "@/lib/finds";
 import { menuCookies, readMenuPrefs } from "@/lib/menu-prefs";
 import { screens } from "@/lib/screens";
 import { WorkspaceProvider } from "../workspace/workspace";
 import { MenuProvider } from "./menu-state";
 import { Sidebar } from "./navigation";
-import { finds, ScreenSearchProvider } from "./screen-search";
+import { ScreenSearchProvider } from "./screen-search";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => window.location.pathname,

@@ -1,7 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { msg } from "./i18n/msg";
-import { isOffered, matchScreen, menuOf, modules, type Screen, screens, toAccess } from "./screens";
+import {
+  isOffered,
+  matchScreen,
+  menuOf,
+  modules,
+  type Screen,
+  screens,
+  searchable,
+  toAccess,
+} from "./screens";
 
 const manifests = readdirSync("../modules")
   .filter((f) => f.endsWith(".json"))
@@ -65,6 +74,16 @@ describe("menuOf", () => {
       ["section.receivables", ["/a", "/c"]],
       ["section.payables", ["/b"]],
     ]);
+  });
+  it("finds a screen outside the menu only where the list it belongs to is offered", () => {
+    const some = [
+      screen("/x", "fin"),
+      screen("/x/new", "fin", undefined, false),
+      screen("/x/:id", "fin", undefined, false),
+    ];
+    const found = (only: string[] | null) => searchable(client({ fin: only }), some).map((s) => s.path);
+    expect(found(null)).toEqual(["/x", "/x/new"]);
+    expect(found(["/other"])).toEqual([]);
   });
   it("keeps the client's order of modules and entries, and leaves the rest out", () => {
     const set = client({ hr: null, fin: ["/c", "/b", "/typo"] });

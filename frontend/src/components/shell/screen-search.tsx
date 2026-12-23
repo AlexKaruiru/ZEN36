@@ -5,22 +5,14 @@ import { Search } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Dialog } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace/workspace";
+import { finds } from "@/lib/finds";
 import { msg } from "@/lib/i18n/msg";
-import { iconOf, isOffered, modules, type Screen, screens } from "@/lib/screens";
+import { iconOf, modules, type Screen, searchable } from "@/lib/screens";
 
 const SearchContext = createContext<() => void>(() => {});
 
 /** Opens the screen search. */
 export const useScreenSearch = () => useContext(SearchContext);
-
-/** Every word typed must be somewhere in the screen's name, its module or its other names. */
-export function finds(haystack: string, typed: string): number {
-  const text = haystack.toLowerCase();
-  const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.every((w) => text.includes(w))) return 0;
-  const first = words[0] ?? "";
-  return text.startsWith(first) ? 1 : text.includes(` ${first}`) ? 0.7 : 0.4; // the start of a word first
-}
 
 /** Ctrl+K (Cmd+K) from anywhere: type part of a name, Enter opens it in its tab. */
 export function ScreenSearchProvider({ children }: { children: ReactNode }) {
@@ -43,7 +35,7 @@ export function ScreenSearchProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const offered = screens.filter((s) => !s.path.includes(":") && isOffered(s, access));
+  const offered = searchable(access);
   const moduleOf = (s: Screen) => {
     const title = modules[s.module ?? ""]?.title;
     return title ? msg(title) : "";

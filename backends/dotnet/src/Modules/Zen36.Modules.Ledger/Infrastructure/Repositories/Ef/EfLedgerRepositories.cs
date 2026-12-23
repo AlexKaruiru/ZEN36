@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.Modules.Ledger.Application.Interfaces;
 using Zen36.Modules.Ledger.Domain;
 using Zen36.SharedKernel;
@@ -73,6 +74,32 @@ internal sealed class EfFiscalPeriodRepository(LedgerDbContext db) : IFiscalPeri
 
 internal sealed class EfJournalRepository(LedgerDbContext db) : IJournalRepository
 {
+    public async Task<IReadOnlyList<JournalSummaryDto>> ListAsync(JournalFilter filter, CancellationToken cancellationToken)
+    {
+        var (from, to, accountId, search, before, take) = filter;
+        var query = db.JournalEntries.AsNoTracking()
+            .Where(e => (from == null || e.EntryDate >= from) && (to == null || e.EntryDate <= to) && (before == null || e.Number < before));
+        if (accountId is not null)
+        {
+            query = query.Where(e => e.Lines.Any(l => l.AccountId == accountId));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var text = search.Trim();
+            var number = long.TryParse(text, out var n) ? n : -1;
+            var like = $"%{text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            query = query.Where(e => e.Number == number
+                || EF.Functions.ILike(e.Description, like, "\\")
+                || (e.Reference != null && EF.Functions.ILike(e.Reference, like, "\\")));
+        }
+
+        return await query.OrderByDescending(e => e.Number).Take(take)
+            .Select(e => new JournalSummaryDto(
+                e.Id, e.Number, e.EntryDate, e.Reference, e.Description, e.Status, e.Lines.Sum(l => l.Debit), e.SourceModule, e.CreatedBy, e.CreatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<JournalEntry?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         db.JournalEntries.Include(e => e.Lines).FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
@@ -433,7 +460,7 @@ internal sealed class EfBankEntryRepository(LedgerDbContext db) : IBankEntryRepo
         var query = db.BankEntries.AsNoTracking();
         if (bankAccountCode is not null)
         {
-            query = query.Where(e => e.BankAccountCode == bankAccountCode);
+            query = query.Where(e => e.BankAccountCode == bankAccountCode || e.ToBankAccountCode == bankAccountCode);
         }
 
         return await query.OrderByDescending(e => e.EntryDate).ThenByDescending(e => e.Number).Take(1000).ToListAsync(cancellationToken);
@@ -460,7 +487,10 @@ internal sealed class EfBankStatementRepository(LedgerDbContext db) : IBankState
 
         if (unmatchedOnly)
         {
-            query = query.Where(l => l.MatchedJournalLineId == null);
+            query = asOf is { } cutOff
+                ? query.Where(l => l.MatchedJournalLineId == null
+                    || db.JournalEntries.Any(e => e.EntryDate > cutOff && e.Lines.Any(j => j.Id == l.MatchedJournalLineId)))
+                : query.Where(l => l.MatchedJournalLineId == null);
         }
 
         return await (track ? query : query.AsNoTracking()).OrderBy(l => l.LineDate).ThenBy(l => l.Id).ToListAsync(cancellationToken);
@@ -488,15 +518,18 @@ internal sealed class EfBookLineQueries(LedgerDbContext db) : IBookLineQueries
         var query =
             from e in db.JournalEntries.AsNoTracking()
             from l in e.Lines
-            where l.AccountId == accountId && !db.BankStatementLines.Any(s => s.MatchedJournalLineId == l.Id)
-            select new { l.Id, e.Number, e.EntryDate, e.Description, Amount = l.Debit - l.Credit };
-        if (asOf is { } day)
-        {
-            query = query.Where(x => x.EntryDate <= day);
-        }
+            where l.AccountId == accountId
+            select new
+            {
+                l.Id, e.Number, e.EntryDate, e.Description, Amount = l.Debit - l.Credit,
+                Matched = db.BankStatementLines.Any(s => s.MatchedJournalLineId == l.Id),
+            };
+        query = asOf is { } day
+            ? query.Where(x => x.EntryDate <= day && !db.BankStatementLines.Any(s => s.MatchedJournalLineId == x.Id && s.LineDate <= day))
+            : query.Where(x => !x.Matched);
 
         var rows = await query.OrderBy(x => x.EntryDate).ThenBy(x => x.Number).ToListAsync(cancellationToken);
-        return rows.Select(x => new BookLine(x.Id, x.Number, x.EntryDate, x.Description, x.Amount)).ToList();
+        return rows.Select(x => new BookLine(x.Id, x.Number, x.EntryDate, x.Description, x.Amount, x.Matched)).ToList();
     }
 
     public async Task<(BookLine Line, string AccountCode)?> GetAsync(Guid journalLineId, CancellationToken cancellationToken)

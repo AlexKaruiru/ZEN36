@@ -13,11 +13,14 @@ import {
   CardHeader,
   Checkbox,
   type Column,
+  Combobox,
   ConfirmDialog,
   DataTable,
+  DateRange,
   Dialog,
   Drawer,
   EmptyState,
+  Facts,
   Field,
   Input,
   Menu,
@@ -25,6 +28,7 @@ import {
   MenuSeparator,
   OverlayClose,
   PageHeader,
+  SearchInput,
   Select,
   Skeleton,
   StatusBadge,
@@ -82,6 +86,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function Gallery() {
+  const [search, setSearch] = useState("");
+  const [bank, setBank] = useState("");
+  const [dates, setDates] = useState({ from: "2026-12-01", to: "" });
   const [selected, setSelected] = useState<Invoice | null>(null);
   const [confirming, setConfirming] = useState(false);
   return (
@@ -136,6 +143,18 @@ export function Gallery() {
               <option value="0">Pay now</option>
               <option value="30">30 days</option>
             </Select>
+          </Field>
+          <Field label="Bank" hint="Type part of the name or code">
+            <Combobox
+              placeholder="Choose a bank"
+              value={bank}
+              onChange={setBank}
+              options={[
+                { value: "KCB", label: "KCB Bank", hint: "01" },
+                { value: "EQU", label: "Equity Bank", hint: "68" },
+                { value: "COO", label: "Co-operative Bank", hint: "11" },
+              ]}
+            />
           </Field>
           <Field label="Date">
             <Input type="date" defaultValue="2026-12-23" />
@@ -208,6 +227,23 @@ export function Gallery() {
           Toast
         </Button>
       </Section>
+      <Section title="Filters">
+        <SearchInput label="Invoices" value={search} onChange={setSearch} />
+        <DateRange value={dates} onChange={setDates} />
+      </Section>
+      <Card>
+        <CardHeader title="Facts" description="The details at the top of a record's page" />
+        <CardBody>
+          <Facts
+            items={[
+              { label: "Date", value: "23 Dec 2026" },
+              { label: "Posted by", value: "accountant" },
+              { label: "Total", value: "12,500.00" },
+              { label: "Status", value: <StatusBadge status="Posted" /> },
+            ]}
+          />
+        </CardBody>
+      </Card>
       <DataTable
         label="Invoices"
         columns={columns}

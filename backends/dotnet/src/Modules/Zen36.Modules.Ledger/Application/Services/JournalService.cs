@@ -103,6 +103,9 @@ public sealed class JournalService(
         return posted.IsSuccess ? new PostedJournal(posted.Value.Id, posted.Value.Number) : posted.Error;
     }
 
+    public Task<IReadOnlyList<JournalSummaryDto>> ListAsync(JournalFilter filter, CancellationToken cancellationToken) =>
+        journals.ListAsync(filter with { Take = Math.Clamp(filter.Take, 1, 200) }, cancellationToken);
+
     public async Task<Result<JournalEntryDto>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var entry = await journals.GetAsync(id, cancellationToken);

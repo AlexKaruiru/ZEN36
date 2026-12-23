@@ -311,7 +311,8 @@ public sealed class BankStatementLine : AuditableEntity
 }
 
 /// <summary>A journal line on a bank's GL account, as reconciliation sees it (signed: debit minus credit).</summary>
-public sealed record BookLine(Guid JournalLineId, long JournalNumber, DateOnly EntryDate, string Description, decimal Amount);
+/// <param name="Matched">Matched, but to a statement line dated after the day asked for.</param>
+public sealed record BookLine(Guid JournalLineId, long JournalNumber, DateOnly EntryDate, string Description, decimal Amount, bool Matched = false);
 
 /// <summary>
 /// Auto-match: a statement line matches a book line with the same signed amount dated within

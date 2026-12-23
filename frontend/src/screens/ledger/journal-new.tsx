@@ -1,8 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { AccountSelect, useAccounts } from "@/components/ledger/pickers";
 import { ProblemMessage } from "@/components/problem-message";
 import { QueryState } from "@/components/query-state";
 import {
@@ -10,17 +11,16 @@ import {
   Button,
   Card,
   CardBody,
+  CardFooter,
   Field,
   Input,
   PageHeader,
-  Select,
   toast,
 } from "@/components/ui";
+import { useSubmit } from "@/components/use-submit";
 import { useScreenTab } from "@/components/workspace/workspace";
 import { clientApi } from "@/lib/api/client";
-import { ApiProblem } from "@/lib/api/problem";
-import type { Account, ProblemDetails } from "@/lib/api/types";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
 interface Line {
@@ -33,13 +33,11 @@ interface Line {
 const emptyLine = (key: number): Line => ({ key, accountId: "", debit: "", credit: "" });
 
 export default function NewJournalScreen() {
-  const accounts = useQuery({ queryKey: ["ledger", "accounts"], queryFn: clientApi.accounts });
+  const accounts = useAccounts();
   return (
     <>
       <PageHeader title={msg("menu.fin.journals")} description={msg("ledger.journal.intro")} />
-      <QueryState query={accounts}>
-        {(rows) => <JournalForm accounts={rows.filter((a) => a.isActive)} />}
-      </QueryState>
+      <QueryState query={accounts}>{() => <JournalForm />}</QueryState>
     </>
   );
 }
@@ -48,47 +46,39 @@ export default function NewJournalScreen() {
  * Totals shown here are a typing aid only. The backend decides whether the journal balances
  * (and the database checks it again).
  */
-function JournalForm({ accounts }: { accounts: Account[] }) {
-  const [entryDate, setEntryDate] = useState(() => new Date().toISOString().slice(0, 10));
+function JournalForm() {
+  const queries = useQueryClient();
+  const [entryDate, setEntryDate] = useState(today);
   const [reference, setReference] = useState("");
   const [description, setDescription] = useState("");
   const [lines, setLines] = useState<Line[]>([emptyLine(1), emptyLine(2)]);
-  const [problem, setProblem] = useState<ProblemDetails | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, problem, run } = useSubmit();
   const { setUnsaved } = useScreenTab();
 
   const update = (key: number, patch: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const total = (side: "debit" | "credit") => lines.reduce((sum, l) => sum + (Number(l[side]) || 0), 0);
+  const total = (side: "debit" | "credit") => lines.reduce((sum, l) => sum + (parseAmount(l[side]) || 0), 0);
 
   const remove = (key: number) => setLines((all) => all.filter((l) => l.key !== key));
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setProblem(null);
-    try {
-      const posted = await clientApi.postJournal({
-        entryDate,
-        reference: reference || null,
-        description,
-        lines: lines.map((l) => ({
-          accountId: l.accountId,
-          debit: Number(l.debit) || 0,
-          credit: Number(l.credit) || 0,
-        })),
-      });
-      toast.success(msg("ledger.journal.posted", { number: posted.number }));
-      setLines([emptyLine(1), emptyLine(2)]);
-      setDescription("");
-      setReference("");
-      setUnsaved(false);
-    } catch (error) {
-      setProblem(error instanceof ApiProblem ? error.problem : { title: String(error) });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const submit = run(async () => {
+    const posted = await clientApi.postJournal({
+      entryDate,
+      reference: reference || null,
+      description,
+      lines: lines.map((l) => ({
+        accountId: l.accountId,
+        debit: parseAmount(l.debit) || 0,
+        credit: parseAmount(l.credit) || 0,
+      })),
+    });
+    toast.success(msg("ledger.journal.posted", { number: posted.number }));
+    setLines([emptyLine(1), emptyLine(2)]);
+    setDescription("");
+    setReference("");
+    setUnsaved(false);
+    queries.invalidateQueries({ queryKey: ["ledger", "journals"] });
+  });
 
   const addLine = () => setLines((all) => [...all, emptyLine(Math.max(...all.map((l) => l.key)) + 1)]);
 
@@ -131,17 +121,10 @@ function JournalForm({ accounts }: { accounts: Account[] }) {
                       required
                       className="flex-1"
                     >
-                      <Select
+                      <AccountSelect
                         value={line.accountId}
-                        onChange={(e) => update(line.key, { accountId: e.target.value })}
-                      >
-                        <option value="">{msg("ledger.journal.pickAccount")}</option>
-                        {accounts.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.code} {a.name}
-                          </option>
-                        ))}
-                      </Select>
+                        onChange={(accountId) => update(line.key, { accountId })}
+                      />
                     </Field>
                     <RemoveLine
                       line={i + 1}
@@ -188,11 +171,11 @@ function JournalForm({ accounts }: { accounts: Account[] }) {
 
           <ProblemMessage problem={problem} />
         </CardBody>
-        <div className="flex justify-end border-line border-t px-4 py-3 sm:px-5">
-          <Button type="submit" loading={busy} className="w-full sm:w-auto">
+        <CardFooter>
+          <Button type="submit" loading={busy}>
             {msg("ledger.journal.post")}
           </Button>
-        </div>
+        </CardFooter>
       </form>
     </Card>
   );

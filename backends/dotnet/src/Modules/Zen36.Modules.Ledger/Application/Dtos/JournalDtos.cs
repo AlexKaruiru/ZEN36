@@ -21,4 +21,23 @@ public sealed record JournalEntryDto(
     Guid? ReversesJournalId,
     decimal TotalDebit,
     decimal TotalCredit,
-    IReadOnlyList<JournalLineDto> Lines);
+    IReadOnlyList<JournalLineDto> Lines,
+    Guid? ReversedByJournalId,
+    string SourceModule,
+    string PostedBy,
+    DateTimeOffset PostedAt);
+
+/// <summary>Which journals to list. <paramref name="Before"/>: only numbers below it (the next part of a long list).</summary>
+public sealed record JournalFilter(DateOnly? From, DateOnly? To, Guid? AccountId, string? Search, long? Before, int Take);
+
+public sealed record JournalSummaryDto(
+    Guid Id,
+    long Number,
+    DateOnly EntryDate,
+    string? Reference,
+    string Description,
+    JournalStatus Status,
+    decimal Total,
+    string SourceModule,
+    string PostedBy,
+    DateTimeOffset PostedAt);

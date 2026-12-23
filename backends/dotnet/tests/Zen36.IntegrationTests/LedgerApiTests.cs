@@ -162,6 +162,45 @@ public sealed class LedgerApiTests(PostgresApiFixture fixture) : IClassFixture<P
     }
 
     [Fact]
+    public async Task Journals_are_listed_newest_first_filtered_and_in_parts()
+    {
+        var client = fixture.Factory.CreateClient();
+        var bank = await CreateAccount(client, "1300", "Asset");
+        var fees = await CreateAccount(client, "4300", "Income");
+        var other = await CreateAccount(client, "4301", "Income");
+        var numbers = new List<long>();
+        foreach (var (date, text, income) in new[] { ("2025-01-10", "List test 100% paid", fees), ("2025-01-20", "List test second", fees), ("2025-02-05", "List test third", other) })
+        {
+            var posted = await client.PostAsJsonAsync("/api/v1/ledger/journals", new
+            {
+                entryDate = date,
+                reference = "LT-" + date,
+                description = text,
+                lines = new object[] { new { accountId = bank, debit = 7m, credit = 0m }, new { accountId = bank, debit = 3m, credit = 0m }, new { accountId = income, debit = 0m, credit = 10m } },
+            }, Ct);
+            numbers.Add((await posted.Content.ReadFromJsonAsync<JsonElement>(Json, Ct)).GetProperty("number").GetInt64());
+        }
+
+        async Task<long[]> List(string query) =>
+            (await client.GetFromJsonAsync<JsonElement>($"/api/v1/ledger/journals?{query}", Json, Ct)).EnumerateArray().Select(j => j.GetProperty("number").GetInt64()).ToArray();
+
+        Assert.Equal([numbers[2], numbers[1], numbers[0]], await List($"accountId={bank}"));
+        Assert.Equal([numbers[1], numbers[0]], await List($"accountId={fees}"));
+        Assert.Equal([numbers[1]], await List("from=2025-01-11&to=2025-01-31"));
+        Assert.Equal([numbers[2], numbers[1]], await List($"accountId={bank}&take=2"));
+        Assert.Equal([numbers[0]], await List($"accountId={bank}&take=2&before={numbers[1]}"));
+        Assert.Equal([numbers[1]], await List("search=TEST%20SECOND"));
+        Assert.Equal([numbers[2]], await List("search=lt-2025-02"));
+        Assert.Equal([numbers[0]], await List("search=100%25")); // a % typed by the user is not a wildcard
+        Assert.Contains(numbers[0], await List($"search={numbers[0]}"));
+
+        var first = (await client.GetFromJsonAsync<JsonElement>($"/api/v1/ledger/journals?accountId={other}", Json, Ct))[0];
+        Assert.Equal(10m, first.GetProperty("total").GetDecimal());
+        Assert.Equal("fin", first.GetProperty("sourceModule").GetString());
+        Assert.Equal("dev.user", first.GetProperty("postedBy").GetString());
+    }
+
+    [Fact]
     public async Task Unbalanced_journal_returns_422_with_code()
     {
         var client = fixture.Factory.CreateClient();

@@ -220,8 +220,10 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Extract a shared invoice/settlement base if a third AR/AP-like document appears
 
 **Ledger: Cash and bank**
-- [ ] Foreign-currency bank accounts; CSV/MT940/CAMT import + duplicate import detection
-- [ ] Many-to-one matching; reconciliation sign-off per period; cheque register
+- [x] CSV or pasted statement import, read in the browser, with repeats left out (2026-12-23)
+- [ ] Foreign-currency bank accounts; MT940/CAMT/Excel statement files; the backend itself does not refuse a repeated import
+- [ ] Java port: reconciliation has the old month-end cut-off (items matched after the date are missing) and no `createdBy` / `matched`
+- [ ] One statement line to several journal lines and the other way round; reconciliation sign-off per period; cheque register
 
 **Ledger: Budgets**
 - [ ] Budget per cost centre/department (needs dimensions on journal lines)
@@ -424,7 +426,19 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Skin, mode, open menu parts and favourites are kept per device (cookie), not on the user's account; needs a user-settings endpoint
 - [ ] `npm audit` not looked at; many packages in `package.json` are not used yet (charts, PDF, Excel...)
 - [ ] Component tests (only the skin contrast test so far) and Playwright flows
-- [ ] Screens: the 90 planned ones, finance first; first end-to-end flow (enter, approve, see it in a report)
+- [x] General ledger screens (2026-12-23): journals (list, filters, one journal, reverse), fiscal periods (add, close, reopen); new `GET /ledger/journals`
+- [x] Receivables screens (2026-12-23): customers (add, edit, activate), invoices and receipts (enter, approve, reject), aged receivables. Invoices, bills, receipts and payments in the API now say who entered them (`createdBy`, `createdAt`); the Java port has none of these endpoints yet
+- [x] Payables screens (2026-12-23): suppliers, bills (with the supplier's own invoice number), payments, aged payables. Same screens as receivables (`src/screens/trade/`), told apart by a `Side`
+- [x] Cash and bank screens (2026-12-23): bank accounts, bank entries (money in, money out, transfer), reconciliation (import, match by hand or automatically, enter a line in the books, undo, remove). Backend fix: a reconciliation of an earlier day now counts items matched after it as open
+- [ ] Screens: the 77 planned ones; the rest of Finance next (reports, budgets, year-end, set-up)
+- [ ] Cash and bank: lists stop at the newest 1000; integration tests on a domain PC may need `;Gss Encryption Mode=Disable` in `ZEN36_TEST_DB` (see .NET start-up below)
+- [ ] Payables: attach the supplier's invoice, print a payment advice, supplier statement, debit notes, pay several suppliers at once, use a leftover advance later (no backend for these yet); bill and payment lists stop at the newest 1000
+- [ ] .NET start-up on a domain PC can fail with "The operation has timed out" while the domain controller is slow (Npgsql tries GSS encryption first). Works with `;Gss Encryption Mode=Disable` in the local connection string; decide whether to make it the default
+- [ ] Receivables: print or send an invoice, customer statement, credit notes, use a customer's leftover credit later (no backend for these yet)
+- [ ] Receivables: invoice and receipt lists stop at the newest 1000 (page them on the server like journals); amounts in backend messages show 4 decimals ("50000.0000")
+- [ ] One "waiting for my approval" list across modules
+- [ ] Java: `GET /ledger/journals`, and sourceModule / postedBy / postedAt / reversedByJournalId on a journal (contract has them)
+- [ ] Journals: export, print, running balance per account (account statement); search on description has no text index yet (slow on millions)
 
 **Planned modules (user questions 2026-12-21)**
 - [x] `tax`: built 2026-12-22 (v1; gaps under "Tax (tax)")
