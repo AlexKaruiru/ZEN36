@@ -7,7 +7,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record IamOptions(
     Integer accessTokenMinutes, Integer refreshTokenDays, Integer maxFailedLogins, Integer passwordMinLength, Boolean passwordRequireLetter,
     Boolean passwordRequireDigit, Boolean passwordRequireUppercase, Boolean passwordRequireLowercase, Boolean passwordRequireSymbol,
-    Integer idleTimeoutMinutes, Integer sessionMaxHours, Integer passwordHistory, Integer passwordExpiryDays, Integer passwordHashIterations) {
+    Integer idleTimeoutMinutes, Integer sessionMaxHours, Integer passwordHistory, Integer passwordExpiryDays, Integer passwordHashIterations,
+    Boolean branches, String bootstrapToken) {
 
     public IamOptions {
         accessTokenMinutes = accessTokenMinutes == null ? 15 : accessTokenMinutes;
@@ -23,6 +24,8 @@ public record IamOptions(
         sessionMaxHours = sessionMaxHours == null ? 12 : sessionMaxHours;
         passwordHistory = passwordHistory == null ? 3 : passwordHistory;
         passwordExpiryDays = passwordExpiryDays == null ? 90 : passwordExpiryDays;
+        branches = branches != null && branches;
+        bootstrapToken = bootstrapToken == null ? "" : bootstrapToken;
         passwordHashIterations = passwordHashIterations == null ? 600_000 : passwordHashIterations;
     }
 }

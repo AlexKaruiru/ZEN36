@@ -394,12 +394,17 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] Maven wrapper, migration runner (same contract and checksums as .NET; fresh Java-built DB identical to .NET-built), dev sign-in + `@RequirePermission`, problem+json, audit stamps + `audit_log`, UUID v7 ids (2026-12-22)
 - [x] Ledger: accounts, fiscal periods, journals post/get/reverse; `LedgerApiTests` (MockMvc, throw-away DB)
 - [x] Sign-in port (2026-12-22): login, RS256 tokens (same claims, issuer, audience, key id; `zen36.auth.signing-key-path` = .NET `Auth:SigningKeyPath` makes tokens work on both), JWKS, refresh rotation + reuse detection, idle/session limits, logout, lockout, password rules/history/expiry/change, `/iam/me`, security events; .NET password hashes verify in Java; `IdentityApiTests`
-- [ ] Identity admin in Java: users, roles, maker-checker, unlock, reset, bootstrap, org units and branch scope (`org_unit` claim), permission list, security-event list, `seed-demo`
-- [ ] Java `@RequirePermission` architecture test (like .NET `Every_endpoint_needs_a_permission`)
-- [ ] Rest of ledger: currencies, exchange rates, tax codes, posting rules (+ post by rule, `PostingService` contract), AR, AP, cash and bank, budgets, reports, year-end
+- [x] Identity admin (2026-12-23): bootstrap, users, roles, maker-checker, lock/unlock, disable, reset, sessions, permission and security-event lists, org units and branch scope (`org_unit` claim), `Organisation` contract, demo users (`seed-demo`, users and roles only); `IdentityAdminApiTests`
+- [x] Permission architecture test (2026-12-23): `ArchitectureTests` (every endpoint has `@RequirePermission` with a permission some `modules/*.json` declares)
+- [x] Rest of ledger (2026-12-23): currencies, rates, tax codes, posting rules + post by rule, AR, AP, cash and bank with reconciliation, budgets, statements, year-end, contracts for other modules (`ledger.contracts`); all 136 identity + ledger routes compared with .NET: same path, permission and success code
+- [x] Audit JSON (2026-12-23): written by a Hibernate listener (`AuditLog`), full values on create, changed ones on update, like EF
+- [ ] Ledger reports in the `rpt` catalogue (`LedgerReportSource`, `IReportSource`): comes with the Java `rpt` module
+- [ ] `seed-demo` business data in Java (needs every module; use `Zen36.Host seed-demo` on the shared database)
 - [ ] Every other module (hr, inv, fa, proc, sales, pos, crm, edms, legal, rpt, tax, edu, hms, prj, bnk)
 - [ ] Shared contract test suite: run the same HTTP checks against .NET (5080) and Java (5081)
-- [ ] Audit JSON: Java writes the same PascalCase names and enum numbers, but only the fields listed per entity (not EF's full snapshot on update)
+- [x] .NET maker-checker self-approval fixed (2026-12-23): editing only the child rows of someone else's Pending record (role permissions, user roles, posting rule lines, budget lines) now makes the editor the maker (`ApprovableEntity.TakeEdited` + save interceptor), so they cannot approve it; `MakerCheckerApiTests`
+- [ ] .NET, by reading only (not proven): `Employee.SetPayItems` replaces pay items without an `audit_log` row (only child rows change, and `Employee` has no maker-checker), so who changed someone's pay items is not recorded
+- [ ] .NET, by reading only (not proven): two simultaneous reversals of one journal can both post (`JournalService.ReverseAsync` does not lock the original); Java locks it
 - [ ] Not tried on this PC: the Java server on a real port (the tool sandbox blocks loopback sockets; tests use MockMvc in memory)
 
 **Frontend**

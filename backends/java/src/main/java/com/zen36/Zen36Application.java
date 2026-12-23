@@ -10,14 +10,15 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class Zen36Application {
 
     public static void main(String[] args) {
-        // `migrate`: apply pending SQL migrations for the switched-on modules, then exit (same as `Zen36.Host migrate`).
-        if (Arrays.asList(args).contains("migrate")) {
+        // Commands that exit when done. `migrate`: only the pending SQL migrations of the switched-on modules (same as
+        // `Zen36.Host migrate`). `seed-demo`: development only, also the demo roles and users (identity's SeedDemoCommand);
+        // the demo business data comes from `Zen36.Host seed-demo` in .NET, which has every module.
+        if (Arrays.asList(args).contains("migrate") || Arrays.asList(args).contains("seed-demo")) {
             var app = new SpringApplication(Zen36Application.class);
             app.setWebApplicationType(WebApplicationType.NONE);
             app.setDefaultProperties(java.util.Map.of("zen36.database.migrate-on-startup", "true"));
             System.exit(SpringApplication.exit(app.run(args)));
         }
-
         SpringApplication.run(Zen36Application.class, args);
     }
 }

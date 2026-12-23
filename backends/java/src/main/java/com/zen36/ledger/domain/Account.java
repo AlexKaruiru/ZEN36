@@ -6,8 +6,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 @Entity
 @Table(name = "accounts", schema = "ledger")
@@ -24,7 +22,7 @@ public class Account extends AuditableEntity {
     private AccountType type;
 
     @Column(name = "is_active", nullable = false)
-    private boolean active;
+    private boolean isActive;
 
     protected Account() { }
 
@@ -39,7 +37,7 @@ public class Account extends AuditableEntity {
         account.code = code.trim();
         account.name = name.trim();
         account.type = type;
-        account.active = true;
+        account.isActive = true;
         return account;
     }
 
@@ -49,15 +47,5 @@ public class Account extends AuditableEntity {
 
     public AccountType getType() { return type; }
 
-    public boolean isActive() { return active; }
-
-    public Map<String, Object> auditValues() {
-        var v = new LinkedHashMap<String, Object>();
-        v.put("Id", id);
-        v.put("Code", code);
-        v.put("Name", name);
-        v.put("Type", type.ordinal());
-        v.put("IsActive", active);
-        return v;
-    }
+    public boolean isActive() { return isActive; }
 }

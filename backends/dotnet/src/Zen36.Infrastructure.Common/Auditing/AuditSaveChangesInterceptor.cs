@@ -42,6 +42,16 @@ public sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser, IClock
             return;
         }
 
+        foreach (var entry in context.ChangeTracker.Entries<ApprovableEntity>().ToList())
+        {
+            // An edit of child rows only (a role's permissions, a budget's lines) leaves the record itself unchanged:
+            // mark it changed, so the editor is stamped below as its maker.
+            if (entry.Entity.TakeEdited() && entry.State == EntityState.Unchanged)
+            {
+                entry.Property(nameof(IAuditable.ModifiedBy)).IsModified = true;
+            }
+        }
+
         var entries = context.ChangeTracker.Entries()
             .Where(e => e.Entity is IAuditable && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToList();

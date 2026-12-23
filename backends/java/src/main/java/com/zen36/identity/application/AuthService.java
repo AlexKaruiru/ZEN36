@@ -7,6 +7,7 @@ import com.zen36.identity.application.AuthDtos.ModuleEntitlementDto;
 import com.zen36.identity.application.AuthDtos.RefreshRequest;
 import com.zen36.identity.application.AuthDtos.TokenResponse;
 import com.zen36.identity.domain.AppUser;
+import com.zen36.identity.domain.IdentityErrors;
 import com.zen36.identity.domain.PasswordHistoryEntry;
 import com.zen36.identity.domain.RefreshToken;
 import com.zen36.identity.domain.Role;
@@ -58,10 +59,12 @@ public class AuthService {
     private final TokenService tokens;
     private final ModuleRegistry registry;
     private final IamOptions options;
+    private final OrganisationService organisation;
     private final PasswordHasher hasher;
 
     public AuthService(UserRepository users, RoleRepository roles, CredentialRepository credentials, RefreshTokenRepository refreshTokens,
-                       PasswordHistoryRepository history, EntityManager em, TokenService tokens, ModuleRegistry registry, IamOptions options) {
+                       PasswordHistoryRepository history, EntityManager em, TokenService tokens, ModuleRegistry registry, IamOptions options,
+                       OrganisationService organisation) {
         this.users = users;
         this.roles = roles;
         this.credentials = credentials;
@@ -71,6 +74,7 @@ public class AuthService {
         this.tokens = tokens;
         this.registry = registry;
         this.options = options;
+        this.organisation = organisation;
         this.hasher = new PasswordHasher(options.passwordHashIterations());
     }
 
@@ -172,7 +176,13 @@ public class AuthService {
         if (credential == null || !hasher.verify(credential.getPasswordHash(), request.currentPassword() == null ? "" : request.currentPassword()).ok()) {
             throw IdentityErrors.INVALID_CREDENTIALS.toException();
         }
-        var password = request.newPassword();
+        setPassword(user, credential, request.newPassword(), false);
+        var now = now();
+        em.persist(new SecurityEvent(SecurityEvent.Kind.PasswordChanged, user.getId(), user.getUserName(), null, CurrentUser.ip(), null, now));
+    }
+
+    /** Rules, reuse check, new hash and history row; ends every session of the user. */
+    public void setPassword(AppUser user, UserCredential credential, String password, boolean mustChange) {
         var problem = passwordProblem(password, user.getUserName());
         if (problem != null) {
             throw problem.toException();
@@ -184,10 +194,33 @@ public class AuthService {
         }
         var now = now();
         var hash = hasher.hash(password);
-        credential.setPassword(hash, false, now);
+        credential.setPassword(hash, mustChange, now);
         em.persist(new PasswordHistoryEntry(user.getId(), hash, now));
-        refreshTokens.active(user.getId(), null).forEach(t -> t.revoke("Password changed", now));
-        em.persist(new SecurityEvent(SecurityEvent.Kind.PasswordChanged, user.getId(), user.getUserName(), null, CurrentUser.ip(), null, now));
+        revokeSessions(user.getId(), "Password changed");
+    }
+
+    /** First credential of a new user, checked against the password rules. */
+    public void addCredential(AppUser user, String password, boolean mustChange) {
+        var problem = passwordProblem(password, user.getUserName());
+        if (problem != null) {
+            throw problem.toException();
+        }
+        var now = now();
+        var hash = hasher.hash(password);
+        em.persist(new UserCredential(user.getId(), hash, mustChange, now));
+        em.persist(new PasswordHistoryEntry(user.getId(), hash, now));
+    }
+
+    public void revokeSessions(UUID userId, String reason) {
+        var now = now();
+        refreshTokens.active(userId, null).forEach(t -> t.revoke(reason, now));
+    }
+
+    /** Names that no switched-on module has ("*" and "supervised:&lt;module&gt;" are fine). */
+    public List<String> unknownPermissions(java.util.Collection<String> names) {
+        var known = registry.permissions();
+        return names.stream().map(String::trim).filter(p -> !p.equals(Role.ALL_PERMISSIONS) && !known.contains(p)
+            && !(p.startsWith(SUPERVISION_PREFIX) && registry.isEnabled(p.substring(SUPERVISION_PREFIX.length())))).distinct().toList();
     }
 
     @Transactional(readOnly = true)
@@ -198,11 +231,12 @@ public class AuthService {
             // Dev user without a local user: the token's (header's) view only.
             var caller = CurrentUser.get();
             var granted = registry.permissions().stream().filter(caller::has).sorted().toList();
-            return new MeDto(caller.userName(), null, null, false, granted, modules, null);
+            return new MeDto(caller.userName(), null, null, false, granted, modules, caller.orgUnits());
         }
         var credential = credentials.findById(user.getId()).orElse(null);
         var mustChange = credential != null && credential.mustChangePassword();
-        return new MeDto(user.getUserName(), user.getDisplayName(), user.getEmail(), mustChange, mustChange ? List.of() : permissionsFor(user), modules, null);
+        return new MeDto(user.getUserName(), user.getDisplayName(), user.getEmail(), mustChange, mustChange ? List.of() : permissionsFor(user), modules,
+            organisation.effectiveScope(user.getId()));
     }
 
     /** What the user's approved, live roles grant among the switched-on modules ("*" = all), like PermissionResolver. */
@@ -255,6 +289,10 @@ public class AuthService {
         claims.put("email", user.getEmail());
         claims.put("jti", UUID.randomUUID().toString().replace("-", ""));
         claims.put("permission", granted);
+        var units = organisation.effectiveScope(user.getId());
+        if (units != null) {
+            claims.put("org_unit", units);
+        }
         if (credential.mustChangePassword()) {
             claims.put("pwd_change", true);
         }

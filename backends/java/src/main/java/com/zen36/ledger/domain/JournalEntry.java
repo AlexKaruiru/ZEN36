@@ -13,9 +13,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /** Same rules as JournalEntry.Post / Reverse in .NET. */
@@ -55,13 +53,13 @@ public class JournalEntry extends AuditableEntity {
     @Column(name = "idempotency_key", length = 100)
     private String idempotencyKey;
 
-    @OneToMany(mappedBy = "journalEntry", cascade = CascadeType.PERSIST, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "journalEntry", cascade = CascadeType.PERSIST, fetch = FetchType.LAZY)
     @OrderBy("lineNo")
     private List<JournalLine> lines = new ArrayList<>();
 
     protected JournalEntry() { }
 
-    public static JournalEntry post(long number, LocalDate entryDate, String reference, String description, List<LineSpec> lines, String sourceModule) {
+    public static JournalEntry post(long number, LocalDate entryDate, String reference, String description, List<LineSpec> lines, String sourceModule, String idempotencyKey) {
         if (lines.size() < 2) {
             throw LedgerErrors.JOURNAL_TOO_FEW_LINES.toException();
         }
@@ -87,6 +85,7 @@ public class JournalEntry extends AuditableEntity {
         entry.description = description.trim();
         entry.status = Status.Posted;
         entry.sourceModule = sourceModule;
+        entry.idempotencyKey = idempotencyKey;
         for (var i = 0; i < lines.size(); i++) {
             var l = lines.get(i);
             entry.lines.add(new JournalLine(entry, i + 1, l.accountId(), l.accountCode(), l.debit(), l.credit(), l.memo()));
@@ -99,7 +98,7 @@ public class JournalEntry extends AuditableEntity {
             throw LedgerErrors.JOURNAL_ALREADY_REVERSED.toException();
         }
         var mirrored = lines.stream().map(l -> new LineSpec(l.getAccountId(), l.getAccountCode(), l.getCredit(), l.getDebit(), l.getMemo())).toList();
-        var reversal = post(newNumber, date, reference, newDescription == null ? "Reversal of journal " + number : newDescription, mirrored, sourceModule);
+        var reversal = post(newNumber, date, reference, newDescription == null ? "Reversal of journal " + number : newDescription, mirrored, sourceModule, null);
         reversal.reversesJournalId = id;
         status = Status.Reversed;
         reversedByJournalId = reversal.id;
@@ -127,26 +126,4 @@ public class JournalEntry extends AuditableEntity {
     public BigDecimal totalDebit() { return lines.stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add); }
 
     public BigDecimal totalCredit() { return lines.stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add); }
-
-    public Map<String, Object> auditValues() {
-        var v = new LinkedHashMap<String, Object>();
-        v.put("Id", id);
-        v.put("Number", number);
-        v.put("Status", status.ordinal());
-        v.put("EntryDate", entryDate.toString());
-        v.put("Reference", reference);
-        v.put("Description", description);
-        v.put("SourceModule", sourceModule);
-        v.put("IdempotencyKey", idempotencyKey);
-        v.put("ReversesJournalId", reversesJournalId);
-        v.put("ReversedByJournalId", reversedByJournalId);
-        return v;
-    }
-
-    public Map<String, Object> reversedAuditValues(boolean after) {
-        var v = new LinkedHashMap<String, Object>();
-        v.put("Status", after ? Status.Reversed.ordinal() : Status.Posted.ordinal());
-        v.put("ReversedByJournalId", after ? reversedByJournalId : null);
-        return v;
-    }
 }

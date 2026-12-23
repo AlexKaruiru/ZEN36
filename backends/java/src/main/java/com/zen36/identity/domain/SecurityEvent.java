@@ -13,7 +13,10 @@ import java.util.UUID;
 @Table(name = "security_events", schema = "iam")
 public class SecurityEvent {
 
-    public enum Kind { LoginSucceeded, LoginFailed, LockedOut, LoggedOut, RefreshReuseDetected, SessionExpired, PasswordChanged }
+    public enum Kind {
+        LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected,
+        Bootstrap, PasswordExpiryChanged, SessionExpired, ScopeChanged
+    }
 
     @Id
     @Column(name = "id")
@@ -48,7 +51,15 @@ public class SecurityEvent {
         this.userName = userName.length() > 100 ? userName.substring(0, 100) : userName;
         this.actor = actor;
         this.ip = ip == null || ip.length() <= 45 ? ip : ip.substring(0, 45);
-        this.detail = detail;
+        this.detail = detail == null || detail.length() <= 500 ? detail : detail.substring(0, 500);
         this.at = at;
     }
+
+    public String getKind() { return kind; }
+    public UUID getUserId() { return userId; }
+    public String getUserName() { return userName; }
+    public String getActor() { return actor; }
+    public String getIp() { return ip; }
+    public String getDetail() { return detail; }
+    public OffsetDateTime getAt() { return at; }
 }

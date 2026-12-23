@@ -6,12 +6,16 @@ spring:
   config:
     # Connection string and other local values: git-ignored application-local.yml next to the jar / in backends/java.
     import: optional:file:./application-local.yml
+  mvc:
+    format:
+      date: iso
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+      hibernate.default_batch_fetch_size: 100
 zen36:
   licensing:
     enabled-modules: [fin]

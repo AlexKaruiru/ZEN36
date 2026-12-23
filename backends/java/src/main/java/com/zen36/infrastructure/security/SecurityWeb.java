@@ -20,9 +20,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Sign-in for the Java backend. For now only the development mode of .NET: with zen36.auth.dev-mode=true every API call is
- * signed in as the X-Dev-User header (default zen36.auth.dev-user) with every permission. Real tokens (JWT from the identity
- * module) come with the identity port; until then dev-mode off means every API call is 401.
+ * Checks every API call: signed in (unless {@link AllowAnonymous}) and holding the endpoint's {@link RequirePermission}.
+ * Who is calling comes from {@link SignInFilter}: a bearer token, or in development (zen36.auth.dev-mode=true) the
+ * X-Dev-User header with every permission.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityWeb implements WebMvcConfigurer {
@@ -83,6 +83,7 @@ public class SecurityWeb implements WebMvcConfigurer {
 
         Jwks(TokenService tokens) { this.tokens = tokens; }
 
+        @AllowAnonymous
         @org.springframework.web.bind.annotation.GetMapping("/.well-known/jwks.json")
         java.util.Map<String, Object> jwks() { return java.util.Map.of("keys", java.util.List.of(tokens.publicJwk())); }
     }
@@ -117,7 +118,12 @@ public class SecurityWeb implements WebMvcConfigurer {
                     if (claims.path("permission").isString()) {
                         permissions.add(claims.path("permission").asString());
                     }
-                    caller = new CurrentUser.Caller(claims.path("name").asString(), Set.copyOf(permissions), traceId, ip);
+                    var units = new java.util.ArrayList<String>();
+                    claims.path("org_unit").forEach(u -> units.add(u.asString()));
+                    if (claims.path("org_unit").isString()) {
+                        units.add(claims.path("org_unit").asString());
+                    }
+                    caller = new CurrentUser.Caller(claims.path("name").asString(), Set.copyOf(permissions), traceId, ip, units.isEmpty() ? null : java.util.List.copyOf(units));
                 } else {
                     caller = new CurrentUser.Caller(null, Set.of(), traceId, ip); // a bad token never falls back to the dev user
                 }

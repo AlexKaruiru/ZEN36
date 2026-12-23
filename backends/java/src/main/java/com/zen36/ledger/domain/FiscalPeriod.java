@@ -7,8 +7,6 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 @Entity
 @Table(name = "fiscal_periods", schema = "ledger")
@@ -67,14 +65,4 @@ public class FiscalPeriod extends AuditableEntity {
     public LocalDate getEndDate() { return endDate; }
 
     public Status getStatus() { return status; }
-
-    public Map<String, Object> auditValues() {
-        var v = new LinkedHashMap<String, Object>();
-        v.put("Id", id);
-        v.put("Code", code);
-        v.put("Status", status.ordinal());
-        v.put("EndDate", endDate.toString());
-        v.put("StartDate", startDate.toString());
-        return v;
-    }
 }

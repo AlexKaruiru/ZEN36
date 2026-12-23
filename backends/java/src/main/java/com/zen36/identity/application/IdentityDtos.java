@@ -1,0 +1,60 @@
+package com.zen36.identity.application;
+
+import com.zen36.identity.domain.OrgUnit;
+import com.zen36.identity.domain.SecurityEvent;
+import com.zen36.infrastructure.auditing.ApprovalStatus;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+
+/** User, role and organisation shapes, field for field the same as IdentityDtos and OrganisationService in .NET. */
+public final class IdentityDtos {
+
+    private IdentityDtos() { }
+
+    public record BootstrapRequest(String setupToken, String userName, String email, String displayName, String password) { }
+
+    public record CreateUserRequest(String userName, String email, String displayName, List<String> roleCodes, String initialPassword) { }
+
+    public record SetRolesRequest(List<String> roleCodes) { }
+
+    public record ApprovalDecisionRequest(String remarks) { }
+
+    public record ReasonRequest(String reason) { }
+
+    public record ResetPasswordRequest(String temporaryPassword) { }
+
+    public record PasswordNeverExpiresRequest(Boolean neverExpires) { }
+
+    public record UserDto(UUID id, String userName, String email, String displayName, boolean isDisabled, boolean isLocked, String lockReason,
+                          boolean passwordNeverExpires, OffsetDateTime lastLoginAt, OffsetDateTime activatedAt, List<String> roles, List<String> proposedRoles,
+                          ApprovalStatus status, String createdBy, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks) { }
+
+    public record CreateRoleRequest(String code, String name, List<String> permissions) { }
+
+    public record SetPermissionsRequest(List<String> permissions) { }
+
+    public record RoleDto(UUID id, String code, String name, OffsetDateTime activatedAt, List<String> permissions, List<String> proposedPermissions,
+                          ApprovalStatus status, String createdBy, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks) { }
+
+    public record PermissionDto(String module, String permission) { }
+
+    public record SecurityEventDto(String kind, UUID userId, String userName, String actor, String ip, String detail, OffsetDateTime at) {
+        static SecurityEventDto of(SecurityEvent e) {
+            return new SecurityEventDto(e.getKind(), e.getUserId(), e.getUserName(), e.getActor(), e.getIp(), e.getDetail(), e.getAt());
+        }
+    }
+
+    public record OrgUnitDto(UUID id, String code, String name, OrgUnit.Kind kind, String parentCode, boolean isActive, String createdBy, OffsetDateTime createdAt) { }
+
+    public record CreateOrgUnitRequest(String code, String name, OrgUnit.Kind kind, String parentCode) { }
+
+    public record RenameOrgUnitRequest(String name) { }
+
+    public record SetOrgUnitActiveRequest(Boolean isActive) { }
+
+    public record SetUserScopeRequest(List<String> unitCodes) { }
+
+    /** assigned: the units given to the user; effective: those plus everything under them, null = every unit. */
+    public record UserScopeDto(UUID userId, String userName, List<String> assigned, List<String> effective) { }
+}

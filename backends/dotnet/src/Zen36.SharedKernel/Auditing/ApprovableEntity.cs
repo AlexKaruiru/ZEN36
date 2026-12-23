@@ -26,9 +26,23 @@ public abstract class ApprovableEntity : SoftDeletableEntity
 
     public string? VerifierRemarks { get; private set; }
 
+    private bool _edited;
+
+    /// <summary>
+    /// True once after <see cref="MarkEdited"/>. The save interceptor uses it to stamp the editor as the maker even when
+    /// only child rows changed, so nobody approves their own edit of someone else's pending record.
+    /// </summary>
+    public bool TakeEdited()
+    {
+        var edited = _edited;
+        _edited = false;
+        return edited;
+    }
+
     /// <summary>Call from every domain method that edits the record: an edit needs approval again.</summary>
     protected void MarkEdited()
     {
+        _edited = true;
         Status = ApprovalStatus.Pending;
         VerifiedBy = null;
         VerifiedAt = null;

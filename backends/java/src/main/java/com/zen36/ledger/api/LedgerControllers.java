@@ -6,6 +6,7 @@ import com.zen36.ledger.application.LedgerDtos.CreateAccountRequest;
 import com.zen36.ledger.application.LedgerDtos.CreateFiscalPeriodRequest;
 import com.zen36.ledger.application.LedgerDtos.FiscalPeriodDto;
 import com.zen36.ledger.application.LedgerDtos.JournalEntryDto;
+import com.zen36.ledger.application.LedgerDtos.PostByRuleRequest;
 import com.zen36.ledger.application.LedgerDtos.PostJournalRequest;
 import com.zen36.ledger.application.LedgerDtos.ReverseJournalRequest;
 import com.zen36.ledger.application.LedgerServices;
@@ -81,6 +82,11 @@ public final class LedgerControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("fin.journals.post")
         public JournalEntryDto post(@Valid @RequestBody PostJournalRequest request) { return ledger.postJournal(request); }
+
+        @PostMapping("/by-rule")
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("fin.journals.post")
+        public JournalEntryDto postByRule(@Valid @RequestBody PostByRuleRequest request) { return ledger.postJournalByRule(request); }
 
         @GetMapping("/{id}")
         @RequirePermission("fin.accounts.view")

@@ -57,7 +57,8 @@ public class ProblemHandler {
         return problem(e.error(), request);
     }
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+        org.springframework.web.bind.MissingServletRequestParameterException.class})
     ResponseEntity<ProblemDetail> unreadable(Exception e, HttpServletRequest request) {
         return problem(new Error("request.invalid", "The request is not valid.", Error.Type.VALIDATION, Map.of("body", new String[] {"Could not read the request."})), request);
     }

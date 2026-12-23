@@ -1,40 +1,108 @@
 package com.zen36.infrastructure.auditing;
 
 import com.zen36.infrastructure.security.CurrentUser;
+import com.zen36.sharedkernel.Ids;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import com.zen36.sharedkernel.Ids;
-import java.util.UUID;
+import java.util.Set;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.event.service.spi.EventListenerRegistry;
+import org.hibernate.event.spi.EventType;
+import org.hibernate.event.spi.PostDeleteEvent;
+import org.hibernate.event.spi.PostDeleteEventListener;
+import org.hibernate.event.spi.PostInsertEvent;
+import org.hibernate.event.spi.PostInsertEventListener;
+import org.hibernate.event.spi.PostUpdateEvent;
+import org.hibernate.event.spi.PostUpdateEventListener;
+import org.hibernate.persister.entity.EntityPersister;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Writes &lt;schema&gt;.audit_log rows in the same transaction as the change, like the .NET interceptor: entity type = class
- * name, action Created/Modified/Deleted, old and new values as JSON with the .NET property names (PascalCase).
+ * One &lt;schema&gt;.audit_log row per created, changed or deleted {@link AuditableEntity}, in the same transaction, like
+ * AuditSaveChangesInterceptor in .NET: entity type = class name, all values for a create or delete, only the changed ones
+ * for an update, .NET property names (PascalCase) and enum numbers. Services never write audit rows themselves.
  */
 @Component
-public class AuditLog {
+public class AuditLog implements PostInsertEventListener, PostUpdateEventListener, PostDeleteEventListener {
+
+    private static final Set<String> STAMPS = Set.of("createdBy", "createdAt", "modifiedBy", "modifiedAt");
 
     private final JdbcClient jdbc;
 
-    public AuditLog(JdbcClient jdbc) {
+    public AuditLog(JdbcClient jdbc, EntityManagerFactory factory) {
         this.jdbc = jdbc;
+        var listeners = factory.unwrap(SessionFactoryImplementor.class).getServiceRegistry().requireService(EventListenerRegistry.class);
+        listeners.appendListeners(EventType.POST_INSERT, this);
+        listeners.appendListeners(EventType.POST_UPDATE, this);
+        listeners.appendListeners(EventType.POST_DELETE, this);
     }
 
-    public void created(String schema, Object entity, UUID id, Map<String, Object> values) {
-        write(schema, entity, id, "Created", null, values);
+    @Override
+    public void onPostInsert(PostInsertEvent event) {
+        if (event.getEntity() instanceof AuditableEntity entity) {
+            write(entity, "Created", null, snapshot(entity, event.getPersister(), event.getState(), null));
+        }
     }
 
-    public void modified(String schema, Object entity, UUID id, Map<String, Object> oldValues, Map<String, Object> newValues) {
-        write(schema, entity, id, "Modified", oldValues, newValues);
+    @Override
+    public void onPostUpdate(PostUpdateEvent event) {
+        if (event.getEntity() instanceof AuditableEntity entity) {
+            var changed = event.getDirtyProperties();
+            write(entity, "Modified", event.getOldState() == null ? null : snapshot(null, event.getPersister(), event.getOldState(), changed),
+                snapshot(null, event.getPersister(), event.getState(), changed));
+        }
     }
 
-    private void write(String schema, Object entity, UUID id, String action, Map<String, Object> oldValues, Map<String, Object> newValues) {
+    @Override
+    public void onPostDelete(PostDeleteEvent event) {
+        if (event.getEntity() instanceof AuditableEntity entity) {
+            write(entity, "Deleted", snapshot(entity, event.getPersister(), event.getDeletedState(), null), null);
+        }
+    }
+
+    @Override
+    public boolean requiresPostCommitHandling(EntityPersister persister) {
+        return false;
+    }
+
+    /** Every property, or only those at the given positions. */
+    private static Map<String, Object> snapshot(AuditableEntity withId, EntityPersister persister, Object[] state, int[] only) {
+        var names = persister.getPropertyNames();
+        var values = new LinkedHashMap<String, Object>();
+        if (withId != null) {
+            values.put("Id", withId.getId());
+        }
+        for (var n = 0; n < (only == null ? names.length : only.length); n++) {
+            var i = only == null ? n : only[n];
+            if (!STAMPS.contains(names[i]) && !persister.getPropertyTypes()[i].isAssociationType() && !(state[i] instanceof Collection)) {
+                values.put(Character.toUpperCase(names[i].charAt(0)) + names[i].substring(1), plain(state[i]));
+            }
+        }
+        return values;
+    }
+
+    private static Object plain(Object value) {
+        return switch (value) {
+            case null -> null;
+            case Enum<?> e -> e.ordinal();
+            case Number n -> n;
+            case Boolean b -> b;
+            default -> value.toString();
+        };
+    }
+
+    private void write(AuditableEntity entity, String action, Map<String, Object> oldValues, Map<String, Object> newValues) {
+        var schema = entity.getClass().getAnnotation(Table.class).schema();
         jdbc.sql("INSERT INTO " + schema + ".audit_log (id, entity_type, entity_id, action, changed_by, changed_at, old_values, new_values, trace_id)"
                 + " VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?)")
-            .params(Ids.newId(), entity.getClass().getSimpleName(), id, action, CurrentUser.userName(), OffsetDateTime.now(ZoneOffset.UTC),
+            .params(Ids.newId(), entity.getClass().getSimpleName(), entity.getId(), action, CurrentUser.userName(), OffsetDateTime.now(ZoneOffset.UTC),
                 json(oldValues), json(newValues), CurrentUser.traceId())
             .update();
     }

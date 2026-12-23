@@ -42,6 +42,13 @@ public class UserCredential {
 
     protected UserCredential() { }
 
+    public UserCredential(UUID userId, String passwordHash, boolean mustChange, OffsetDateTime now) {
+        this.id = userId;
+        this.passwordHash = passwordHash;
+        this.mustChangePassword = mustChange;
+        this.passwordChangedAt = now;
+    }
+
     public String getPasswordHash() { return passwordHash; }
 
     public boolean mustChangePassword() { return mustChangePassword; }
@@ -61,8 +68,7 @@ public class UserCredential {
         if (failedAttempts < maxAttempts) {
             return false;
         }
-        lockedAt = now;
-        lockReason = failedAttempts + " wrong passwords in a row";
+        lock(failedAttempts + " wrong passwords in a row", now);
         return true;
     }
 
@@ -82,4 +88,22 @@ public class UserCredential {
         passwordChangedAt = now;
         failedAttempts = 0;
     }
+
+    public void lock(String reason, OffsetDateTime now) {
+        lockedAt = now;
+        lockReason = reason.length() > 200 ? reason.substring(0, 200) : reason;
+    }
+
+    public void unlock() {
+        lockedAt = null;
+        lockReason = null;
+        failedAttempts = 0;
+    }
+
+    /** For super users and service accounts: password expiry does not apply. */
+    public void setPasswordNeverExpires(boolean value) { passwordNeverExpires = value; }
+
+    public UUID getId() { return id; }
+    public boolean isPasswordNeverExpires() { return passwordNeverExpires; }
+    public OffsetDateTime getLastLoginAt() { return lastLoginAt; }
 }

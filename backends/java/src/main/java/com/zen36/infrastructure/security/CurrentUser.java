@@ -5,7 +5,12 @@ import java.util.Set;
 /** Who is calling, for this request (thread). Like ICurrentUser in .NET. "*" in permissions = every permission. */
 public final class CurrentUser {
 
-    public record Caller(String userName, Set<String> permissions, String traceId, String ip) {
+    /** orgUnits: units the user may see (sub-units included); null = every unit. */
+    public record Caller(String userName, Set<String> permissions, String traceId, String ip, java.util.List<String> orgUnits) {
+        public Caller(String userName, Set<String> permissions, String traceId, String ip) {
+            this(userName, permissions, traceId, ip, null);
+        }
+
         public boolean has(String permission) {
             return permissions.contains("*") || permissions.contains(permission);
         }
@@ -43,5 +48,26 @@ public final class CurrentUser {
 
     public static void clear() {
         CURRENT.remove();
+    }
+
+    /** The user's work in this module always waits for a checker ("supervised:fin"); "*" does not count. */
+    public static boolean isSupervisedIn(String module) {
+        var caller = CURRENT.get();
+        return caller != null && caller.permissions().contains("supervised:" + module);
+    }
+
+    /** Runs work as a system actor (set-up, seeding) with every permission, like SystemActor.Begin in .NET. */
+    public static <T> T runAs(String actor, java.util.function.Supplier<T> work) {
+        var before = CURRENT.get();
+        CURRENT.set(new Caller(actor, Set.of("*"), before == null ? null : before.traceId(), before == null ? null : before.ip()));
+        try {
+            return work.get();
+        } finally {
+            if (before == null) {
+                CURRENT.remove();
+            } else {
+                CURRENT.set(before);
+            }
+        }
     }
 }

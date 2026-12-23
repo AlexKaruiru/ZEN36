@@ -1,6 +1,6 @@
 package com.zen36.ledger.application;
 
-import com.zen36.infrastructure.auditing.AuditLog;
+import com.zen36.infrastructure.persistence.Store;
 import com.zen36.ledger.application.LedgerDtos.AccountDto;
 import com.zen36.ledger.application.LedgerDtos.CreateAccountRequest;
 import com.zen36.ledger.application.LedgerDtos.CreateFiscalPeriodRequest;
@@ -8,6 +8,9 @@ import com.zen36.ledger.application.LedgerDtos.FiscalPeriodDto;
 import com.zen36.ledger.application.LedgerDtos.JournalEntryDto;
 import com.zen36.ledger.application.LedgerDtos.PostJournalRequest;
 import com.zen36.ledger.application.LedgerDtos.ReverseJournalRequest;
+import com.zen36.ledger.application.LedgerDtos.PostByRuleRequest;
+import com.zen36.ledger.contracts.ChartOfAccounts;
+import com.zen36.ledger.contracts.PostingService;
 import com.zen36.ledger.domain.Account;
 import com.zen36.ledger.domain.FiscalPeriod;
 import com.zen36.ledger.domain.JournalEntry;
@@ -18,7 +21,9 @@ import com.zen36.ledger.infrastructure.PeriodsRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -26,27 +31,26 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Accounts, fiscal periods and journals: the same behaviour as AccountService, FiscalPeriodService and JournalService in .NET. */
+/** Accounts, fiscal periods and the posting engine (every journal goes through {@link #save}): the same behaviour as AccountService, FiscalPeriodService and JournalService in .NET. */
 @Service
 @Transactional
-public class LedgerServices {
+@org.springframework.boot.context.properties.EnableConfigurationProperties(LedgerOptions.class)
+public class LedgerServices implements PostingService, ChartOfAccounts {
 
-    private static final String SCHEMA = "ledger";
     private static final String LEDGER_MODULE = "fin";
 
     private final AccountsRepository accounts;
     private final PeriodsRepository periods;
     private final JournalsRepository journals;
     private final JdbcClient jdbc;
-    private final AuditLog audit;
+    private final Store store;
 
-    public LedgerServices(AccountsRepository accounts, PeriodsRepository periods, JournalsRepository journals, JdbcClient jdbc,
-                          AuditLog audit) {
+    public LedgerServices(AccountsRepository accounts, PeriodsRepository periods, JournalsRepository journals, JdbcClient jdbc, Store store) {
         this.accounts = accounts;
         this.periods = periods;
         this.journals = journals;
         this.jdbc = jdbc;
-        this.audit = audit;
+        this.store = store;
     }
 
     @Transactional(readOnly = true)
@@ -59,8 +63,8 @@ public class LedgerServices {
         if (accounts.existsByCode(account.getCode())) {
             throw LedgerErrors.accountCodeTaken(account.getCode()).toException();
         }
-        accounts.saveAndFlush(account);
-        audit.created(SCHEMA, account, account.getId(), account.auditValues());
+        store.add(account);
+        store.flushOr(LedgerErrors.accountCodeTaken(account.getCode()));
         return AccountDto.of(account);
     }
 
@@ -76,8 +80,8 @@ public class LedgerServices {
         }
         periods.findFirstByStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDateAsc(period.getEndDate(), period.getStartDate())
             .ifPresent(other -> { throw LedgerErrors.periodOverlaps(other.getCode()).toException(); });
-        periods.saveAndFlush(period);
-        audit.created(SCHEMA, period, period.getId(), period.auditValues());
+        store.add(period);
+        store.flushOr(LedgerErrors.PERIOD_SAVED_CONCURRENTLY);
         return FiscalPeriodDto.of(period);
     }
 
@@ -91,14 +95,12 @@ public class LedgerServices {
 
     private FiscalPeriodDto changePeriod(UUID id, boolean close) {
         var period = periods.findForUpdate(id).orElseThrow(LedgerErrors.PERIOD_NOT_FOUND::toException);
-        var before = period.getStatus().ordinal();
         if (close) {
             period.close();
         } else {
             period.reopen();
         }
         periods.saveAndFlush(period);
-        audit.modified(SCHEMA, period, period.getId(), java.util.Map.of("Status", before), java.util.Map.of("Status", period.getStatus().ordinal()));
         return FiscalPeriodDto.of(period);
     }
 
@@ -122,22 +124,90 @@ public class LedgerServices {
             specs.add(new JournalEntry.LineSpec(account.getId(), account.getCode(), zero(line.debit()), zero(line.credit()), line.memo()));
         }
 
-        ensurePeriodOpen(request.entryDate());
-        var entry = JournalEntry.post(nextNumber(), request.entryDate(), request.reference(), request.description(), specs, LEDGER_MODULE);
-        journals.saveAndFlush(entry);
-        audit.created(SCHEMA, entry, entry.getId(), entry.auditValues());
-        return JournalEntryDto.of(entry);
+        return JournalEntryDto.of(save(request.entryDate(), request.reference(), request.description(), specs, LEDGER_MODULE, null));
+    }
+
+    public JournalEntryDto postJournalByRule(PostByRuleRequest r) {
+        return JournalEntryDto.of(byRule(r.ruleCode(), r.entryDate(), r.reference(), r.description(), r.amounts(), LEDGER_MODULE));
     }
 
     public JournalEntryDto reverseJournal(UUID id, ReverseJournalRequest request) {
-        var original = journals.findById(id).orElseThrow(LedgerErrors.JOURNAL_NOT_FOUND::toException);
+        var original = store.lock(JournalEntry.class, id); // two reversals at once: the second sees "already reversed"
+        if (original == null) {
+            throw LedgerErrors.JOURNAL_NOT_FOUND.toException();
+        }
         ensurePeriodOpen(request.entryDate());
         var reversal = original.reverse(nextNumber(), request.entryDate(), request.description());
-        journals.saveAndFlush(reversal);
-        journals.saveAndFlush(original);
-        audit.created(SCHEMA, reversal, reversal.getId(), reversal.auditValues());
-        audit.modified(SCHEMA, original, original.getId(), original.reversedAuditValues(false), original.reversedAuditValues(true));
+        store.add(reversal);
+        store.flush();
         return JournalEntryDto.of(reversal);
+    }
+
+    // ---- For other modules (contracts)
+
+    @Override
+    public PostedJournal post(PostJournalCommand c) {
+        var key = c.idempotencyKey() == null || c.idempotencyKey().isBlank() ? null : c.idempotencyKey().trim();
+        if (key != null && key.length() > 100) {
+            throw LedgerErrors.IDEMPOTENCY_KEY_TOO_LONG.toException();
+        }
+        var earlier = byKey(key);
+        if (earlier == null) {
+            earlier = save(c.entryDate(), c.reference(), c.description(), resolve(c.lines()), c.sourceModule(), key);
+        }
+        return new PostedJournal(earlier.getId(), earlier.getNumber());
+    }
+
+    @Override
+    public PostedJournal postByRule(PostByRuleCommand c) {
+        var entry = byRule(c.ruleCode(), c.entryDate(), c.reference(), c.description(), c.amounts(), c.sourceModule());
+        return new PostedJournal(entry.getId(), entry.getNumber());
+    }
+
+    @Override
+    public List<AccountInfo> accounts(Collection<String> codes) {
+        return byCodes(codes).values().stream().map(a -> new AccountInfo(a.getCode(), a.getName(), a.getType().name(), a.isActive())).toList();
+    }
+
+    private JournalEntry byRule(String ruleCode, LocalDate date, String reference, String description, Map<String, BigDecimal> amounts, String sourceModule) {
+        var lines = SetupServices.PostingRules.find(store, ruleCode).apply(amounts).stream()
+            .map(l -> new PostingLine(l.accountCode(), l.debit(), l.credit(), l.memo())).toList();
+        return save(date, reference, description, resolve(lines), sourceModule, null);
+    }
+
+    private Map<String, Account> byCodes(Collection<String> codes) {
+        return store.list(Account.class, "select a from Account a where a.code in ?1", codes).stream().collect(Collectors.toMap(Account::getCode, Function.identity()));
+    }
+
+    private List<JournalEntry.LineSpec> resolve(List<PostingLine> lines) {
+        var found = byCodes(lines.stream().map(PostingLine::accountCode).distinct().toList());
+        return lines.stream().map(l -> {
+            var account = found.get(l.accountCode());
+            if (account == null) {
+                throw LedgerErrors.accountNotFound(l.accountCode()).toException();
+            }
+            if (!account.isActive()) {
+                throw LedgerErrors.accountInactive(account.getCode()).toException();
+            }
+            return new JournalEntry.LineSpec(account.getId(), account.getCode(), zero(l.debit()), zero(l.credit()), l.memo());
+        }).toList();
+    }
+
+    private JournalEntry byKey(String key) {
+        return key == null ? null : store.first(JournalEntry.class, "select j from JournalEntry j where j.idempotencyKey = ?1", key);
+    }
+
+    private JournalEntry save(LocalDate date, String reference, String description, List<JournalEntry.LineSpec> specs, String sourceModule, String key) {
+        ensurePeriodOpen(date);
+        var number = nextNumber();
+        // The counter row is locked, so a racing post with the same key has committed by now and its number was not ours.
+        if (byKey(key) != null) {
+            throw LedgerErrors.IDEMPOTENCY_KEY_USED.toException();
+        }
+        var entry = JournalEntry.post(number, date, reference, description, specs, sourceModule, key);
+        store.add(entry);
+        store.flush();
+        return entry;
     }
 
     /** No period, or an open one, may post; a closed one may not. FOR SHARE: a concurrent close waits for this posting. */
