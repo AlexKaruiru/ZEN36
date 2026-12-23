@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218132721_AddJournalIdempotencyKey";
+    public override string LastMigrationId => "20261223182318_AddMaker";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -155,6 +155,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("journal_id");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -252,7 +257,6 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApBillLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -370,6 +374,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("journal_id");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -447,7 +456,6 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ApPaymentAllocation", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -559,6 +567,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("journal_id");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -636,7 +649,6 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArInvoiceLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -764,6 +776,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("journal_id");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -831,7 +848,6 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.ArReceiptAllocation", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -1019,6 +1035,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(10)")
                     .HasColumnName("kind");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -1189,6 +1210,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -1248,7 +1274,6 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.BudgetLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -1473,6 +1498,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
 
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1773,6 +1803,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -1815,7 +1850,6 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Ledger.Domain.PostingRuleLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -1983,6 +2017,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
 
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")

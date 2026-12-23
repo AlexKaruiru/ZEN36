@@ -110,6 +110,14 @@ public sealed class IdentityApiTests(PostgresApiFixture fixture) : IClassFixture
         Assert.Equal(HttpStatusCode.Unauthorized, (await Login("clerk", ClerkFirst)).StatusCode); // not approved yet
         await Expect(await Dev("security.officer").PostAsJsonAsync($"/api/v1/iam/users/{userId}/approve", new { remarks = "ok" }, Ct), HttpStatusCode.OK);
 
+        // ---- Another administrator asks for a role change: that is the maker, not whoever added the user.
+        Assert.Equal("admin", user.GetProperty("changedBy").GetString());
+        Assert.Equal("admin", role.GetProperty("changedBy").GetString());
+        var changed = await Expect(await Dev("second.admin").PostAsJsonAsync($"/api/v1/iam/users/{userId}/roles", new { roleCodes = new[] { "VIEWER" } }, Ct), HttpStatusCode.OK);
+        Assert.Equal(("admin", "second.admin"), (changed.GetProperty("createdBy").GetString(), changed.GetProperty("changedBy").GetString()));
+        Assert.False((await Dev("second.admin").PostAsJsonAsync($"/api/v1/iam/users/{userId}/approve", new { remarks = "mine" }, Ct)).IsSuccessStatusCode);
+        await Expect(await Dev("security.officer").PostAsJsonAsync($"/api/v1/iam/users/{userId}/approve", new { remarks = "ok" }, Ct), HttpStatusCode.OK);
+
         // ---- First login must change the password; weak and reused passwords are refused.
         var first = await Expect(await Login("clerk", ClerkFirst), HttpStatusCode.OK);
         Assert.True(first.GetProperty("mustChangePassword").GetBoolean());

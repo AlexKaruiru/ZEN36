@@ -47,8 +47,8 @@ public abstract class AuditableEntity implements Persistable<UUID> {
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
 
-    /** The user who last changed the record: the "maker" in maker-checker. */
-    public String lastMaker() { return modifiedBy != null ? modifiedBy : createdBy; }
+    /** The user who last changed the record in any way, deciding on it included. */
+    public String lastChangedBy() { return modifiedBy != null ? modifiedBy : createdBy; }
 
     /** Marks a saved record as changed by the current user, also when none of its own columns changed. */
     protected void touch() {

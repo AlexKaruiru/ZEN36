@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Combobox, TextLink } from "@/components/ui";
 import { ScreenLink } from "@/components/workspace/workspace";
-import { type BankAccount, bankApi } from "@/lib/api/bank";
+import { type BankAccount, bankApi } from "@/lib/api/ledger/bank";
 import { msg } from "@/lib/i18n/msg";
 import type { PickerProps } from "./pickers";
 

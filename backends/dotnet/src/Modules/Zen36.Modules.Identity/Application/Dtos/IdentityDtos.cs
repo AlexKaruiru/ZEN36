@@ -35,7 +35,7 @@ public sealed record PasswordNeverExpiresRequest(bool NeverExpires);
 public sealed record UserDto(
     Guid Id, string UserName, string Email, string DisplayName, bool IsDisabled, bool IsLocked, string? LockReason, bool PasswordNeverExpires, DateTimeOffset? LastLoginAt,
     DateTimeOffset? ActivatedAt, IReadOnlyList<string> Roles, IReadOnlyList<string> ProposedRoles, ApprovalStatus Status, string CreatedBy,
-    string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks);
+    string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks, string? ChangedBy);
 
 public sealed record CreateRoleRequest(string Code, string Name, IReadOnlyList<string> Permissions);
 
@@ -43,7 +43,7 @@ public sealed record SetPermissionsRequest(IReadOnlyList<string> Permissions);
 
 public sealed record RoleDto(
     Guid Id, string Code, string Name, DateTimeOffset? ActivatedAt, IReadOnlyList<string> Permissions, IReadOnlyList<string> ProposedPermissions,
-    ApprovalStatus Status, string CreatedBy, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks);
+    ApprovalStatus Status, string CreatedBy, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks, string? ChangedBy);
 
 public sealed record PermissionDto(string Module, string Permission);
 
@@ -55,11 +55,11 @@ internal static class IdentityMappings
         u.Id, u.UserName, u.Email, u.DisplayName, u.IsDisabled, c?.IsLocked ?? false, c?.LockReason, c?.PasswordNeverExpires ?? false, c?.LastLoginAt, u.ActivatedAt,
         u.ActiveRoleIds.Select(id => roleCodes.GetValueOrDefault(id, id.ToString())).Order().ToList(),
         u.ProposedRoleIds.Select(id => roleCodes.GetValueOrDefault(id, id.ToString())).Order().ToList(),
-        u.Status, u.CreatedBy, u.VerifiedBy, u.VerifiedAt, u.VerifierRemarks);
+        u.Status, u.CreatedBy, u.VerifiedBy, u.VerifiedAt, u.VerifierRemarks, u.Maker);
 
     public static RoleDto ToDto(this Role r) => new(
         r.Id, r.Code, r.Name, r.ActivatedAt, r.ActivePermissions.Order().ToList(), r.ProposedPermissions.Order().ToList(), r.Status, r.CreatedBy, r.VerifiedBy,
-        r.VerifiedAt, r.VerifierRemarks);
+        r.VerifiedAt, r.VerifierRemarks, r.Maker);
 
     public static SecurityEventDto ToDto(this SecurityEvent e) => new(e.Kind, e.UserId, e.UserName, e.Actor, e.Ip, e.Detail, e.At);
 }

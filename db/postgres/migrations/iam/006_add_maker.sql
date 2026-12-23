@@ -1,0 +1,8 @@
+-- AddMaker (iam). Who entered what waits for approval, so nobody approves their own change after someone else
+-- touched the record. Waiting records: whoever changed them last. Decided ones stay empty: the audit log has it.
+
+ALTER TABLE iam.roles ADD maker character varying(100);
+ALTER TABLE iam.users ADD maker character varying(100);
+
+UPDATE iam.roles SET maker = COALESCE(modified_by, created_by) WHERE status = 'Pending';
+UPDATE iam.users SET maker = COALESCE(modified_by, created_by) WHERE status = 'Pending';

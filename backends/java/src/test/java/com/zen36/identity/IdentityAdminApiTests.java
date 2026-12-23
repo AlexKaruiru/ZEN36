@@ -85,6 +85,14 @@ class IdentityAdminApiTests extends ApiTest {
         refused(422, "iam.cannot_approve_self", "clerk", "POST", clerkPath + "/approve", null);
         assertEquals(List.of("ADMIN", "VIEWER1"), list(expect(200, "officer", "POST", clerkPath + "/approve", null), "roles"));
 
+        // ---- Someone else changing the user in between does not free the maker to approve.
+        expect(200, admin, "POST", clerkPath + "/roles", "{'roleCodes':['ADMIN','VIEWER1']}");
+        expect(200, "officer", "POST", clerkPath + "/disable", null);
+        expect(200, "officer", "POST", clerkPath + "/enable", null);
+        refused(422, "audit.maker_cannot_check", admin, "POST", clerkPath + "/approve", null);
+        refused(422, "audit.maker_cannot_check", "officer", "POST", clerkPath + "/approve", null);
+        expect(200, "manager", "POST", clerkPath + "/approve", null);
+
         // ---- Lockout, unlock, reset, disable, sessions.
         for (var i = 0; i < 3; i++) {
             expect(401, null, "POST", "iam/auth/login", "{'userName':'clerk','password':'Wrong-password-1'}");

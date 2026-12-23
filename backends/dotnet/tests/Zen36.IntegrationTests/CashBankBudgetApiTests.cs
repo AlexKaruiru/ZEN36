@@ -240,11 +240,21 @@ public sealed class CashBankBudgetApiTests(PostgresApiFixture fixture) : IClassF
         var rent = vs.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("accountCode").GetString() == "6200");
         Assert.Equal((60_000m, 70_000m), (rent.GetProperty("budget").GetDecimal(), rent.GetProperty("actual").GetDecimal()));
 
+        // Closing the year empties the account, but the budget report still shows what was spent.
+        await Expect(await Maker.PostAsJsonAsync("/api/v1/ledger/accounts", new { code = "3100", name = "Retained earnings", type = "Equity" }, Ct), HttpStatusCode.Created);
+        await Expect(await Maker.PostAsJsonAsync("/api/v1/ledger/periods", new { code = "2027-12", startDate = "2027-12-01", endDate = "2027-12-31" }, Ct), HttpStatusCode.Created);
+        var closed = await Expect(await Maker.PostAsJsonAsync("/api/v1/ledger/year-end-close", new { yearEnd = "2027-12-31" }, Ct), HttpStatusCode.OK);
+        Assert.NotEqual(JsonValueKind.Null, closed.GetProperty("journalId").ValueKind);
+        var balances = await Expect(await Maker.GetAsync("/api/v1/ledger/reports/trial-balance?to=2027-12-31", Ct), HttpStatusCode.OK);
+        Assert.DoesNotContain(balances.GetProperty("rows").EnumerateArray(), r => r.GetProperty("accountCode").GetString() == "6200");
+        vs = await Expect(await Maker.GetAsync("/api/v1/ledger/budgets/FY27/vs-actual", Ct), HttpStatusCode.OK);
+        Assert.Equal(70_000m, vs.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("accountCode").GetString() == "6200").GetProperty("actual").GetDecimal());
+
         var edited = await Expect(await Maker.PutAsJsonAsync("/api/v1/ledger/budgets/FY27", new
         {
             name = "Budget 2027 (revised)", lines = new[] { new { accountCode = "6200", amounts = (decimal[]?)null, total = (decimal?)840_000m } },
         }, Ct), HttpStatusCode.OK);
-        Assert.Equal("Pending", edited.GetProperty("status").GetString()); // back for approval
+        Assert.Equal(("Pending", "maker"), (edited.GetProperty("status").GetString(), edited.GetProperty("changedBy").GetString())); // back for approval
 
         Assert.True(await SqlRefused("DELETE FROM ledger.budgets WHERE code = 'FY27'"));
         Assert.True(await SqlRefused("UPDATE ledger.budgets SET months = 6 WHERE code = 'FY27'"));

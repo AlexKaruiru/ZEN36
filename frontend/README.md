@@ -32,23 +32,28 @@ in the right colours. `/design` (development only) shows every component. `skins
 | Need | Use |
 |---|---|
 | A list | `DataTable`; long ones with `fromServer` ("Show more", the server filters) |
-| Filters above it | `SearchInput` (`delay` when the server searches), `DateRange` |
+| Filters above it | `SearchInput` (`delay` when the server searches), `DateRange`; `PeriodPicker` when a period has a name ("Last year", `lib/ranges.ts`) |
+| A report or a table by month, with headings and totals | `StatementTable` |
 | The details of one record | `Facts`, `StatusBadge`; `useScreenTab().setTitle("Journal 6")` names its tab |
 | A dialog that calls the backend, with fields or just a question | `ActionDialog`: busy, refused, reload of other tabs, `disabled` until it can be sent |
 | A button only some may use | `useCan("fin.journals.reverse")` |
 | Loading / failed / data | `QueryState`; an error as text: `toProblem` + `ProblemMessage` |
 | A form on a page | `useSubmit` (busy, refused), `CardFooter` for its buttons, `AmountInput` read with `parseAmount` |
 | Choosing from a long list | `Combobox` (type part of the name or code); `Select` for a short one |
-| A record that needs a second person | `ApprovalActions` (approve, reject, "someone else must"), `approvalFacts` |
+| A record that needs a second person | `ApprovalActions` (approve, reject, "someone else must"), `approvalFacts`; for set-up and budgets, which can be corrected, `ChangeApproval` (with send back) and `changeFacts` |
 | An account, tax code, currency | `AccountSelect`, `useTaxCodes`, `useCurrencies` (`components/ledger/pickers`) |
 | A customer or supplier | `PartySelect`, `PartyLink`, `useParties` with `side={receivables}` or `side={payables}` (`components/ledger/trade`) |
-| A receivables or payables screen | One set in `src/screens/trade/` for both; what differs is in the `Side` (`components/ledger/trade`) and the `ar.*` / `ap.*` texts |
+| A receivables or payables screen | One set in `src/screens/ledger/trade/` for both; what differs is in the `Side` (`components/ledger/trade`) and the `ar.*` / `ap.*` texts |
 | A bank account | `BankSelect` (`except` for the other side of a transfer), `BankLink`, `useBankAccounts` (`components/ledger/bank`) |
-| A CSV file or cells pasted from a spreadsheet | `parseDelimited` (`lib/delimited`); see `screens/bank/import-dialog` for a preview before sending |
+| A CSV file or cells pasted from a spreadsheet | `parseDelimited` (`lib/delimited`); see `screens/ledger/bank/import-dialog` for a preview before sending |
+| Adding and removing lines in a form | `AddLine`, `RemoveLine` (`components/line-buttons`) |
 | Invoice, bill or order lines | `DocumentLines` (lines, tax, totals), `Totals` |
 | Which invoices or bills the money pays | `AllocationTable` ("Pay oldest first") |
 | Who owes what, by age | `AgingTable` |
 | A link to a record | `JournalLink`, `PartyLink`; else `TextLink` with `ScreenLink` |
+| What a change adds and takes away | `ChangeBadges` (now, next) |
+| Permissions: ticking them, or their names | `PermissionPicker` (`components/settings`), `lib/permissions.ts`. A new permission needs its `perm.*` text; a test says when one is missing |
+| A first password for someone else | `TemporaryPassword` (typed or made up) |
 | Dates and money | `lib/format.ts`; a day is text ("2026-12-23"), never a `Date` in the user's time zone |
 
 Something a second screen would need becomes a component here: general ones in `components/ui` (and on `/design`), those of one
@@ -81,7 +86,8 @@ Each screen opens in its own tab under the header and stays alive (React `<Activ
 half-filled form is still there on return. An orange dot marks work that is not saved; closing it, or reloading, asks first. Up
 to 12 tabs (6 on a phone): one more closes the saved one used longest ago. A reload brings the tabs back, not what was typed.
 
-**A new screen:** write it in `src/screens/...` (default export, client component), list it in `src/lib/screens.ts`. Load data
+**A new screen:** write it in `src/screens/<module>/<area>/` (default export, client component), its calls in
+`src/lib/api/<module>/`, list it in `src/lib/screens.ts`. Load data
 with `useQuery` + `<QueryState>`, link with `<ScreenLink>`. In a form, call `useScreenTab().setUnsaved(false)` after a save
 **succeeded**; put `data-unsaved-ignore` on search and filter forms.
 
@@ -93,7 +99,7 @@ with `useQuery` + `<QueryState>`, link with `<ScreenLink>`. In a form, call `use
 | `src/lib/api/types.ts` | Names for the generated contract types (`schema.d.ts` is generated). |
 | `src/lib/i18n/` | All user-facing text (`msg()`). |
 | `src/lib/screens.ts` | **Every screen**: address, title, icon, module. The menu, the tabs and the home page come from it. |
-| `src/screens/` | The screens themselves. |
+| `src/screens/` | The screens themselves, one folder per module as in the menu (`ledger/general`, `ledger/bank`...); only app-wide ones lie outside. |
 | `src/components/workspace/` | The open screens as tabs. |
 | `src/components/ui/` | Our own component set. |
 | `src/components/shell/` | Header, side menu, phone menu. |

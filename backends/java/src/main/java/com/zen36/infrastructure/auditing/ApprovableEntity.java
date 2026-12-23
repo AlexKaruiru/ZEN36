@@ -4,6 +4,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.MappedSuperclass;
+import jakarta.persistence.PrePersist;
+import com.zen36.infrastructure.security.CurrentUser;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
@@ -29,6 +31,10 @@ public abstract class ApprovableEntity extends AuditableEntity {
     @Column(name = "status", nullable = false, length = 20)
     private ApprovalStatus status = ApprovalStatus.Pending;
 
+    /** Who entered what waits for approval: set when added or edited, not by other changes. Null on old decided records. */
+    @Column(name = "maker", length = 100)
+    private String maker;
+
     @Column(name = "verified_by", length = 100)
     private String verifiedBy;
 
@@ -41,6 +47,7 @@ public abstract class ApprovableEntity extends AuditableEntity {
     public boolean isDeleted() { return isDeleted; }
     public ApprovalStatus getStatus() { return status; }
     public boolean isApproved() { return status == ApprovalStatus.Approved; }
+    public String getMaker() { return maker; }
     public String getVerifiedBy() { return verifiedBy; }
     public OffsetDateTime getVerifiedAt() { return verifiedAt; }
     public String getVerifierRemarks() { return verifierRemarks; }
@@ -55,7 +62,13 @@ public abstract class ApprovableEntity extends AuditableEntity {
         verifiedAt = null;
         verifierRemarks = null;
         touch();
+        if (!isNew()) {
+            stampMaker();
+        }
     }
+
+    @PrePersist
+    void stampMaker() { maker = CurrentUser.userName(); }
 
     public void approve(String checker, String remarks) { decide(ApprovalStatus.Approved, checker, remarks); }
 
@@ -79,7 +92,8 @@ public abstract class ApprovableEntity extends AuditableEntity {
         if (checker == null || checker.isBlank()) {
             throw AuditErrors.NO_USER.toException();
         }
-        if (checker.equalsIgnoreCase(lastMaker())) {
+        // Both: whoever entered the change, also when someone else touched the record since, and that someone else.
+        if (checker.equalsIgnoreCase(maker) || checker.equalsIgnoreCase(lastChangedBy())) {
             throw AuditErrors.MAKER_CANNOT_CHECK.toException();
         }
         status = outcome;

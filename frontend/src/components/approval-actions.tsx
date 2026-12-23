@@ -11,15 +11,29 @@ import { useCan, useWorkspace } from "./workspace/workspace";
 interface ApprovalActionsProps {
   /** "INV-000012". */
   name: string;
-  record: { status: ApprovalStatus; createdBy: string };
+  record: { status: ApprovalStatus; createdBy: string | null };
   /** The one that allows approving, e.g. "fin.ar.approve". */
   permission: string;
   /** What approving does: "It posts to the ledger." */
   effect: string;
   approve: (remarks: string | null) => Promise<unknown>;
   reject: (remarks: string | null) => Promise<unknown>;
+  /** For records that can be corrected: back to whoever entered it. */
+  sendBack?: (remarks: string | null) => Promise<unknown>;
+  /** What rejecting does; the default is for documents, which cannot be changed. */
+  rejectEffect?: string;
+  /** "sm" inside a table. */
+  size?: "sm";
   refresh: QueryKey[];
 }
+
+export type Decision = "approve" | "reject" | "return";
+
+const texts = {
+  approve: { ask: "approval.approveOne", act: "approval.approve", done: "approval.approved" },
+  reject: { ask: "approval.rejectOne", act: "approval.reject", done: "approval.rejected" },
+  return: { ask: "approval.returnOne", act: "approval.return", done: "approval.returned" },
+} as const;
 
 /** Approve and Reject for any record that needs a second person. Whoever entered it sees why they cannot. */
 export function ApprovalActions({
@@ -29,39 +43,49 @@ export function ApprovalActions({
   effect,
   approve,
   reject,
+  sendBack,
+  rejectEffect = msg("approval.rejectBody"),
+  size,
   refresh,
 }: ApprovalActionsProps) {
   const allowed = useCan(permission);
   const { userName } = useWorkspace();
-  const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
+  const [deciding, setDeciding] = useState<Decision | null>(null);
   const [remarks, setRemarks] = useState("");
   if (record.status !== "Pending") return null;
-  if (record.createdBy.toLowerCase() === userName.toLowerCase()) {
+  if (record.createdBy?.toLowerCase() === userName.toLowerCase()) {
     return <p className="text-muted text-sm sm:max-w-56 sm:text-right">{msg("approval.own")}</p>;
   }
   if (!allowed) return null;
   const approving = deciding === "approve";
+  const { ask, act, done } = texts[deciding ?? "approve"];
+  const effects = { approve: effect, reject: rejectEffect, return: msg("approval.returnBody") };
+  const actions = { approve, reject, return: sendBack ?? reject };
   const close = () => {
     setDeciding(null);
     setRemarks("");
   };
   return (
     <>
-      <Button variant="secondary" onClick={() => setDeciding("reject")}>
-        {msg("approval.reject")}
+      {(sendBack ? (["reject", "return"] as const) : (["reject"] as const)).map((d) => (
+        <Button key={d} variant="secondary" size={size} onClick={() => setDeciding(d)}>
+          {msg(texts[d].act)}
+        </Button>
+      ))}
+      <Button size={size} onClick={() => setDeciding("approve")}>
+        {msg("approval.approve")}
       </Button>
-      <Button onClick={() => setDeciding("approve")}>{msg("approval.approve")}</Button>
       {deciding && (
         <ActionDialog
           open
           onClose={close}
-          title={msg(approving ? "approval.approveOne" : "approval.rejectOne", { name })}
-          description={approving ? effect : msg("approval.rejectBody")}
-          submitLabel={msg(approving ? "approval.approve" : "approval.reject")}
-          danger={!approving}
-          action={() => (approving ? approve : reject)(remarks.trim() || null)}
+          title={msg(ask, { name })}
+          description={effects[deciding]}
+          submitLabel={msg(act)}
+          danger={deciding === "reject"}
+          action={() => actions[deciding](remarks.trim() || null)}
           refresh={refresh}
-          onDone={() => toast.success(msg(approving ? "approval.approved" : "approval.rejected", { name }))}
+          onDone={() => toast.success(msg(done, { name }))}
         >
           <Field label={msg(approving ? "approval.remarks" : "approval.reason")} required={!approving}>
             <Textarea value={remarks} maxLength={500} onChange={(e) => setRemarks(e.target.value)} />
@@ -72,9 +96,36 @@ export function ApprovalActions({
   );
 }
 
+interface ChangeApprovalProps
+  extends Pick<ApprovalActionsProps, "name" | "permission" | "effect" | "size" | "refresh"> {
+  record: { status: ApprovalStatus; changedBy: string | null };
+  decide: (decision: Decision, remarks: string | null) => Promise<unknown>;
+}
+
+/** The same for set-up records and budgets, which can be corrected: each change needs approval again. */
+export function ChangeApproval({ record, decide, ...props }: ChangeApprovalProps) {
+  return (
+    <ApprovalActions
+      {...props}
+      record={{ status: record.status, createdBy: record.changedBy }}
+      approve={(remarks) => decide("approve", remarks)}
+      reject={(remarks) => decide("reject", remarks)}
+      sendBack={(remarks) => decide("return", remarks)}
+      rejectEffect={msg("approval.rejectChange")}
+    />
+  );
+}
+
+/** The same for records with `changedBy` (unknown on old ones: `Facts` then leaves the line out). */
+export const changeFacts = ({
+  changedBy,
+  ...record
+}: Omit<Parameters<typeof approvalFacts>[0], "createdBy"> & { changedBy: string | null }) =>
+  approvalFacts({ ...record, createdBy: changedBy });
+
 /** Who entered it and who decided, for a record's <Facts>. */
 export function approvalFacts(record: {
-  createdBy: string;
+  createdBy: string | null;
   verifiedBy: string | null;
   verifierRemarks: string | null;
   status: ApprovalStatus;
@@ -82,7 +133,13 @@ export function approvalFacts(record: {
   return [
     { label: msg("approval.enteredBy"), value: record.createdBy },
     {
-      label: msg(record.status === "Rejected" ? "approval.rejectedBy" : "approval.approvedBy"),
+      label: msg(
+        record.status === "Rejected"
+          ? "approval.rejectedBy"
+          : record.status === "Returned"
+            ? "approval.returnedBy"
+            : "approval.approvedBy",
+      ),
       value: record.verifiedBy,
     },
     { label: msg("approval.remarks"), value: record.verifierRemarks },

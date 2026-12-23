@@ -8024,7 +8024,7 @@ components:
         remarks: { type: [string, "null"], maxLength: 500 }
     PostingRuleDto:
       type: object
-      required: [id, code, description, status, lines]
+      required: [id, code, description, status, lines, changedBy]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -8033,6 +8033,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
         lines: { type: array, items: { $ref: "#/components/schemas/PostingRuleLineDto" } }
     PostByRuleRequest:
       type: object
@@ -8135,7 +8136,7 @@ components:
           items: { $ref: "#/components/schemas/JournalLineDto" }
     TaxCodeDto:
       type: object
-      required: [id, code, name, rate, outputAccountCode, inputAccountCode, isActive, status, verifiedBy, verifiedAt, verifierRemarks]
+      required: [id, code, name, rate, outputAccountCode, inputAccountCode, isActive, status, verifiedBy, verifiedAt, verifierRemarks, changedBy]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, examples: [VAT16] }
@@ -8148,6 +8149,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
     CreateTaxCodeRequest:
       type: object
       required: [code, name, rate]
@@ -8197,7 +8199,7 @@ components:
         isBase: { type: boolean }
     ExchangeRateDto:
       type: object
-      required: [id, currencyCode, rateDate, rate, status, verifiedBy, verifiedAt, verifierRemarks]
+      required: [id, currencyCode, rateDate, rate, status, verifiedBy, verifiedAt, verifierRemarks, changedBy]
       properties:
         id: { type: string, format: uuid }
         currencyCode: { type: string }
@@ -8207,6 +8209,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
     CreateExchangeRateRequest:
       type: object
       required: [currencyCode, rateDate, rate]
@@ -8681,7 +8684,7 @@ components:
         total: { type: number }
     BudgetDto:
       type: object
-      required: [id, code, name, startMonth, months, endDate, total, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      required: [id, code, name, startMonth, months, endDate, total, status, verifiedBy, verifiedAt, verifierRemarks, lines, changedBy]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -8694,6 +8697,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
         lines: { type: array, items: { $ref: "#/components/schemas/BudgetLineDto" } }
     BudgetVsActualRowDto:
       type: object
@@ -10373,7 +10377,7 @@ components:
         temporaryPassword: { type: string, minLength: 10, maxLength: 128, format: password }
     UserDto:
       type: object
-      required: [id, userName, email, displayName, isDisabled, isLocked, roles, proposedRoles, status, createdBy]
+      required: [id, userName, email, displayName, isDisabled, isLocked, lockReason, passwordNeverExpires, lastLoginAt, activatedAt, roles, proposedRoles, status, createdBy, verifiedBy, verifiedAt, verifierRemarks, changedBy]
       properties:
         id: { type: string, format: uuid }
         userName: { type: string }
@@ -10392,6 +10396,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
     CreateRoleRequest:
       type: object
       required: [code, name, permissions]
@@ -10406,7 +10411,7 @@ components:
         permissions: { type: array, items: { type: string } }
     RoleDto:
       type: object
-      required: [id, code, name, permissions, proposedPermissions, status, createdBy]
+      required: [id, code, name, activatedAt, permissions, proposedPermissions, status, createdBy, verifiedBy, verifiedAt, verifierRemarks, changedBy]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -10419,6 +10424,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
     PermissionDto:
       type: object
       required: [module, permission]

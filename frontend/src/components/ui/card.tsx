@@ -54,7 +54,7 @@ export function Section({
 }) {
   return (
     <section>
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold text-lg">{title}</h2>
         {actions}
       </div>

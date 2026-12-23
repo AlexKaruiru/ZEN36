@@ -11,8 +11,8 @@ public abstract class AuditableEntity : Entity, IAuditable
 
     public DateTimeOffset? ModifiedAt { get; private set; }
 
-    /// <summary>The user who last changed the record: the "maker" in maker-checker.</summary>
-    public string LastMaker => ModifiedBy ?? CreatedBy;
+    /// <summary>The user who last changed the record in any way, deciding on it included.</summary>
+    public string LastChangedBy => ModifiedBy ?? CreatedBy;
 }
 
 /// <summary>Rung 3: audit stamps + soft delete.</summary>

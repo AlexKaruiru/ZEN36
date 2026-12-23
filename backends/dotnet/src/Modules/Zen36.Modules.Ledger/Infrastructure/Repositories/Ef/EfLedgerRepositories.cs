@@ -585,6 +585,7 @@ internal sealed class EfActualsQuery(LedgerDbContext db) : IActualsQuery
             from e in db.JournalEntries.AsNoTracking()
             from l in e.Lines
             where ids.Contains(l.AccountId) && e.EntryDate >= start && e.EntryDate <= end
+                && e.SourceModule != FinancialStatements.YearEndSource // closing the year would set every actual to 0
             group l by l.AccountId into g
             select new { AccountId = g.Key, Debit = g.Sum(x => x.Debit), Credit = g.Sum(x => x.Credit) })
             .ToListAsync(cancellationToken);

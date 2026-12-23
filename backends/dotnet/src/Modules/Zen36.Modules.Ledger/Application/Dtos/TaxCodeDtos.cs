@@ -14,7 +14,8 @@ public sealed record TaxCodeDto(
     ApprovalStatus Status,
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
-    string? VerifierRemarks);
+    string? VerifierRemarks,
+    string? ChangedBy);
 
 public sealed record CreateTaxCodeRequest(string Code, string Name, decimal Rate, string? OutputAccountCode, string? InputAccountCode);
 

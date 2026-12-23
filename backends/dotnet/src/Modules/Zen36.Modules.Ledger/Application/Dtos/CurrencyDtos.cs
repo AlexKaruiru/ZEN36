@@ -15,7 +15,8 @@ public sealed record ExchangeRateDto(
     ApprovalStatus Status,
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
-    string? VerifierRemarks);
+    string? VerifierRemarks,
+    string? ChangedBy);
 
 public sealed record CreateExchangeRateRequest(string CurrencyCode, DateOnly RateDate, decimal Rate);
 

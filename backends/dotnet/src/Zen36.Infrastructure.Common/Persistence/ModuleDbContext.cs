@@ -61,7 +61,7 @@ public abstract class ModuleDbContext(DbContextOptions options) : DbContext(opti
             {
                 modelBuilder.Entity(clr).Property(nameof(IAuditable.CreatedBy)).HasMaxLength(100).IsRequired();
                 modelBuilder.Entity(clr).Property(nameof(IAuditable.ModifiedBy)).HasMaxLength(100);
-                modelBuilder.Entity(clr).Ignore(nameof(AuditableEntity.LastMaker));
+                modelBuilder.Entity(clr).Ignore(nameof(AuditableEntity.LastChangedBy));
             }
 
             if (typeof(ISoftDeletable).IsAssignableFrom(clr))
@@ -75,6 +75,7 @@ public abstract class ModuleDbContext(DbContextOptions options) : DbContext(opti
             if (typeof(ApprovableEntity).IsAssignableFrom(clr))
             {
                 modelBuilder.Entity(clr).Property(nameof(ApprovableEntity.Status)).HasConversion<string>().HasMaxLength(20);
+                modelBuilder.Entity(clr).Property(nameof(ApprovableEntity.Maker)).HasMaxLength(100);
                 modelBuilder.Entity(clr).Property(nameof(ApprovableEntity.VerifiedBy)).HasMaxLength(100);
                 modelBuilder.Entity(clr).Property(nameof(ApprovableEntity.VerifierRemarks)).HasMaxLength(ApprovableEntity.RemarksMaxLength);
             }

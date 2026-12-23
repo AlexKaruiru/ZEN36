@@ -20,6 +20,13 @@ public abstract class ApprovableEntity : SoftDeletableEntity
 
     public ApprovalStatus Status { get; private set; } = ApprovalStatus.Pending;
 
+    /// <summary>
+    /// Who entered what waits for approval: stamped by the save interceptor when the record is added or edited
+    /// (<see cref="MarkEdited"/>), not by other changes such as disabling a user or deciding. Kept once decided. Null only on
+    /// records decided before the column existed.
+    /// </summary>
+    public string? Maker { get; private set; }
+
     public string? VerifiedBy { get; private set; }
 
     public DateTimeOffset? VerifiedAt { get; private set; }
@@ -111,7 +118,9 @@ public abstract class ApprovableEntity : SoftDeletableEntity
             return AuditErrors.NoUser;
         }
 
-        if (string.Equals(checker.UserName, LastMaker, StringComparison.OrdinalIgnoreCase))
+        // Both: whoever entered the change, also when someone else touched the record since, and that someone else.
+        if (string.Equals(checker.UserName, Maker, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(checker.UserName, LastChangedBy, StringComparison.OrdinalIgnoreCase))
         {
             return AuditErrors.MakerCannotCheck;
         }

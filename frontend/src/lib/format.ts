@@ -24,6 +24,13 @@ const asDate = (value: string) => new Date(`${value}T00:00:00Z`);
 const asDay = (value: Date) => value.toISOString().slice(0, 10);
 
 export const formatDate = (value: string) => day.format(asDate(value));
+/** "2026-12-01" -> "Dec 2026" */
+const month = new Intl.DateTimeFormat("en-KE", { month: "short", year: "numeric", timeZone: "UTC" });
+export const formatMonth = (value: string) => month.format(asDate(value));
+
+/** Exchange rates and percentages: as many decimals as they have. */
+const plain = new Intl.NumberFormat("en-KE", { maximumFractionDigits: 8 });
+export const formatNumber = (value: number) => plain.format(value);
 export const formatDateTime = (value: string) => moment.format(new Date(value));
 
 /** Today where the user is ("2026-12-23"); toISOString alone would still say yesterday in the early morning. */

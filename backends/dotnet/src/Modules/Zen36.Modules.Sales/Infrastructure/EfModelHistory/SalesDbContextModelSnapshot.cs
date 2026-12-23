@@ -16,7 +16,7 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219084438_InitialSales";
+    public override string LastMigrationId => "20261223182320_AddMaker";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -61,6 +61,11 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
 
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
@@ -147,7 +152,6 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Sales.Domain.DeliveryLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -283,7 +287,6 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Sales.Domain.SalesInvoiceLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -370,6 +373,11 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -454,7 +462,6 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Sales.Domain.SalesOrderLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 

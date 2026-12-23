@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219082629_AddStockSourceKey";
+    public override string LastMigrationId => "20261223182311_AddMaker";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -200,6 +200,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("kind");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -317,7 +322,6 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocumentLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 

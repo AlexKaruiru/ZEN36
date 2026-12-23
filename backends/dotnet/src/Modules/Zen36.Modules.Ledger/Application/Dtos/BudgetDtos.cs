@@ -26,6 +26,7 @@ public sealed record BudgetDto(
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
     string? VerifierRemarks,
+    string? ChangedBy,
     IReadOnlyList<BudgetLineDto> Lines);
 
 public sealed record BudgetVsActualRowDto(string AccountCode, string AccountName, AccountType AccountType, decimal Budget, decimal Actual, decimal Variance, decimal? UsedPercent);

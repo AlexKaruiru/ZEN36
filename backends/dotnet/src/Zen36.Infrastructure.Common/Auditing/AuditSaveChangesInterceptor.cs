@@ -18,6 +18,7 @@ public sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser, IClock
     private static readonly HashSet<string> StampProperties =
     [
         nameof(IAuditable.CreatedBy), nameof(IAuditable.CreatedAt), nameof(IAuditable.ModifiedBy), nameof(IAuditable.ModifiedAt),
+        nameof(ApprovableEntity.Maker),
     ];
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -44,11 +45,19 @@ public sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser, IClock
 
         foreach (var entry in context.ChangeTracker.Entries<ApprovableEntity>().ToList())
         {
+            var edited = entry.Entity.TakeEdited();
+
             // An edit of child rows only (a role's permissions, a budget's lines) leaves the record itself unchanged:
-            // mark it changed, so the editor is stamped below as its maker.
-            if (entry.Entity.TakeEdited() && entry.State == EntityState.Unchanged)
+            // mark it changed, so it is stamped and logged below.
+            if (edited && entry.State == EntityState.Unchanged)
             {
                 entry.Property(nameof(IAuditable.ModifiedBy)).IsModified = true;
+            }
+
+            // Not on other changes: they must not hide who entered what waits for approval.
+            if (entry.State == EntityState.Added || (edited && entry.State == EntityState.Modified))
+            {
+                Set(entry, nameof(ApprovableEntity.Maker), currentUser.UserName);
             }
         }
 

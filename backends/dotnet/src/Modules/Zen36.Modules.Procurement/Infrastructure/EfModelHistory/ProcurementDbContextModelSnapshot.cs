@@ -16,7 +16,7 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219082645_InitialProcurement";
+    public override string LastMigrationId => "20261223182318_AddMaker";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -61,6 +61,11 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
 
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
@@ -147,7 +152,6 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceiptLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -232,6 +236,11 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
 
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
@@ -329,7 +338,6 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.PurchaseOrderLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -499,7 +507,6 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.SupplierInvoiceLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 

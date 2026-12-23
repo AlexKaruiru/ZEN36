@@ -1,7 +1,7 @@
 "use client";
 
 import { type Column, DataTable, EmptyState } from "@/components/ui";
-import type { AgingRow } from "@/lib/api/trade";
+import type { AgingRow } from "@/lib/api/ledger/trade";
 import { formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 

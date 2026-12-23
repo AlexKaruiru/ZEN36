@@ -68,4 +68,29 @@ public sealed class MakerCheckerApiTests(PostgresApiFixture fixture) : IClassFix
         await Send("bob", HttpMethod.Put, "ledger/budgets/MC27", new { name = "Budget", lines = Budget(999_999m) }, HttpStatusCode.OK);
         await BobCannotApproveAliceCan("ledger/budgets/MC27");
     }
+
+    /// <summary>Another person disabling the user must not free whoever proposed the roles to approve them.</summary>
+    [Fact]
+    public async Task Another_change_in_between_does_not_let_the_maker_approve()
+    {
+        var role = await Send("alice", HttpMethod.Post, "iam/roles", new { code = "MC3", name = "Role 3", permissions = new[] { "core.org.view" } }, HttpStatusCode.Created);
+        await Send("bob", HttpMethod.Post, $"iam/roles/{role.GetProperty("id").GetGuid()}/approve", new { remarks = "ok" }, HttpStatusCode.OK);
+        var user = await Send("alice", HttpMethod.Post, "iam/users", new
+        {
+            userName = "mc.between", email = "between@example.test", displayName = "MC", roleCodes = new[] { "MC3" }, initialPassword = "First-pass-2026",
+        }, HttpStatusCode.Created);
+        var path = $"iam/users/{user.GetProperty("id").GetGuid()}";
+
+        await Send("bob", HttpMethod.Post, path + "/disable", null, HttpStatusCode.OK);
+        foreach (var name in new[] { "alice", "bob" })
+        {
+            var refused = await Send(name, HttpMethod.Post, path + "/approve", new { remarks = "mine" }, HttpStatusCode.UnprocessableEntity);
+            Assert.Equal("audit.maker_cannot_check", refused.GetProperty("code").GetString());
+        }
+
+        var approved = await Send("carol", HttpMethod.Post, path + "/approve", new { remarks = "ok" }, HttpStatusCode.OK);
+        Assert.Equal("Approved", approved.GetProperty("status").GetString());
+        Assert.Equal("alice", approved.GetProperty("changedBy").GetString());
+        Assert.Equal("carol", approved.GetProperty("verifiedBy").GetString());
+    }
 }

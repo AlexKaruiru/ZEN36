@@ -16,7 +16,7 @@ partial class LegalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219094540_InitialLegal";
+    public override string LastMigrationId => "20261223182318_AddMaker";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -31,7 +31,6 @@ partial class LegalDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Legal.Domain.CaseEvent", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -92,7 +91,6 @@ partial class LegalDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Legal.Domain.ContractRenewal", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -297,6 +295,11 @@ partial class LegalDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
 
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
@@ -584,7 +587,6 @@ partial class LegalDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Legal.Domain.ObligationCompletion", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 

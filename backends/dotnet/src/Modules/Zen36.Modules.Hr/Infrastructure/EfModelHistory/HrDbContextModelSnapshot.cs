@@ -16,7 +16,7 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219090212_InitialHr";
+    public override string LastMigrationId => "20261223182311_AddMaker";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -105,7 +105,6 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.EmployeePayItem", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -233,7 +232,6 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.PayItemBand", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -271,7 +269,6 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.PayItemRate", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -360,6 +357,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("journal_id");
 
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -434,7 +436,6 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.Payslip", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -507,7 +508,6 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.PayslipLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 

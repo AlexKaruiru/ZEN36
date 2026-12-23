@@ -23,7 +23,7 @@ public static class LedgerMappings
                 return new BudgetLineDto(g.Key, amounts, amounts.Sum());
             })
             .ToList();
-        return new BudgetDto(b.Id, b.Code, b.Name, b.StartMonth, b.Months, b.EndDate, lines.Sum(l => l.Total), b.Status, b.VerifiedBy, b.VerifiedAt, b.VerifierRemarks, lines);
+        return new BudgetDto(b.Id, b.Code, b.Name, b.StartMonth, b.Months, b.EndDate, lines.Sum(l => l.Total), b.Status, b.VerifiedBy, b.VerifiedAt, b.VerifierRemarks, b.Maker, lines);
     }
 
     public static BankAccountDto ToDto(this BankAccount b) =>
@@ -69,9 +69,9 @@ public static class LedgerMappings
     public static CurrencyDto ToDto(this Currency c) => new(c.Id, c.Code, c.Name, c.DecimalPlaces, c.IsBase, c.IsActive);
 
     public static ExchangeRateDto ToDto(this ExchangeRate r) =>
-        new(r.Id, r.CurrencyCode, r.RateDate, r.Rate, r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks);
+        new(r.Id, r.CurrencyCode, r.RateDate, r.Rate, r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.Maker);
 
-    public static TaxCodeDto ToDto(this TaxCode t) => new(t.Id, t.Code, t.Name, t.Rate, t.OutputAccountCode, t.InputAccountCode, t.IsActive, t.Status, t.VerifiedBy, t.VerifiedAt, t.VerifierRemarks);
+    public static TaxCodeDto ToDto(this TaxCode t) => new(t.Id, t.Code, t.Name, t.Rate, t.OutputAccountCode, t.InputAccountCode, t.IsActive, t.Status, t.VerifiedBy, t.VerifiedAt, t.VerifierRemarks, t.Maker);
 
     public static PostingRuleDto ToDto(this PostingRule r) => new(
         r.Id,
@@ -81,6 +81,7 @@ public static class LedgerMappings
         r.VerifiedBy,
         r.VerifiedAt,
         r.VerifierRemarks,
+        r.Maker,
         r.Lines.OrderBy(l => l.LineNo).Select(l => new PostingRuleLineDto(l.LineNo, l.Side, l.AccountCode, l.AmountKey, l.Memo)).ToList());
 
     public static PostingRuleLineSpec ToSpec(this PostingRuleLineRequest l) => new(l.Side, l.AccountCode, l.AmountKey, l.Memo);

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { payState } from "@/screens/trade/shared";
+import { payState } from "@/screens/ledger/trade/shared";
 import { agingTotals } from "./aging-table";
 import { allocated, oldestFirst } from "./allocations";
 import { emptyLine, estimate } from "./document-lines";

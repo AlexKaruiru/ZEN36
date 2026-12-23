@@ -22,6 +22,7 @@ public sealed record PostingRuleDto(
     string? VerifiedBy,
     DateTimeOffset? VerifiedAt,
     string? VerifierRemarks,
+    string? ChangedBy,
     IReadOnlyList<PostingRuleLineDto> Lines);
 
 public sealed record PostByRuleRequest(
