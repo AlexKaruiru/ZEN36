@@ -156,8 +156,8 @@ switch ($Command) {
     'front' {
         Push-Location (Join-Path $root 'frontend')
         try {
-            if (-not (Test-Path node_modules)) { corepack enable; pnpm install }
-            pnpm typecheck; pnpm lint; pnpm build
+            if (-not (Test-Path node_modules)) { npm ci }
+            npm run typecheck; npm run lint; npm run build
         }
         finally { Pop-Location }
     }

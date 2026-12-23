@@ -24,4 +24,26 @@ these manifests describe each module (id, dependencies, permissions, menus).
 | `bnk` | Banking pack (core banking link) | **v1 built** (.NET, schema `bnk`, needs `fin`, `hr`, `core`). Not core banking: links the ERP to an independent core banking system. Maps: ERP branch to core branch, job title (optionally per department) to core roles, core GL account to ledger account. Register of core users (first load of existing users starts the access history). Sync with HR (`Hr.Contracts.IStaffDirectory`, new): joiners get a create (or enable), movers a change of roles/branch, leavers a disable approved at once (pending requests dropped); staff without maps and core users unknown to HR are listed. Maker-checker approval, one open request per staff member, sending through `ICoreBankingGateway` (Off/Simulate; product adapters later) with retries, disables first. Daily core GL totals imported (balanced) and posted as one journal per day (idempotent). Reports: access on a date, leavers with access, requests (maker/checker), GL batches |
 
 Dev licence: `backends/dotnet/src/Zen36.Host/appsettings.json` → `Licensing:EnabledModules`.
+
+## Setting up one client: modules, order, menu entries
+
+Put this in the client's own settings (`appsettings.<Environment>.local.json`, or environment variables), never in the shared
+`appsettings.json`:
+
+```json
+{
+  "Licensing": { "EnabledModules": [ "fin", "hr", "edu" ] },
+  "Menu": {
+    "Order": [ "edu", "fin" ],
+    "Screens": { "fin": [ "/ledger/journals/new", "/ledger/accounts" ] }
+  }
+}
+```
+
+- **EnabledModules**: what the client bought; the rest has no API either. The client's list replaces the default list completely.
+- **Order**: these modules first in the menu, then the others; Administration last unless listed.
+  In a menu of 7 or more modules those of one group stand together, groups in the order of their first module.
+- **Screens**: the only menu entries shown in that module, in this order (addresses from `frontend/src/lib/screens.ts`). A module
+  left out shows all of its entries. This shapes the menu, search and tabs; it is **not** a lock: the API still follows roles.
+- The backend refuses to start, naming the problem, on an unknown module code or a missing one ("proc needs inv").
 Signed entitlements come later (plan.md §6, "How locking and unlocking works").

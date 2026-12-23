@@ -3,18 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.24.0",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "gen:api": "openapi-typescript ../contracts/openapi.yaml -o src/lib/api/schema.d.ts",
-    "predev": "pnpm gen:api",
+    "predev": "npm run gen:api",
     "dev": "next dev --port 3000",
-    "prebuild": "pnpm gen:api",
+    "prebuild": "npm run gen:api",
     "build": "next build",
     "start": "next start --port 3000",
-    "pretypecheck": "pnpm gen:api",
+    "pretypecheck": "npm run gen:api",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",

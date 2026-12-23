@@ -408,8 +408,23 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Not tried on this PC: the Java server on a real port (the tool sandbox blocks loopback sockets; tests use MockMvc in memory)
 
 **Frontend**
-- [x] `frontend/package.json` widened 2026-12-22 (UI kit, icons, themes, tables, forms, charts, PDF/Excel/CSV export, print, QR/barcodes, i18n, tests); not installed yet (npm blocked on the office network): user runs `pnpm install` elsewhere, then fix any version that does not resolve
-- [ ] Screens: login with demo users, menus per role, first end-to-end flow
+- [x] Installed with npm (2026-12-23; `package-lock.json`, pnpm dropped); `contracts/openapi.yaml` was not valid YAML (31 unquoted texts), fixed, types generate
+- [x] Own component set (`src/components/ui`), 15 colour skins + any picked colour, light/dark/device mode, phone and tablet layouts, `/settings/appearance`, `/design` gallery; home, accounts and journal pages moved onto it
+- [x] Screens as tabs (2026-12-23, idea from S24, its gaps N17 and N20 avoided): `src/components/workspace`, `src/lib/screens.ts`; kept alive while hidden, unsaved dot, ask before closing or reloading, limit 12/6, scroll per tab
+- [x] Tabs, menu folding and favourites are per user (2026-12-23)
+- [ ] Tabs: typed work does not survive a reload (drafts); search box for the menu when there are many screens
+- [x] Collapsible module menu (2026-12-23): groups, folding sections, several open and remembered, favourites, icon strip, Ctrl+B, Ctrl+K search, phone drawer; 90 planned screens listed for development only
+- [x] Per-client set-up (2026-12-23, `modules/README.md`): modules, order, entries per module (`Licensing` + `Menu`), served by `/system/modules`. **Fixed on the way:** a client's shorter `EnabledModules` was merged with the default list, so it got modules it had not bought; a module without one it needs crashed with an unreadable error
+- [x] Login (2026-12-23): httpOnly session cookie, renewal in `src/proxy.ts`, sign-in page (S24 layout, demo users), forced and own password change, sign out, sign-in box over the page when the session ends, menu per role (`needs` in `screens.ts`)
+- [ ] `Menu:Screens` is not a lock (permissions are). Java has no `/system/modules` yet
+- [ ] Login: forgot/reset password, first administrator page, OIDC button, a page with your own sessions (sign out elsewhere)
+- [ ] Login: the backend sees the frontend server's address, not the user's (security events, rate limits): pass it on and trust it only from the frontend
+- [ ] Login: several frontend servers need sticky sessions (`renew.ts` remembers renewals in memory); uploads through the BFF stop at Next's 10 MB proxy limit
+- [ ] Colour and light/dark are kept per browser, not per user
+- [ ] Skin, mode, open menu parts and favourites are kept per device (cookie), not on the user's account; needs a user-settings endpoint
+- [ ] `npm audit` not looked at; many packages in `package.json` are not used yet (charts, PDF, Excel...)
+- [ ] Component tests (only the skin contrast test so far) and Playwright flows
+- [ ] Screens: the 90 planned ones, finance first; first end-to-end flow (enter, approve, see it in a report)
 
 **Planned modules (user questions 2026-12-21)**
 - [x] `tax`: built 2026-12-22 (v1; gaps under "Tax (tax)")

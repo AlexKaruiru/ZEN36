@@ -4,7 +4,7 @@ The one API contract all backends implement (plan.md §4). **Change it here firs
 
 | File | What |
 |---|---|
-| `openapi.yaml` | REST API (OpenAPI 3.1). The frontend's types are generated from it (`pnpm gen:api` in `frontend/`). |
+| `openapi.yaml` | REST API (OpenAPI 3.1). The frontend's types are generated from it (`npm run gen:api` in `frontend/`). |
 | `events/` | Integration event schemas between modules (added when the first event exists). |
 
 Rules

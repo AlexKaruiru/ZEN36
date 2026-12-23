@@ -54,7 +54,7 @@ on per customer by licence; the backend enforces it.
 | Generate SQL migrations from model changes | **yes** | yes |
 | Run integration tests | yes: local PostgreSQL 19 (since 2026-12-22) | local PostgreSQL or Docker |
 | Run PostgreSQL / psql | yes: PostgreSQL 19, DBs zen36_dev and zen36_test | Docker or local PostgreSQL 18+ |
-| `pnpm install` / run the frontend | no (npm blocked) | needs Node 22+ and npm access |
+| `npm ci` / run the frontend | yes (since 2026-12-23) | needs Node 22+ and npm access |
 | Build Java | yes: JDK 25 (since 2026-12-22), `backends/java/mvnw.cmd verify` (Maven via wrapper) | JDK 25 |
 
 Run `.\tools\zen.ps1 check` on any PC to see what it can do. Record every run on another PC in
@@ -77,9 +77,8 @@ Run `.\tools\zen.ps1 check` on any PC to see what it can do. Record every run on
 5. **Database checks** in psql: `\dt ledger.*`; `SELECT * FROM ledger.schema_migrations;` (2 rows); run `db/postgres/reporting/v_trial_balance.sql`;
    `SELECT SUM(total_debit) - SUM(total_credit) FROM reporting.v_trial_balance;` must be 0;
    `UPDATE ledger.journal_lines SET debit = debit + 1;` must fail; `SELECT * FROM ledger.audit_log;` shows the changes.
-6. **Frontend:** `cd frontend`, `copy .env.example .env.local`, `corepack enable`, `pnpm install` (commit
-   `pnpm-lock.yaml`), `pnpm dev` → http://localhost:3000. Check: menu shows Finance; accounts list; post a journal;
-   an unbalanced journal shows the backend's error. Then `pnpm typecheck`, `pnpm lint`, `pnpm build`
+6. **Frontend:** `cd frontend`, `copy .env.example .env.local`, `npm ci`, `npm run dev` → http://localhost:3000. Check: menu shows Finance; accounts list; post a journal;
+   an unbalanced journal shows the backend's error. Then `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`
    (or `.\tools\zen.ps1 front`).
 7. **Java:** `cd backends/java`, `.\mvnw.cmd verify` (modularity test + ledger API tests on PostgreSQL; see `backends/java/README.md`).
 8. Write the results in `docs/TEST_LOG.md`, fix what failed, then `/zen-handoff` and commit.
@@ -147,7 +146,7 @@ Everything that names a version lives in **one place**, so an upgrade is a few l
 | NuGet packages | `backends/dotnet/Directory.Packages.props` | Central versions; no csproj has a version |
 | EF tool (generates SQL migrations) | `backends/dotnet/dotnet-tools.json` | `dotnet tool update dotnet-ef --version <x>` |
 | Java + Spring | `backends/java/pom.xml` | `<java.version>`, Spring Boot parent version, `spring-modulith.version` |
-| Node packages | `frontend/package.json` | Bump, `pnpm install`, commit `pnpm-lock.yaml` |
+| Node packages | `frontend/package.json` | Bump, `npm install`, commit `package-lock.json` |
 | PostgreSQL | `infra/docker-compose.yml` | Image tag (major upgrades need dump/restore) |
 
 Steps for .NET: install SDK → change the four files → `.\tools\zen.ps1 build` → `.\tools\zen.ps1 test` →

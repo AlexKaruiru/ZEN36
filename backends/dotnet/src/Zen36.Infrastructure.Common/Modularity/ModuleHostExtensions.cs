@@ -15,10 +15,7 @@ public static class ModuleHostExtensions
     /// </summary>
     public static IMvcBuilder AddZen36Modules(this WebApplicationBuilder builder, params IModule[] allModules)
     {
-        var licensing = builder.Configuration.GetSection(LicensingOptions.SectionName).Get<LicensingOptions>() ?? new();
-        var enabled = allModules
-            .Where(m => m.AlwaysOn || licensing.EnabledModules.Contains(m.Code, StringComparer.OrdinalIgnoreCase))
-            .ToList();
+        var enabled = LicensedModules(builder.Configuration, allModules);
 
         foreach (var module in enabled)
         {
@@ -26,6 +23,7 @@ public static class ModuleHostExtensions
         }
 
         builder.Services.AddSingleton(new ModuleRegistry(enabled));
+        builder.Services.AddSingleton(ClientMenu.Read(builder.Configuration, enabled, allModules.Select(m => m.Code)));
         builder.Services.AddSingleton<Persistence.SqlMigrator>();
         builder.Services.Configure<Auditing.ApprovalOptions>(builder.Configuration.GetSection(Auditing.ApprovalOptions.SectionName));
         builder.Services.AddSingleton<SharedKernel.Auditing.IApprovalPolicy, Auditing.ConfigApprovalPolicy>();
@@ -48,6 +46,33 @@ public static class ModuleHostExtensions
                     apm.ApplicationParts.Add(new AssemblyPart(assembly));
                 }
             });
+    }
+
+    /// <summary>
+    /// Licensing:EnabledModules plus the always-on modules, in the product's order (registration and migrations rely on it).
+    /// A client's own list replaces the default one completely; an unknown code, or a module without one it needs, stops the
+    /// start.
+    /// </summary>
+    public static IReadOnlyList<IModule> LicensedModules(IConfiguration configuration, IReadOnlyList<IModule> allModules)
+    {
+        var licensed = (configuration.ReadWholeList(LicensingOptions.EnabledModulesPath) ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ModuleCodes.Check(licensed, allModules.Select(m => m.Code).ToHashSet(StringComparer.OrdinalIgnoreCase), LicensingOptions.EnabledModulesPath);
+        List<IModule> enabled = [.. allModules.Where(m => m.AlwaysOn || licensed.Contains(m.Code))];
+        var missing = enabled
+            .Select(m => (m.Code, Needs: Needs(m, allModules).Where(n => !enabled.Contains(n)).Select(n => n.Code).ToList()))
+            .Where(x => x.Needs.Count > 0)
+            .Select(x => $"{x.Code} needs {string.Join(" and ", x.Needs)}")
+            .ToList();
+        return missing.Count == 0
+            ? enabled
+            : throw new InvalidOperationException($"{LicensingOptions.EnabledModulesPath}: {string.Join("; ", missing)}. Add what is missing, or take the module out.");
+    }
+
+    /// <summary>The modules whose Contracts this one uses, read from its compiled references so it is always right.</summary>
+    public static IReadOnlyList<IModule> Needs(IModule module, IReadOnlyList<IModule> allModules)
+    {
+        var references = module.GetType().Assembly.GetReferencedAssemblies().Select(a => a.Name).ToHashSet(StringComparer.Ordinal);
+        return [.. allModules.Where(m => references.Contains(m.GetType().Assembly.GetName().Name))];
     }
 
     /// <summary>Runs each licensed module's migrations. Used in development and tests (Database:MigrateOnStartup).</summary>

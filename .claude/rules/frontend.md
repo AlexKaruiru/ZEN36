@@ -15,11 +15,16 @@ paths:
 - **No hardcoded user-facing strings.** Use the i18n message files from day one.
 - **Money is formatted, never computed, in the browser.** Totals and postings come from the backend.
 - **Toolchain (chosen 2026-12-15):** Next.js 16 App Router, React 19, TypeScript strict, Tailwind v4 (CSS
-  `@theme`, no tailwind.config), Biome (not ESLint/Prettier), pnpm, native `fetch`, `openapi-typescript` for
-  types (`pnpm gen:api`, file `src/lib/api/schema.d.ts` is generated and gitignored).
-- **UI kit** still open (plan.md §14). Record it here once chosen; don't add a second library for the same job.
-- Server components read through `lib/api/server.ts`; the browser writes only through `lib/api/client.ts` →
-  BFF `app/api/[...path]`. Module pages are wrapped in `<ModuleGuard code="...">`.
-- npm is blocked on the office PC: frontend changes made there are untested until a full PC runs
-  `tools/zen.ps1 front`; log that in `docs/TEST_LOG.md`.
+  `@theme`, no tailwind.config), Biome (not ESLint/Prettier), npm (`package-lock.json`), native `fetch`, `openapi-typescript` for
+  types (`npm run gen:api`, file `src/lib/api/schema.d.ts` is generated and gitignored).
+- **UI kit (chosen 2026-12-23): our own set in `src/components/ui`**, built on Radix (behaviour), Tailwind, lucide icons, TanStack
+  Table and sonner. Pages import from `@/components/ui` and never style raw controls. Missing something? Add it there, show it on
+  `/design`. Don't add a second library for the same job.
+- **Colours only through tokens** (`bg-surface`, `text-ink`, `text-muted`, `bg-primary`, `border-line`...), never `slate-*`, `white` or
+  hex: that is what makes skins and dark mode work. Skins: `src/lib/theme/skins.ts`. Check new screens in dark mode and at 375 px.
+- **Screens are tabs** (`frontend/README.md`): client components in `src/screens`, listed in `src/lib/screens.ts` (which also makes
+  the menu). Never add a page under `src/app` for one. Read with `useQuery` + `clientApi` (through the BFF `app/api/[...path]`),
+  link with `ScreenLink`, and after a successful save call `useScreenTab().setUnsaved(false)`.
+- Before saying a frontend change is done: `tools/zen.ps1 front`, then look at it in a browser.
 - **Study `references/erp-react/` for patterns only** (idurar is AGPL: never copy its code).
+- **Session:** call the backend only through `clientApi` (browser) or `lib/api/server.ts` (server). Never hand a token to a client component. Every new screen states its permissions in `needs`.

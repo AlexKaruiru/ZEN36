@@ -44,7 +44,7 @@ paths:
     get:
       tags: [system]
       operationId: listModules
-      summary: Modules this installation is licensed for. The frontend builds its menu from this.
+      summary: Modules this installation is licensed for, in its menu order. The frontend builds its menu from this.
       responses:
         "200":
           description: Licensed modules.
@@ -889,7 +889,7 @@ paths:
     post:
       tags: [ledger]
       operationId: createArReceipt
-      summary: Number RCT-nnnnnn. Allocations settle posted invoices of the same customer; the rest stays as customer credit. Posts when Approved (policy fin.ar_receipt): Dr bank, Cr receivable at each invoice's own rate, realised FX difference to Ledger:RealizedFxAccountCode.
+      summary: 'Number RCT-nnnnnn. Allocations settle posted invoices of the same customer; the rest stays as customer credit. Posts when Approved (policy fin.ar_receipt): Dr bank, Cr receivable at each invoice''s own rate, realised FX difference to Ledger:RealizedFxAccountCode.'
       requestBody:
         required: true
         content:
@@ -1160,7 +1160,7 @@ paths:
     post:
       tags: [ledger]
       operationId: createApPayment
-      summary: Number PAY-nnnnnn. Allocations settle posted bills of the same supplier; the rest is an advance to the supplier. Posts when Approved (policy fin.ap_payment): Dr payable at each bill's own rate, Cr bank, realised FX difference to Ledger:RealizedFxAccountCode.
+      summary: 'Number PAY-nnnnnn. Allocations settle posted bills of the same supplier; the rest is an advance to the supplier. Posts when Approved (policy fin.ap_payment): Dr payable at each bill''s own rate, Cr bank, realised FX difference to Ledger:RealizedFxAccountCode.'
       requestBody:
         required: true
         content:
@@ -1406,7 +1406,7 @@ paths:
     post:
       tags: [ledger]
       operationId: createBankEntry
-      summary: Number BNK-nnnnnn. Receipt: Dr bank, Cr counter account. Payment: Dr counter account, Cr bank. Transfer: Dr the other bank, Cr this bank (same currency). Posts when Approved (policy fin.bank_entry).
+      summary: 'Number BNK-nnnnnn. Receipt: Dr bank, Cr counter account. Payment: Dr counter account, Cr bank. Transfer: Dr the other bank, Cr this bank (same currency). Posts when Approved (policy fin.bank_entry).'
       requestBody:
         required: true
         content:
@@ -1644,7 +1644,7 @@ paths:
     get:
       tags: [ledger]
       operationId: budgetVsActual
-      summary: Budget vs posted actuals per budgeted account, in each account's natural direction. Default range: the whole budget.
+      summary: 'Budget vs posted actuals per budgeted account, in each account''s natural direction. Default range: the whole budget.'
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
@@ -1747,7 +1747,7 @@ paths:
     post:
       tags: [fixed-assets]
       operationId: createAssetCategory
-      summary: Accounts are checked against the ledger chart: asset and accumulated depreciation = Asset, expense = Expense, disposal = Income or Expense.
+      summary: 'Accounts are checked against the ledger chart: asset and accumulated depreciation = Asset, expense = Expense, disposal = Income or Expense.'
       requestBody:
         required: true
         content:
@@ -1971,7 +1971,7 @@ paths:
     post:
       tags: [fixed-assets]
       operationId: postAsset
-      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      summary: 'Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -2084,7 +2084,7 @@ paths:
     post:
       tags: [fixed-assets]
       operationId: postDepreciationRun
-      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      summary: 'Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -2182,7 +2182,7 @@ paths:
     post:
       tags: [fixed-assets]
       operationId: postDisposal
-      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      summary: 'Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -2282,7 +2282,7 @@ paths:
     post:
       tags: [fixed-assets]
       operationId: postAdjustment
-      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      summary: 'Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -2453,7 +2453,7 @@ paths:
     get:
       tags: [inventory]
       operationId: listItemMoves
-      summary: Stock card: every movement with the balance after it.
+      summary: 'Stock card: every movement with the balance after it.'
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
         - { name: warehouseCode, in: query, required: false, schema: { type: string } }
@@ -2554,7 +2554,7 @@ paths:
     post:
       tags: [inventory]
       operationId: postStockDocument
-      summary: Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.
+      summary: 'Send an approved record the ledger refused earlier (see postingError) again. Safe to repeat: the ledger never posts it twice.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -2681,7 +2681,7 @@ paths:
     post:
       tags: [procurement]
       operationId: closePurchaseOrder
-      summary: Short-close: nothing more is expected.
+      summary: 'Short-close: nothing more is expected.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -2824,7 +2824,7 @@ paths:
     post:
       tags: [procurement]
       operationId: createSupplierInvoice
-      summary: Number PI-nnnnnn. 3-way match: quantity never above received and not yet invoiced, price equal to the order price. Books an AP bill (reference = PI number; finance approves it per fin.ap_bill): stock lines debit goods-received-not-invoiced, service lines their expense account, tax from the order line. The order closes when fully invoiced.
+      summary: 'Number PI-nnnnnn. 3-way match: quantity never above received and not yet invoiced, price equal to the order price. Books an AP bill (reference = PI number; finance approves it per fin.ap_bill): stock lines debit goods-received-not-invoiced, service lines their expense account, tax from the order line. The order closes when fully invoiced.'
       requestBody:
         required: true
         content:
@@ -2942,7 +2942,7 @@ paths:
     post:
       tags: [sales]
       operationId: closeSalesOrder
-      summary: Short-close: nothing more will be delivered.
+      summary: 'Short-close: nothing more will be delivered.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -3085,7 +3085,7 @@ paths:
     post:
       tags: [sales]
       operationId: createSalesInvoice
-      summary: Number SIV-nnnnnn. Bills delivered and not yet invoiced quantities at the order price as an AR invoice (reference = SIV number; finance approves it per fin.ar_invoice): each line credits its income account, tax from the order line. The order closes when fully invoiced.
+      summary: 'Number SIV-nnnnnn. Bills delivered and not yet invoiced quantities at the order price as an AR invoice (reference = SIV number; finance approves it per fin.ar_invoice): each line credits its income account, tax from the order line. The order closes when fully invoiced.'
       requestBody:
         required: true
         content:
@@ -3127,7 +3127,7 @@ paths:
     post:
       tags: [hr]
       operationId: createPayItem
-      summary: Earnings: Fixed or Percent of Basic, expense account. Deductions: liability account; reducesTaxable for pre-tax items (e.g. pension). Employer costs: both accounts. appliesToAll = statutory, no assignment needed (not for Fixed).
+      summary: 'Earnings: Fixed or Percent of Basic, expense account. Deductions: liability account; reducesTaxable for pre-tax items (e.g. pension). Employer costs: both accounts. appliesToAll = statutory, no assignment needed (not for Fixed).'
       requestBody:
         required: true
         content:
@@ -3295,7 +3295,7 @@ paths:
     post:
       tags: [hr]
       operationId: createPayrollRun
-      summary: Number PAY-nnnnnn. One run per month (a rejected run frees the month). Payslips for every employee active in the month are calculated and frozen. Approval per policy hr.payroll_run; once approved it posts one journal dated the period end: Dr Hr:SalariesExpenseAccountCode (basic) and item expense accounts, Cr item liability accounts and Hr:NetPayAccountCode (net pay).
+      summary: 'Number PAY-nnnnnn. One run per month (a rejected run frees the month). Payslips for every employee active in the month are calculated and frozen. Approval per policy hr.payroll_run; once approved it posts one journal dated the period end: Dr Hr:SalariesExpenseAccountCode (basic) and item expense accounts, Cr item liability accounts and Hr:NetPayAccountCode (net pay).'
       requestBody:
         required: true
         content:
@@ -4059,7 +4059,7 @@ paths:
     post:
       tags: [crm]
       operationId: convertLead
-      summary: One transaction: existing or new account (from the lead's company), a contact, and an opportunity when opportunityTitle is given. 409 when a new account's name exists: pass accountId instead.
+      summary: 'One transaction: existing or new account (from the lead''s company), a contact, and an opportunity when opportunityTitle is given. 409 when a new account''s name exists: pass accountId instead.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -4112,7 +4112,7 @@ paths:
     get:
       tags: [crm]
       operationId: crmPipeline
-      summary: Open opportunities by stage and currency: count, amount, weighted amount.
+      summary: 'Open opportunities by stage and currency: count, amount, weighted amount.'
       responses:
         "200":
           description: OK.
@@ -4311,7 +4311,7 @@ paths:
     post:
       tags: [crm]
       operationId: commentTicket
-      summary: isInternal: staff-only note.
+      summary: 'isInternal: staff-only note.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -4526,7 +4526,7 @@ paths:
     post:
       tags: [pos]
       operationId: closeShift
-      summary: Cash-up: expected = float + cash taken - change. Then one journal (drawer cash, payment accounts, revenue, output tax, cash over/short) and one stock issue, both keyed pos:shift:<id>. A refusal leaves the shift closed with postingError.
+      summary: 'Cash-up: expected = float + cash taken - change. Then one journal (drawer cash, payment accounts, revenue, output tax, cash over/short) and one stock issue, both keyed pos:shift:<id>. A refusal leaves the shift closed with postingError.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -6236,7 +6236,7 @@ paths:
     post:
       tags: [edu]
       operationId: planLessonCover
-      summary: Teacher away from..to: each lesson gets a teacher free that period (same subject first, fewest covers); coverStaffNo null = nobody free. Replaces earlier cover for that teacher and dates.
+      summary: 'Teacher away from..to: each lesson gets a teacher free that period (same subject first, fewest covers); coverStaffNo null = nobody free. Replaces earlier cover for that teacher and dates.'
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -6256,7 +6256,7 @@ paths:
     put:
       tags: [edu]
       operationId: setFeeSlab
-      summary: Fee slab: the same lines for every grade from fromGradeCode to toGradeCode (by level) in a term. Refused as a whole if any of them is billed.
+      summary: 'Fee slab: the same lines for every grade from fromGradeCode to toGradeCode (by level) in a term. Refused as a whole if any of them is billed.'
       requestBody:
         required: true
         content:
@@ -6338,7 +6338,7 @@ paths:
     post:
       tags: [edu]
       operationId: addBursary
-      summary: Bursary, scholarship or discount (sibling, staff child) for a term: percent off each line or a fixed amount off the term's fees. Applies to invoices raised after it.
+      summary: 'Bursary, scholarship or discount (sibling, staff child) for a term: percent off each line or a fixed amount off the term''s fees. Applies to invoices raised after it.'
       requestBody:
         required: true
         content:
@@ -6370,7 +6370,7 @@ paths:
     get:
       tags: [edu]
       operationId: getFeeStatement
-      summary: Every fee invoice of the student by term (first and top-ups), discounts and the lines charged. Payments and balance: AR, customer code.
+      summary: 'Every fee invoice of the student by term (first and top-ups), discounts and the lines charged. Payments and balance: AR, customer code.'
       parameters:
         - { name: student, in: path, required: true, schema: { type: string } }
       responses:
@@ -6384,7 +6384,7 @@ paths:
     post:
       tags: [edu]
       operationId: takeAttendance
-      summary: Class register for a day (not future): the stream's class teacher, or edu.students.manage. Retaking updates.
+      summary: 'Class register for a day (not future): the stream''s class teacher, or edu.students.manage. Retaking updates.'
       requestBody:
         required: true
         content:
@@ -6417,7 +6417,7 @@ paths:
     get:
       tags: [edu]
       operationId: getAttendanceSummary
-      summary: Per student over the term so far: days marked, present, late, absent, excused and rate ((present+late)/days).
+      summary: 'Per student over the term so far: days marked, present, late, absent, excused and rate ((present+late)/days).'
       parameters:
         - { name: term, in: query, required: true, schema: { type: string } }
         - { name: stream, in: query, required: false, schema: { type: string } }
@@ -6442,7 +6442,7 @@ paths:
     post:
       tags: [tax]
       operationId: createTaxObligation
-      summary: A monthly obligation: kind Vat (from the ledger), WithholdingTax / WithholdingVat (from certificates issued) or Manual (amount entered); due day 1-28 of the next month.
+      summary: 'A monthly obligation: kind Vat (from the ledger), WithholdingTax / WithholdingVat (from certificates issued) or Manual (amount entered); due day 1-28 of the next month.'
       requestBody:
         required: true
         content:
@@ -6479,7 +6479,7 @@ paths:
     post:
       tags: [tax]
       operationId: addKenyaTaxObligations
-      summary: Adds the missing usual Kenyan obligations: VAT (20th), PAYE, NSSF, SHIF, housing levy (9th), WHT and WH VAT (5th), turnover tax (20th). Check due days with KRA.
+      summary: 'Adds the missing usual Kenyan obligations: VAT (20th), PAYE, NSSF, SHIF, housing levy (9th), WHT and WH VAT (5th), turnover tax (20th). Check due days with KRA.'
       responses:
         "200":
           description: OK.
@@ -6503,7 +6503,7 @@ paths:
     post:
       tags: [tax]
       operationId: prepareTaxReturn
-      summary: Works out (again, while Draft) a month's return after the month end. VAT: posted sales/purchases from the ledger, withholding VAT received, the previous filed month's credit; warnings list gaps (e.g. purchases without supplier PIN).
+      summary: 'Works out (again, while Draft) a month''s return after the month end. VAT: posted sales/purchases from the ledger, withholding VAT received, the previous filed month''s credit; warnings list gaps (e.g. purchases without supplier PIN).'
       requestBody:
         required: true
         content:
@@ -6949,7 +6949,7 @@ paths:
     get:
       tags: [hms]
       operationId: getVisit
-      summary: The clinical record: vitals, notes, diagnoses, orders and charges with payer/patient shares.
+      summary: 'The clinical record: vitals, notes, diagnoses, orders and charges with payer/patient shares.'
       parameters:
         - { name: visitNo, in: path, required: true, schema: { type: string } }
       responses:
@@ -7942,6 +7942,10 @@ components:
       properties:
         code: { type: string, examples: [fin] }
         name: { type: string, examples: [Finance and accounting] }
+        screens:
+          type: [array, "null"]
+          items: { type: string, examples: [/ledger/accounts] }
+          description: The only menu entries this client sees in the module, in order. Null or absent = all of them.
     AccountType:
       type: string
       enum: [Asset, Liability, Equity, Income, Expense]

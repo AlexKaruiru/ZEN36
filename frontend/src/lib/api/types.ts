@@ -6,6 +6,7 @@ type Schemas = components["schemas"];
 
 export type ProblemDetails = Schemas["ProblemDetails"];
 export type ModuleEntitlement = Schemas["ModuleEntitlementDto"];
+export type Me = Schemas["MeDto"];
 export type Account = Schemas["AccountDto"];
 export type AccountType = Schemas["AccountType"];
 export type JournalEntry = Schemas["JournalEntryDto"];
