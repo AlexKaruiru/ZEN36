@@ -79,6 +79,9 @@ public interface IInvUnitOfWork
 
 public interface IInventorySetupService
 {
+    /// <summary>Active GL accounts to choose from: storekeepers may not see the ledger itself.</summary>
+    Task<IReadOnlyList<StockAccountDto>> ListAccountsAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<WarehouseDto>> ListWarehousesAsync(CancellationToken cancellationToken);
 
     Task<Result<WarehouseDto>> GetWarehouseAsync(string code, CancellationToken cancellationToken);

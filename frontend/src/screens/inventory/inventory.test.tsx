@@ -1,0 +1,269 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { fakeBackend, pick, show } from "@/test/harness";
+import StockDocumentScreen from "./document";
+import { CountStock, IssueStock, MoveStock, ReceiveStock } from "./document-new";
+import StockDocumentsScreen from "./documents";
+import ItemScreen from "./item";
+import ItemsScreen from "./items";
+
+const open = vi.fn();
+let permissions: string[] = [];
+let params: Record<string, string> = {};
+vi.mock("@/components/workspace/workspace", () => ({
+  useWorkspace: () => ({ open, userName: "ann", access: { permissions: new Set(permissions) } }),
+  useScreenTab: () => ({ params, setTitle: () => {}, setUnsaved: () => {} }),
+  useCan: (p: string) => permissions.includes(p),
+  ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
+}));
+const { answers, calls, sent } = fakeBackend();
+
+const paper = {
+  id: "i1",
+  code: "PAPER",
+  name: "Printing paper",
+  unit: "ream",
+  inventoryAccountCode: "1200",
+  adjustmentAccountCode: "5900",
+  reorderLevel: 10,
+  isActive: true,
+};
+const ink = { ...paper, id: "i2", code: "INK", name: "Ink", unit: "pc" };
+const balance = {
+  itemCode: "PAPER",
+  itemName: "Printing paper",
+  unit: "ream",
+  warehouseCode: "MAIN",
+  quantity: 40,
+  value: 18000,
+  averageCost: 450,
+  lastMoveDate: "2026-12-01",
+};
+const document = {
+  id: "d1",
+  number: "SC-000001",
+  kind: "Count",
+  date: "2026-12-23",
+  warehouseCode: "MAIN",
+  toWarehouseCode: null,
+  contraAccountCode: null,
+  reference: null,
+  notes: null,
+  totalValue: null as number | null,
+  status: "Pending",
+  journalId: null,
+  postedAt: null as string | null,
+  postingError: null as string | null,
+  verifiedBy: null,
+  verifiedAt: null,
+  verifierRemarks: null,
+  createdBy: "bob",
+  createdAt: "2026-12-23T08:00:00Z",
+  lines: [
+    {
+      itemId: "i1",
+      itemCode: "PAPER",
+      quantity: 38,
+      unitCost: null,
+      quantityChange: null as number | null,
+      value: null as number | null,
+    },
+  ],
+};
+const lists = {
+  "GET /api/v1/inv/items": [paper, ink, { ...paper, id: "i3", code: "OLD", name: "Old", isActive: false }],
+  "GET /api/v1/inv/warehouses": [
+    { id: "w1", code: "MAIN", name: "Main store", isActive: true },
+    { id: "w2", code: "SHOP", name: "Shop floor", isActive: true },
+  ],
+  "GET /api/v1/inv/accounts": [
+    { code: "1200", name: "Inventory", type: "Asset" },
+    { code: "2100", name: "Payables", type: "Liability" },
+    { code: "5900", name: "Stock adjustments", type: "Expense" },
+  ],
+  "GET /api/v1/inv/balances": [balance],
+};
+const create = "POST /api/v1/inv/stock-documents";
+const item = (i = 0) => screen.getAllByRole("combobox", { name: /^Item/ })[i] as HTMLElement;
+const field = (name: RegExp, i = 0) => screen.getAllByRole("textbox", { name })[i] as HTMLElement;
+
+beforeEach(() => {
+  permissions = [];
+  params = {};
+  open.mockReset();
+});
+
+it("receives stock at a cost, against an account a receipt may use", async () => {
+  const user = userEvent.setup();
+  answers({ ...lists, [create]: { ...document, kind: "Receipt" } });
+  show(<ReceiveStock />);
+  await pick(user, await screen.findByRole("combobox", { name: /^Warehouse/ }), "main");
+  await user.click(screen.getByRole("combobox", { name: /Paid from or owed to/ }));
+  await waitFor(() => expect(screen.getByRole("option", { name: /Payables/ })).toBeVisible());
+  expect(screen.queryByRole("option", { name: /Stock adjustments/ })).toBeNull();
+  await user.keyboard("payables{Enter}");
+  await pick(user, item(), "paper");
+  await user.type(field(/^Quantity/), "20");
+  await user.type(field(/^Unit cost/), "1,000.50");
+  expect(screen.getAllByText("20,010.00")).toHaveLength(2); // the line and the total
+  await user.click(screen.getByRole("button", { name: "Save receipt" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/inv/stock-documents/d1"));
+  expect(sent(create)).toMatchObject({
+    kind: "Receipt",
+    warehouseCode: "MAIN",
+    toWarehouseCode: null,
+    contraAccountCode: "2100",
+    lines: [{ itemCode: "PAPER", quantity: 20, unitCost: 1000.5 }],
+  });
+});
+
+it("warns when more is issued than is there, and never offers an item twice", async () => {
+  const user = userEvent.setup();
+  answers(lists);
+  show(<IssueStock />);
+  await pick(user, await screen.findByRole("combobox", { name: /^Warehouse/ }), "main");
+  await pick(user, item(), "paper");
+  expect(await screen.findByText("40 ream")).toBeVisible();
+  await user.type(field(/^Quantity/), "41");
+  expect(screen.getByText("Only 40 here")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Add line" }));
+  await user.click(item(1));
+  await waitFor(() => expect(screen.getByRole("option", { name: /Ink/ })).toBeVisible());
+  expect(screen.queryByRole("option", { name: /Printing paper|Old/ })).toBeNull();
+});
+
+it("moves stock to another warehouse, without cost or account", async () => {
+  const user = userEvent.setup();
+  answers({ ...lists, [create]: { ...document, kind: "Transfer" } });
+  show(<MoveStock />);
+  await pick(user, await screen.findByRole("combobox", { name: /From warehouse/ }), "main");
+  await user.click(screen.getByRole("combobox", { name: /To warehouse/ }));
+  await waitFor(() => expect(screen.getByRole("option", { name: /Shop floor/ })).toBeVisible());
+  expect(screen.queryByRole("option", { name: /Main store/ })).toBeNull();
+  await user.keyboard("shop{Enter}");
+  await pick(user, item(), "paper");
+  await user.type(field(/^Quantity/), "5");
+  await user.click(screen.getByRole("button", { name: "Save transfer" }));
+  await waitFor(() => expect(open).toHaveBeenCalled());
+  expect(sent(create)).toMatchObject({
+    toWarehouseCode: "SHOP",
+    contraAccountCode: null,
+    lines: [{ itemCode: "PAPER", quantity: 5, unitCost: null }],
+  });
+});
+
+it("counts: lists what should be there, shows the difference, asks a cost only for what was not there", async () => {
+  const user = userEvent.setup();
+  answers({ ...lists, [create]: document });
+  show(<CountStock />);
+  await pick(user, await screen.findByRole("combobox", { name: /^Warehouse/ }), "main");
+  await waitFor(() => expect(screen.getByRole("button", { name: /List everything/ })).toBeEnabled());
+  await user.click(screen.getByRole("button", { name: /List everything/ }));
+  expect(item()).toHaveTextContent("Printing paper");
+  await user.type(field(/^Counted/), "38");
+  expect(screen.getByText("-2")).toBeVisible();
+  expect(screen.queryByRole("textbox", { name: /Unit cost/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Add line" }));
+  await pick(user, item(1), "ink");
+  await user.type(field(/^Counted/, 1), "3");
+  expect(screen.getByText("+3")).toBeVisible();
+  await user.type(field(/^Unit cost/), "900");
+  await user.click(screen.getByRole("button", { name: "Save count" }));
+  await waitFor(() => expect(open).toHaveBeenCalled());
+  expect(sent(create).lines).toEqual([
+    { itemCode: "PAPER", quantity: 38, unitCost: null },
+    { itemCode: "INK", quantity: 3, unitCost: 900 },
+  ]);
+});
+
+it("approves a count; when the ledger refuses, shows why and posts again", async () => {
+  const user = userEvent.setup();
+  permissions = ["inv.documents.approve"];
+  params = { id: "d1" };
+  let now = document;
+  answers({
+    ...lists,
+    "GET /api/v1/inv/stock-documents/d1": () => now,
+    "POST /api/v1/inv/stock-documents/d1/approve": () => {
+      now = { ...document, status: "Approved", postingError: "The period is closed." };
+      return now;
+    },
+    "POST /api/v1/inv/stock-documents/d1/post": () => {
+      const [line] = document.lines;
+      now = {
+        ...now,
+        postedAt: "2026-12-23T09:00:00Z",
+        postingError: null,
+        totalValue: 900,
+        lines: line ? [{ ...line, quantityChange: -2, value: 900 }] : [],
+      };
+      return now;
+    },
+  });
+  show(<StockDocumentScreen />);
+  await user.click(await screen.findByRole("button", { name: "Approve" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  expect(await screen.findByText("The period is closed.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Post again" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post again" }));
+  expect(await screen.findByText("Posted")).toBeVisible();
+  expect(within(screen.getByRole("table")).getByText("-2")).toBeVisible();
+  expect(screen.getAllByText("-900.00").length).toBeGreaterThan(1); // missing stock takes value away
+});
+
+it("offers only the kinds of document the user may make", async () => {
+  const user = userEvent.setup();
+  permissions = ["inv.counts.edit"];
+  answers({ ...lists, "GET /api/v1/inv/stock-documents": [document] });
+  show(<StockDocumentsScreen />);
+  await user.click(await screen.findByRole("button", { name: "New document" }));
+  expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+  await user.click(screen.getByRole("menuitem", { name: "Count stock" }));
+  expect(open).toHaveBeenCalledWith("/inv/stock-documents/new/count");
+});
+
+it("adds an item; its page shows the stock card, and its accounts stay while there is stock", async () => {
+  const user = userEvent.setup();
+  permissions = ["inv.setup.edit"];
+  params = { code: "PAPER" };
+  answers({
+    ...lists,
+    "POST /api/v1/inv/items": ink,
+    "GET /api/v1/inv/items/PAPER/moves": [
+      {
+        date: "2026-12-01",
+        documentId: "d0",
+        documentNumber: "SR-000002",
+        kind: "Receipt",
+        warehouseCode: "MAIN",
+        quantity: 40,
+        value: 18000,
+        quantityAfter: 40,
+        valueAfter: 18000,
+      },
+    ],
+  });
+  const list = show(<ItemsScreen />);
+  await user.click(await screen.findByRole("button", { name: "New item" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText(/^Name/), "Ink");
+  await user.type(dialog.getByLabelText(/^Code/), "ink");
+  await user.type(dialog.getByLabelText(/^Unit/), "pc");
+  await pick(user, dialog.getByRole("combobox", { name: /Inventory account/ }), "inventory");
+  await pick(user, dialog.getByRole("combobox", { name: /Adjustment account/ }), "adjust");
+  await user.click(dialog.getByRole("button", { name: "Save item" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/inv/items/INK"));
+  expect(sent("POST /api/v1/inv/items")).toMatchObject({ code: "INK", reorderLevel: null });
+  list.unmount();
+
+  show(<ItemScreen />);
+  await user.click(await screen.findByRole("button", { name: "SR-000002" }));
+  expect(open).toHaveBeenCalledWith("/inv/stock-documents/d0");
+  expect(calls().some((c) => /moves\?start=\d{4}-\d\d-\d\d$/.test(c))).toBe(true);
+  expect(await screen.findByText("40 ream")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  expect(await screen.findByText(/accounts cannot change while/)).toBeVisible();
+});

@@ -94,7 +94,7 @@ internal sealed class EfStockQueries(InventoryDbContext db) : IStockQueries
             join w in db.Warehouses on m.WarehouseId equals w.Id
             where m.ItemId == itemId && (warehouseCode == null || w.Code == warehouseCode) && (start == null || m.Date >= start) && (end == null || m.Date <= end)
             orderby m.Date, m.Id
-            select new StockMoveDto(m.Date, m.DocumentNumber, m.Kind, w.Code, m.Quantity, m.Value, m.QuantityAfter, m.ValueAfter))
+            select new StockMoveDto(m.Date, m.DocumentId, m.DocumentNumber, m.Kind, w.Code, m.Quantity, m.Value, m.QuantityAfter, m.ValueAfter))
             .Take(5000).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken)

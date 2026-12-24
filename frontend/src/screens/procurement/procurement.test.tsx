@@ -1,0 +1,269 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { PurchaseOrder } from "@/lib/api/procurement/purchasing";
+import { fakeBackend, pick, show } from "@/test/harness";
+import NewSupplierInvoiceScreen from "./invoice-new";
+import OrderScreen from "./order";
+import NewOrderScreen from "./order-new";
+import ReceiptScreen from "./receipt";
+import NewReceiptScreen from "./receipt-new";
+import { canInvoice, canReceive, orderProgress } from "./shared";
+
+const open = vi.fn();
+let permissions: string[] = [];
+let params: Record<string, string> = {};
+vi.mock("@/components/workspace/workspace", () => ({
+  useWorkspace: () => ({ open, userName: "ann" }),
+  useScreenTab: () => ({ params, setTitle: () => {}, setUnsaved: () => {} }),
+  useCan: (p: string) => permissions.includes(p),
+  ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
+}));
+const { answers, sent } = fakeBackend();
+
+const line = {
+  lineNo: 1,
+  itemCode: "PAPER" as string | null,
+  expenseAccountCode: null as string | null,
+  description: "Printing paper A4",
+  quantity: 100,
+  unitPrice: 500,
+  taxCode: "V16",
+  net: 50000,
+  received: 0,
+  invoiced: 0,
+};
+const order: PurchaseOrder = {
+  id: "o1",
+  number: "PO-000001",
+  supplierCode: "S1",
+  supplierName: "Paper Mills",
+  currencyCode: "KES",
+  orderDate: "2026-12-01",
+  expectedDate: null,
+  warehouseCode: "MAIN",
+  reference: null,
+  notes: null,
+  state: "Open",
+  netTotal: 50000,
+  status: "Approved",
+  verifiedBy: "bob",
+  verifiedAt: null,
+  verifierRemarks: null,
+  createdBy: "ann",
+  createdAt: "2026-12-01T08:00:00Z",
+  lines: [line],
+};
+const receipt = {
+  id: "r1",
+  number: "GRN-000001",
+  orderId: "o1",
+  orderNumber: "PO-000001",
+  date: "2026-12-04",
+  warehouseCode: "MAIN",
+  notes: null,
+  stockDocumentNumber: null,
+  postedAt: null as string | null,
+  postingError: null as string | null,
+  status: "Pending",
+  verifiedBy: null,
+  verifiedAt: null,
+  verifierRemarks: null,
+  createdBy: "bob",
+  createdAt: "2026-12-04T08:00:00Z",
+  lines: [
+    { orderLineNo: 1, itemCode: "PAPER", description: "Printing paper A4", quantity: 60, unitPrice: 500 },
+  ],
+};
+const ordersPath = "GET /api/v1/proc/purchase-orders";
+const lists = {
+  "GET /api/v1/ledger/ap/suppliers": [
+    { id: "s1", code: "S1", name: "Paper Mills", currencyCode: "KES", isActive: true, paymentTermsDays: 30 },
+  ],
+  "GET /api/v1/inv/items": [
+    { id: "i1", code: "PAPER", name: "Printing paper A4", isActive: true },
+    { id: "i2", code: "OLD", name: "Old paper", isActive: false },
+  ],
+  "GET /api/v1/inv/warehouses": [{ id: "w1", code: "MAIN", name: "Main store", isActive: true }],
+  "GET /api/v1/inv/accounts": [
+    { code: "6100", name: "Repairs", type: "Expense" },
+    { code: "4000", name: "Sales", type: "Income" },
+  ],
+  "GET /api/v1/ledger/tax-codes": [
+    { code: "V16", rate: 16, inputAccountCode: "1300", isActive: true, status: "Approved" },
+  ],
+  "GET /api/v1/proc/goods-receipts": [],
+  "GET /api/v1/proc/supplier-invoices": [],
+};
+
+beforeEach(() => {
+  permissions = [];
+  params = {};
+  open.mockReset();
+});
+
+it("tells how far an order is, and what can still be done with it", () => {
+  const at = (l: Partial<typeof line>, o: Partial<PurchaseOrder> = {}) => ({
+    ...order,
+    ...o,
+    lines: [{ ...line, ...l }],
+  });
+  const progress = (o: PurchaseOrder) => orderProgress(o, "2026-12-10");
+  expect(progress(order)).toBe("ordered");
+  expect(progress(at({ received: 60 }))).toBe("partReceived");
+  expect(progress(at({ received: 60 }, { expectedDate: "2026-12-09" }))).toBe("late");
+  expect(progress(at({ received: 100 }, { expectedDate: "2026-12-09" }))).toBe("received");
+  const early = at({ received: 60 }, { state: "Closed" });
+  expect(progress(early)).toBe("closed");
+  expect([canReceive(early), canInvoice(early)]).toEqual([false, true]);
+  expect(canReceive({ ...order, status: "Pending" })).toBe(false);
+});
+
+it("orders a stock item and a service: the warehouse only for stock, the item's name as description", async () => {
+  const user = userEvent.setup();
+  answers({ ...lists, "POST /api/v1/proc/purchase-orders": { ...order, status: "Pending" } });
+  show(<NewOrderScreen />);
+  await pick(user, await screen.findByRole("combobox", { name: /Supplier/ }), "paper");
+  expect(screen.queryByRole("combobox", { name: /Receive into/ })).toBeNull();
+  await user.click(screen.getByRole("combobox", { name: /Stock item or account/ }));
+  await waitFor(() => expect(screen.getByRole("option", { name: /Printing paper/ })).toBeVisible());
+  expect(screen.queryByRole("option", { name: /Old paper|Sales/ })).toBeNull();
+  await user.keyboard("printing{Enter}");
+  expect(screen.getByRole("textbox", { name: /^Description/ })).toHaveValue("Printing paper A4");
+  await pick(user, screen.getByRole("combobox", { name: /Receive into/ }), "main");
+  await user.type(screen.getByRole("textbox", { name: /Unit price/ }), "500");
+  await user.click(screen.getByRole("button", { name: "Add line" }));
+  const second = screen.getAllByRole("combobox", { name: /Stock item or account/ })[1] as HTMLElement;
+  await pick(user, second, "repairs");
+  await user.type(screen.getAllByRole("textbox", { name: /^Description/ })[1] as HTMLElement, "Shelf repair");
+  await user.type(screen.getAllByRole("textbox", { name: /Unit price/ })[1] as HTMLElement, "1,200");
+  await user.click(screen.getByRole("button", { name: "Save order" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/proc/purchase-orders/o1"));
+  expect(sent("POST /api/v1/proc/purchase-orders")).toMatchObject({
+    supplierCode: "S1",
+    expectedDate: null,
+    warehouseCode: "MAIN",
+    lines: [
+      { itemCode: "PAPER", expenseAccountCode: null, description: "Printing paper A4", unitPrice: 500 },
+      { itemCode: null, expenseAccountCode: "6100", description: "Shelf repair", unitPrice: 1200 },
+    ],
+  });
+});
+
+it("cancels an order without receipts, closes one with; approving is for someone else", async () => {
+  const user = userEvent.setup();
+  permissions = ["proc.orders.edit", "proc.receipts.edit", "proc.invoices.match", "proc.orders.approve"];
+  params = { id: "o1" };
+  let now: PurchaseOrder = order;
+  answers({
+    ...lists,
+    "GET /api/v1/proc/purchase-orders/o1": () => now,
+    "POST /api/v1/proc/purchase-orders/o1/cancel": () => {
+      now = { ...order, state: "Cancelled" };
+      return now;
+    },
+  });
+  const first = show(<OrderScreen />);
+  expect(await screen.findByRole("button", { name: "Receive goods" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Enter supplier invoice" })).toBeNull(); // nothing came in
+  await user.click(screen.getByRole("button", { name: "Cancel order" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel order" }));
+  expect(await screen.findByText("Cancelled")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Receive goods" })).toBeNull();
+  first.unmount();
+
+  now = { ...order, lines: [{ ...line, received: 60 }] };
+  const second = show(<OrderScreen />);
+  expect(await screen.findByRole("button", { name: "Close order" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Enter supplier invoice" })).toBeVisible();
+  second.unmount();
+
+  now = { ...order, status: "Pending" };
+  show(<OrderScreen />);
+  expect(await screen.findByText(/You entered this/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+});
+
+it("receives what is left of an order, less when less came; a refusal keeps what was typed", async () => {
+  const user = userEvent.setup();
+  params = { id: "o1" };
+  let refuse = true;
+  answers({
+    [ordersPath]: [
+      {
+        ...order,
+        lines: [
+          { ...line, received: 40 },
+          { ...line, lineNo: 2, description: "Pens" },
+        ],
+      },
+    ],
+    "POST /api/v1/proc/goods-receipts": () =>
+      refuse
+        ? { status: 409, code: "proc.receipt_open", detail: "Finish the other receipt first." }
+        : receipt,
+  });
+  show(<NewReceiptScreen />);
+  const paper = await screen.findByRole("textbox", { name: /Printing paper/ });
+  expect(paper).toHaveValue("60");
+  await user.clear(paper);
+  await user.type(paper, "25.5");
+  await user.clear(screen.getByRole("textbox", { name: /Pens/ })); // did not come
+  await user.click(screen.getByRole("button", { name: "Save receipt" }));
+  expect(await screen.findByText("Finish the other receipt first.")).toBeVisible();
+  expect(paper).toHaveValue("25.5");
+  refuse = false;
+  await user.click(screen.getByRole("button", { name: "Save receipt" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/proc/goods-receipts/r1"));
+  expect(sent("POST /api/v1/proc/goods-receipts")).toMatchObject({
+    orderId: "o1",
+    lines: [{ lineNo: 1, quantity: 25.5 }],
+  });
+});
+
+it("shows why an approved receipt is not in stock and posts it again", async () => {
+  const user = userEvent.setup();
+  permissions = ["proc.receipts.approve"];
+  params = { id: "r1" };
+  let now = { ...receipt, status: "Approved", postingError: "The period is closed." as string | null };
+  answers({
+    "GET /api/v1/proc/goods-receipts/r1": () => now,
+    "POST /api/v1/proc/goods-receipts/r1/post": () => {
+      now = { ...now, postedAt: "2026-12-05T08:00:00Z", postingError: null };
+      return now;
+    },
+  });
+  show(<ReceiptScreen />);
+  expect(await screen.findByText("The period is closed.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Post again" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post again" }));
+  await waitFor(() => expect(screen.queryByText("The period is closed.")).toBeNull());
+});
+
+it("matches a supplier invoice at the order's price, with the total to compare", async () => {
+  const user = userEvent.setup();
+  answers({
+    ...lists,
+    [ordersPath]: [
+      { ...order, id: "o0", number: "PO-000002", supplierName: "Not received yet" },
+      { ...order, state: "Closed", lines: [{ ...line, received: 60, invoiced: 10 }] },
+    ],
+    "POST /api/v1/proc/supplier-invoices": { id: "v1", number: "PI-000001", billNumber: "BILL-000001" },
+  });
+  show(<NewSupplierInvoiceScreen />);
+  await user.click(await screen.findByRole("combobox", { name: /Purchase order/ }));
+  expect(screen.queryByRole("option", { name: /Not received yet/ })).toBeNull();
+  await user.keyboard("mills{Enter}");
+  expect(screen.getByRole("textbox", { name: /Printing paper/ })).toHaveValue("50");
+  expect(await screen.findByText("29,000.00")).toBeVisible(); // 50 x 500 + 16%
+  await user.type(screen.getByRole("textbox", { name: /Supplier's invoice number/ }), "PM-889");
+  await user.click(screen.getByRole("button", { name: "Make the bill" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/proc/supplier-invoices/v1"));
+  expect(sent("POST /api/v1/proc/supplier-invoices")).toMatchObject({
+    orderId: "o1",
+    supplierInvoiceNumber: "PM-889",
+    lines: [{ lineNo: 1, quantity: 50, unitPrice: 500 }],
+  });
+});

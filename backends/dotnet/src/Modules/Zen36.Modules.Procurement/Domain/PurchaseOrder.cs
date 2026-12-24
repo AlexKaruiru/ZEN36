@@ -7,7 +7,7 @@ public enum OrderState
 {
     Open,
 
-    /// <summary>Fully invoiced, or short-closed by a user: nothing more is received or invoiced.</summary>
+    /// <summary>Fully invoiced, or short-closed by a user: nothing more is received; what was received can still be invoiced.</summary>
     Closed,
 
     /// <summary>Cancelled before anything was received.</summary>
@@ -159,7 +159,7 @@ public sealed class PurchaseOrder : ApprovableEntity
     /// <summary>3-way match: invoiced quantity never above received; price equal to the order price.</summary>
     public Result CanInvoice(IEnumerable<(int LineNo, decimal Quantity, decimal UnitPrice)> lines)
     {
-        if (!IsOpen)
+        if (Status != ApprovalStatus.Approved || State == OrderState.Cancelled) // closed early: what was received is still invoiced
         {
             return ProcErrors.OrderNotOpen(Number);
         }

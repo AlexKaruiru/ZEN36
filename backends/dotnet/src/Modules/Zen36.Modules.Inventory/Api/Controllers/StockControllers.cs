@@ -51,8 +51,14 @@ public sealed class StockDocumentsController(IStockService stock) : ApiControlle
 }
 
 [Route("inv")]
-public sealed class StockReportsController(IStockService stock) : ApiControllerBase
+public sealed class StockReportsController(IStockService stock, IInventorySetupService setup) : ApiControllerBase
 {
+    /// <summary>Accounts to choose from for items, receipts and issues.</summary>
+    [RequirePermission("inv.stock.view")]
+    [HttpGet("accounts")]
+    public async Task<ActionResult<IReadOnlyList<StockAccountDto>>> Accounts(CancellationToken cancellationToken) =>
+        Ok(await setup.ListAccountsAsync(cancellationToken));
+
     /// <summary>On hand, value and average cost per item per warehouse (stock valuation).</summary>
     [RequirePermission("inv.stock.view")]
     [HttpGet("balances")]

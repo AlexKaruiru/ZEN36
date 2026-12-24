@@ -2583,6 +2583,17 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/accounts:
+    get:
+      tags: [inventory]
+      operationId: listStockAccounts
+      summary: Active GL accounts to choose from in stock forms (names only), for users who may not see the ledger.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StockAccountDto" } }
   /api/v1/inv/balances:
     get:
       tags: [inventory]
@@ -9011,6 +9022,13 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+    StockAccountDto:
+      type: object
+      required: [code, name, type]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/AccountType" }
     WarehouseDto:
       type: object
       required: [id, code, name, isActive]
@@ -9097,7 +9115,7 @@ components:
         value: { type: [number, "null"], description: "Value moved; set when posted." }
     StockDocumentDto:
       type: object
-      required: [id, number, kind, date, warehouseCode, toWarehouseCode, contraAccountCode, reference, notes, totalValue, status, journalId, postedAt, postingError, verifiedBy, verifiedAt, verifierRemarks, lines]
+      required: [id, number, kind, date, warehouseCode, toWarehouseCode, contraAccountCode, reference, notes, totalValue, status, journalId, postedAt, postingError, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [SR-000001] }
@@ -9116,6 +9134,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/StockDocumentLineDto" } }
     StockBalanceDto:
       type: object
@@ -9131,9 +9151,10 @@ components:
         lastMoveDate: { type: [string, "null"], format: date }
     StockMoveDto:
       type: object
-      required: [date, documentNumber, kind, warehouseCode, quantity, value, quantityAfter, valueAfter]
+      required: [date, documentId, documentNumber, kind, warehouseCode, quantity, value, quantityAfter, valueAfter]
       properties:
         date: { type: string, format: date }
+        documentId: { type: string, format: uuid }
         documentNumber: { type: string }
         kind: { $ref: "#/components/schemas/StockDocumentKind" }
         warehouseCode: { type: string }
@@ -9191,7 +9212,7 @@ components:
         invoiced: { type: number }
     PurchaseOrderDto:
       type: object
-      required: [id, number, supplierCode, supplierName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      required: [id, number, supplierCode, supplierName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [PO-000001] }
@@ -9209,6 +9230,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/PurchaseOrderLineDto" } }
     ReceiptLineRequest:
       type: object
@@ -9235,7 +9258,7 @@ components:
         unitPrice: { type: number }
     GoodsReceiptDto:
       type: object
-      required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [GRN-000001] }
@@ -9251,6 +9274,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/GoodsReceiptLineDto" } }
     SupplierInvoiceLineRequest:
       type: object

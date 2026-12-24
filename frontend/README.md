@@ -47,7 +47,10 @@ in the right colours. `/design` (development only) shows every component. `skins
 | A bank account | `BankSelect` (`except` for the other side of a transfer), `BankLink`, `useBankAccounts` (`components/ledger/bank`) |
 | A CSV file or cells pasted from a spreadsheet | `parseDelimited` (`lib/delimited`); see `screens/ledger/bank/import-dialog` for a preview before sending |
 | Adding and removing lines in a form | `AddLine`, `RemoveLine` (`components/line-buttons`) |
-| Invoice, bill or order lines | `DocumentLines` (lines, tax, totals), `Totals` |
+| Invoice, bill or order lines | `DocumentLines` (lines, tax, totals; `target` for a stock item instead of an account), `Totals` |
+| Part of an order: received, delivered, invoiced | `QuantityLines` (`components/orders`) |
+| Choosing a warehouse, a stock item or account | `WarehouseSelect`, `ItemSelect`, `ItemOrAccountSelect`, `StockAccountSelect` (names only, for people without the ledger) (`components/inventory/pickers.tsx`) |
+| An approved document that stock or the ledger refused | `PostingBadge`, `PostingAlert`, `PostAgain` (`components/posting.tsx`) |
 | Which invoices or bills the money pays | `AllocationTable` ("Pay oldest first") |
 | Who owes what, by age | `AgingTable` |
 | A link to a record | `JournalLink`, `PartyLink`; else `TextLink` with `ScreenLink` |

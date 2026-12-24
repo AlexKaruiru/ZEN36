@@ -159,7 +159,7 @@ public sealed class SalesOrder : ApprovableEntity
     /// <summary>Invoiced quantity never above delivered; the price is always the order price.</summary>
     public Result CanInvoice(IEnumerable<(int LineNo, decimal Quantity, decimal UnitPrice)> lines)
     {
-        if (!IsOpen)
+        if (Status != ApprovalStatus.Approved || State == OrderState.Cancelled) // closed early: what was delivered is still invoiced
         {
             return SalesErrors.OrderNotOpen(Number);
         }

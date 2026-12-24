@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { AmountInput, Button, Field, Input, Select } from "@/components/ui";
 import type { AccountType, TaxCode } from "@/lib/api/types";
 import { formatMoney, parseAmount } from "@/lib/format";
@@ -11,6 +12,7 @@ import { AccountSelect, useTaxCodes } from "./pickers";
 export interface DraftLine {
   key: number;
   description: string;
+  /** Or what `target` puts here. */
   accountCode: string;
   quantity: string;
   unitPrice: string;
@@ -29,7 +31,10 @@ export const emptyLine = (key = 1): DraftLine => ({
 const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /** What the lines come to while typing. Only a help: the backend works out the amounts that count. */
-export function estimate(lines: DraftLine[], taxCodes: Pick<TaxCode, "code" | "rate">[]) {
+export function estimate(
+  lines: Pick<DraftLine, "quantity" | "unitPrice" | "taxCode">[],
+  taxCodes: Pick<TaxCode, "code" | "rate">[],
+) {
   const rates = new Map(taxCodes.map((t) => [t.code, t.rate]));
   let net = 0;
   let tax = 0;
@@ -49,12 +54,17 @@ interface DocumentLinesProps {
   /** Which side of the tax code applies. */
   tax: "output" | "input";
   currency?: string;
+  /** Asks something else than an account, before the description: a stock item, say. */
+  target?: {
+    label: string;
+    render: (line: DraftLine, change: (patch: Partial<DraftLine>) => void) => ReactNode;
+  };
 }
 
 const grid = "lg:grid-cols-[2fr_1.6fr_5rem_8rem_8rem_2.25rem]";
 
 /** The lines of an invoice, bill or order: what, which account, how many, price, tax; with totals. */
-export function DocumentLines({ lines, onChange, accountType, tax, currency }: DocumentLinesProps) {
+export function DocumentLines({ lines, onChange, accountType, tax, currency, target }: DocumentLinesProps) {
   const { data = [] } = useTaxCodes();
   const taxCodes = data.filter(
     (t) =>
@@ -70,18 +80,21 @@ export function DocumentLines({ lines, onChange, accountType, tax, currency }: D
       ...lines,
       {
         ...emptyLine(Math.max(...lines.map((l) => l.key)) + 1),
-        accountCode: last?.accountCode ?? "",
+        accountCode: target ? "" : (last?.accountCode ?? ""),
         taxCode: last?.taxCode ?? "",
       },
     ]);
   };
   const label = "lg:[&>label]:sr-only";
+  const nameLabel = msg(target ? "ledger.journal.description" : "doc.line");
+  const targetLabel = target?.label ?? msg("ledger.col.account");
 
   return (
     <div>
       <div className={`mb-1.5 hidden gap-3 font-medium text-sm lg:grid ${grid}`} aria-hidden>
-        <span>{msg("doc.line")}</span>
-        <span>{msg("ledger.col.account")}</span>
+        {(target ? [targetLabel, nameLabel] : [nameLabel, targetLabel]).map((text) => (
+          <span key={text}>{text}</span>
+        ))}
         <span className="text-right">{msg("doc.quantity")}</span>
         <span className="text-right">{msg("doc.unitPrice")}</span>
         <span>{msg("doc.tax")}</span>
@@ -92,21 +105,28 @@ export function DocumentLines({ lines, onChange, accountType, tax, currency }: D
             key={line.key}
             className={`grid grid-cols-2 gap-3 border-line border-b pb-4 lg:border-0 lg:pb-0 ${grid}`}
           >
-            <Field label={msg("doc.line")} required className={`col-span-2 lg:col-span-1 ${label}`}>
+            {target && (
+              <Field label={targetLabel} required className={`col-span-2 lg:col-span-1 ${label}`}>
+                {target.render(line, (patch) => update(line.key, patch))}
+              </Field>
+            )}
+            <Field label={nameLabel} required className={`col-span-2 lg:col-span-1 ${label}`}>
               <Input
                 value={line.description}
                 maxLength={200}
                 onChange={(e) => update(line.key, { description: e.target.value })}
               />
             </Field>
-            <Field label={msg("ledger.col.account")} required className={`col-span-2 lg:col-span-1 ${label}`}>
-              <AccountSelect
-                by="code"
-                type={accountType}
-                value={line.accountCode}
-                onChange={(accountCode) => update(line.key, { accountCode })}
-              />
-            </Field>
+            {!target && (
+              <Field label={targetLabel} required className={`col-span-2 lg:col-span-1 ${label}`}>
+                <AccountSelect
+                  by="code"
+                  type={accountType}
+                  value={line.accountCode}
+                  onChange={(accountCode) => update(line.key, { accountCode })}
+                />
+              </Field>
+            )}
             <Field label={msg("doc.quantity")} required className={label}>
               <AmountInput
                 value={line.quantity}

@@ -1,0 +1,192 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { ActionDialog } from "@/components/action-dialog";
+import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { PartyLink, payables } from "@/components/ledger/trade";
+import { QueryState } from "@/components/query-state";
+import {
+  Button,
+  Card,
+  CardBody,
+  type Column,
+  DataTable,
+  Facts,
+  PageHeader,
+  Section,
+  toast,
+} from "@/components/ui";
+import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
+import { type PurchaseOrder, purchasingApi } from "@/lib/api/procurement/purchasing";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { msg } from "@/lib/i18n/msg";
+import { canInvoice, canReceive, invoiceColumns, isOpen, OrderBadge, paths, receiptColumns } from "./shared";
+
+type Line = PurchaseOrder["lines"][number];
+
+const quantity = (key: "quantity" | "received" | "invoiced", header: string): Column<Line> => ({
+  accessorKey: key,
+  header,
+  meta: { numeric: true },
+  cell: ({ row }) => formatNumber(row.original[key]),
+});
+
+const columns: Column<Line>[] = [
+  { accessorKey: "description", header: msg("doc.line"), meta: { primary: true } },
+  {
+    id: "target",
+    accessorFn: (l) => l.itemCode ?? l.expenseAccountCode,
+    header: msg("stock.itemOrAccount"),
+  },
+  quantity("quantity", msg("doc.ordered")),
+  quantity("received", msg("po.received")),
+  quantity("invoiced", msg("po.invoiced")),
+  {
+    accessorKey: "unitPrice",
+    header: msg("doc.unitPrice"),
+    meta: { numeric: true },
+    cell: ({ row }) => formatMoney(row.original.unitPrice),
+  },
+  { accessorKey: "taxCode", header: msg("doc.taxCode") },
+  {
+    accessorKey: "net",
+    header: msg("doc.net"),
+    meta: { numeric: true },
+    cell: ({ row }) => formatMoney(row.original.net),
+  },
+];
+
+export default function OrderScreen() {
+  const id = useScreenTab().params.id ?? "";
+  const order = useQuery({ queryKey: ["proc", "order", id], queryFn: () => purchasingApi.order(id) });
+  return <QueryState query={order}>{(o) => <OrderPage order={o} />}</QueryState>;
+}
+
+function OrderPage({ order }: { order: PurchaseOrder }) {
+  const { setTitle } = useScreenTab();
+  useEffect(() => setTitle(order.number), [setTitle, order.number]);
+  const { open } = useWorkspace();
+  const { data: receipts = [] } = useQuery({
+    queryKey: ["proc", "receipts", { orderId: order.id }],
+    queryFn: () => purchasingApi.receipts(order.id),
+  });
+  const { data: invoices = [] } = useQuery({
+    queryKey: ["proc", "invoices", { orderId: order.id }],
+    queryFn: () => purchasingApi.invoices(order.id),
+  });
+  const mayReceive = useCan("proc.receipts.edit");
+  const mayInvoice = useCan("proc.invoices.match");
+
+  return (
+    <>
+      <PageHeader
+        title={
+          <span className="flex items-center gap-3">
+            {order.number}
+            <OrderBadge order={order} />
+          </span>
+        }
+        description={order.supplierName}
+        actions={
+          <>
+            <ApprovalActions
+              name={order.number}
+              record={order}
+              permission="proc.orders.approve"
+              effect={msg("po.approveEffect")}
+              approve={(remarks) => purchasingApi.decideOrder(order.id, "approve", remarks)}
+              reject={(remarks) => purchasingApi.decideOrder(order.id, "reject", remarks)}
+              refresh={[["proc"]]}
+            />
+            <EndOrder order={order} />
+            {mayInvoice && canInvoice(order) && (
+              <Button variant="secondary" onClick={() => open(`${paths.orders}/${order.id}/invoice`)}>
+                {msg("pi.new")}
+              </Button>
+            )}
+            {mayReceive && canReceive(order) && (
+              <Button onClick={() => open(`${paths.orders}/${order.id}/receive`)}>{msg("grn.new")}</Button>
+            )}
+          </>
+        }
+      />
+      <div className="space-y-6">
+        <Card>
+          <CardBody>
+            <Facts
+              items={[
+                { label: msg("ap.party"), value: <PartyLink side={payables} code={order.supplierCode} /> },
+                { label: msg("po.date"), value: formatDate(order.orderDate) },
+                { label: msg("po.expected"), value: order.expectedDate && formatDate(order.expectedDate) },
+                { label: msg("po.receiveInto"), value: order.warehouseCode },
+                { label: msg("ledger.journal.reference"), value: order.reference },
+                { label: msg("po.beforeTax"), value: `${formatMoney(order.netTotal)} ${order.currencyCode}` },
+                ...approvalFacts(order),
+                { label: msg("doc.notes"), value: order.notes, wide: true },
+              ]}
+            />
+          </CardBody>
+        </Card>
+        <DataTable
+          label={msg("po.lines")}
+          columns={columns}
+          rows={order.lines}
+          rowId={(l) => String(l.lineNo)}
+          searchable={false}
+          pageSize={100}
+        />
+        {receipts.length > 0 && (
+          <Section title={msg("menu.proc.goods_receipts")}>
+            <DataTable
+              label={msg("menu.proc.goods_receipts")}
+              columns={receiptColumns(true)}
+              rows={receipts}
+              rowId={(r) => r.id}
+              onRowClick={(r) => open(`${paths.receipts}/${r.id}`)}
+              searchable={false}
+            />
+          </Section>
+        )}
+        {invoices.length > 0 && (
+          <Section title={msg("menu.proc.supplier_invoices")}>
+            <DataTable
+              label={msg("menu.proc.supplier_invoices")}
+              columns={invoiceColumns()}
+              rows={invoices}
+              rowId={(i) => i.id}
+              onRowClick={(i) => open(`${paths.invoices}/${i.id}`)}
+              searchable={false}
+            />
+          </Section>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Nothing has come in: cancel it. Part of it has: close it, no more is expected. */
+function EndOrder({ order }: { order: PurchaseOrder }) {
+  const allowed = useCan("proc.orders.edit");
+  const [asking, setAsking] = useState(false);
+  if (!allowed || !isOpen(order)) return null;
+  const how = order.lines.some((l) => l.received > 0) ? "close" : "cancel";
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setAsking(true)}>
+        {msg(`po.${how}`)}
+      </Button>
+      <ActionDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={`${msg(`po.${how}`)}: ${order.number}`}
+        description={msg(`po.${how}Body`)}
+        submitLabel={msg(`po.${how}`)}
+        danger
+        action={() => purchasingApi.endOrder(order.id, how)}
+        refresh={[["proc"]]}
+        onDone={() => toast.success(msg(`po.${how}Done`, { name: order.number }))}
+      />
+    </>
+  );
+}

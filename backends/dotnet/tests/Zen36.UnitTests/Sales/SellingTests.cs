@@ -109,6 +109,10 @@ public sealed class SellingTests
         Assert.Equal("sales.over_invoice", (await InvoiceAsync(order.Id, new InvoiceLineRequest(2, 1m))).Error.Code); // service not delivered yet
         Assert.Equal("sales.order_line_not_found", (await InvoiceAsync(order.Id, new InvoiceLineRequest(9, 1m))).Error.Code);
         Assert.Empty(ledger.Invoices);
+
+        await Service.CloseOrderAsync(order.Id, CancellationToken.None); // closed early: what was delivered is still invoiced
+        Assert.True((await InvoiceAsync(order.Id, new InvoiceLineRequest(1, 4m))).IsSuccess);
+        Assert.Equal("sales.over_invoice", (await InvoiceAsync(order.Id, new InvoiceLineRequest(1, 1m))).Error.Code);
     }
 
     [Fact]

@@ -13,10 +13,14 @@ public sealed class InventorySetupService(
     IWarehouseRepository warehouses,
     IItemRepository items,
     IChartOfAccounts chart,
+    IAccountList accountList,
     IInvUnitOfWork unitOfWork,
     IValidator<CreateWarehouseRequest> warehouseValidator,
     IValidator<CreateItemRequest> itemValidator) : IInventorySetupService
 {
+    public async Task<IReadOnlyList<StockAccountDto>> ListAccountsAsync(CancellationToken cancellationToken) =>
+        (await accountList.ListActiveAsync(cancellationToken)).Select(a => new StockAccountDto(a.Code, a.Name, a.Type)).ToList();
+
     public async Task<IReadOnlyList<WarehouseDto>> ListWarehousesAsync(CancellationToken cancellationToken) =>
         (await warehouses.ListAsync(cancellationToken)).Select(w => w.ToDto()).ToList();
 

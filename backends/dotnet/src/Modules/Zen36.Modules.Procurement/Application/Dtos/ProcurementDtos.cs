@@ -17,6 +17,7 @@ public sealed record PurchaseOrderLineDto(
 public sealed record PurchaseOrderDto(
     Guid Id, string Number, string SupplierCode, string SupplierName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
     string? Reference, string? Notes, OrderState State, decimal NetTotal, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
+    string CreatedBy, DateTimeOffset CreatedAt,
     IReadOnlyList<PurchaseOrderLineDto> Lines);
 
 public sealed record ReceiptLineRequest(int LineNo, decimal Quantity);
@@ -28,6 +29,7 @@ public sealed record GoodsReceiptLineDto(int OrderLineNo, string? ItemCode, stri
 public sealed record GoodsReceiptDto(
     Guid Id, string Number, Guid OrderId, string OrderNumber, DateOnly Date, string? WarehouseCode, string? Notes, string? StockDocumentNumber,
     DateTimeOffset? PostedAt, string? PostingError, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
+    string CreatedBy, DateTimeOffset CreatedAt,
     IReadOnlyList<GoodsReceiptLineDto> Lines);
 
 public sealed record InvoiceLineRequest(int LineNo, decimal Quantity, decimal UnitPrice);
@@ -44,13 +46,13 @@ internal static class ProcMappings
 {
     public static PurchaseOrderDto ToDto(this PurchaseOrder o) => new(
         o.Id, o.Number, o.SupplierCode, o.SupplierName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.State, o.NetTotal,
-        o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks,
+        o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt,
         o.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineDto(
             l.LineNo, l.ItemCode, l.ExpenseAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Received, l.Invoiced)).ToList());
 
     public static GoodsReceiptDto ToDto(this GoodsReceipt r) => new(
         r.Id, r.Number, r.OrderId, r.OrderNumber, r.Date, r.WarehouseCode, r.Notes, r.StockDocumentNumber, r.PostedAt, r.PostingError,
-        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks,
+        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt,
         r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new GoodsReceiptLineDto(l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice)).ToList());
 
     public static SupplierInvoiceDto ToDto(this SupplierInvoice i) => new(

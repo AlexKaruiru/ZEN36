@@ -130,6 +130,9 @@ public sealed class InventoryFixedAssetsApiTests(PostgresApiFixture fixture) : I
             lines = new[] { new { itemCode = "INK", quantity = 50m, unitCost = (decimal?)16m } },
         });
         Assert.Equal((150m, 1_800m), await Stock("WH1")); // average 12
+        Assert.Equal("maker", opening.GetProperty("createdBy").GetString());
+        var firstMove = (await Expect(await Maker.GetAsync("/api/v1/inv/items/INK/moves", Ct), HttpStatusCode.OK))[0];
+        Assert.Equal(opening.GetProperty("id").GetGuid(), firstMove.GetProperty("documentId").GetGuid());
 
         var tooMuch = await Maker.PostAsJsonAsync("/api/v1/inv/stock-documents", new
         {

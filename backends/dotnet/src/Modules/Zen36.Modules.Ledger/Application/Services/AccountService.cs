@@ -11,8 +11,11 @@ namespace Zen36.Modules.Ledger.Application.Services;
 public sealed class AccountService(
     IAccountRepository accounts,
     ILedgerUnitOfWork unitOfWork,
-    IValidator<CreateAccountRequest> validator) : IAccountService, IChartOfAccounts
+    IValidator<CreateAccountRequest> validator) : IAccountService, IChartOfAccounts, IAccountList
 {
+    async Task<IReadOnlyList<LedgerAccountInfo>> IAccountList.ListActiveAsync(CancellationToken cancellationToken) =>
+        (await accounts.ListAsync(cancellationToken)).Where(a => a.IsActive).Select(a => new LedgerAccountInfo(a.Code, a.Name, a.Type.ToString(), true)).ToList();
+
     async Task<IReadOnlyList<LedgerAccountInfo>> IChartOfAccounts.GetAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
         (await accounts.GetByCodesAsync(codes, cancellationToken)).Select(a => new LedgerAccountInfo(a.Code, a.Name, a.Type.ToString(), a.IsActive)).ToList();
 

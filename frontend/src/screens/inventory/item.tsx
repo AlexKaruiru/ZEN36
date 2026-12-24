@@ -1,0 +1,246 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { ActionDialog } from "@/components/action-dialog";
+import {
+  useBalances,
+  useItems,
+  useStockAccounts,
+  useWarehouseNames,
+  useWarehouses,
+} from "@/components/inventory/pickers";
+import { QueryState } from "@/components/query-state";
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  type Column,
+  DataTable,
+  DateRange,
+  EmptyState,
+  Facts,
+  PageHeader,
+  Section,
+  Select,
+  toast,
+} from "@/components/ui";
+import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
+import { type Item, type StockBalance, type StockMove, stockApi } from "@/lib/api/inventory/stock";
+import { addDays, formatDate, formatMoney, formatNumber, today } from "@/lib/format";
+import { msg } from "@/lib/i18n/msg";
+import { ItemDialog } from "./item-dialog";
+import { paths } from "./shared";
+
+export default function ItemScreen() {
+  const code = decodeURIComponent(useScreenTab().params.code ?? "");
+  const items = useItems();
+  return (
+    <QueryState query={items}>
+      {(all) => {
+        const item = all.find((i) => i.code === code);
+        if (item) return <ItemPage item={item} />;
+        return (
+          <Card>
+            <EmptyState title={msg("item.unknown", { code })} />
+          </Card>
+        );
+      }}
+    </QueryState>
+  );
+}
+
+function ItemPage({ item }: { item: Item }) {
+  const { code, name, isActive } = item;
+  const { setTitle } = useScreenTab();
+  useEffect(() => setTitle(name), [setTitle, name]);
+  const canEdit = useCan("inv.setup.edit");
+  const [dialog, setDialog] = useState<"edit" | "active" | null>(null);
+  const { data: balances } = useBalances({ itemCode: code });
+  const { data: accounts = [] } = useStockAccounts();
+  const names = useWarehouseNames();
+  const account = (wanted: string) => `${wanted} ${accounts.find((a) => a.code === wanted)?.name ?? ""}`;
+
+  const quantity = balances?.reduce((sum, b) => sum + b.quantity, 0) ?? 0;
+  const value = balances?.reduce((sum, b) => sum + b.value, 0) ?? 0;
+  const close = () => setDialog(null);
+  const columns: Column<StockBalance>[] = [
+    {
+      id: "warehouse",
+      accessorFn: (b) => names.get(b.warehouseCode) ?? b.warehouseCode,
+      header: msg("stock.warehouse"),
+      meta: { primary: true },
+    },
+    {
+      accessorKey: "quantity",
+      header: msg("stock.onHand"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatNumber(row.original.quantity),
+    },
+    {
+      accessorKey: "averageCost",
+      header: msg("stock.averageCost"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatMoney(row.original.averageCost),
+    },
+    {
+      accessorKey: "value",
+      header: msg("stock.value"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatMoney(row.original.value),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title={
+          <span className="flex items-center gap-3">
+            {name}
+            {!isActive && <Badge>{msg("common.inactive")}</Badge>}
+          </span>
+        }
+        description={code}
+        actions={
+          canEdit && (
+            <>
+              <Button variant="secondary" onClick={() => setDialog("active")}>
+                {msg(isActive ? "common.deactivate" : "common.activate")}
+              </Button>
+              <Button variant="secondary" onClick={() => setDialog("edit")}>
+                {msg("common.edit")}
+              </Button>
+            </>
+          )
+        }
+      />
+      <div className="space-y-8">
+        <Card>
+          <CardBody>
+            <Facts
+              items={[
+                { label: msg("stock.onHand"), value: balances && `${formatNumber(quantity)} ${item.unit}` },
+                { label: msg("stock.value"), value: balances && formatMoney(value) },
+                {
+                  label: msg("stock.reorderLevel"),
+                  value: item.reorderLevel !== null && formatNumber(item.reorderLevel),
+                },
+                { label: msg("item.inventoryAccount"), value: account(item.inventoryAccountCode) },
+                { label: msg("item.adjustmentAccount"), value: account(item.adjustmentAccountCode) },
+              ]}
+            />
+          </CardBody>
+        </Card>
+        {balances && balances.length > 1 && (
+          <Section title={msg("menu.inv.warehouses")}>
+            <DataTable
+              label={msg("menu.inv.warehouses")}
+              columns={columns}
+              rows={balances}
+              rowId={(b) => b.warehouseCode}
+              searchable={false}
+            />
+          </Section>
+        )}
+        <StockCard item={item} />
+      </div>
+      {dialog === "edit" && <ItemDialog item={item} hasStock={quantity !== 0} onClose={close} />}
+      {dialog === "active" && (
+        <ActionDialog
+          open
+          onClose={close}
+          title={msg(isActive ? "party.deactivateTitle" : "party.activateTitle", { name })}
+          description={msg(isActive ? "item.deactivateBody" : "item.activateBody")}
+          submitLabel={msg(isActive ? "common.deactivate" : "common.activate")}
+          action={() => stockApi.updateItem(code, { ...item, isActive: !isActive })}
+          refresh={[["inv"]]}
+          onDone={() => toast.success(msg("party.saved", { name }))}
+        />
+      )}
+    </>
+  );
+}
+
+/** Every movement, newest first, with what was in that warehouse after it. */
+function StockCard({ item }: { item: Item }) {
+  const { open } = useWorkspace();
+  const { data: warehouses = [] } = useWarehouses();
+  const names = useWarehouseNames();
+  const [warehouseCode, setWarehouseCode] = useState("");
+  const [period, setPeriod] = useState(() => ({ from: addDays(today(), -90), to: "" }));
+  const filter = { warehouseCode, start: period.from, end: period.to };
+  const moves = useQuery({
+    queryKey: ["inv", "moves", item.code, filter],
+    queryFn: () => stockApi.moves(item.code, filter),
+    placeholderData: (previous) => previous,
+  });
+  const columns: Column<StockMove>[] = [
+    { accessorKey: "documentNumber", header: msg("ledger.col.number"), meta: { primary: true } },
+    {
+      accessorKey: "date",
+      header: msg("ledger.journal.date"),
+      cell: ({ row }) => formatDate(row.original.date),
+    },
+    { id: "kind", accessorFn: (m) => msg(`stock.kind.${m.kind}`), header: msg("stock.what") },
+    {
+      id: "warehouse",
+      accessorFn: (m) => names.get(m.warehouseCode) ?? m.warehouseCode,
+      header: msg("stock.warehouse"),
+    },
+    {
+      accessorKey: "quantity",
+      header: msg("doc.quantity"),
+      meta: { numeric: true },
+      cell: ({ row: { original: m } }) => `${m.quantity > 0 ? "+" : ""}${formatNumber(m.quantity)}`,
+    },
+    {
+      accessorKey: "value",
+      header: msg("stock.value"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatMoney(row.original.value),
+    },
+    {
+      accessorKey: "quantityAfter",
+      header: msg("stock.after"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatNumber(row.original.quantityAfter),
+    },
+  ];
+  return (
+    <Section title={msg("stock.card")}>
+      <QueryState query={moves}>
+        {(rows) => (
+          <DataTable
+            label={msg("stock.card")}
+            columns={columns}
+            rows={[...rows].reverse()}
+            rowId={(m) => `${m.documentId} ${m.warehouseCode}`}
+            onRowClick={(m) => open(`${paths.documents}/${m.documentId}`)}
+            searchable={false}
+            toolbar={
+              <>
+                <DateRange value={period} onChange={setPeriod} />
+                {warehouses.length > 1 && (
+                  <Select
+                    aria-label={msg("stock.warehouse")}
+                    value={warehouseCode}
+                    onChange={(e) => setWarehouseCode(e.target.value)}
+                  >
+                    <option value="">{msg("stock.allWarehouses")}</option>
+                    {warehouses.map((w) => (
+                      <option key={w.code} value={w.code}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </>
+            }
+            empty={<EmptyState title={msg("stock.noMoves")} />}
+          />
+        )}
+      </QueryState>
+    </Section>
+  );
+}

@@ -7,5 +7,11 @@ public interface IChartOfAccounts
     Task<IReadOnlyList<LedgerAccountInfo>> GetAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken);
 }
 
+/// <summary>The accounts to choose from in another module's forms: names only, for users who may not see the ledger itself.</summary>
+public interface IAccountList
+{
+    Task<IReadOnlyList<LedgerAccountInfo>> ListActiveAsync(CancellationToken cancellationToken);
+}
+
 /// <param name="Type">Asset, Liability, Equity, Income or Expense.</param>
 public sealed record LedgerAccountInfo(string Code, string Name, string Type, bool IsActive);

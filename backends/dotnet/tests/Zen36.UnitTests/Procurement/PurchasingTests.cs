@@ -167,6 +167,12 @@ public sealed class PurchasingTests
         Assert.Equal(OrderState.Closed, store.Orders.Single().State);
         Assert.Equal("proc.order_not_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(order.Id, Day, null, [new ReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
 
+        var early = await ApprovedOrderAsync();
+        await ReceiveAsync(early.Id, new ReceiptLineRequest(1, 4m));
+        Assert.Equal(OrderState.Closed, (await Service.CloseOrderAsync(early.Id, CancellationToken.None)).Value.State);
+        Assert.Equal("proc.order_not_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(early.Id, Day, null, [new ReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
+        Assert.True((await Service.CreateInvoiceAsync(new CreateSupplierInvoiceRequest(early.Id, "INV-10", Day, [new InvoiceLineRequest(1, 4m, 50m)]), CancellationToken.None)).IsSuccess);
+
         var other = await ApprovedOrderAsync();
         Assert.Equal(OrderState.Cancelled, (await Service.CancelOrderAsync(other.Id, CancellationToken.None)).Value.State);
     }
