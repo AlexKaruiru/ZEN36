@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
     <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+    <!-- Contracts only (user names for the forms); core is always on. -->
+    <ProjectReference Include="..\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)db/postgres/migrations/crm/*.sql" LogicalName="migrations/crm/%(Filename)%(Extension)" Link="Migrations/%(Filename)%(Extension)" />

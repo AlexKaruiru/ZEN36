@@ -53,6 +53,8 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
             ("member", "/api/v1/prj/time/projects", "/api/v1/prj/projects"),
             ("accountant", "/api/v1/prj/billing", "/api/v1/prj/projects"),
             ("approver", "/api/v1/prj/time?from=2026-12-01&to=2026-12-31", "/api/v1/prj/time/projects"),
+            ("salesmanager", "/api/v1/crm/choices", "/api/v1/ledger/accounts"),
+            ("sales", "/api/v1/crm/accounts", "/api/v1/sales/invoices"),
             ("store", "/api/v1/inv/items", "/api/v1/hr/employees"),
             ("store", "/api/v1/inv/accounts", "/api/v1/ledger/accounts"), // names to choose from, not the ledger
             ("cashier", "/api/v1/pos/tills", "/api/v1/ledger/accounts"),
@@ -86,6 +88,14 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
 
         var billing = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/prj/billing", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
         Assert.Equal([300_000m, 77_250m], billing.EnumerateArray().Select(b => b.GetProperty("unbilled").GetDecimal())); // a milestone; 14.5 h + 2 h + hosting
+
+        // A salesperson sees their own opportunities, and what hangs on them; the manager sees all.
+        async Task<List<string?>> Titles(string user, string path, string name) =>
+            [.. JsonDocument.Parse(await (await (await SignIn(user)).GetAsync("/api/v1/crm/" + path, Ct)).Content.ReadAsStringAsync(Ct)).RootElement.EnumerateArray().Select(x => x.GetProperty(name).GetString())];
+        Assert.Equal(["Pharmacy stock control", "Staff training", "Booking and point of sale"], await Titles("salesmanager", "opportunities", "title"));
+        Assert.Equal(["Staff training", "Booking and point of sale"], await Titles("sales", "opportunities", "title"));
+        Assert.Equal(["Prospecting", "Proposal"], await Titles("sales", "opportunities/pipeline", "stage"));
+        Assert.Equal(["Joyce Muthoni", "Booking and point of sale", "Baraka Clinics"], await Titles("sales", "activities", "about"));
 
         var approver = await SignIn("approver");
         Assert.Equal(HttpStatusCode.Forbidden, (await approver.PostAsJsonAsync("/api/v1/ledger/accounts", new { code = "1000", name = "Cash", type = "Asset" }, Ct)).StatusCode);

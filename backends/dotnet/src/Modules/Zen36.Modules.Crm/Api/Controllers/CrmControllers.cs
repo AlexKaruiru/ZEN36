@@ -15,6 +15,15 @@ public abstract class CrmControllerBase : ApiControllerBase
     protected ActionResult<T> Created<T>(Result<T> result) => result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
 }
 
+/// <summary>What the forms offer, for users who may not see the user list.</summary>
+[Route("crm/choices")]
+public sealed class CrmChoicesController(ICrmService crm) : CrmControllerBase
+{
+    [RequirePermission("crm.accounts.view")]
+    [HttpGet]
+    public async Task<ActionResult<CrmChoicesDto>> Get(CancellationToken cancellationToken) => Ok(await crm.ChoicesAsync(cancellationToken));
+}
+
 [Route("crm/accounts")]
 public sealed class CrmAccountsController(ICrmService crm) : CrmControllerBase
 {
@@ -33,6 +42,12 @@ public sealed class CrmAccountsController(ICrmService crm) : CrmControllerBase
     [HttpPost]
     public async Task<ActionResult<AccountDto>> Create(CreateAccountRequest request, CancellationToken cancellationToken) =>
         Created(await crm.CreateAccountAsync(request, cancellationToken));
+
+    [RequirePermission("crm.accounts.manage")]
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<AccountDto>> Update(Guid id, CreateAccountRequest request, CancellationToken cancellationToken) =>
+        Respond(await crm.UpdateAccountAsync(id, request, cancellationToken));
 }
 
 [Route("crm/contacts")]
@@ -48,6 +63,12 @@ public sealed class ContactsController(ICrmService crm) : CrmControllerBase
     [HttpPost]
     public async Task<ActionResult<ContactDto>> Create(CreateContactRequest request, CancellationToken cancellationToken) =>
         Created(await crm.CreateContactAsync(request, cancellationToken));
+
+    [RequirePermission("crm.accounts.manage")]
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ContactDto>> Update(Guid id, UpdateContactRequest request, CancellationToken cancellationToken) =>
+        Respond(await crm.UpdateContactAsync(id, request, cancellationToken));
 }
 
 [Route("crm/leads")]
@@ -68,6 +89,12 @@ public sealed class LeadsController(ICrmService crm) : CrmControllerBase
     [HttpPost]
     public async Task<ActionResult<LeadDto>> Create(CreateLeadRequest request, CancellationToken cancellationToken) =>
         Created(await crm.CreateLeadAsync(request, cancellationToken));
+
+    [RequirePermission("crm.leads.manage")]
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<LeadDto>> Update(Guid id, CreateLeadRequest request, CancellationToken cancellationToken) =>
+        Respond(await crm.UpdateLeadAsync(id, request, cancellationToken));
 
     [RequirePermission("crm.leads.manage")]
 
@@ -108,6 +135,12 @@ public sealed class OpportunitiesController(ICrmService crm) : CrmControllerBase
 
     [RequirePermission("crm.opportunities.manage")]
 
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<OpportunityDto>> Update(Guid id, UpdateOpportunityRequest request, CancellationToken cancellationToken) =>
+        Respond(await crm.UpdateOpportunityAsync(id, request, cancellationToken));
+
+    [RequirePermission("crm.opportunities.manage")]
+
     [HttpPost("{id:guid}/stage")]
     public async Task<ActionResult<OpportunityDto>> Stage(Guid id, MoveStageRequest request, CancellationToken cancellationToken) =>
         Respond(await crm.MoveStageAsync(id, request, cancellationToken));
@@ -144,6 +177,12 @@ public sealed class ActivitiesController(ICrmService crm) : CrmControllerBase
     [HttpPost]
     public async Task<ActionResult<ActivityDto>> Create(CreateActivityRequest request, CancellationToken cancellationToken) =>
         Created(await crm.CreateActivityAsync(request, cancellationToken));
+
+    [RequirePermission("crm.activities.manage")]
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ActivityDto>> Update(Guid id, UpdateActivityRequest request, CancellationToken cancellationToken) =>
+        Respond(await crm.UpdateActivityAsync(id, request, cancellationToken));
 
     [RequirePermission("crm.activities.manage")]
 

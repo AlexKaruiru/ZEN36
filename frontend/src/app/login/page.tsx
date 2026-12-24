@@ -15,6 +15,8 @@ const demoAccounts: DemoAccount[] = [
   { userName: "hrofficer", label: msg("demo.hrofficer") },
   { userName: "manager", label: msg("demo.manager") },
   { userName: "member", label: msg("demo.member") },
+  { userName: "salesmanager", label: msg("demo.salesmanager") },
+  { userName: "sales", label: msg("demo.sales") },
   { userName: "store", label: msg("demo.store") },
   { userName: "cashier", label: msg("demo.cashier") },
   { userName: "teacher", label: msg("demo.teacher") },

@@ -55,6 +55,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         await PeopleAsync(ct);
         await ProjectsAsync(ct);
         await TaxAsync(ct);
+        await CustomersAsync(ct);
         await SchoolAsync(ct);
         await HospitalAsync(ct);
         return true;
@@ -277,6 +278,31 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         {
             await Post(approver, $"prj/time/{id}/approve", null, ct);
         }
+    }
+
+    private async Task CustomersAsync(CancellationToken ct)
+    {
+        log("Customers (CRM): accounts, contacts, leads, opportunities, activities, tickets");
+        const string m = "salesmanager", s = "sales";
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        async Task<Guid> Id(string user, string path, object body) => (await Post(user, path, body, ct)).GetProperty("id").GetGuid();
+        var hotel = await Id(m, "crm/accounts", new { name = "Lakeside Hotel", industry = "Hospitality", email = "info@lakeside.test", phone = "+254700100100", owner = "sales", customerCode = "C001" });
+        var clinic = await Id(m, "crm/accounts", new { name = "Baraka Clinics", industry = "Health", email = "office@baraka.test", phone = "+254700200200", owner = "salesmanager" });
+        var mary = await Id(s, "crm/contacts", new { accountId = hotel, fullName = "Mary Akinyi", jobTitle = "Front office manager", email = "mary@lakeside.test", phone = "+254700100101" });
+        await Post(m, "crm/contacts", new { accountId = clinic, fullName = "Dr. Samuel Kiptoo", jobTitle = "Director", phone = "+254700200201" }, ct);
+
+        var lead = await Id(s, "crm/leads", new { fullName = "Joyce Muthoni", company = "Green Valley School", email = "joyce@greenvalley.test", phone = "+254700300300", source = "Website", owner = "sales", estimatedValue = 350_000m });
+        await Post(s, "crm/leads", new { fullName = "Hassan Ali", company = "Coast Hardware", phone = "+254700400400", source = "Referral", owner = "sales", estimatedValue = 120_000m }, ct);
+        await Post(s, $"crm/leads/{lead}/qualify", null, ct);
+
+        var booking = await Id(s, "crm/opportunities", new { accountId = hotel, title = "Booking and point of sale", amount = 850_000m, currencyCode = "KES", stage = "Proposal", expectedClose = today.AddDays(30), owner = "sales" });
+        await Post(s, "crm/opportunities", new { accountId = hotel, title = "Staff training", amount = 90_000m, currencyCode = "KES", stage = "Prospecting", expectedClose = today.AddDays(60), owner = "sales" }, ct);
+        await Post(m, "crm/opportunities", new { accountId = clinic, title = "Pharmacy stock control", amount = 1_200_000m, currencyCode = "KES", stage = "Negotiation", expectedClose = today.AddDays(14), owner = "salesmanager" }, ct);
+
+        await Post(s, "crm/activities", new { kind = "Call", subject = "Ask how many campuses they have", dueOn = today.AddDays(2), assignedTo = "sales", leadId = lead }, ct);
+        await Post(s, "crm/activities", new { kind = "Meeting", subject = "Show the booking screens", dueOn = today.AddDays(5), assignedTo = "sales", opportunityId = booking }, ct);
+        await Post(m, "crm/activities", new { kind = "Note", subject = "Board decides in January", accountId = clinic }, ct);
+        await Post(s, "crm/tickets", new { accountId = hotel, contactId = mary, subject = "Receipt printer offline", description = "At the front desk since this morning.", category = "Hardware", priority = "High", assignedTo = "sales" }, ct);
     }
 
     private async Task SchoolAsync(CancellationToken ct)

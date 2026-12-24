@@ -28,6 +28,10 @@ public static class CrmErrors
 
     public static Error TicketNotFound(Guid id) => Error.NotFound("crm.ticket_not_found", $"Ticket {id} was not found.");
 
+    public static readonly Error ContactOfOther = Error.Validation("crm.contact_of_other", "The contact belongs to another account.");
+
+    public static readonly Error DoneInFuture = Error.Validation("crm.done_in_future", "The day it was done cannot be in the future.");
+
     public static Error AccountNameTaken(string name) => Error.Conflict("crm.account_name_taken", $"An account named {name} already exists.");
 
     public static Error LeadClosed(string number) => Error.Rule("crm.lead_closed", $"Lead {number} is already converted or disqualified.");
@@ -78,6 +82,13 @@ public sealed class CrmAccount : AuditableEntity
 
     public static Result<CrmAccount> Create(string name, string? industry, string? email, string? phone, string? website, string? owner, string? customerCode)
     {
+        var account = new CrmAccount();
+        var done = account.Change(name, industry, email, phone, website, owner, customerCode);
+        return done.IsSuccess ? account : done.Error;
+    }
+
+    public Result Change(string name, string? industry, string? email, string? phone, string? website, string? owner, string? customerCode)
+    {
         var ind = CrmErrors.Clean(industry, 50, out var a);
         var mail = CrmErrors.Clean(email, 254, out var b);
         var tel = CrmErrors.Clean(phone, 30, out var c);
@@ -94,7 +105,8 @@ public sealed class CrmAccount : AuditableEntity
             return CrmErrors.EmailInvalid;
         }
 
-        return new CrmAccount { Name = name.Trim(), Industry = ind, Email = mail?.ToLowerInvariant(), Phone = tel, Website = web, Owner = own, CustomerCode = code?.ToUpperInvariant() };
+        (Name, Industry, Email, Phone, Website, Owner, CustomerCode) = (name.Trim(), ind, mail?.ToLowerInvariant(), tel, web, own, code?.ToUpperInvariant());
+        return Result.Success();
     }
 }
 
@@ -114,6 +126,13 @@ public sealed class Contact : AuditableEntity
 
     public static Result<Contact> Create(Guid? accountId, string fullName, string? jobTitle, string? email, string? phone)
     {
+        var contact = new Contact { AccountId = accountId };
+        var done = contact.Change(fullName, jobTitle, email, phone);
+        return done.IsSuccess ? contact : done.Error;
+    }
+
+    public Result Change(string fullName, string? jobTitle, string? email, string? phone)
+    {
         var job = CrmErrors.Clean(jobTitle, 100, out var a);
         var mail = CrmErrors.Clean(email, 254, out var b);
         var tel = CrmErrors.Clean(phone, 30, out var c);
@@ -127,7 +146,8 @@ public sealed class Contact : AuditableEntity
             return CrmErrors.EmailInvalid;
         }
 
-        return new Contact { AccountId = accountId, FullName = fullName.Trim(), JobTitle = job, Email = mail?.ToLowerInvariant(), Phone = tel };
+        (FullName, JobTitle, Email, Phone) = (fullName.Trim(), job, mail?.ToLowerInvariant(), tel);
+        return Result.Success();
     }
 }
 
@@ -173,6 +193,18 @@ public sealed class Lead : AuditableEntity
 
     public static Result<Lead> Create(string number, string fullName, string? company, string? email, string? phone, string? source, string? owner, decimal? estimatedValue)
     {
+        var lead = new Lead { Number = number, Status = LeadStatus.New };
+        var done = lead.Change(fullName, company, email, phone, source, owner, estimatedValue);
+        return done.IsSuccess ? lead : done.Error;
+    }
+
+    public Result Change(string fullName, string? company, string? email, string? phone, string? source, string? owner, decimal? estimatedValue)
+    {
+        if (IsClosed)
+        {
+            return CrmErrors.LeadClosed(Number);
+        }
+
         var co = CrmErrors.Clean(company, 200, out var a);
         var mail = CrmErrors.Clean(email, 254, out var b);
         var tel = CrmErrors.Clean(phone, 30, out var c);
@@ -193,11 +225,8 @@ public sealed class Lead : AuditableEntity
             return CrmErrors.AmountInvalid;
         }
 
-        return new Lead
-        {
-            Number = number, FullName = fullName.Trim(), Company = co, Email = mail?.ToLowerInvariant(), Phone = tel, Source = src, Owner = own,
-            EstimatedValue = estimatedValue, Status = LeadStatus.New,
-        };
+        (FullName, Company, Email, Phone, Source, Owner, EstimatedValue) = (fullName.Trim(), co, mail?.ToLowerInvariant(), tel, src, own, estimatedValue);
+        return Result.Success();
     }
 
     public Result Qualify()
@@ -301,6 +330,24 @@ public sealed class Opportunity : AuditableEntity
     public static Result<Opportunity> Create(
         string number, Guid accountId, string title, decimal amount, string currencyCode, OpportunityStage stage, int? probability, DateOnly? expectedClose, string? owner)
     {
+        if (stage is OpportunityStage.Won or OpportunityStage.Lost)
+        {
+            return CrmErrors.StageInvalid(number);
+        }
+
+        var opportunity = new Opportunity { Number = number, AccountId = accountId, Stage = stage };
+        var done = opportunity.Change(title, amount, currencyCode, probability, expectedClose, owner);
+        return done.IsSuccess ? opportunity : done.Error;
+    }
+
+    /// <summary>Everything but the account and the stage. No probability = the usual one of the stage.</summary>
+    public Result Change(string title, decimal amount, string currencyCode, int? probability, DateOnly? expectedClose, string? owner)
+    {
+        if (IsClosed)
+        {
+            return CrmErrors.OpportunityClosed(Number);
+        }
+
         var own = CrmErrors.Clean(owner, 100, out var ok);
         if (!CrmErrors.Required(title, 200) || !ok)
         {
@@ -312,21 +359,14 @@ public sealed class Opportunity : AuditableEntity
             return CrmErrors.AmountInvalid;
         }
 
-        if (stage is OpportunityStage.Won or OpportunityStage.Lost)
-        {
-            return CrmErrors.StageInvalid(number);
-        }
-
         if (probability is < 0 or > 100)
         {
             return CrmErrors.ProbabilityInvalid;
         }
 
-        return new Opportunity
-        {
-            Number = number, AccountId = accountId, Title = title.Trim(), Amount = amount, CurrencyCode = currencyCode.Trim().ToUpperInvariant(), Stage = stage,
-            Probability = probability ?? DefaultProbability(stage), ExpectedClose = expectedClose, Owner = own,
-        };
+        (Title, Amount, CurrencyCode, Probability, ExpectedClose, Owner) =
+            (title.Trim(), amount, currencyCode.Trim().ToUpperInvariant(), probability ?? DefaultProbability(Stage), expectedClose, own);
+        return Result.Success();
     }
 
     public Result MoveTo(OpportunityStage stage, int? probability, DateOnly today, string? note)
@@ -441,6 +481,9 @@ public sealed class Activity : AuditableEntity
 
     public Guid? OpportunityId { get; private set; }
 
+    /// <summary>The one record it is about.</summary>
+    public Guid AboutId => (LeadId ?? AccountId ?? OpportunityId)!.Value;
+
     public DateOnly? DoneOn { get; private set; }
 
     public string? Outcome { get; private set; }
@@ -453,6 +496,25 @@ public sealed class Activity : AuditableEntity
             return CrmErrors.ActivityTargetRequired;
         }
 
+        // A note is a record of something that happened: done on creation.
+        var activity = new Activity { Kind = kind, LeadId = leadId, AccountId = accountId, OpportunityId = opportunityId };
+        var done = activity.Change(subject, notes, dueOn, assignedTo);
+        if (done.IsFailure)
+        {
+            return done.Error;
+        }
+
+        activity.DoneOn = kind == ActivityKind.Note ? today : null;
+        return activity;
+    }
+
+    public Result Change(string subject, string? notes, DateOnly? dueOn, string? assignedTo)
+    {
+        if (DoneOn is not null)
+        {
+            return CrmErrors.ActivityDone;
+        }
+
         var text = CrmErrors.Clean(notes, 2000, out var a);
         var who = CrmErrors.Clean(assignedTo, 100, out var b);
         if (!CrmErrors.Required(subject, 200) || !(a && b))
@@ -460,12 +522,8 @@ public sealed class Activity : AuditableEntity
             return CrmErrors.TextInvalid;
         }
 
-        // A note is a record of something that happened: done on creation.
-        return new Activity
-        {
-            Kind = kind, Subject = subject.Trim(), Notes = text, DueOn = dueOn, AssignedTo = who, LeadId = leadId, AccountId = accountId, OpportunityId = opportunityId,
-            DoneOn = kind == ActivityKind.Note ? today : null,
-        };
+        (Subject, Notes, DueOn, AssignedTo) = (subject.Trim(), text, dueOn, who);
+        return Result.Success();
     }
 
     public Result Complete(DateOnly on, string? outcome)

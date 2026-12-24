@@ -299,7 +299,12 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Edit contract/case/obligation details after creation (only lifecycle actions today)
 
 **CRM (crm)**
-- [ ] Permissions: owners see their own leads/opportunities, managers all (TODO(auth) in CrmService)
+- [x] Opportunities (2026-12-24): without `crm.opportunities.view_all` a user sees only those they own or entered and those without an owner; also in the pipeline and activities
+- [x] Changing details of accounts, contacts, open leads, open opportunities and activities; `GET crm/choices`; names in the lists (2026-12-24)
+- [ ] Leads, accounts and tickets are still visible to everyone in CRM
+- [ ] Change a ticket (subject, priority, contact); take a contact who left off the list; move a contact to another account
+- [ ] Make a customer in receivables from an account; sales quotation or order from a won opportunity
+- [ ] Unique index on the account name that ignores upper/lower case (the service checks it; two at the same moment could pass)
 - [ ] Won opportunity -> Sales quotation/order; create the AR customer from an account (today `customerCode` is typed in, not checked)
 - [ ] Case-insensitive unique index on account name in SQL (service checks case-insensitively; the index is case-sensitive)
 - [ ] Campaigns (plan.md §6), lead scoring and auto-assignment rules, web-to-lead form, duplicate lead detection
@@ -468,7 +473,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] HR and payroll screens (2026-12-24): employees (own pay items, payslips), pay items with dated rates and tax bands, payroll run with a preview, approval, post again, payslip to print; correcting a pay item's name/accounts and a hire date
 - [ ] HR and payroll screens: a wrong rate cannot be corrected (only a later one added); a waiting run can only be rejected; anyone with `hr.employees.view` sees salaries; one payslip printed at a time; the lists show at most 120 runs; a database seeded before 2026-12-24 has no demo pay items or payroll (added on the office `zen36_dev`)
 - [ ] The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right)
-- [ ] Screens: the 32 planned ones. "Settings" (`/settings`) has no API yet
+- [x] CRM screens (2026-12-24): accounts, leads, opportunities, pipeline, activities, tickets
+- [ ] Screens: the 26 planned ones. "Settings" (`/settings`) has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`
@@ -489,6 +495,18 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] `tax`: built 2026-12-22 (v1; gaps under "Tax (tax)")
 - [x] `prj`: built 2026-12-22 (v1; gaps under "Projects (prj)")
 - [x] Banking pack: built 2026-12-22 (v1; gaps under "Banking (bnk)")
+
+**TODO module: staff tickets (asked by the user 2026-12-24; not started).** A small Jira-like system inside the ERP: a task given
+to a staff member is a ticket. Separate from the CRM tickets, which are for customers; reuse their ideas (due time, comments).
+- [ ] Ticket: number, title, description, severity, status, who created it, who it is assigned to; assigned to any staff member
+- [ ] Settings per severity: response time (SLA) and escalation time; what each severity means
+- [ ] SLA clock: due time from the severity, late marking, escalation when the time passes
+- [ ] The assignee can pass it on to someone else, found by searching the staff
+- [ ] Activity on the ticket: created by, assigned and reassigned, status changes, each with who and when
+- [ ] Comments, with or without files; files on the ticket itself: documents, images, videos
+- [ ] The owner of a ticket, and of an attachment, can edit or delete it
+- [ ] Supervisors: rank staff and see reports for performance reviews (tickets per person, on time or late, time to respond and resolve)
+- [ ] To decide before building: who escalation goes to (supervisor from HR or a named person), working hours or round the clock, whether a deleted ticket stays in the activity history, file size limit for videos, whether tagging people on a ticket is separate from assigning
 
 **Cross-cutting**
 - [x] Demo users for Development: `Zen36.Host seed-demo` (9 levels, password 123456; STARTING.md "Test data")

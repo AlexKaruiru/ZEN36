@@ -16,6 +16,7 @@ export * from "./period-picker";
 export * from "./quantity-input";
 export * from "./search-input";
 export * from "./statement-table";
+export * from "./suggest-input";
 export * from "./tabs";
 export * from "./toaster";
 export * from "./toggles";

@@ -105,6 +105,8 @@ to change it), with no forced change and no expiry. It refuses to run outside De
 | hrofficer | HR_OFFICER | HR and payroll except payroll approval |
 | manager | PROJECT_MANAGER | projects: plan, team, costs, own time; approves time on their own projects; no billing |
 | member | TEAM_MEMBER | own time on the projects they are on the team of |
+| salesmanager | SALES_MANAGER | CRM with everyone's opportunities; sales quotations, orders, deliveries and invoices except approvals |
+| sales | SALESPERSON | CRM with their own opportunities; sees sales orders |
 | store | STOREKEEPER | inventory (no approvals), goods receipts, deliveries |
 | cashier | CASHIER | POS: open/close shift, sell |
 | teacher | TEACHER | students view, marks, attendance, results |
@@ -133,6 +135,7 @@ applies. It is skipped when account 1010 already exists. Account codes match `ap
 | Fixed assets | categories COMPUTERS (3 years) and VEHICLES (25% a year); a delivery van in use, a laptop waiting for `approver` |
 | Stock and shop | warehouses MAIN, SHOP, PHARM; items SODA, BREAD, PAPER, AMOX with opening stock; payment methods CASH, MPESA; till T1 (SHOP) for `cashier` |
 | HR and CRM | employees E001-E005; pay items for house allowance, pension, income tax and a loan (example rates, not legal advice); payroll for November 2026, approved; leads Jane Wambui, Paul Odhiambo |
+| Customers (CRM) | accounts Lakeside Hotel (C001) and Baraka Clinics with contacts; leads Joyce Muthoni (qualified) and Hassan Ali; opportunities of `sales` (2) and `salesmanager` (1); activities; a ticket |
 | Projects | WEB (hours and costs, C001): approved time, one entry waiting, hosting cost, 77,250.00 to bill; FITOUT (fixed price 900,000.00, C002): deposit milestone reached |
 | School | term 2026-T3, grade G7, streams 7E/7W, subjects MAT/ENG/SCI, students A001-A006; `teacher` is class teacher of 7E and teaches MAT there |
 | Hospital | payers CASH and INS1 (10% co-pay), services CONS/FBC/AMOX/BED, ward GEN (6 beds), patients P001 (insured) and P002 |

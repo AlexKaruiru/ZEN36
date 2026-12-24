@@ -4,6 +4,7 @@ using Zen36.Modules.Crm.Application.Dtos;
 using Zen36.Modules.Crm.Application.Interfaces;
 using Zen36.Modules.Crm.Application.Services;
 using Zen36.Modules.Crm.Domain;
+using Zen36.Modules.Identity.Contracts;
 using Zen36.SharedKernel;
 using Zen36.SharedKernel.Auditing;
 
@@ -14,10 +15,11 @@ public sealed class CrmTests
 {
     private readonly Store store = new();
     private readonly Clock clock = new();
+    private readonly User user = new();
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    private CrmService Service => new(store, store, clock, new Options());
+    private CrmService Service => new(store, store, clock, user, new People(), new Options());
 
     private static T Ok<T>(Result<T> result)
     {
@@ -128,6 +130,80 @@ public sealed class CrmTests
         Assert.Equal("crm.account_not_found", (await Service.CreateTicketAsync(new(Guid.NewGuid(), null, "x", null, null, TicketPriority.Low, null), Ct)).Error.Code);
     }
 
+    [Fact]
+    public async Task Details_can_be_corrected_until_the_record_is_closed()
+    {
+        var account = Ok(await Service.CreateAccountAsync(new("Baraka", null, null, null, null, null, null), Ct));
+        Ok(await Service.CreateAccountAsync(new("Upendo", null, null, null, null, null, null), Ct));
+        Assert.Equal("Baraka Clinics", Ok(await Service.UpdateAccountAsync(account.Id, new("Baraka Clinics", "Health", null, null, null, null, null), Ct)).Name);
+        Assert.Equal("crm.email_invalid", (await Service.UpdateAccountAsync(account.Id, new("Baraka Clinics", null, "bad", null, null, null, null), Ct)).Error.Code);
+        var contact = Ok(await Service.CreateContactAsync(new(account.Id, "Sam", null, null, null), Ct));
+        Assert.Equal((account.Id, "Director"), (Ok(await Service.UpdateContactAsync(contact.Id, new("Sam K", "Director", null, null), Ct)) is var c ? (c.AccountId!.Value, c.JobTitle) : default));
+
+        var lead = Ok(await Service.CreateLeadAsync(Lead(), Ct));
+        Assert.Equal("Referral", Ok(await Service.UpdateLeadAsync(lead.Id, Lead() with { Source = "Referral" }, Ct)).Source);
+        Ok(await Service.DisqualifyLeadAsync(lead.Id, new("No budget"), Ct));
+        Assert.Equal("crm.lead_closed", (await Service.UpdateLeadAsync(lead.Id, Lead(), Ct)).Error.Code);
+
+        var opp = Ok(await Service.CreateOpportunityAsync(new(account.Id, "Beds", 100m, "KES", OpportunityStage.Proposal, null, null, null), Ct));
+        var changed = Ok(await Service.UpdateOpportunityAsync(opp.Id, new("Ward beds", 200m, "kes", 60, null, null), Ct));
+        Assert.Equal(("Ward beds", "KES", 120m, "Baraka Clinics", OpportunityStage.Proposal), (changed.Title, changed.CurrencyCode, changed.WeightedAmount, changed.AccountName, changed.Stage));
+        Ok(await Service.WinAsync(opp.Id, null, Ct));
+        Assert.Equal("crm.opportunity_closed", (await Service.UpdateOpportunityAsync(opp.Id, new("x", 1m, "KES", null, null, null), Ct)).Error.Code);
+
+        var call = Ok(await Service.CreateActivityAsync(new(ActivityKind.Call, "Call", null, null, null, null, account.Id, null), Ct));
+        var moved = Ok(await Service.UpdateActivityAsync(call.Id, new("Call again", null, new(2027, 4, 20), "sales1"), Ct));
+        Assert.Equal(("Call again", "Baraka Clinics"), (moved.Subject, moved.About));
+        Assert.Equal("crm.done_in_future", (await Service.CompleteActivityAsync(call.Id, new(new(2027, 4, 12), null), Ct)).Error.Code);
+        Ok(await Service.CompleteActivityAsync(call.Id, new(null, null), Ct));
+        Assert.Equal("crm.activity_done", (await Service.UpdateActivityAsync(call.Id, new("x", null, null, null), Ct)).Error.Code);
+    }
+
+    [Fact]
+    public async Task Opportunities_of_others_show_only_with_the_permission()
+    {
+        var account = Ok(await Service.CreateAccountAsync(new("Baraka", null, null, null, null, null, null), Ct));
+        CreateOpportunityRequest For(string? owner) => new(account.Id, "Deal", 100m, "KES", OpportunityStage.Proposal, null, null, owner);
+        var theirs = Ok(await Service.CreateOpportunityAsync(For("bob"), Ct));
+        var mine = Ok(await Service.CreateOpportunityAsync(For("Ann"), Ct));
+        var nobodys = Ok(await Service.CreateOpportunityAsync(For(null), Ct));
+        var call = Ok(await Service.CreateActivityAsync(new(ActivityKind.Call, "Call", null, null, null, null, null, theirs.Id), Ct));
+
+        (user.UserName, user.SeesAll) = ("ann", false);
+        Ok(await Service.GetOpportunityAsync(mine.Id, Ct));
+        Ok(await Service.WinAsync(nobodys.Id, null, Ct));
+        Assert.Equal("crm.opportunity_not_found", (await Service.GetOpportunityAsync(theirs.Id, Ct)).Error.Code);
+        Assert.Equal("crm.opportunity_not_found", (await Service.WinAsync(theirs.Id, null, Ct)).Error.Code);
+        Assert.Equal("crm.opportunity_not_found", (await Service.CreateActivityAsync(new(ActivityKind.Call, "Hi", null, null, null, null, null, theirs.Id), Ct)).Error.Code);
+        Assert.Equal("crm.activity_not_found", (await Service.CompleteActivityAsync(call.Id, new(null, null), Ct)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_ticket_takes_the_account_of_its_contact()
+    {
+        var one = Ok(await Service.CreateAccountAsync(new("One", null, null, null, null, null, null), Ct));
+        var two = Ok(await Service.CreateAccountAsync(new("Two", null, null, null, null, null, null), Ct));
+        var contact = Ok(await Service.CreateContactAsync(new(one.Id, "Sam", null, null, null), Ct));
+        CreateTicketRequest ticket = new(null, contact.Id, "Help", null, null, TicketPriority.Low, null);
+        var made = Ok(await Service.CreateTicketAsync(ticket, Ct));
+        Assert.Equal((one.Id, "One", "Sam"), (made.AccountId!.Value, made.AccountName, made.ContactName));
+        Assert.Equal("crm.contact_of_other", (await Service.CreateTicketAsync(ticket with { AccountId = two.Id }, Ct)).Error.Code);
+    }
+
+    private sealed class User : ICurrentUser
+    {
+        public string? UserName { get; set; } = "manager";
+
+        public bool SeesAll { get; set; } = true;
+
+        public bool HasPermission(string permission) => SeesAll || permission != CrmService.AllOpportunities;
+    }
+
+    private sealed class People : IUserDirectory
+    {
+        public Task<IReadOnlyList<UserNameInfo>> ListActiveAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<UserNameInfo>>([new("ann", "Ann")]);
+    }
+
     private sealed class Store : ICrmRepository, ICrmUnitOfWork
     {
         private readonly Dictionary<string, long> counters = [];
@@ -144,13 +220,17 @@ public sealed class CrmTests
 
         public List<Ticket> Tickets { get; } = [];
 
+        public Task<IReadOnlyDictionary<Guid, string>> NamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, string>>(Accounts.Select(a => (a.Id, a.Name)).Concat(Contacts.Select(c => (c.Id, c.FullName)))
+                .Concat(Leads.Select(l => (l.Id, l.FullName))).Concat(Opportunities.Select(o => (o.Id, o.Title))).Where(x => ids.Contains(x.Id)).ToDictionary(x => x.Id, x => x.Item2));
+
         public Task<IReadOnlyList<CrmAccount>> ListAccountsAsync(string? search, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<CrmAccount>>(Accounts.Where(a => search == null || a.Name.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList());
 
         public Task<CrmAccount?> GetAccountAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Accounts.SingleOrDefault(a => a.Id == id));
 
-        public Task<bool> AccountNameExistsAsync(string name, CancellationToken cancellationToken) =>
-            Task.FromResult(Accounts.Any(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)));
+        public Task<bool> AccountNameExistsAsync(string name, Guid? exceptId, CancellationToken cancellationToken) =>
+            Task.FromResult(Accounts.Any(a => a.Id != exceptId && string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)));
 
         public void Add(CrmAccount account) => Accounts.Add(account);
 
@@ -168,14 +248,14 @@ public sealed class CrmTests
 
         public void Add(Lead lead) => Leads.Add(lead);
 
-        public Task<IReadOnlyList<Opportunity>> ListOpportunitiesAsync(Guid? accountId, bool openOnly, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<Opportunity>>(Opportunities.Where(o => (accountId == null || o.AccountId == accountId) && (!openOnly || !o.IsClosed)).ToList());
+        public Task<IReadOnlyList<Opportunity>> ListOpportunitiesAsync(Guid? accountId, bool openOnly, string? visibleTo, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Opportunity>>(Opportunities.Where(o => (accountId == null || o.AccountId == accountId) && (!openOnly || !o.IsClosed) && (visibleTo == null || o.Owner == null || o.Owner == visibleTo)).ToList());
 
         public Task<Opportunity?> GetOpportunityAsync(Guid id, bool track, CancellationToken cancellationToken) => Task.FromResult(Opportunities.SingleOrDefault(o => o.Id == id));
 
         public void Add(Opportunity opportunity) => Opportunities.Add(opportunity);
 
-        public Task<IReadOnlyList<Activity>> ListActivitiesAsync(Guid? leadId, Guid? accountId, Guid? opportunityId, bool openOnly, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<Activity>> ListActivitiesAsync(Guid? leadId, Guid? accountId, Guid? opportunityId, bool openOnly, string? visibleTo, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Activity>>(Activities.Where(a =>
                 (leadId == null || a.LeadId == leadId) && (accountId == null || a.AccountId == accountId) && (opportunityId == null || a.OpportunityId == opportunityId)
                 && (!openOnly || a.DoneOn == null)).ToList());

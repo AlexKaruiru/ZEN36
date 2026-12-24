@@ -72,6 +72,14 @@ public sealed class CrmEdmsLegalApiTests(PostgresApiFixture fixture) : IClassFix
         Assert.Equal("Converted", converted.GetProperty("status").GetString());
         var accountId = converted.GetProperty("accountId").GetGuid();
         var oppId = converted.GetProperty("opportunityId").GetGuid();
+        var account = await Expect(await m.PutAsJsonAsync($"/api/v1/crm/accounts/{accountId}", new { name = "Lakeside Hotel Ltd", industry = "Hospitality" }, Ct), HttpStatusCode.OK);
+        Assert.Equal("Hospitality", account.GetProperty("industry").GetString());
+        await Expect(await m.PostAsJsonAsync("/api/v1/crm/accounts", new { name = "Other Ltd" }, Ct), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.Conflict, (await m.PutAsJsonAsync($"/api/v1/crm/accounts/{accountId}", new { name = "OTHER LTD" }, Ct)).StatusCode);
+        var contactId = converted.GetProperty("contactId").GetGuid();
+        await Expect(await m.PutAsJsonAsync($"/api/v1/crm/contacts/{contactId}", new { fullName = "Jane W. Wambui", jobTitle = "Owner" }, Ct), HttpStatusCode.OK);
+        var opp = await Expect(await m.PutAsJsonAsync($"/api/v1/crm/opportunities/{oppId}", new { title = "Hotel ERP", amount = 480_000m, currencyCode = "KES", owner = "maker" }, Ct), HttpStatusCode.OK);
+        Assert.Equal(("Lakeside Hotel Ltd", 25), (opp.GetProperty("accountName").GetString(), opp.GetProperty("probability").GetInt32()));
         Assert.False((await m.PostAsJsonAsync($"/api/v1/crm/leads/{leadId}/disqualify", new { reason = "too late" }, Ct)).IsSuccessStatusCode);
 
         await Expect(await m.PostAsJsonAsync($"/api/v1/crm/opportunities/{oppId}/stage", new { stage = "Proposal", probability = (int?)60, note = "Sent proposal" }, Ct), HttpStatusCode.OK);
@@ -87,13 +95,14 @@ public sealed class CrmEdmsLegalApiTests(PostgresApiFixture fixture) : IClassFix
         {
             kind = "Meeting", subject = "Kick-off", notes = (string?)null, dueOn = (string?)"2027-01-10", assignedTo = "maker", leadId = (Guid?)null, accountId = (Guid?)null, opportunityId = (Guid?)oppId,
         }, Ct), HttpStatusCode.Created);
-        await Expect(await m.PostAsJsonAsync($"/api/v1/crm/activities/{activity.GetProperty("id").GetGuid()}/complete", new { doneOn = (string?)"2027-01-10", outcome = "Plan agreed" }, Ct), HttpStatusCode.OK);
+        await Expect(await m.PostAsJsonAsync($"/api/v1/crm/activities/{activity.GetProperty("id").GetGuid()}/complete", new { doneOn = (string?)null, outcome = "Plan agreed" }, Ct), HttpStatusCode.OK);
 
         var ticket = await Expect(await m.PostAsJsonAsync("/api/v1/crm/tickets", new
         {
-            accountId = (Guid?)accountId, contactId = (Guid?)null, subject = "Cannot print invoices", description = "Printer error", category = "Support", priority = "High", assignedTo = (string?)null,
+            accountId = (Guid?)accountId, contactId = (Guid?)contactId, subject = "Cannot print invoices", description = "Printer error", category = "Support", priority = "High", assignedTo = (string?)null,
         }, Ct), HttpStatusCode.Created);
         var ticketId = ticket.GetProperty("id").GetGuid();
+        Assert.Equal(("Lakeside Hotel Ltd", "Jane W. Wambui"), (ticket.GetProperty("accountName").GetString(), ticket.GetProperty("contactName").GetString()));
         var opened = ticket.GetProperty("openedAt").GetDateTimeOffset();
         Assert.Equal(TimeSpan.FromHours(8), ticket.GetProperty("dueAt").GetDateTimeOffset() - opened); // High = 8 hours
         await Expect(await m.PostAsJsonAsync($"/api/v1/crm/tickets/{ticketId}/assign", new { assignedTo = "support.agent" }, Ct), HttpStatusCode.OK);

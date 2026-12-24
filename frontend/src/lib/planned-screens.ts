@@ -13,12 +13,6 @@ const planned: [
   needs: string,
   section?: Screen["section"],
 ][] = [
-  ["/crm/accounts", "menu.crm.accounts", "crm", "crm.accounts.view"],
-  ["/crm/leads", "menu.crm.leads", "crm", "crm.leads.manage"],
-  ["/crm/opportunities", "menu.crm.opportunities", "crm", "crm.opportunities.manage"],
-  ["/crm/pipeline", "menu.crm.pipeline", "crm", "crm.opportunities.manage"],
-  ["/crm/activities", "menu.crm.activities", "crm", "crm.activities.manage"],
-  ["/crm/tickets", "menu.crm.tickets", "crm", "crm.tickets.manage"],
   ["/school/setup", "menu.edu.setup", "edu", "edu.setup.manage", "section.set_up"],
   ["/school/students", "menu.edu.students", "edu", "edu.students.view", "section.learning"],
   ["/school/fees", "menu.edu.fees", "edu", "edu.fees.manage edu.fees.bill", "section.money_and_care"],

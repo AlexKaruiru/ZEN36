@@ -3994,6 +3994,17 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ReminderDto" } }
+  /api/v1/crm/choices:
+    get:
+      tags: [crm]
+      operationId: getCrmChoices
+      summary: What the forms offer. No people when sign-in is by an outside provider.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrmChoicesDto" }
   /api/v1/crm/accounts:
     get:
       tags: [crm]
@@ -4036,6 +4047,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CrmAccountDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [crm]
+      operationId: updateCrmAccount
+      summary: Replaces the details.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCrmAccountRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrmAccountDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/crm/contacts:
     get:
       tags: [crm]
@@ -4059,6 +4090,26 @@ paths:
       responses:
         "201":
           description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrmContactDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/crm/contacts/{id}:
+    put:
+      tags: [crm]
+      operationId: updateCrmContact
+      summary: The account stays.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateCrmContactRequest" }
+      responses:
+        "200":
+          description: OK.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CrmContactDto" }
@@ -4105,6 +4156,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/LeadDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [crm]
+      operationId: updateLead
+      summary: Open leads only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLeadRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeadDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/crm/leads/{id}/qualify:
     post:
       tags: [crm]
@@ -4165,6 +4236,7 @@ paths:
     get:
       tags: [crm]
       operationId: listOpportunities
+      summary: Without crm.opportunities.view_all only those the user owns or entered, and those without an owner; the same for one opportunity, the pipeline and activities.
       parameters:
         - { name: accountId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: openOnly, in: query, required: false, schema: { type: boolean, default: false } }
@@ -4216,6 +4288,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OpportunityDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [crm]
+      operationId: updateOpportunity
+      summary: Open opportunities only; the account stays and the stage has its own call.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateOpportunityRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OpportunityDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/crm/opportunities/{id}/stage:
     post:
       tags: [crm]
@@ -4308,6 +4400,27 @@ paths:
               schema: { $ref: "#/components/schemas/ActivityDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/crm/activities/{id}:
+    put:
+      tags: [crm]
+      operationId: updateActivity
+      summary: Until it is done.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateActivityRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/crm/activities/{id}/complete:
     post:
       tags: [crm]
@@ -10229,6 +10342,19 @@ components:
     TicketStatus:
       type: string
       enum: [Open, InProgress, Resolved, Closed]
+    CrmChoicesDto:
+      type: object
+      required: [people, currencyCode]
+      properties:
+        people:
+          type: array
+          items:
+            type: object
+            required: [code, name]
+            properties:
+              code: { type: string, description: "User name." }
+              name: { type: string }
+        currencyCode: { type: string }
     CreateCrmAccountRequest:
       type: object
       required: [name]
@@ -10259,6 +10385,14 @@ components:
       required: [fullName]
       properties:
         accountId: { type: [string, "null"], format: uuid }
+        fullName: { type: string, maxLength: 200 }
+        jobTitle: { type: [string, "null"], maxLength: 100 }
+        email: { type: [string, "null"], maxLength: 254 }
+        phone: { type: [string, "null"], maxLength: 30 }
+    UpdateCrmContactRequest:
+      type: object
+      required: [fullName]
+      properties:
         fullName: { type: string, maxLength: 200 }
         jobTitle: { type: [string, "null"], maxLength: 100 }
         email: { type: [string, "null"], maxLength: 254 }
@@ -10328,6 +10462,16 @@ components:
         probability: { type: [integer, "null"], minimum: 0, maximum: 100 }
         expectedClose: { type: [string, "null"], format: date }
         owner: { type: [string, "null"], maxLength: 100 }
+    UpdateOpportunityRequest:
+      type: object
+      required: [title, amount, currencyCode]
+      properties:
+        title: { type: string, maxLength: 200 }
+        amount: { type: number, minimum: 0 }
+        currencyCode: { type: string, minLength: 3, maxLength: 3 }
+        probability: { type: [integer, "null"], minimum: 0, maximum: 100, description: "Default: the usual one of its stage." }
+        expectedClose: { type: [string, "null"], format: date }
+        owner: { type: [string, "null"], maxLength: 100 }
     MoveStageRequest:
       type: object
       required: [stage]
@@ -10355,11 +10499,12 @@ components:
         createdBy: { type: string }
     OpportunityDto:
       type: object
-      required: [id, number, accountId, title, amount, currencyCode, stage, probability, weightedAmount, history]
+      required: [id, number, accountId, accountName, title, amount, currencyCode, stage, probability, weightedAmount, history]
       properties:
         id: { type: string, format: uuid }
         number: { type: string }
         accountId: { type: string, format: uuid }
+        accountName: { type: string }
         title: { type: string }
         amount: { type: number }
         currencyCode: { type: string }
@@ -10392,6 +10537,14 @@ components:
         leadId: { type: [string, "null"], format: uuid }
         accountId: { type: [string, "null"], format: uuid }
         opportunityId: { type: [string, "null"], format: uuid }
+    UpdateActivityRequest:
+      type: object
+      required: [subject]
+      properties:
+        subject: { type: string, maxLength: 200 }
+        notes: { type: [string, "null"], maxLength: 2000 }
+        dueOn: { type: [string, "null"], format: date }
+        assignedTo: { type: [string, "null"], maxLength: 100 }
     CompleteActivityRequest:
       type: object
       properties:
@@ -10399,7 +10552,7 @@ components:
         outcome: { type: [string, "null"], maxLength: 1000 }
     ActivityDto:
       type: object
-      required: [id, kind, subject, overdue]
+      required: [id, kind, subject, overdue, about]
       properties:
         id: { type: string, format: uuid }
         kind: { $ref: "#/components/schemas/ActivityKind" }
@@ -10413,6 +10566,7 @@ components:
         doneOn: { type: [string, "null"], format: date }
         outcome: { type: [string, "null"] }
         overdue: { type: boolean }
+        about: { type: string, description: "The name of the lead, account or opportunity." }
     CreateTicketRequest:
       type: object
       required: [subject, priority]
@@ -10460,7 +10614,9 @@ components:
         id: { type: string, format: uuid }
         number: { type: string }
         accountId: { type: [string, "null"], format: uuid }
+        accountName: { type: [string, "null"] }
         contactId: { type: [string, "null"], format: uuid }
+        contactName: { type: [string, "null"] }
         subject: { type: string }
         description: { type: [string, "null"] }
         category: { type: [string, "null"] }

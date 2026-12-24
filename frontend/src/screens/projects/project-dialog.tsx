@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { ChoiceSelect, PersonSelect } from "@/components/choice-select";
 import { AmountInput, Field, Input, Select, toast } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace/workspace";
 import { type BillingMethod, type Project, projectsApi } from "@/lib/api/projects/projects";
 import { parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { billingText, ChoiceSelect, PersonSelect, refresh, useChoices } from "./shared";
+import { billingText, refresh, useChoices } from "./shared";
 
 const methods: BillingMethod[] = ["TimeAndMaterials", "FixedPrice", "NonBillable"];
 

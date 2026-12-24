@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { PersonSelect } from "@/components/choice-select";
 import { AmountInput, Checkbox, Field, Input, Select, toast } from "@/components/ui";
 import {
   type CostType,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/api/projects/projects";
 import { parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { PersonSelect, refresh, useChoices } from "./shared";
+import { refresh, useChoices } from "./shared";
 
 /** An amount that may be left empty: then nothing. */
 const orNothing = (text: string) => (text.trim() ? parseAmount(text) : 0);

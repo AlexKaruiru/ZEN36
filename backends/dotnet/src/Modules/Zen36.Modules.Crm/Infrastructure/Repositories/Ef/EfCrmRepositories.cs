@@ -8,21 +8,33 @@ namespace Zen36.Modules.Crm.Infrastructure.Repositories.Ef;
 
 internal sealed class EfCrmRepository(CrmDbContext db) : ICrmRepository
 {
+    public async Task<IReadOnlyDictionary<Guid, string>> NamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ids.Count == 0 ? new Dictionary<Guid, string>()
+        : await db.Accounts.Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, Name = a.Name })
+            .Concat(db.Contacts.Where(c => ids.Contains(c.Id)).Select(c => new { c.Id, Name = c.FullName }))
+            .Concat(db.Leads.Where(l => ids.Contains(l.Id)).Select(l => new { l.Id, Name = l.FullName }))
+            .Concat(db.Opportunities.Where(o => ids.Contains(o.Id)).Select(o => new { o.Id, Name = o.Title }))
+            .ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
+
+    /// <summary>The same rule as CrmService.Sees.</summary>
+    private IQueryable<Opportunity> Visible(string? visibleTo) =>
+        db.Opportunities.Where(o => visibleTo == null || o.Owner == null || o.Owner.ToLower() == visibleTo.ToLower() || o.CreatedBy.ToLower() == visibleTo.ToLower());
+
     public async Task<IReadOnlyList<CrmAccount>> ListAccountsAsync(string? search, CancellationToken cancellationToken) =>
         await db.Accounts.AsNoTracking().Where(a => search == null || EF.Functions.ILike(a.Name, "%" + search + "%"))
             .OrderBy(a => a.Name).Take(1000).ToListAsync(cancellationToken);
 
     public Task<CrmAccount?> GetAccountAsync(Guid id, CancellationToken cancellationToken) => db.Accounts.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
-    public Task<bool> AccountNameExistsAsync(string name, CancellationToken cancellationToken) =>
-        db.Accounts.AnyAsync(a => a.Name.ToLower() == name.ToLower(), cancellationToken);
+    public Task<bool> AccountNameExistsAsync(string name, Guid? exceptId, CancellationToken cancellationToken) =>
+        db.Accounts.AnyAsync(a => a.Name.ToLower() == name.ToLower() && a.Id != exceptId, cancellationToken);
 
     public void Add(CrmAccount account) => db.Accounts.Add(account);
 
     public async Task<IReadOnlyList<Contact>> ListContactsAsync(Guid? accountId, CancellationToken cancellationToken) =>
         await db.Contacts.AsNoTracking().Where(c => accountId == null || c.AccountId == accountId).OrderBy(c => c.FullName).Take(1000).ToListAsync(cancellationToken);
 
-    public Task<Contact?> GetContactAsync(Guid id, CancellationToken cancellationToken) => db.Contacts.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+    public Task<Contact?> GetContactAsync(Guid id, CancellationToken cancellationToken) => db.Contacts.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
     public void Add(Contact contact) => db.Contacts.Add(contact);
 
@@ -38,8 +50,8 @@ internal sealed class EfCrmRepository(CrmDbContext db) : ICrmRepository
 
     public void Add(Lead lead) => db.Leads.Add(lead);
 
-    public async Task<IReadOnlyList<Opportunity>> ListOpportunitiesAsync(Guid? accountId, bool openOnly, CancellationToken cancellationToken) =>
-        await db.Opportunities.AsNoTracking().Include(o => o.History)
+    public async Task<IReadOnlyList<Opportunity>> ListOpportunitiesAsync(Guid? accountId, bool openOnly, string? visibleTo, CancellationToken cancellationToken) =>
+        await Visible(visibleTo).AsNoTracking().Include(o => o.History)
             .Where(o => (accountId == null || o.AccountId == accountId) && (!openOnly || (o.Stage != OpportunityStage.Won && o.Stage != OpportunityStage.Lost)))
             .OrderByDescending(o => o.Number).Take(1000).ToListAsync(cancellationToken);
 
@@ -51,10 +63,11 @@ internal sealed class EfCrmRepository(CrmDbContext db) : ICrmRepository
 
     public void Add(Opportunity opportunity) => db.Opportunities.Add(opportunity);
 
-    public async Task<IReadOnlyList<Activity>> ListActivitiesAsync(Guid? leadId, Guid? accountId, Guid? opportunityId, bool openOnly, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<Activity>> ListActivitiesAsync(Guid? leadId, Guid? accountId, Guid? opportunityId, bool openOnly, string? visibleTo, CancellationToken cancellationToken) =>
         await db.Activities.AsNoTracking()
             .Where(a => (leadId == null || a.LeadId == leadId) && (accountId == null || a.AccountId == accountId) && (opportunityId == null || a.OpportunityId == opportunityId)
-                && (!openOnly || a.DoneOn == null))
+                && (!openOnly || a.DoneOn == null)
+                && (visibleTo == null || a.OpportunityId == null || Visible(visibleTo).Any(o => o.Id == a.OpportunityId)))
             .OrderBy(a => a.DoneOn != null).ThenBy(a => a.DueOn).Take(1000).ToListAsync(cancellationToken);
 
     /// <summary>Tracked: the caller completes it.</summary>

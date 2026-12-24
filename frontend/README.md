@@ -40,6 +40,8 @@ in the right colours. `/design` (development only) shows every component. `skins
 | Loading / failed / data | `QueryState`; an error as text: `toProblem` + `ProblemMessage` |
 | A form on a page | `useSubmit` (busy, refused), `CardFooter` for its buttons, `AmountInput` read with `parseAmount` |
 | Choosing from a long list | `Combobox` (type part of the name or code); `Select` for a short one |
+| Choosing a person or a code from a module's "choices" | `PersonSelect`, `ChoiceSelect` (`components/choice-select.tsx`) |
+| Free text that offers what was used before | `SuggestInput` |
 | A record that needs a second person | `ApprovalActions` (approve, reject, "someone else must"), `approvalFacts`; for set-up and budgets, which can be corrected, `ChangeApproval` (with send back) and `changeFacts` |
 | An account, tax code, currency | `AccountSelect`, `useTaxCodes`, `useCurrencies` (`components/ledger/pickers`) |
 | A customer or supplier | `PartySelect`, `PartyLink`, `useParties` with `side={receivables}` or `side={payables}` (`components/ledger/trade`) |

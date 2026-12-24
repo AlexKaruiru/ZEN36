@@ -20,15 +20,17 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
     [
         ("ADMIN", "Administrator", "admin", ["*"]),
         ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "fa.", "tax.", "-tax.returns.file", "prj.billing", "rpt.schedules.manage", "-fin.periods.close", "-.approve"]),
-        ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "pos.shifts.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify"]),
+        ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "pos.shifts.view_all", "crm.opportunities.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify"]),
         ("HR_OFFICER", "HR officer", "hrofficer", ["hr.", "-hr.payroll.approve"]),
         ("PROJECT_MANAGER", "Project manager", "manager", ["prj.", "-prj.time.approve", "-prj.billing"]), // still approves time on their own projects
         ("TEAM_MEMBER", "Project team member", "member", ["prj.time.log"]),
+        ("SALES_MANAGER", "Sales manager", "salesmanager", ["crm.", "sales.", "-.approve"]),
+        ("SALESPERSON", "Salesperson", "sales", ["crm.", "-crm.opportunities.view_all", "sales.orders.view"]), // own opportunities only
         ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve"]),
         ("CASHIER", "Cashier", "cashier", ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create"]),
         ("TEACHER", "Teacher", "teacher", ["edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view"]),
         ("DOCTOR", "Doctor", "doctor", ["hms.patients.view", "hms.appointments", "hms.triage", "hms.clinical"]),
-        ("VIEWER", "Read only", "viewer", [".view", "pos.shifts.view_all", "-core."]), // business data only, not users or security
+        ("VIEWER", "Read only", "viewer", [".view", "pos.shifts.view_all", "crm.opportunities.view_all", "-core."]), // business data only, not users or security
     ];
 
     /// <summary>The permissions a level gets among the switched-on modules; a grant starting with "-" takes away.</summary>
