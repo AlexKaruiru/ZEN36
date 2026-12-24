@@ -1,0 +1,365 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ShoppingBasket } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { RemoveLine } from "@/components/line-buttons";
+import { QueryState } from "@/components/query-state";
+import {
+  Alert,
+  AmountInput,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  OverlayClose,
+  PageHeader,
+  QuantityInput,
+  SearchInput,
+  Select,
+} from "@/components/ui";
+import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
+import { posApi, type Sale, type Shift, type TillCatalog } from "@/lib/api/pos/pos";
+import { formatMoney, formatNumber, parseAmount } from "@/lib/format";
+import { msg } from "@/lib/i18n/msg";
+import {
+  addItem,
+  type BasketLine,
+  basketTotal,
+  findItems,
+  lineTotal,
+  newReference,
+  type TillItem,
+} from "./basket";
+import { OpenShift } from "./open-shift";
+import { type Paid, PayDialog } from "./pay-dialog";
+import { CloseShiftDialog, paths, Receipt, useMethods, useTills } from "./shared";
+
+/** More would only slow a phone down; searching finds the rest. */
+const shown = 60;
+
+export default function TillScreen() {
+  const { userName } = useWorkspace();
+  const shifts = useQuery({ queryKey: ["pos", "shifts", "open"], queryFn: () => posApi.shifts(true) });
+  const tills = useTills();
+  const [chosen, setChosen] = useState("");
+  return (
+    <QueryState query={shifts}>
+      {(open) => {
+        const mine = open.filter((s) => s.cashier.toLowerCase() === userName.toLowerCase());
+        const shift = mine.find((s) => s.id === chosen) ?? mine[0];
+        if (shift) return <Sell key={shift.id} shift={shift} mine={mine} onShift={setChosen} />;
+        return (
+          <>
+            <PageHeader title={msg("menu.pos.till")} description={msg("shift.noneOpen")} />
+            <QueryState query={tills}>{(rows) => <OpenShift tills={rows} />}</QueryState>
+          </>
+        );
+      }}
+    </QueryState>
+  );
+}
+
+function Sell({
+  shift,
+  mine,
+  onShift,
+}: {
+  shift: Shift;
+  /** The cashier's open shifts; nearly always this one only. */
+  mine: Shift[];
+  onShift: (id: string) => void;
+}) {
+  const { open } = useWorkspace();
+  const canClose = useCan("pos.shifts.close");
+  const [closing, setClosing] = useState(false);
+  const catalog = useQuery({
+    queryKey: ["pos", "catalog", shift.tillCode],
+    queryFn: () => posApi.catalog(shift.tillCode),
+  });
+  return (
+    <>
+      <PageHeader
+        title={msg("menu.pos.till")}
+        description={msg("till.at", { till: shift.tillCode, number: shift.number })}
+        actions={
+          <div className="flex flex-wrap gap-2 [&>button]:max-sm:flex-1">
+            {mine.length > 1 && (
+              <Select
+                aria-label={msg("shift.one")}
+                value={shift.id}
+                onChange={(e) => onShift(e.target.value)}
+              >
+                {mine.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.tillCode} {s.number}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Button variant="secondary" onClick={() => open(`${paths.shifts}/${shift.id}`)}>
+              {msg("shift.sales")}
+            </Button>
+            {canClose && (
+              <Button variant="secondary" onClick={() => setClosing(true)}>
+                {msg("shift.close")}
+              </Button>
+            )}
+          </div>
+        }
+      />
+      <QueryState query={catalog}>{(c) => <Counter shift={shift} catalog={c} />}</QueryState>
+      {closing && (
+        <CloseShiftDialog
+          shift={shift}
+          onClose={() => setClosing(false)}
+          onDone={(closed) => open(`${paths.shifts}/${closed.id}`)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Items to tap on one side, what the customer takes on the other. */
+function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
+  const { setUnsaved } = useScreenTab();
+  const queries = useQueryClient();
+  const methods = useMethods();
+  const [search, setSearch] = useState("");
+  const [lines, setLines] = useState<BasketLine[]>([]);
+  const [paying, setPaying] = useState(false);
+  const [sold, setSold] = useState<{ sale: Sale; expected: number } | null>(null);
+  // One per basket, kept when a payment fails: sending it again never sells twice.
+  const reference = useRef(newReference());
+  const searchForm = useRef<HTMLFormElement>(null);
+  const total = basketTotal(lines);
+  const { matches, exact } = findItems(catalog.items, search);
+
+  useEffect(() => setUnsaved(lines.length > 0), [setUnsaved, lines.length]);
+  /** Ready for the next scan; not on touch screens, where the keyboard would cover the items. */
+  const focusSearch = () => {
+    if (!window.matchMedia?.("(pointer: coarse)").matches)
+      searchForm.current?.querySelector("input")?.focus();
+  };
+  useEffect(focusSearch, []);
+
+  const change = (code: string, part: Partial<BasketLine>) =>
+    setLines(lines.map((l) => (l.item.code === code ? { ...l, ...part } : l)));
+  const sell = (paid: Paid) =>
+    posApi.sell({
+      shiftId: shift.id,
+      clientReference: reference.current,
+      soldAt: null,
+      ...paid,
+      lines: lines.map((l) => ({
+        itemCode: l.item.code,
+        description: l.item.name,
+        quantity: parseAmount(l.quantity),
+        unitPrice: parseAmount(l.price),
+        taxCode: l.taxCode || null,
+      })),
+    });
+  const done = (sale: Sale) => {
+    setSold({ sale, expected: total });
+    setLines([]);
+    reference.current = newReference();
+    queries.invalidateQueries({ queryKey: ["pos"] });
+  };
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
+      <div className="min-w-0 space-y-4">
+        <form
+          ref={searchForm}
+          data-unsaved-ignore
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!exact) return;
+            setLines(addItem(lines, exact));
+            setSearch("");
+          }}
+        >
+          <SearchInput
+            label={msg("till.items")}
+            placeholder={msg("till.search")}
+            value={search}
+            onChange={setSearch}
+            className="sm:w-full"
+          />
+        </form>
+        {matches.length === 0 && <EmptyState title={msg("till.noItems")} />}
+        <ul className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto p-0.5 sm:grid-cols-3 lg:max-h-none xl:grid-cols-4">
+          {matches.slice(0, shown).map((item) => (
+            <li key={item.code}>
+              <ItemTile item={item} onClick={() => setLines(addItem(lines, item))} />
+            </li>
+          ))}
+        </ul>
+        {matches.length > shown && <p className="text-muted text-sm">{msg("till.more")}</p>}
+      </div>
+
+      <Card aria-label={msg("till.basket")} className="lg:sticky lg:top-4">
+        {lines.length === 0 ? (
+          <EmptyState
+            icon={<ShoppingBasket aria-hidden />}
+            title={msg("till.empty")}
+            description={msg("till.emptyBody")}
+          />
+        ) : (
+          <>
+            <ul className="divide-y divide-line lg:max-h-[55dvh] lg:overflow-y-auto">
+              {lines.map((line, i) => (
+                <BasketRow
+                  key={line.item.code}
+                  line={line}
+                  position={i + 1}
+                  taxCodes={catalog.taxCodes}
+                  onChange={(part) => change(line.item.code, part)}
+                  onRemove={() => setLines(lines.filter((l) => l !== line))}
+                />
+              ))}
+            </ul>
+            <div className="sticky bottom-0 space-y-3 rounded-b-lg border-line border-t bg-surface p-4">
+              <p className="flex justify-between font-semibold text-xl tabular-nums" aria-live="polite">
+                <span>{msg("ledger.col.total")}</span>
+                <span>{Number.isNaN(total) ? "–" : formatMoney(total)}</span>
+              </p>
+              {Number.isNaN(total) && <p className="text-muted text-sm">{msg("till.incomplete")}</p>}
+              {methods.data?.every((m) => !m.isActive) && (
+                <Alert tone="warning" title={msg("till.noMethods")} />
+              )}
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={!(total > 0) || !methods.data?.some((m) => m.isActive)}
+                onClick={() => setPaying(true)}
+              >
+                {msg("pay.start")}
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
+
+      {paying && (
+        <PayDialog
+          total={total}
+          methods={methods.data?.filter((m) => m.isActive) ?? []}
+          sell={sell}
+          onClose={() => setPaying(false)}
+          onDone={done}
+        />
+      )}
+      <Dialog
+        open={sold !== null}
+        onOpenChange={(isOpen) => {
+          if (isOpen) return;
+          setSold(null);
+          setTimeout(focusSearch); // after the dialog gave the focus back
+        }}
+        title={sold ? msg("sale.change.big", { amount: formatMoney(sold.sale.change) }) : ""}
+        description={sold && msg("sale.done", { number: sold.sale.number })}
+        footer={<OverlayClose variant="primary">{msg("sale.next")}</OverlayClose>}
+      >
+        {sold && (
+          <div className="space-y-4">
+            {sold.sale.total !== sold.expected && <Alert tone="warning" title={msg("sale.earlier")} />}
+            <Receipt sale={sold.sale} />
+          </div>
+        )}
+      </Dialog>
+    </div>
+  );
+}
+
+function ItemTile({ item, onClick }: { item: TillItem; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-full min-h-24 w-full flex-col justify-between gap-2 rounded-lg border border-line bg-surface p-3 text-left transition-colors hover:border-primary hover:bg-primary-soft"
+    >
+      <span className="min-w-0">
+        <span className="line-clamp-2 font-medium text-sm">{item.name}</span>
+        <span className="text-muted text-xs">{item.code}</span>
+      </span>
+      <span className="flex flex-wrap items-center justify-between gap-1">
+        <span className="font-semibold text-sm tabular-nums">
+          {item.lastPrice === null ? "" : formatMoney(item.lastPrice)}
+        </span>
+        <Badge tone={item.quantity > 0 ? "neutral" : "warning"}>
+          {item.quantity > 0
+            ? msg("till.left", { quantity: formatNumber(item.quantity), unit: item.unit })
+            : msg("till.outOfStock")}
+        </Badge>
+      </span>
+    </button>
+  );
+}
+
+function BasketRow({
+  line,
+  position,
+  taxCodes,
+  onChange,
+  onRemove,
+}: {
+  line: BasketLine;
+  position: number;
+  taxCodes: TillCatalog["taxCodes"];
+  onChange: (part: Partial<BasketLine>) => void;
+  onRemove: () => void;
+}) {
+  const { item } = line;
+  const total = lineTotal(line);
+  return (
+    <li className="space-y-2 p-4">
+      <div className="flex items-start justify-between gap-2">
+        <span className="min-w-0 pt-1">
+          <span className="block font-medium text-sm">{item.name}</span>
+          {parseAmount(line.quantity) > item.quantity && (
+            <span className="text-warning text-xs">
+              {item.quantity > 0
+                ? msg("till.onlyLeft", { quantity: formatNumber(item.quantity) })
+                : msg("till.outOfStock")}
+            </span>
+          )}
+        </span>
+        <span className="flex items-center gap-1 font-medium text-sm tabular-nums">
+          {Number.isNaN(total) ? "–" : formatMoney(total)}
+          <RemoveLine line={position} disabled={false} onClick={onRemove} />
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <QuantityInput
+          label={item.name}
+          value={line.quantity}
+          onChange={(quantity) => onChange({ quantity })}
+        />
+        <AmountInput
+          aria-label={msg("till.priceOf", { name: item.name })}
+          placeholder={msg("till.price")}
+          className="w-auto grow basis-24"
+          value={line.price}
+          onChange={(e) => onChange({ price: e.target.value })}
+        />
+        {taxCodes.length > 0 && (
+          <div className="min-w-0 grow basis-28">
+            <Select
+              aria-label={msg("till.taxOf", { name: item.name })}
+              value={line.taxCode}
+              onChange={(e) => onChange({ taxCode: e.target.value })}
+            >
+              <option value="">{msg("till.noTax")}</option>
+              {taxCodes.map((t) => (
+                <option key={t.code} value={t.code}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}

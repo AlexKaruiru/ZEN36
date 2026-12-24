@@ -28,6 +28,11 @@ public static class PosErrors
 
     public static Error ShiftNotFound(Guid id) => Error.NotFound("pos.shift_not_found", $"Shift {id} was not found.");
 
+    /// <summary>Without pos.shifts.view_all a user works on their own shifts only.</summary>
+    public static Error ShiftNotYours(string number) => Error.Forbidden("pos.shift_not_yours", $"Shift {number} belongs to another cashier.");
+
+    public static readonly Error CashierNotYou = Error.Forbidden("pos.cashier_not_you", "You can open a shift only in your own name.");
+
     public static Error ShiftOpenOnTill(string till) => Error.Conflict("pos.shift_open_on_till", $"Till {till} already has an open shift.");
 
     public static Error ShiftClosed(string number) => Error.Rule("pos.shift_closed", $"Shift {number} is closed.");
@@ -195,6 +200,8 @@ public sealed class Shift : AuditableEntity
 
         return new Shift { Number = number, TillId = till.Id, TillCode = till.Code, Cashier = cashier.Trim(), OpenedAt = now, OpeningFloat = openingFloat, Status = ShiftStatus.Open };
     }
+
+    public bool IsOf(string? userName) => string.Equals(Cashier, userName, StringComparison.OrdinalIgnoreCase);
 
     public Result Close(decimal countedCash, decimal cashTaken, string? note, DateTimeOffset now)
     {

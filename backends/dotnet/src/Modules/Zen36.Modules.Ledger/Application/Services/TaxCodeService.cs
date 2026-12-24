@@ -18,8 +18,11 @@ public sealed class TaxCodeService(
     IClock clock,
     IApprovalPolicy approvals,
     IValidator<CreateTaxCodeRequest> createValidator,
-    IValidator<UpdateTaxCodeRequest> updateValidator) : ITaxCodeService, ITaxService
+    IValidator<UpdateTaxCodeRequest> updateValidator) : ITaxCodeService, ITaxService, ITaxCodeList
 {
+    public async Task<IReadOnlyList<TaxCodeInfo>> ListUsableAsync(CancellationToken cancellationToken) =>
+        (await taxCodes.ListAsync(cancellationToken)).Where(t => t.IsActive && t.Status == ApprovalStatus.Approved).Select(t => new TaxCodeInfo(t.Code, t.Name, t.Rate)).ToList();
+
     public async Task<IReadOnlyList<TaxCodeDto>> ListAsync(CancellationToken cancellationToken) =>
         (await taxCodes.ListAsync(cancellationToken)).Select(t => t.ToDto()).ToList();
 

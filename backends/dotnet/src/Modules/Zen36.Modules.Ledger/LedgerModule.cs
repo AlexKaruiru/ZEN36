@@ -65,6 +65,7 @@ public sealed class LedgerModule : IModule
         services.AddScoped<TaxCodeService>();
         services.AddScoped<ITaxCodeService>(sp => sp.GetRequiredService<TaxCodeService>());
         services.AddScoped<ITaxService>(sp => sp.GetRequiredService<TaxCodeService>());
+        services.AddScoped<ITaxCodeList>(sp => sp.GetRequiredService<TaxCodeService>());
         services.AddScoped<ICurrencyService, CurrencyService>();
         services.AddScoped<ExchangeRateService>();
         services.AddScoped<IExchangeRateAdminService>(sp => sp.GetRequiredService<ExchangeRateService>());

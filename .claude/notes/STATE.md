@@ -309,9 +309,12 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Pipeline in a base currency (FX), forecast by expected close month, win/loss reports
 
 **POS (pos)**
-- [ ] Permissions: cashiers sell only on their own open shift; supervisors void, close and retry (TODO(auth) in PosService)
+- [x] Permissions (2026-12-24): without `pos.shifts.view_all` a user sees, sells on and closes only shifts in their own name (`pos.shift_not_yours`)
+- [ ] Demo roles made before 2026-12-24 lack it: Approver and Read only see no shifts until they get `pos.shifts.view_all` (Approver also `pos.sales.void`); new databases have it
+- [ ] The shift list reads every sale of up to 500 shifts to add up totals: slow in a busy shop, needs a summary query
+- [ ] Item codes longer than 20 characters (Inventory allows 30) cannot be sold at a till
 - [ ] Refunds/returns after cash-up (credit receipt, stock back in), exchanges
-- [ ] Price lists and item prices from Inventory/Sales (today the till sends the price), discounts and promotions, barcode lookup
+- [ ] Price lists and item prices from Inventory/Sales (today the till sends the price; `GET pos/tills/{code}/catalog` offers the price last sold for in 90 days), discounts and promotions, barcode lookup
 - [ ] Customers on account (sale to an AR customer via `IReceivablesService`), loyalty points
 - [ ] Cash drops / pay-outs / float top-ups during a shift; denomination count at cash-up; variance approval above a limit
 - [ ] Offline mode proper: device registration, per-device receipt series, sync endpoint for a batch of sales
@@ -439,7 +442,9 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Inventory: print a count sheet or document, correct a pending document (only reject), make a purchase order from the reorder list with its items filled in, search beyond the newest 500 documents, item categories, barcode, batches and expiry dates, balances as at a past date, stock per branch
 - [x] Sales screens (2026-12-24): sales orders (new, approve, close, cancel; views still to deliver, late, delivered but not invoiced), deliveries (part deliveries, what is in stock beside each line, post again), invoices from deliveries into Receivables. API: sales orders are numbered `SO-` (were `PO-`), `createdBy`/`createdAt` on orders and deliveries. Order form and close/cancel shared with Procurement (`components/orders`)
 - [ ] Sales: quotations, print or email the order, delivery note and invoice, returns and credit notes from a delivery, correct a pending order (only reject), prices kept per item or customer, discounts, an own income account per stock line (the form uses one for all; the API can), search beyond the newest 500, a demo user for selling (a seller also needs `fin.ar.view`, `inv.stock.view` and `fin.accounts.view` for the tax codes)
-- [ ] Screens: the 54 planned ones. "Settings" (`/settings`) has no API yet
+- [x] Point of sale screens (2026-12-24): Sell (open a shift, tap/search/scan items, last price and tax filled in, stock left, split payment, change, receipt), shifts (cash-up without showing what is expected, short/over, post again, void a sale), tills, payment methods
+- [ ] Point of sale screens: names of the ledger account and warehouse need `inv.stock.view` as well as `pos.setup.manage`; the ledger journal is shown as a number, without a link
+- [ ] Screens: the 50 planned ones. "Settings" (`/settings`) has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`

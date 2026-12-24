@@ -18,11 +18,12 @@ public sealed class PosTests
     private readonly FakeLedger ledger = new();
     private readonly FakeInventory inventory = new();
     private readonly Clock clock = new();
+    private readonly User user = new();
     private readonly Options options = new();
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    private PosService Service => new(store, store, ledger, ledger, ledger, inventory, inventory, new User(), clock, options);
+    private PosService Service => new(store, store, ledger, ledger, ledger, inventory, inventory, user, clock, options);
 
     private static T Ok<T>(Result<T> result)
     {
@@ -152,6 +153,44 @@ public sealed class PosTests
         Assert.Equal("pos.till_not_found", (await Service.OpenShiftAsync(new("T1", "cashier2", 0m), Ct)).Error.Code);
     }
 
+    [Fact]
+    public async Task A_cashier_works_only_on_shifts_in_their_own_name()
+    {
+        var shift = await OpenTillAsync(); // opened for cashier1
+        var sale = Ok(await Service.CreateSaleAsync(Sale(shift.Id, "a", [Bread], new("CASH", 60m, null)), Ct)).Sale;
+
+        user.UserName = "cashier2";
+        Assert.Empty(await Service.ListShiftsAsync(null, false, Ct));
+        Assert.Equal("pos.shift_not_yours", (await Service.GetShiftAsync(shift.Id, Ct)).Error.Code);
+        Assert.Equal("pos.shift_not_yours", (await Service.ListSalesAsync(shift.Id, Ct)).Error.Code);
+        Assert.Equal("pos.shift_not_yours", (await Service.GetSaleAsync(sale.Id, Ct)).Error.Code);
+        Assert.Equal("pos.shift_not_yours", (await Service.CreateSaleAsync(Sale(shift.Id, "b", [Bread], new("CASH", 60m, null)), Ct)).Error.Code);
+        Assert.Equal("pos.shift_not_yours", (await Service.CloseShiftAsync(shift.Id, new(1060m, null), Ct)).Error.Code);
+        Assert.Equal("pos.cashier_not_you", (await Service.OpenShiftAsync(new("T1", "cashier1", 0m), Ct)).Error.Code);
+
+        user.UserName = "Cashier1"; // the same person, typed differently when signing in
+        Assert.Single(await Service.ListShiftsAsync(null, true, Ct));
+        Ok(await Service.CreateSaleAsync(Sale(shift.Id, "b", [Bread], new("CASH", 60m, null)), Ct));
+        Ok(await Service.CloseShiftAsync(shift.Id, new(1120m, null), Ct));
+    }
+
+    [Fact]
+    public async Task Till_catalog_has_the_stock_left_and_the_last_price()
+    {
+        var shift = await OpenTillAsync();
+        var catalog = new TillCatalogService(store, inventory, ledger, clock);
+        var before = Ok(await catalog.GetAsync("t1", Ct));
+        Assert.Equal([("BREAD", 5m, null), ("SODA", 10m, null)], before.Items.Select(i => (i.Code, i.Quantity, i.LastPrice)).ToList());
+
+        Ok(await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2], new("CASH", 116m, null)), Ct));
+        var soda = Ok(await catalog.GetAsync("T1", Ct)).Items.Single(i => i.Code == "SODA");
+        Assert.Equal((8m, 58m, "VAT16"), (soda.Quantity, soda.LastPrice!.Value, soda.LastTaxCode));
+
+        ledger.TaxCodes.Clear(); // switched off since: the till must not offer it again
+        Assert.Null(Ok(await catalog.GetAsync("T1", Ct)).Items.Single(i => i.Code == "SODA").LastTaxCode);
+        Assert.Equal("pos.till_not_found", (await catalog.GetAsync("T9", Ct)).Error.Code);
+    }
+
     private sealed class Store : IPosRepository, IPosUnitOfWork
     {
         private readonly Dictionary<string, long> counters = [];
@@ -176,8 +215,8 @@ public sealed class PosTests
 
         public void Add(Till till) => Tills.Add(till);
 
-        public Task<IReadOnlyList<Shift>> ListShiftsAsync(string? tillCode, bool openOnly, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<Shift>>(Shifts.Where(s => (tillCode == null || s.TillCode == tillCode) && (!openOnly || s.Status == ShiftStatus.Open)).ToList());
+        public Task<IReadOnlyList<Shift>> ListShiftsAsync(string? tillCode, bool openOnly, string? cashier, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Shift>>(Shifts.Where(s => (tillCode == null || s.TillCode == tillCode) && (!openOnly || s.Status == ShiftStatus.Open) && (cashier == null || s.IsOf(cashier))).ToList());
 
         public Task<Shift?> GetShiftAsync(Guid id, bool track, CancellationToken cancellationToken) => Task.FromResult(Shifts.SingleOrDefault(s => s.Id == id));
 
@@ -195,6 +234,12 @@ public sealed class PosTests
             Task.FromResult(Sales.SingleOrDefault(s => s.ClientReference == clientReference));
 
         public void Add(PosSale sale) => Sales.Add(sale);
+
+        public Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<string, decimal>>(Sales.Where(s => s.Status == SaleStatus.Completed).SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity)));
+
+        public Task<IReadOnlyList<LastPrice>> LastPricesAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LastPrice>>(Sales.SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).Select(g => new LastPrice(g.Key, g.Last().UnitPrice, g.Last().TaxCode)).ToList());
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -227,8 +272,12 @@ public sealed class PosTests
             where TEntity : class => Task.CompletedTask;
     }
 
-    private sealed class FakeLedger : IPostingService, IChartOfAccounts, ITaxService
+    private sealed class FakeLedger : IPostingService, IChartOfAccounts, ITaxService, ITaxCodeList
     {
+        public List<TaxCodeInfo> TaxCodes { get; } = [new("VAT16", "VAT 16%", 16m)];
+
+        public Task<IReadOnlyList<TaxCodeInfo>> ListUsableAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TaxCodeInfo>>(TaxCodes);
+
         public List<PostJournalCommand> Journals { get; } = [];
 
         public Task<Result<PostedJournal>> PostAsync(PostJournalCommand command, CancellationToken cancellationToken)
@@ -259,8 +308,11 @@ public sealed class PosTests
         }
     }
 
-    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing
+    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing, IStockOnHand
     {
+        public Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StockOnHandInfo>>([new("BREAD", "Bread", "loaf", 5m), new("SODA", "Soda", "btl", 10m)]);
+
         private readonly Dictionary<string, string> numbers = [];
 
         public string? Refuse { get; set; }
@@ -291,9 +343,9 @@ public sealed class PosTests
 
     private sealed class User : ICurrentUser
     {
-        public string? UserName => "supervisor1";
+        public string? UserName { get; set; } = "supervisor1";
 
-        public bool HasPermission(string permission) => true;
+        public bool HasPermission(string permission) => UserName == "supervisor1";
     }
 
     private sealed class Clock : IClock

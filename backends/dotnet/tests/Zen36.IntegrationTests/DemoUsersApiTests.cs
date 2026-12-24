@@ -79,6 +79,9 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
         var approver = await SignIn("approver");
         Assert.Equal(HttpStatusCode.Forbidden, (await approver.PostAsJsonAsync("/api/v1/ledger/accounts", new { code = "1000", name = "Cash", type = "Asset" }, Ct)).StatusCode);
         var cashier = await SignIn("cashier");
+        Assert.Equal(HttpStatusCode.OK, (await cashier.GetAsync("/api/v1/pos/tills/T1/catalog", Ct)).StatusCode); // items and tax codes without Inventory or the ledger
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PostAsJsonAsync("/api/v1/pos/shifts", new { tillCode = "T1", cashier = "someone", openingFloat = 0m }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await cashier.PostAsJsonAsync("/api/v1/pos/shifts", new { tillCode = "T1", cashier = "cashier", openingFloat = 0m }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PostAsJsonAsync("/api/v1/pos/tills", new { code = "T9", name = "Till", warehouseCode = "W1" }, Ct)).StatusCode);
     }
 }

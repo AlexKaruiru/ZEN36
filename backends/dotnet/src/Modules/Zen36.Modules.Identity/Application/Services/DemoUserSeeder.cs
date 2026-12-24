@@ -20,13 +20,13 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
     [
         ("ADMIN", "Administrator", "admin", ["*"]),
         ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "tax.view", "tax.returns.prepare", "prj.billing", "-fin.periods.close", "-.approve"]),
-        ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify"]),
+        ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "pos.shifts.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify"]),
         ("HR_OFFICER", "HR officer", "hrofficer", ["hr.", "-hr.payroll.approve"]),
         ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve"]),
         ("CASHIER", "Cashier", "cashier", ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create"]),
         ("TEACHER", "Teacher", "teacher", ["edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view"]),
         ("DOCTOR", "Doctor", "doctor", ["hms.patients.view", "hms.appointments", "hms.triage", "hms.clinical"]),
-        ("VIEWER", "Read only", "viewer", [".view", "-core."]), // business data only, not users or security
+        ("VIEWER", "Read only", "viewer", [".view", "pos.shifts.view_all", "-core."]), // business data only, not users or security
     ];
 
     /// <summary>The permissions a level gets among the switched-on modules; a grant starting with "-" takes away.</summary>

@@ -141,6 +141,11 @@ public sealed class PosTaxApiTests(PostgresApiFixture fixture) : IClassFixture<P
         await Expect(await m.PostAsJsonAsync($"/api/v1/pos/sales/{s2.GetProperty("id").GetGuid()}/void", new { reason = "Wrong item" }, Ct), HttpStatusCode.OK);
         await Expect(await m.PostAsJsonAsync("/api/v1/pos/sales", Sale(shiftId, "T1-0003", 1m, "MPESA", 116m), Ct), HttpStatusCode.Created);
 
+        var catalog = await Expect(await m.GetAsync("/api/v1/pos/tills/T1/catalog", Ct), HttpStatusCode.OK);
+        var soda = catalog.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("code").GetString() == "SODA");
+        Assert.Equal((7m, 116m, "V16"), (soda.GetProperty("quantity").GetDecimal(), soda.GetProperty("lastPrice").GetDecimal(), soda.GetProperty("lastTaxCode").GetString())); // 10 less 3 sold, void not counted
+        Assert.Contains(catalog.GetProperty("taxCodes").EnumerateArray(), t => t.GetProperty("code").GetString() == "V16");
+
         var closed = await Expect(await m.PostAsJsonAsync($"/api/v1/pos/shifts/{shiftId}/close", new { countedCash = 1_230m, note = "2 short" }, Ct), HttpStatusCode.OK);
         Assert.Equal((2, 1, 348m, 48m, 1_232m, -2m), (closed.GetProperty("salesCount").GetInt32(), closed.GetProperty("voidedCount").GetInt32(),
             closed.GetProperty("grossSales").GetDecimal(), closed.GetProperty("taxTotal").GetDecimal(), closed.GetProperty("expectedCash").GetDecimal(),
@@ -152,6 +157,8 @@ public sealed class PosTaxApiTests(PostgresApiFixture fixture) : IClassFixture<P
         Assert.Contains(("1030", 116m, 0m), journal);
         Assert.Contains(("5800", 2m, 0m), journal);
         var balance = (await Expect(await m.GetAsync("/api/v1/inv/balances?itemCode=SODA&warehouseCode=SHOP", Ct), HttpStatusCode.OK))[0];
+        catalog = await Expect(await m.GetAsync("/api/v1/pos/tills/T1/catalog", Ct), HttpStatusCode.OK);
+        Assert.Equal(7m, catalog.GetProperty("items")[0].GetProperty("quantity").GetDecimal()); // issued now: not counted twice
         Assert.Equal((7m, 420m), (balance.GetProperty("quantity").GetDecimal(), balance.GetProperty("value").GetDecimal())); // 3 sold, the voided one back
 
         Assert.False((await m.PostAsJsonAsync("/api/v1/pos/sales", Sale(shiftId, "T1-0004", 1m, "CASH", 116m), Ct)).IsSuccessStatusCode); // shift closed

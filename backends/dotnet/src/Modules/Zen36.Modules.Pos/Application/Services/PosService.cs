@@ -16,7 +16,6 @@ namespace Zen36.Modules.Pos.Application.Services;
 /// </summary>
 // Not yet: refunds/returns after cash-up, discounts and price lists, customers on account (AR), cash drops/pay-outs,
 // receipt printing templates, loyalty, device registration for offline tills.
-// TODO(auth): cashiers sell only on their own open shift; supervisors void and close.
 public sealed class PosService(
     IPosRepository store,
     IPosUnitOfWork unitOfWork,
@@ -30,6 +29,9 @@ public sealed class PosService(
     IOptionsMonitor<PosOptions> options) : IPosService
 {
     public const string SourceModule = "pos";
+
+    /// <summary>With it a user sees, sells on and closes every shift; without it only the shifts opened in their own name.</summary>
+    public const string AllShifts = "pos.shifts.view_all";
 
     private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
 
@@ -73,7 +75,7 @@ public sealed class PosService(
 
     public async Task<IReadOnlyList<TillDto>> ListTillsAsync(CancellationToken cancellationToken)
     {
-        var open = (await store.ListShiftsAsync(null, true, cancellationToken)).ToDictionary(s => s.TillId, s => s.Id);
+        var open = (await store.ListShiftsAsync(null, true, null, cancellationToken)).ToDictionary(s => s.TillId, s => s.Id);
         return (await store.ListTillsAsync(cancellationToken)).Select(t => t.ToDto(open.TryGetValue(t.Id, out var s) ? s : null)).ToList();
     }
 
@@ -119,7 +121,8 @@ public sealed class PosService(
 
     public async Task<IReadOnlyList<ShiftDto>> ListShiftsAsync(string? tillCode, bool openOnly, CancellationToken cancellationToken)
     {
-        var shifts = await store.ListShiftsAsync(string.IsNullOrWhiteSpace(tillCode) ? null : tillCode.Trim().ToUpperInvariant(), openOnly, cancellationToken);
+        var shifts = await store.ListShiftsAsync(string.IsNullOrWhiteSpace(tillCode) ? null : tillCode.Trim().ToUpperInvariant(), openOnly,
+            currentUser.HasPermission(AllShifts) ? null : currentUser.UserName ?? string.Empty, cancellationToken);
         var result = new List<ShiftDto>(shifts.Count);
         foreach (var shift in shifts)
         {
@@ -129,8 +132,15 @@ public sealed class PosService(
         return result;
     }
 
-    public async Task<Result<ShiftDto>> GetShiftAsync(Guid id, CancellationToken cancellationToken) =>
-        await store.GetShiftAsync(id, false, cancellationToken) is { } s ? s.ToDto(await store.ListSalesAsync(id, cancellationToken)) : PosErrors.ShiftNotFound(id);
+    public async Task<Result<ShiftDto>> GetShiftAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await store.GetShiftAsync(id, false, cancellationToken) is not { } shift)
+        {
+            return PosErrors.ShiftNotFound(id);
+        }
+
+        return MayUse(shift) ? shift.ToDto(await store.ListSalesAsync(id, cancellationToken)) : PosErrors.ShiftNotYours(shift.Number);
+    }
 
     public Task<Result<ShiftDto>> OpenShiftAsync(OpenShiftRequest r, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<ShiftDto>(async ct =>
@@ -141,6 +151,11 @@ public sealed class PosService(
                 return PosErrors.TillNotFound(code);
             }
 
+            if (!currentUser.HasPermission(AllShifts) && !string.Equals(r.Cashier?.Trim(), currentUser.UserName, StringComparison.OrdinalIgnoreCase))
+            {
+                return PosErrors.CashierNotYou;
+            }
+
             await unitOfWork.LockAsync<Till>([till.Id], ct);
             if (await store.GetOpenShiftAsync(till.Id, ct) is not null)
             {
@@ -148,7 +163,7 @@ public sealed class PosService(
             }
 
             var number = $"SHIFT-{await unitOfWork.NextNumberAsync("SHIFT", ct):D6}";
-            var opened = Shift.Open(number, till, r.Cashier, r.OpeningFloat, clock.UtcNow);
+            var opened = Shift.Open(number, till, r.Cashier!, r.OpeningFloat, clock.UtcNow);
             if (opened.IsFailure)
             {
                 return opened.Error;
@@ -174,6 +189,11 @@ public sealed class PosService(
                 return PosErrors.ShiftNotFound(id);
             }
 
+            if (!MayUse(shift))
+            {
+                return PosErrors.ShiftNotYours(shift.Number);
+            }
+
             var sales = await store.ListSalesAsync(id, ct);
             var done = shift.Close(request.CountedCash, sales.Where(s => s.Status == SaleStatus.Completed).Sum(s => s.CashTaken), request.Note, clock.UtcNow);
             if (done.IsFailure)
@@ -192,16 +212,29 @@ public sealed class PosService(
 
     public async Task<Result<IReadOnlyList<SaleDto>>> ListSalesAsync(Guid shiftId, CancellationToken cancellationToken)
     {
-        if (await store.GetShiftAsync(shiftId, false, cancellationToken) is null)
+        if (await store.GetShiftAsync(shiftId, false, cancellationToken) is not { } shift)
         {
             return PosErrors.ShiftNotFound(shiftId);
+        }
+
+        if (!MayUse(shift))
+        {
+            return PosErrors.ShiftNotYours(shift.Number);
         }
 
         return (await store.ListSalesAsync(shiftId, cancellationToken)).Select(s => s.ToDto()).ToList();
     }
 
-    public async Task<Result<SaleDto>> GetSaleAsync(Guid id, CancellationToken cancellationToken) =>
-        await store.GetSaleAsync(id, false, cancellationToken) is { } s ? s.ToDto() : PosErrors.SaleNotFound(id);
+    public async Task<Result<SaleDto>> GetSaleAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await store.GetSaleAsync(id, false, cancellationToken) is not { } sale)
+        {
+            return PosErrors.SaleNotFound(id);
+        }
+
+        var shift = (await store.GetShiftAsync(sale.ShiftId, false, cancellationToken))!;
+        return MayUse(shift) ? sale.ToDto() : PosErrors.ShiftNotYours(shift.Number);
+    }
 
     public async Task<Result<(SaleDto Sale, bool Created)>> CreateSaleAsync(CreateSaleRequest r, CancellationToken cancellationToken)
     {
@@ -217,6 +250,11 @@ public sealed class PosService(
             if (await store.GetShiftAsync(r.ShiftId, false, ct) is not { } shift)
             {
                 return PosErrors.ShiftNotFound(r.ShiftId);
+            }
+
+            if (!MayUse(shift))
+            {
+                return PosErrors.ShiftNotYours(shift.Number);
             }
 
             var now = clock.UtcNow;
@@ -472,6 +510,8 @@ public sealed class PosService(
             .Select(a => new PostingLine(a.Key, a.Value > 0 ? a.Value : 0m, a.Value < 0 ? -a.Value : 0m, $"POS {shift.Number}"))
             .ToList();
     }
+
+    private bool MayUse(Shift shift) => shift.IsOf(currentUser.UserName) || currentUser.HasPermission(AllShifts);
 
     private async Task<bool> IsAssetAccountAsync(string code, CancellationToken ct) =>
         (await chart.GetAsync([code], ct)).SingleOrDefault(a => a.Code == code) is { IsActive: true, Type: "Asset" };

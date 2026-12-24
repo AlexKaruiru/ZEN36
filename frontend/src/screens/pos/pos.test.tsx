@@ -1,0 +1,430 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { Sale, Shift } from "@/lib/api/pos/pos";
+import { fakeBackend, pick, show } from "@/test/harness";
+import { addItem, type BasketLine, basketTotal, findItems, likelyNotes, lineTotal, settle } from "./basket";
+import PaymentMethodsScreen from "./payment-methods";
+import ShiftScreen from "./shift";
+import ShiftsScreen from "./shifts";
+import TillScreen from "./till";
+import TillsScreen from "./tills";
+
+const open = vi.fn();
+const setUnsaved = vi.fn();
+const setTitle = vi.fn();
+let permissions: string[] = [];
+vi.mock("@/components/workspace/workspace", () => ({
+  useWorkspace: () => ({ open, userName: "ann" }),
+  useScreenTab: () => ({ params: { id: "s1" }, setTitle, setUnsaved }),
+  useCan: (p: string) => permissions.includes(p),
+  ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
+}));
+const { answers, calls, sent } = fakeBackend();
+
+const shift: Shift = {
+  id: "s1",
+  number: "SHIFT-000001",
+  tillCode: "T1",
+  cashier: "Ann",
+  status: "Open",
+  openedAt: "2026-12-24T06:00:00Z",
+  closedAt: null,
+  openingFloat: 1000,
+  salesCount: 1,
+  voidedCount: 0,
+  grossSales: 176,
+  taxTotal: 16,
+  cashTaken: 176,
+  payments: [{ methodCode: "CASH", kind: "Cash", amount: 200 }],
+  expectedCash: null,
+  countedCash: null,
+  variance: null,
+  closeNote: null,
+  posted: false,
+  journalNumber: null,
+  stockIssueNumber: null,
+  postingError: null,
+};
+const sale: Sale = {
+  id: "r1",
+  number: "RCPT-000001",
+  shiftId: "s1",
+  clientReference: "x",
+  soldAt: "2026-12-24T07:00:00Z",
+  customerName: null,
+  total: 176,
+  change: 24,
+  status: "Completed",
+  voidReason: null,
+  createdBy: "ann",
+  lines: [
+    {
+      lineNo: 1,
+      itemCode: "SODA",
+      description: "Soda 500ml",
+      quantity: 2,
+      unitPrice: 58,
+      gross: 116,
+      net: 100,
+      tax: 16,
+      taxCode: "V16",
+    },
+  ],
+  payments: [{ methodCode: "CASH", kind: "Cash", amount: 200, reference: null }],
+};
+const till = {
+  id: "t1",
+  code: "T1",
+  name: "Till 1",
+  warehouseCode: "SHOP",
+  cashAccountCode: "1020",
+  isActive: true,
+  openShiftId: null as string | null,
+};
+const soda = {
+  code: "SODA",
+  name: "Soda 500ml",
+  unit: "btl",
+  quantity: 3,
+  lastPrice: 58,
+  lastTaxCode: "V16",
+};
+const bread = { code: "BREAD", name: "Bread", unit: "loaf", quantity: 0, lastPrice: null, lastTaxCode: null };
+const methods = [
+  { code: "CASH", name: "Cash", kind: "Cash", accountCode: null, isActive: true },
+  { code: "MPESA", name: "M-Pesa", kind: "Mobile", accountCode: "1030", isActive: true },
+  { code: "CARD", name: "Old card machine", kind: "Card", accountCode: "1010", isActive: false },
+];
+const setup = {
+  "GET /api/v1/pos/tills": [till],
+  "GET /api/v1/pos/payment-methods": methods,
+  "GET /api/v1/pos/tills/T1/catalog": {
+    items: [bread, soda],
+    taxCodes: [{ code: "V16", name: "VAT 16%", rate: 16 }],
+  },
+  "GET /api/v1/inv/warehouses": [{ id: "w1", code: "SHOP", name: "Shop floor", isActive: true }],
+  "GET /api/v1/inv/accounts": [
+    { code: "1030", name: "M-Pesa float", type: "Asset" },
+    { code: "4500", name: "Shop sales", type: "Income" },
+  ],
+};
+const shiftsPath = "GET /api/v1/pos/shifts";
+const sellPath = "POST /api/v1/pos/sales";
+
+beforeEach(() => {
+  permissions = ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create"];
+  for (const f of [open, setUnsaved, setTitle]) f.mockClear();
+});
+
+it("works out a basket as the backend does", () => {
+  const line = (quantity: string, price: string): BasketLine => ({
+    item: soda,
+    quantity,
+    price,
+    taxCode: "",
+  });
+  expect(lineTotal(line("0.335", "3"))).toBe(1.01); // 1.005 rounds up, though the computer holds 1.00499...
+  expect(lineTotal(line("2", "58"))).toBe(116);
+  for (const [quantity, price] of [
+    ["", "58"],
+    ["0", "58"],
+    ["1", ""],
+    ["1", "1.005"],
+    ["0.00001", "5"],
+  ] as const) {
+    expect(lineTotal(line(quantity, price))).toBeNaN();
+  }
+  expect(basketTotal([line("1", "0.10"), line("1", "0.20")])).toBe(0.3);
+  expect(basketTotal([line("1", "5"), line("1", "")])).toBeNaN();
+  const twice = addItem(addItem([], soda), soda);
+  expect(twice).toEqual([{ item: soda, quantity: "2", price: "58.00", taxCode: "V16" }]);
+});
+
+it("finds an item by code, by part of its name, or not at all", () => {
+  const cola = { ...soda, code: "SODA-L", name: "Soda 2 litre" };
+  const items = [bread, soda, cola];
+  expect(findItems(items, "soda").exact).toBe(soda); // the code itself, though two match
+  expect(findItems(items, "litre").exact).toBe(cola);
+  expect(findItems(items, "so")).toEqual({ matches: [soda, cola], exact: undefined });
+  expect(findItems(items, "")).toEqual({ matches: items });
+  expect(findItems(items, "milk").matches).toEqual([]);
+});
+
+it("gives change from cash only", () => {
+  expect(settle(176, [{ kind: "Cash", amount: 200 }])).toEqual({
+    paid: 200,
+    change: 24,
+    missing: 0,
+    changeWithoutCash: false,
+  });
+  expect(settle(176, [{ kind: "Mobile", amount: 200 }]).changeWithoutCash).toBe(true);
+  expect(settle(176, [{ kind: "Mobile", amount: 100 }]).missing).toBe(76);
+  expect(
+    settle(0.3, [
+      { kind: "Cash", amount: 0.1 },
+      { kind: "Mobile", amount: 0.2 },
+    ]).missing,
+  ).toBe(0);
+  expect(settle(10, [{ kind: "Cash", amount: Number.NaN }]).missing).toBe(10);
+  expect(likelyNotes(176)).toEqual([200, 500, 1000]);
+  expect(likelyNotes(1000)).toEqual([]);
+  expect(likelyNotes(1230)).toEqual([1250, 1300, 1400]);
+});
+
+it("opens a shift in the cashier's own name before anything is sold", async () => {
+  const user = userEvent.setup();
+  let mine: Shift[] = [{ ...shift, id: "s9", cashier: "bob" }];
+  const inUse = { ...till, id: "t2", code: "T2", name: "Till 2", openShiftId: "s9" };
+  answers({
+    ...setup,
+    "GET /api/v1/pos/tills": [till, inUse],
+    [shiftsPath]: () => mine,
+    "POST /api/v1/pos/shifts": () => {
+      mine = [shift];
+      return shift;
+    },
+  });
+  show(<TillScreen />);
+  const tills = await screen.findByLabelText(/^Till/);
+  expect(within(tills).getAllByRole("option")).toHaveLength(1);
+  const start = screen.getByRole("button", { name: "Open shift" });
+  expect(start).toBeDisabled();
+  await user.type(screen.getByLabelText(/^Money in the drawer/), "1,000");
+  await user.click(start);
+  await screen.findByText("Till T1, shift SHIFT-000001");
+  expect(sent("POST /api/v1/pos/shifts")).toEqual({ tillCode: "T1", cashier: "ann", openingFloat: 1000 });
+});
+
+it("sells: scan, price, payment, change; and sends a lost sale again under the same reference", async () => {
+  const user = userEvent.setup();
+  let refuse = true;
+  answers({
+    ...setup,
+    [shiftsPath]: [shift],
+    [sellPath]: () => (refuse ? { status: 503, title: "Down", detail: "The backend is down." } : sale),
+  });
+  show(<TillScreen />);
+  const search = await screen.findByRole("searchbox");
+  expect(search).toHaveFocus();
+  await user.type(search, "soda{Enter}");
+  expect(search).toHaveValue("");
+  await user.click(screen.getByRole("button", { name: "One more: Soda 500ml" }));
+  await user.click(screen.getByRole("button", { name: /^Bread/ }));
+  expect(setUnsaved).toHaveBeenLastCalledWith(true);
+
+  const pay = screen.getByRole("button", { name: "Take payment" });
+  expect(pay).toBeDisabled(); // bread was never sold: no price yet
+  await user.type(screen.getByLabelText("Price of Bread, with tax"), "60");
+  expect(screen.getByRole("region", { name: "Basket" })).toHaveTextContent("Total176.00");
+  await user.click(pay);
+
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "200.00" }));
+  expect(dialog).toHaveTextContent("Change24.00");
+  await user.click(within(dialog).getByRole("button", { name: "Finish sale" }));
+  await within(dialog).findByText("The backend is down.");
+  const first = sent(sellPath);
+  expect(first).toEqual({
+    shiftId: "s1",
+    clientReference: expect.stringMatching(/^web-/),
+    soldAt: null,
+    customerName: null,
+    lines: [
+      { itemCode: "SODA", description: "Soda 500ml", quantity: 2, unitPrice: 58, taxCode: "V16" },
+      { itemCode: "BREAD", description: "Bread", quantity: 1, unitPrice: 60, taxCode: null },
+    ],
+    payments: [{ methodCode: "CASH", amount: 200, reference: null }],
+  });
+
+  refuse = false;
+  await user.click(within(dialog).getByRole("button", { name: "Finish sale" }));
+  await screen.findByRole("dialog", { name: "Change: 24.00" });
+  expect(sent(sellPath)).toEqual(first);
+  await user.click(screen.getByRole("button", { name: "Next sale" }));
+  expect(screen.getByText("The basket is empty")).toBeInTheDocument();
+  expect(setUnsaved).toHaveBeenLastCalledWith(false);
+
+  await user.click(screen.getByRole("button", { name: /^Soda/ }));
+  await user.click(screen.getByRole("button", { name: "Take payment" }));
+  await user.click(await screen.findByRole("button", { name: "Finish sale" }));
+  await screen.findByText("RCPT-000001 is sold.");
+  expect(sent(sellPath).clientReference).not.toBe(first.clientReference);
+});
+
+it("splits a payment, and refuses change without cash", async () => {
+  const user = userEvent.setup();
+  answers({ ...setup, [shiftsPath]: [shift], [sellPath]: sale });
+  show(<TillScreen />);
+  await user.click(await screen.findByRole("button", { name: /^Soda/ }));
+  await user.click(screen.getByRole("button", { name: "Take payment" }));
+  const dialog = await screen.findByRole("dialog");
+  const finish = within(dialog).getByRole("button", { name: "Finish sale" });
+  expect(within(dialog).queryByRole("option", { name: "Old card machine" })).toBeNull();
+  await user.selectOptions(within(dialog).getByLabelText(/^Paid by/), "MPESA");
+  const amount = within(dialog).getByLabelText(/^Amount paid/);
+  await user.clear(amount);
+  await user.type(amount, "70");
+  expect(finish).toBeDisabled();
+  expect(dialog).toHaveTextContent("Change can only be given from cash");
+  await user.clear(amount);
+  await user.type(amount, "30");
+  await user.type(within(dialog).getByLabelText("Reference"), "QX12AB");
+  expect(finish).toBeDisabled();
+  await user.click(within(dialog).getByRole("button", { name: "Pay the rest another way" }));
+  await user.click(finish);
+  await waitFor(() => expect(calls()).toContain(sellPath));
+  expect(sent(sellPath).payments).toEqual([
+    { methodCode: "MPESA", amount: 30, reference: "QX12AB" },
+    { methodCode: "CASH", amount: 28, reference: null },
+  ]);
+});
+
+it("closes a shift by counting, without saying what should be there", async () => {
+  const user = userEvent.setup();
+  let now = shift;
+  answers({
+    "GET /api/v1/pos/shifts/s1": () => now,
+    "GET /api/v1/pos/shifts/s1/sales": [sale],
+    "POST /api/v1/pos/shifts/s1/close": () => {
+      now = {
+        ...shift,
+        status: "Closed",
+        closedAt: "2026-12-24T15:00:00Z",
+        expectedCash: 1176,
+        countedCash: 1170,
+        variance: -6,
+        postingError: "Stock: not enough SODA",
+      };
+      return now;
+    },
+    "POST /api/v1/pos/shifts/s1/post": () => {
+      now = { ...now, posted: true, postingError: null, journalNumber: 12, stockIssueNumber: "SI-000004" };
+      return now;
+    },
+  });
+  permissions.push("pos.posting.retry");
+  show(<ShiftScreen />);
+  await user.click(await screen.findByRole("button", { name: "Close shift" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).not.toHaveTextContent("1,176");
+  await user.type(within(dialog).getByLabelText(/^Cash counted/), "1,170");
+  await user.click(within(dialog).getByRole("button", { name: "Close shift" }));
+  await screen.findByText("Stock: not enough SODA");
+  expect(sent("POST /api/v1/pos/shifts/s1/close")).toEqual({ countedCash: 1170, note: null });
+  expect(screen.getByText("6.00 short")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Close shift" })).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Post again" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post again" }));
+  await screen.findByText("SI-000004");
+  expect(screen.queryByText("Stock: not enough SODA")).toBeNull();
+});
+
+it("voids a sale with a reason, only for those who may and while the shift is open", async () => {
+  const user = userEvent.setup();
+  answers({
+    "GET /api/v1/pos/shifts/s1": shift,
+    "GET /api/v1/pos/shifts/s1/sales": [sale],
+    "POST /api/v1/pos/sales/r1/void": { ...sale, status: "Voided" },
+  });
+  const { unmount } = show(<ShiftScreen />);
+  const receipt = async () => {
+    await user.click(within(await screen.findByRole("table")).getByText("RCPT-000001"));
+    return screen.findByRole("dialog");
+  };
+  expect(await receipt()).toHaveTextContent("Soda 500ml2 × 58.00116.00");
+  expect(screen.queryByRole("button", { name: "Void sale" })).toBeNull();
+  unmount();
+
+  permissions.push("pos.sales.void");
+  show(<ShiftScreen />);
+  await receipt();
+  await user.click(screen.getByRole("button", { name: "Void sale" }));
+  await user.type(await screen.findByLabelText(/^Reason/), "Wrong item");
+  await user.click(screen.getByRole("button", { name: "Void sale" }));
+  await waitFor(() => expect(sent("POST /api/v1/pos/sales/r1/void")).toEqual({ reason: "Wrong item" }));
+});
+
+it("lists shifts and picks out those that were short or not posted", async () => {
+  const user = userEvent.setup();
+  const closed = { ...shift, status: "Closed" as const, closedAt: "2026-12-24T15:00:00Z", posted: true };
+  answers({
+    [shiftsPath]: [
+      { ...shift, id: "a", number: "SHIFT-000003" },
+      { ...closed, id: "b", number: "SHIFT-000002", variance: -6 },
+      { ...closed, id: "c", number: "SHIFT-000001", variance: 0, posted: false, postingError: "x" },
+    ],
+  });
+  show(<ShiftsScreen />);
+  const table = await screen.findByRole("table");
+  const numbers = () =>
+    within(table)
+      .queryAllByText(/^SHIFT-/)
+      .map((n) => n.textContent);
+  expect(numbers()).toHaveLength(3);
+  await user.selectOptions(screen.getByLabelText("Show"), "difference");
+  expect(numbers()).toEqual(["SHIFT-000002"]);
+  await user.selectOptions(screen.getByLabelText("Show"), "refused");
+  expect(numbers()).toEqual(["SHIFT-000001"]);
+  await user.click(within(table).getByText("SHIFT-000001"));
+  expect(open).toHaveBeenCalledWith("/pos/shifts/c");
+});
+
+it("adds a till and switches one off", async () => {
+  const user = userEvent.setup();
+  answers({
+    ...setup,
+    "POST /api/v1/pos/tills": { ...till, name: "Back till" },
+    "POST /api/v1/pos/tills/T1/active": { ...till, isActive: false },
+  });
+  show(<TillsScreen />);
+  await within(await screen.findByRole("table")).findByText("Shop floor");
+  await user.click(screen.getByRole("button", { name: "New till" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText(/^Name/), "Back till");
+  await user.type(within(dialog).getByLabelText(/^Code/), "t2");
+  await pick(user, within(dialog).getByLabelText(/^Sells from/), "shop");
+  const account = within(dialog).getByLabelText(/^Cash account/);
+  await user.click(account);
+  expect(screen.queryByRole("option", { name: /Shop sales/ })).toBeNull(); // assets only
+  await user.keyboard("1030{Enter}");
+  await user.click(within(dialog).getByRole("button", { name: "Save till" }));
+  await waitFor(() =>
+    expect(sent("POST /api/v1/pos/tills")).toEqual({
+      code: "T2",
+      name: "Back till",
+      warehouseCode: "SHOP",
+      cashAccountCode: "1030",
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await user.click(within(screen.getByRole("table")).getByRole("button", { name: /^Deactivate\s*Till 1/ }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Deactivate" }));
+  await waitFor(() => expect(sent("POST /api/v1/pos/tills/T1/active")).toEqual({ isActive: false }));
+});
+
+it("asks for an account for every payment method but cash", async () => {
+  const user = userEvent.setup();
+  answers({ ...setup, "POST /api/v1/pos/payment-methods": methods[0] });
+  show(<PaymentMethodsScreen />);
+  await user.click(await screen.findByRole("button", { name: "New payment method" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText(/^Name/), "Cash");
+  await user.type(within(dialog).getByLabelText(/^Code/), "cash2");
+  const save = within(dialog).getByRole("button", { name: "Save payment method" });
+  expect(save).toBeDisabled();
+  await user.selectOptions(within(dialog).getByLabelText(/^Type/), "Cash");
+  expect(within(dialog).queryByLabelText(/^Account/)).toBeNull();
+  await user.click(save);
+  await waitFor(() =>
+    expect(sent("POST /api/v1/pos/payment-methods")).toEqual({
+      code: "CASH2",
+      name: "Cash",
+      kind: "Cash",
+      accountCode: null,
+    }),
+  );
+});

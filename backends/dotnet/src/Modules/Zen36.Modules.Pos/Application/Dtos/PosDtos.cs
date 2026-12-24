@@ -43,6 +43,14 @@ public sealed record SaleDto(
     Guid Id, string Number, Guid ShiftId, string ClientReference, DateTimeOffset SoldAt, string? CustomerName, decimal Total, decimal Change, SaleStatus Status,
     string? VoidReason, string CreatedBy, IReadOnlyList<SaleLineDto> Lines, IReadOnlyList<SalePaymentDto> Payments);
 
+/// <param name="Quantity">On hand in the till's warehouse, less what tills sold and have not issued yet.</param>
+/// <param name="LastPrice">Tax-inclusive price of the latest sale; null when not sold recently.</param>
+public sealed record TillItemDto(string Code, string Name, string Unit, decimal Quantity, decimal? LastPrice, string? LastTaxCode);
+
+public sealed record TillTaxCodeDto(string Code, string Name, decimal Rate);
+
+public sealed record TillCatalogDto(IReadOnlyList<TillItemDto> Items, IReadOnlyList<TillTaxCodeDto> TaxCodes);
+
 internal static class PosMappings
 {
     public static PaymentMethodDto ToDto(this PaymentMethod m) => new(m.Code, m.Name, m.Kind, m.AccountCode, m.IsActive);

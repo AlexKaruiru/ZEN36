@@ -4505,10 +4505,25 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TillDto" }
         "404": { name: code, in: path, required: true, schema: { type: string } }
+  /api/v1/pos/tills/{code}/catalog:
+    get:
+      tags: [pos]
+      operationId: getTillCatalog
+      summary: What the till can sell - every active item with its stock (less what tills sold and have not issued yet) and the price it last sold for, and the tax codes to choose from.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TillCatalogDto" }
+        "404": { name: code, in: path, required: true, schema: { type: string } }
   /api/v1/pos/shifts:
     get:
       tags: [pos]
       operationId: listShifts
+      summary: Newest 500. Without pos.shifts.view_all only the user's own; the same rule guards every shift and sale below.
       parameters:
         - { name: tillCode, in: query, required: false, schema: { type: string } }
         - { name: openOnly, in: query, required: false, schema: { type: boolean, default: false } }
@@ -10218,6 +10233,29 @@ components:
         cashAccountCode: { type: string }
         isActive: { type: boolean }
         openShiftId: { type: [string, "null"], format: uuid }
+    TillItemDto:
+      type: object
+      required: [code, name, unit, quantity, lastPrice, lastTaxCode]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        quantity: { type: number }
+        lastPrice: { type: [number, "null"], description: "Tax-inclusive; null when not sold in the last 90 days" }
+        lastTaxCode: { type: [string, "null"] }
+    TillTaxCodeDto:
+      type: object
+      required: [code, name, rate]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        rate: { type: number }
+    TillCatalogDto:
+      type: object
+      required: [items, taxCodes]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/TillItemDto" } }
+        taxCodes: { type: array, items: { $ref: "#/components/schemas/TillTaxCodeDto" } }
     OpenShiftRequest:
       type: object
       required: [tillCode, cashier, openingFloat]

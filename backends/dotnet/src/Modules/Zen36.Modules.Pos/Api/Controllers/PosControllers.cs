@@ -36,8 +36,13 @@ public sealed class PaymentMethodsController(IPosService pos) : PosControllerBas
 }
 
 [Route("pos/tills")]
-public sealed class TillsController(IPosService pos) : PosControllerBase
+public sealed class TillsController(IPosService pos, ITillCatalogService catalog) : PosControllerBase
 {
+    /// <summary>What the till can sell: items with stock and last price, and tax codes.</summary>
+    [RequirePermission("pos.sales.create")]
+    [HttpGet("{code}/catalog")]
+    public async Task<ActionResult<TillCatalogDto>> Catalog(string code, CancellationToken cancellationToken) => Respond(await catalog.GetAsync(code, cancellationToken));
+
     [RequirePermission("pos.view")]
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<TillDto>>> List(CancellationToken cancellationToken) => Ok(await pos.ListTillsAsync(cancellationToken));

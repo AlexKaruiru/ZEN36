@@ -18,7 +18,8 @@ public interface IPosRepository
 
     void Add(Till till);
 
-    Task<IReadOnlyList<Shift>> ListShiftsAsync(string? tillCode, bool openOnly, CancellationToken cancellationToken);
+    /// <param name="cashier">Only this cashier's shifts; null = everyone's.</param>
+    Task<IReadOnlyList<Shift>> ListShiftsAsync(string? tillCode, bool openOnly, string? cashier, CancellationToken cancellationToken);
 
     Task<Shift?> GetShiftAsync(Guid id, bool track, CancellationToken cancellationToken);
 
@@ -33,7 +34,15 @@ public interface IPosRepository
     Task<PosSale?> FindSaleAsync(string clientReference, CancellationToken cancellationToken);
 
     void Add(PosSale sale);
+
+    /// <summary>Sold from the warehouse but not issued from stock yet (that happens at cash-up), by item code.</summary>
+    Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken);
+
+    /// <summary>What each item last sold for since <paramref name="since"/>, on any till.</summary>
+    Task<IReadOnlyList<LastPrice>> LastPricesAsync(DateTimeOffset since, CancellationToken cancellationToken);
 }
+
+public sealed record LastPrice(string ItemCode, decimal UnitPrice, string? TaxCode);
 
 public interface IPosUnitOfWork
 {
@@ -82,4 +91,10 @@ public interface IPosService
     Task<Result<(SaleDto Sale, bool Created)>> CreateSaleAsync(CreateSaleRequest request, CancellationToken cancellationToken);
 
     Task<Result<SaleDto>> VoidSaleAsync(Guid id, VoidSaleRequest request, CancellationToken cancellationToken);
+}
+
+public interface ITillCatalogService
+{
+    /// <summary>What a till can sell: items with stock and last price, and the tax codes to choose from.</summary>
+    Task<Result<TillCatalogDto>> GetAsync(string tillCode, CancellationToken cancellationToken);
 }

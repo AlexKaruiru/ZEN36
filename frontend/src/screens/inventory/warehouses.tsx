@@ -2,19 +2,10 @@
 
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { ActiveBadge, SetActiveDialog } from "@/components/active-status";
 import { useWarehouses } from "@/components/inventory/pickers";
 import { QueryState } from "@/components/query-state";
-import {
-  Badge,
-  Button,
-  type Column,
-  DataTable,
-  EmptyState,
-  Field,
-  Input,
-  PageHeader,
-  toast,
-} from "@/components/ui";
+import { Button, type Column, DataTable, EmptyState, Field, Input, PageHeader, toast } from "@/components/ui";
 import { useCan } from "@/components/workspace/workspace";
 import { stockApi, type Warehouse } from "@/lib/api/inventory/stock";
 import { msg } from "@/lib/i18n/msg";
@@ -32,11 +23,7 @@ export default function WarehousesScreen() {
       accessorKey: "isActive",
       header: msg("ledger.col.status"),
       enableGlobalFilter: false,
-      cell: ({ row }) => (
-        <Badge tone={row.original.isActive ? "success" : "neutral"}>
-          {msg(row.original.isActive ? "common.active" : "common.inactive")}
-        </Badge>
-      ),
+      cell: ({ row }) => <ActiveBadge isActive={row.original.isActive} />,
     },
   ];
   if (canEdit) {
@@ -80,7 +67,17 @@ export default function WarehousesScreen() {
       </QueryState>
       {doing?.what === "add" && <WarehouseDialog onClose={close} />}
       {doing?.what === "edit" && <WarehouseDialog warehouse={doing.warehouse} onClose={close} />}
-      {doing?.what === "active" && <SetActive warehouse={doing.warehouse} onClose={close} />}
+      {doing?.what === "active" && (
+        <SetActiveDialog
+          record={doing.warehouse}
+          effect={msg(doing.warehouse.isActive ? "warehouse.deactivateBody" : "warehouse.activateBody")}
+          action={(isActive) =>
+            stockApi.updateWarehouse(doing.warehouse.code, { name: doing.warehouse.name, isActive })
+          }
+          refresh={[["inv"]]}
+          onClose={close}
+        />
+      )}
     </>
   );
 }
@@ -111,21 +108,5 @@ function WarehouseDialog({ warehouse, onClose }: { warehouse?: Warehouse; onClos
         </Field>
       )}
     </ActionDialog>
-  );
-}
-
-function SetActive({ warehouse, onClose }: { warehouse: Warehouse; onClose: () => void }) {
-  const { code, name, isActive } = warehouse;
-  return (
-    <ActionDialog
-      open
-      onClose={onClose}
-      title={msg(isActive ? "party.deactivateTitle" : "party.activateTitle", { name })}
-      description={msg(isActive ? "warehouse.deactivateBody" : "warehouse.activateBody")}
-      submitLabel={msg(isActive ? "common.deactivate" : "common.activate")}
-      action={() => stockApi.updateWarehouse(code, { name, isActive: !isActive })}
-      refresh={[["inv"]]}
-      onDone={() => toast.success(msg("party.saved", { name }))}
-    />
   );
 }

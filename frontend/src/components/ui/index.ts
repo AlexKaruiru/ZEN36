@@ -12,6 +12,7 @@ export * from "./menu";
 export * from "./overlay";
 export * from "./page";
 export * from "./period-picker";
+export * from "./quantity-input";
 export * from "./search-input";
 export * from "./statement-table";
 export * from "./tabs";

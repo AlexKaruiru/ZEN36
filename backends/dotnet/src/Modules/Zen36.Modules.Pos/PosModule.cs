@@ -33,6 +33,7 @@ public sealed class PosModule : IModule
         services.AddScoped<IPosRepository, EfPosRepository>();
         services.AddScoped<IPosUnitOfWork, EfPosUnitOfWork>();
         services.AddScoped<IPosService, PosService>();
+        services.AddScoped<ITillCatalogService, TillCatalogService>();
 
         services.AddValidatorsFromAssemblyContaining<PosModule>(includeInternalTypes: true);
     }

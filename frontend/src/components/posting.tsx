@@ -49,7 +49,8 @@ export function PostAgain({
 }: {
   record: Posted;
   permission: string;
-  post: () => Promise<unknown>;
+  /** Answers the record as it is afterwards. */
+  post: () => Promise<{ postingError?: string | null }>;
   refresh: QueryKey[];
 }) {
   const allowed = useCan(permission);
@@ -66,7 +67,11 @@ export function PostAgain({
         submitLabel={msg("posting.again")}
         action={post}
         refresh={refresh}
-        onDone={() => toast.success(msg("doc.saved", { number: record.number }))}
+        onDone={({ postingError }) =>
+          postingError
+            ? toast.error(postingError)
+            : toast.success(msg("doc.saved", { number: record.number }))
+        }
       />
     </>
   );

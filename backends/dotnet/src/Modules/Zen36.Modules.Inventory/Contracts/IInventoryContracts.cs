@@ -11,6 +11,15 @@ public interface IInventoryCatalog
     Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken);
 }
 
+/// <summary>What one warehouse holds, for modules that sell from it (POS) to users who may not see Inventory itself.</summary>
+public interface IStockOnHand
+{
+    /// <summary>Every active item, those without stock included (quantity 0), by code.</summary>
+    Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken);
+}
+
+public sealed record StockOnHandInfo(string ItemCode, string ItemName, string Unit, decimal Quantity);
+
 public sealed record InventoryItemInfo(string Code, string Name, string Unit, bool IsActive);
 
 public sealed record InventoryWarehouseInfo(string Code, string Name, bool IsActive);

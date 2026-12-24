@@ -22,8 +22,9 @@ internal sealed class EfPosRepository(PosDbContext db) : IPosRepository
 
     public void Add(Till till) => db.Tills.Add(till);
 
-    public async Task<IReadOnlyList<Shift>> ListShiftsAsync(string? tillCode, bool openOnly, CancellationToken cancellationToken) =>
-        await db.Shifts.AsNoTracking().Where(s => (tillCode == null || s.TillCode == tillCode) && (!openOnly || s.Status == ShiftStatus.Open))
+    public async Task<IReadOnlyList<Shift>> ListShiftsAsync(string? tillCode, bool openOnly, string? cashier, CancellationToken cancellationToken) =>
+        await db.Shifts.AsNoTracking()
+            .Where(s => (tillCode == null || s.TillCode == tillCode) && (!openOnly || s.Status == ShiftStatus.Open) && (cashier == null || s.Cashier.ToLower() == cashier.ToLower()))
             .OrderByDescending(s => s.Number).Take(500).ToListAsync(cancellationToken);
 
     public Task<Shift?> GetShiftAsync(Guid id, bool track, CancellationToken cancellationToken)
@@ -51,6 +52,25 @@ internal sealed class EfPosRepository(PosDbContext db) : IPosRepository
         db.Sales.AsNoTracking().Include(s => s.Lines).Include(s => s.Payments).AsSplitQuery().FirstOrDefaultAsync(s => s.ClientReference == clientReference, cancellationToken);
 
     public void Add(PosSale sale) => db.Sales.Add(sale);
+
+    public async Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken) =>
+        await (
+            from l in db.Set<PosSaleLine>()
+            join s in db.Sales on l.SaleId equals s.Id
+            join sh in db.Shifts on s.ShiftId equals sh.Id
+            join t in db.Tills on sh.TillId equals t.Id
+            where t.WarehouseCode == warehouseCode && !sh.Posted && sh.StockIssueNumber == null && s.Status == SaleStatus.Completed
+            group l.Quantity by l.ItemCode)
+            .ToDictionaryAsync(g => g.Key, g => g.Sum(), cancellationToken);
+
+    public async Task<IReadOnlyList<LastPrice>> LastPricesAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+        await (
+            from l in db.Set<PosSaleLine>()
+            join s in db.Sales on l.SaleId equals s.Id
+            where s.SoldAt >= since && s.Status == SaleStatus.Completed && l.UnitPrice > 0
+            group new { l.ItemCode, l.UnitPrice, l.TaxCode, l.LineNo, s.SoldAt } by l.ItemCode into g
+            select g.OrderByDescending(x => x.SoldAt).ThenByDescending(x => x.LineNo).Select(x => new LastPrice(x.ItemCode, x.UnitPrice, x.TaxCode)).First())
+            .ToListAsync(cancellationToken);
 }
 
 internal sealed class EfPosUnitOfWork(PosDbContext db) : IPosUnitOfWork

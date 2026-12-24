@@ -31,7 +31,7 @@ public sealed class StockService(
     IClock clock,
     IApprovalPolicy approvals,
     IOptionsMonitor<InventoryOptions> options,
-    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IInventoryCatalog
+    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IInventoryCatalog, IStockOnHand
 {
     public const string SourceModule = "inv";
 
@@ -109,6 +109,13 @@ public sealed class StockService(
 
     public async Task<IReadOnlyList<InventoryItemInfo>> GetItemsAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
         (await items.GetByCodesAsync(codes.Select(Normalize).Distinct().ToList(), cancellationToken)).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive)).ToList();
+
+    async Task<IReadOnlyList<StockOnHandInfo>> IStockOnHand.ListAsync(string warehouseCode, CancellationToken cancellationToken)
+    {
+        var held = (await queries.BalancesAsync(null, Normalize(warehouseCode), false, cancellationToken)).ToDictionary(b => b.ItemCode, b => b.Quantity);
+        return (await items.ListAsync(false, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal)
+            .Select(i => new StockOnHandInfo(i.Code, i.Name, i.Unit, held.GetValueOrDefault(i.Code))).ToList();
+    }
 
     public async Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken) =>
         await warehouses.GetAsync(Normalize(code), false, cancellationToken) is { } w ? new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive) : null;
