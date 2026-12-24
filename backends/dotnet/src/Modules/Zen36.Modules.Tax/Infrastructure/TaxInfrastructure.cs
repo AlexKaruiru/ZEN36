@@ -48,6 +48,8 @@ internal sealed class ConfiguredEtimsGateway(IOptions<TaxOptions> options) : IEt
 
     public bool Enabled => string.Equals(options.Value.Etims.Mode, "Simulate", StringComparison.OrdinalIgnoreCase);
 
+    public bool Simulated => Enabled; // the only way of sending there is today
+
     public Task<Result<EtimsReceipt>> SendAsync(EtimsInvoice invoice, CancellationToken cancellationToken)
     {
         if (!Enabled)
@@ -104,7 +106,9 @@ internal sealed class WithholdingCertificateConfiguration : IEntityTypeConfigura
         b.Property(x => x.InvoiceNumber).HasMaxLength(50);
         b.Property(x => x.GrossAmount).HasPrecision(19, 2);
         b.Property(x => x.TaxWithheld).HasPrecision(19, 2);
-        b.HasIndex(x => new { x.Direction, x.CertificateNo }).IsUnique();
+        b.Property(x => x.VoidedBy).HasMaxLength(100);
+        b.Property(x => x.VoidReason).HasMaxLength(200);
+        b.HasIndex(x => new { x.Direction, x.CertificateNo }).IsUnique().HasFilter("voided_at IS NULL");
         b.HasIndex(x => x.Date);
     }
 }

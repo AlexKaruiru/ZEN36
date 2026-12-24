@@ -54,6 +54,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         await StockAndPosAsync(ct);
         await PeopleAsync(ct);
         await ProjectsAsync(ct);
+        await TaxAsync(ct);
         await SchoolAsync(ct);
         await HospitalAsync(ct);
         return true;
@@ -234,6 +235,15 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         {
             await Post("hrofficer", $"hr/pay-items/{code}/rates", rate, ct);
         }
+    }
+
+    /// <summary>The usual Kenyan taxes from November 2026 on, and VAT a customer withheld in that month.</summary>
+    private async Task TaxAsync(CancellationToken ct)
+    {
+        log("Tax: the usual Kenyan taxes from November 2026, one withholding certificate");
+        const string a = "accountant";
+        await Post(a, "tax/obligations/kenya-defaults?startsOn=2026-11-01", null, ct);
+        await Post(a, "tax/certificates", new { direction = "Received", kind = "Vat", certificateNo = "WHV-0001", date = "2026-11-28", partyPin = "P051234567A", partyName = "Lakeside Hotel", grossAmount = 87_000m, taxWithheld = 1_500m }, ct);
     }
 
     private async Task ProjectsAsync(CancellationToken ct)

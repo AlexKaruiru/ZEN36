@@ -16,7 +16,7 @@ partial class TaxDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222071444_InitialTax";
+    public override string LastMigrationId => "20261224153102_AddStartAndVoid";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -174,6 +174,10 @@ partial class TaxDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("name");
+
+                b.Property<DateOnly?>("StartsOn")
+                    .HasColumnType("date")
+                    .HasColumnName("starts_on");
 
                 b.HasKey("Id")
                     .HasName("pk_obligations");
@@ -392,6 +396,20 @@ partial class TaxDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(19,2)")
                     .HasColumnName("tax_withheld");
 
+                b.Property<string>("VoidReason")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("void_reason");
+
+                b.Property<DateTimeOffset?>("VoidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voided_at");
+
+                b.Property<string>("VoidedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("voided_by");
+
                 b.HasKey("Id")
                     .HasName("pk_withholding_certificates");
 
@@ -400,7 +418,8 @@ partial class TaxDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Direction", "CertificateNo")
                     .IsUnique()
-                    .HasDatabaseName("ix_withholding_certificates_direction_certificate_no");
+                    .HasDatabaseName("ix_withholding_certificates_direction_certificate_no")
+                    .HasFilter("voided_at IS NULL");
 
                 b.ToTable("withholding_certificates", "tax", t =>
                     {

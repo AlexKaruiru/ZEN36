@@ -20,3 +20,4 @@ export * from "./tabs";
 export * from "./toaster";
 export * from "./toggles";
 export * from "./tree-list";
+export { YearSelect } from "./year-select";

@@ -100,7 +100,7 @@ to change it), with no forced change and no expiry. It refuses to run outside De
 | User | Role | Can do |
 |---|---|---|
 | admin | ADMIN | everything |
-| accountant | ACCOUNTANT | all finance and fixed assets except approvals, period close, reversals; tax returns prepare; project billing |
+| accountant | ACCOUNTANT | all finance and fixed assets except approvals, period close, reversals; tax set-up, returns (not filing them), certificates and eTIMS; project billing |
 | approver | APPROVER | every approval and every view, period close, reversals, tax filing, timesheet approval, lab verification; creates nothing |
 | hrofficer | HR_OFFICER | HR and payroll except payroll approval |
 | manager | PROJECT_MANAGER | projects: plan, team, costs, own time; approves time on their own projects; no billing |

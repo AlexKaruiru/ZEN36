@@ -35,12 +35,22 @@ public sealed class TaxController(ITaxComplianceService tax) : TaxControllerBase
     /// <summary>Adds the usual Kenyan monthly obligations that are missing; check the due days against KRA and adjust.</summary>
     [HttpPost("obligations/kenya-defaults")]
     [RequirePermission("tax.manage")]
-    public async Task<ActionResult<IReadOnlyList<ObligationDto>>> KenyaDefaults(CancellationToken ct) => Ok(await tax.AddKenyaDefaultsAsync(ct));
+    public async Task<ActionResult<IReadOnlyList<ObligationDto>>> KenyaDefaults([FromQuery] DateOnly? startsOn, CancellationToken ct) => Ok(await tax.AddKenyaDefaultsAsync(startsOn, ct));
 
     [HttpGet("calendar")]
     [RequirePermission("tax.view")]
     public async Task<ActionResult<IReadOnlyList<CalendarEntryDto>>> Calendar([FromQuery] int? year, CancellationToken ct) =>
         year is null or (>= 2000 and <= 2100) ? Ok(await tax.CalendarAsync(year ?? 0, ct)) : BadRequest("Year: 2000-2100, or leave it out for this year.");
+
+    [HttpGet("returns")]
+    [RequirePermission("tax.view")]
+    public async Task<ActionResult<IReadOnlyList<TaxReturnDto>>> Returns([FromQuery] int year, CancellationToken ct) => Ok(await tax.ListReturnsAsync(year, ct));
+
+    /// <summary>The posted invoices and bills behind a VAT return.</summary>
+    [HttpGet("returns/{code}/{year:int}/{month:int}/documents")]
+    [RequirePermission("tax.view")]
+    public async Task<ActionResult<IReadOnlyList<ReturnDocumentDto>>> ReturnDocuments(string code, int year, int month, CancellationToken ct) =>
+        Respond(await tax.ListReturnDocumentsAsync(code, year, month, ct));
 
     [HttpPost("returns")]
     [RequirePermission("tax.returns.prepare")]
@@ -62,12 +72,17 @@ public sealed class TaxController(ITaxComplianceService tax) : TaxControllerBase
 
     [HttpGet("certificates")]
     [RequirePermission("tax.view")]
-    public async Task<ActionResult<IReadOnlyList<CertificateDto>>> Certificates([FromQuery] int year, [FromQuery] int month, [FromQuery] CertificateDirection? direction, CancellationToken ct) =>
-        Ok(await tax.ListCertificatesAsync(year, month, direction, ct));
+    public async Task<ActionResult<IReadOnlyList<CertificateDto>>> Certificates([FromQuery] int year, [FromQuery] int? month, [FromQuery] CertificateDirection? direction, CancellationToken ct) =>
+        year is >= 2000 and <= 2100 && (month is null or (>= 1 and <= 12)) ? Ok(await tax.ListCertificatesAsync(year, month, direction, ct)) : BadRequest("Year 2000-2100 and month 1-12, or no month for the whole year.");
 
     [HttpPost("certificates")]
     [RequirePermission("tax.manage")]
     public async Task<ActionResult<CertificateDto>> AddCertificate(CreateCertificateRequest request, CancellationToken ct) => Created(await tax.AddCertificateAsync(request, ct));
+
+    /// <summary>For one entered wrongly: it no longer counts, the record stays.</summary>
+    [HttpPost("certificates/{id:guid}/void")]
+    [RequirePermission("tax.manage")]
+    public async Task<ActionResult<CertificateDto>> VoidCertificate(Guid id, VoidCertificateRequest request, CancellationToken ct) => Respond(await tax.VoidCertificateAsync(id, request, ct));
 }
 
 /// <summary>Sales invoices to the tax authority's e-invoicing (KRA eTIMS).</summary>
@@ -78,6 +93,15 @@ public sealed class EtimsController(IEtimsService etims) : TaxControllerBase
     [RequirePermission("tax.view")]
     public async Task<ActionResult<IReadOnlyList<EtimsDocumentDto>>> List([FromQuery] EtimsStatus? status, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
         Ok(await etims.ListAsync(status, from, to, ct));
+
+    [HttpGet("setup")]
+    [RequirePermission("tax.view")]
+    public ActionResult<EtimsSetupDto> Setup() => Ok(etims.Setup());
+
+    /// <summary>Gives documents that failed as often as allowed a fresh set of attempts; send them after that.</summary>
+    [HttpPost("retry")]
+    [RequirePermission("tax.etims.send")]
+    public async Task<ActionResult<EtimsRetryResultDto>> Retry(CancellationToken ct) => Ok(await etims.RetryAsync(ct));
 
     [HttpPost("queue")]
     [RequirePermission("tax.etims.send")]

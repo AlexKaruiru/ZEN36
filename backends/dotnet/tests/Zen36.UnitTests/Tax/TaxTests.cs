@@ -49,8 +49,8 @@ public sealed class TaxTests
     public async Task Vat_return_brings_credit_forward_takes_withholding_vat_and_locks_once_filed()
     {
         SeedLedger();
-        Assert.Equal(8, (await Tax.AddKenyaDefaultsAsync(Ct)).Count);
-        Assert.Equal(8, (await Tax.AddKenyaDefaultsAsync(Ct)).Count); // nothing added twice
+        Assert.Equal(8, (await Tax.AddKenyaDefaultsAsync(null, Ct)).Count);
+        Assert.Equal(8, (await Tax.AddKenyaDefaultsAsync(null, Ct)).Count); // nothing added twice
         Assert.Equal("tax.period_open", (await Tax.PrepareAsync(new("VAT", 2027, 3), Ct)).Error.Code);
 
         var jan = Ok(await Tax.PrepareAsync(new("VAT", 2027, 1), Ct));
@@ -70,6 +70,11 @@ public sealed class TaxTests
 
         Assert.Equal("tax.return_not_filed", (await Tax.PayAsync("VAT", 2027, 2, new("PRN-1", new(2027, 3, 9)), Ct)).Error.Code);
         Assert.Equal("tax.invalid", (await Tax.FileAsync("VAT", 2027, 2, new(" "), Ct)).Error.Code);
+        register.Documents.Add(new(TaxDocumentKind.Sale, "INV-9", null, new(2027, 2, 27), "C1", "Acme Ltd", "P051", "KES", "Posted late", [L("S", 16, 1_000)]));
+        Assert.True(Ok(await Tax.GetReturnAsync("VAT", 2027, 2, Ct)).Changed);
+        Assert.Equal("tax.figures_changed", (await Tax.FileAsync("VAT", 2027, 2, new("KRA-ACK-2"), Ct)).Error.Code);
+        register.Documents.RemoveAt(register.Documents.Count - 1);
+        Assert.Equal(["INV-1 S", "INV-1 Z", "INV-1 E", "BILL-1 S", "BILL-2 S"], Ok(await Tax.ListReturnDocumentsAsync("VAT", 2027, 2, Ct)).Select(d => $"{d.Number} {d.TaxCode}"));
         Ok(await Tax.FileAsync("VAT", 2027, 2, new("KRA-ACK-2"), Ct));
         Assert.Equal("tax.return_filed", (await Tax.PrepareAsync(new("VAT", 2027, 2), Ct)).Error.Code);
         Assert.Equal("tax.return_filed",
@@ -82,7 +87,7 @@ public sealed class TaxTests
     [Fact]
     public async Task Withholding_and_manual_returns_and_the_filing_calendar()
     {
-        await Tax.AddKenyaDefaultsAsync(Ct);
+        await Tax.AddKenyaDefaultsAsync(null, Ct);
         Assert.Equal("tax.invalid", (await Tax.AddCertificateAsync(new(CertificateDirection.Issued, WithholdingKind.IncomeTax, "WT-1", new(2027, 2, 10), "P052", "Stationers Ltd", null, 100, 200), Ct)).Error.Code);
         Ok(await Tax.AddCertificateAsync(new(CertificateDirection.Issued, WithholdingKind.IncomeTax, "WT-1", new(2027, 2, 10), "P052", "Stationers Ltd", "S-90", 100_000, 5_000), Ct));
         Ok(await Tax.AddCertificateAsync(new(CertificateDirection.Received, WithholdingKind.IncomeTax, "WT-9", new(2027, 2, 11), "P051", "Acme Ltd", "INV-1", 50_000, 2_500), Ct));
@@ -100,6 +105,46 @@ public sealed class TaxTests
         Assert.Equal(("Overdue", "Overdue", "Due", "Upcoming"), (Status("PAYE", 2), Status("NSSF", 1), Status("VAT", 2), Status("VAT", 3)));
         Assert.Equal(new DateOnly(2027, 3, 20), calendar.Single(c => c.ObligationCode == "VAT" && c.Period == "2027-02").DueDate);
         Assert.Equal(45_000m, calendar.Single(c => c.ObligationCode == "PAYE" && c.Period == "2027-02").Payable);
+    }
+
+    [Fact]
+    public async Task A_voided_certificate_no_longer_counts_until_its_return_is_filed_and_months_before_the_start_are_not_due()
+    {
+        await Tax.AddKenyaDefaultsAsync(new(2027, 2, 14), Ct);
+        var calendar = await Tax.CalendarAsync(2027, Ct);
+        Assert.DoesNotContain(calendar, c => c.Period == "2027-01");
+        Assert.Equal(8, calendar.Count(c => c.Period == "2027-02"));
+        Assert.Equal("tax.invalid", (await Tax.PrepareAsync(new("VAT", 2027, 1), Ct)).Error.Code);
+
+        CreateCertificateRequest Cert(string no, decimal tax) => new(CertificateDirection.Issued, WithholdingKind.IncomeTax, no, new(2027, 2, 10), "P052", "Stationers Ltd", null, 100_000, tax);
+        var wrong = Ok(await Tax.AddCertificateAsync(Cert("WT-1", 50_000), Ct));
+        var right = Ok(await Tax.AddCertificateAsync(Cert("WT-2", 5_000), Ct));
+        Assert.Equal("tax.invalid", (await Tax.VoidCertificateAsync(wrong.Id, new(" "), Ct)).Error.Code);
+        Assert.Equal("registrar", Ok(await Tax.VoidCertificateAsync(wrong.Id, new("Wrong amount"), Ct)).VoidedBy);
+        Assert.Equal("tax.invalid", (await Tax.VoidCertificateAsync(wrong.Id, new("Again"), Ct)).Error.Code);
+        Assert.Equal(5_000m, Ok(await Tax.PrepareAsync(new("WHT", 2027, 2), Ct)).Payable);
+        Assert.Equal(2, (await Tax.ListCertificatesAsync(2027, null, null, Ct)).Count); // still on record
+
+        Ok(await Tax.FileAsync("WHT", 2027, 2, new("ACK"), Ct));
+        Assert.Equal("tax.return_filed", (await Tax.VoidCertificateAsync(right.Id, new("Late"), Ct)).Error.Code);
+        Assert.Equal(["WHT"], (await Tax.ListReturnsAsync(2027, Ct)).Select(r => r.ObligationCode));
+    }
+
+    [Fact]
+    public async Task Etims_gives_up_after_the_limit_and_can_be_told_to_try_again()
+    {
+        options.Etims.MaxAttempts = 1;
+        gateway.Enabled = true;
+        SeedLedger();
+        Ok(await Etims.QueueAsync(new(new(2027, 2, 1), new(2027, 2, 28)), Ct));
+        var invoice = register.Documents.Single(d => d.Number == "INV-1");
+        register.Documents.Remove(invoice);
+        Assert.Equal(1, Ok(await Etims.SendAsync(Ct)).Failed);
+        register.Documents.Add(invoice);
+        Assert.Equal((0, 0), Ok(await Etims.SendAsync(Ct)) is var none ? (none.Sent, none.Failed) : default);
+        Assert.Equal(1, (await Etims.RetryAsync(Ct)).Retried);
+        Assert.Equal(1, Ok(await Etims.SendAsync(Ct)).Sent);
+        Assert.Equal((true, "P000111222Z", 1), Etims.Setup() is var s ? (s.Enabled, s.Pin, s.MaxAttempts) : default);
     }
 
     [Fact]
@@ -168,6 +213,8 @@ public sealed class TaxTests
     private sealed class Gateway : IEtimsGateway
     {
         public bool Enabled { get; set; }
+
+        public bool Simulated => false;
 
         public List<EtimsInvoice> Sent { get; } = [];
 

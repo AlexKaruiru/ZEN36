@@ -11,11 +11,14 @@ public static class TaxErrors
 
     public static Error Exists(string what, string key) => Error.Conflict("tax.exists", $"{what} '{key}' already exists.");
 
-    public static Error ReturnFiled(string code, string period) => Error.Rule("tax.return_filed", $"The {code} return for {period} is filed: it cannot be prepared again.");
+    public static Error ReturnFiled(string code, string period) => Error.Rule("tax.return_filed", $"The {code} return for {period} is filed: nothing that counts in it can change.");
 
     public static Error ReturnNotFiled(string code, string period) => Error.Rule("tax.return_not_filed", $"The {code} return for {period} is not filed yet.");
 
     public static Error PeriodOpen(string period) => Error.Rule("tax.period_open", $"{period} has not ended: prepare its return after the month end.");
+
+    public static Error FiguresChanged(string code, string period) =>
+        Error.Rule("tax.figures_changed", $"The figures of the {code} return for {period} changed after it was prepared: prepare it again before filing.");
 
     public static readonly Error EtimsOff = Error.Rule("tax.etims_off", "eTIMS sending is off (Tax:Etims:Mode). Set it to Simulate for testing; live OSCU/VSCU is not built yet.");
 
@@ -65,26 +68,33 @@ public sealed class TaxObligation : AuditableEntity
 
     public bool IsActive { get; private set; }
 
-    public static Result<TaxObligation> Create(string? code, string? name, ObligationKind kind, int dueDay)
+    /// <summary>The first month to file, as its first day (e.g. when the business registered). Null: every month.</summary>
+    public DateOnly? StartsOn { get; private set; }
+
+    public static Result<TaxObligation> Create(string? code, string? name, ObligationKind kind, int dueDay, DateOnly? startsOn = null)
     {
         if (TaxErrors.Code(code, 20, "Obligation code", out var c).IsFailure || TaxErrors.Text(name, 100, "Obligation name").IsFailure || !Enum.IsDefined(kind) || dueDay is < 1 or > 28)
         {
             return TaxErrors.Invalid("Obligation: code, name, kind and a due day 1-28 of the following month.");
         }
 
-        return new TaxObligation { Code = c, Name = name!.Trim(), Kind = kind, DueDay = dueDay, IsActive = true };
+        return new TaxObligation { Code = c, Name = name!.Trim(), Kind = kind, DueDay = dueDay, IsActive = true, StartsOn = MonthOf(startsOn) };
     }
 
-    public Result Update(string? name, int dueDay, bool isActive)
+    public Result Update(string? name, int dueDay, bool isActive, DateOnly? startsOn)
     {
         if (TaxErrors.Text(name, 100, "Obligation name").IsFailure || dueDay is < 1 or > 28)
         {
             return TaxErrors.Invalid("Obligation: a name and a due day 1-28.");
         }
 
-        (Name, DueDay, IsActive) = (name!.Trim(), dueDay, isActive);
+        (Name, DueDay, IsActive, StartsOn) = (name!.Trim(), dueDay, isActive, MonthOf(startsOn));
         return Result.Success();
     }
+
+    public bool Covers(int year, int month) => StartsOn is null || new DateOnly(year, month, 1) >= StartsOn;
+
+    private static DateOnly? MonthOf(DateOnly? day) => day is { } d ? new DateOnly(d.Year, d.Month, 1) : null;
 
     public DateOnly DueDate(int year, int month) => new DateOnly(year, month, 1).AddMonths(1).AddDays(DueDay - 1);
 }
@@ -142,6 +152,8 @@ public sealed class TaxReturn : AuditableEntity
     public DateOnly? PaidOn { get; private set; }
 
     public string Period => $"{Year:0000}-{Month:00}";
+
+    public VatFigures Figures => new(TaxableSales, ZeroRatedSales, ExemptSales, OutputTax, TaxablePurchases, InputTax, WithholdingCredits, CreditBroughtForward, Payable, CreditCarriedForward);
 
     public Result SetFigures(VatFigures f)
     {
@@ -241,6 +253,29 @@ public sealed class WithholdingCertificate : AuditableEntity
 
     public decimal TaxWithheld { get; private set; }
 
+    public string? VoidedBy { get; private set; }
+
+    public DateTimeOffset? VoidedAt { get; private set; }
+
+    public string? VoidReason { get; private set; }
+
+    /// <summary>Entered wrongly: it no longer counts, and its number can be entered again. The record itself stays.</summary>
+    public Result Void(string? reason, string by, DateTimeOffset at)
+    {
+        if (VoidedAt is not null)
+        {
+            return TaxErrors.Invalid($"Certificate {CertificateNo} is already voided.");
+        }
+
+        if (TaxErrors.Text(reason, 200, "Reason").IsFailure)
+        {
+            return TaxErrors.Invalid("Voiding a certificate needs a reason (up to 200 characters).");
+        }
+
+        (VoidedBy, VoidedAt, VoidReason) = (by, at, reason!.Trim());
+        return Result.Success();
+    }
+
     public static Result<WithholdingCertificate> Create(CertificateDirection direction, WithholdingKind kind, string? certificateNo, DateOnly date, string? partyPin,
         string? partyName, string? invoiceNumber, decimal grossAmount, decimal taxWithheld)
     {
@@ -300,6 +335,9 @@ public sealed class EtimsDocument : AuditableEntity
 
     public void Sent(string controlNumber, string? signature, DateTimeOffset at) =>
         (Status, Attempts, ControlNumber, Signature, SentAt, LastError) = (EtimsStatus.Sent, Attempts + 1, controlNumber, signature, at, null);
+
+    /// <summary>It failed as often as allowed: gives it a fresh set of attempts.</summary>
+    public void Retry() => (Status, Attempts) = (EtimsStatus.Pending, 0);
 
     public void Failed(string error) => (Status, Attempts, LastError) = (EtimsStatus.Failed, Attempts + 1, error.Length > 500 ? error[..500] : error);
 }

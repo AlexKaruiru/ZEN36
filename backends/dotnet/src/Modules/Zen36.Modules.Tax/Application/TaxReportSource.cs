@@ -55,7 +55,7 @@ public sealed class TaxReportSource(ITaxRegister register, ITaxRepository store,
         var to = from.AddMonths(1).AddDays(-1);
         if (code == "tax.withholding")
         {
-            var certs = await tax.ListCertificatesAsync(year, month, null, cancellationToken);
+            var certs = (await tax.ListCertificatesAsync(year, month, null, cancellationToken)).Where(c => c.VoidedAt is null).ToList();
             return new ReportDataset([.. certs.Select(c => (IReadOnlyList<object?>)[c.Direction.ToString(), c.Kind.ToString(), c.CertificateNo, c.Date, c.PartyPin, c.PartyName,
                 c.InvoiceNumber, c.GrossAmount, c.TaxWithheld])], [null, null, null, null, null, null, null, certs.Sum(c => c.GrossAmount), certs.Sum(c => c.TaxWithheld)]);
         }

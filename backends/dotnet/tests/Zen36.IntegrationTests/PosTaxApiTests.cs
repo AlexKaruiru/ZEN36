@@ -226,6 +226,18 @@ public sealed class PosTaxApiTests(PostgresApiFixture fixture) : IClassFixture<P
         Assert.Equal(1, (await Expect(await m.PostAsJsonAsync("/api/v1/tax/etims/queue", new { from = "2026-11-01", to = "2026-11-30" }, Ct), HttpStatusCode.OK))
             .GetProperty("alreadyQueued").GetInt32());
 
+        var wrong = new { direction = "Received", kind = "IncomeTax", certificateNo = "WHT-0009", date = "2026-11-26", partyPin = "P051111111A", partyName = "County Hospital", grossAmount = 1_000m, taxWithheld = 500m };
+        var entered = await Expect(await m.PostAsJsonAsync("/api/v1/tax/certificates", wrong, Ct), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.Conflict, (await m.PostAsJsonAsync("/api/v1/tax/certificates", wrong, Ct)).StatusCode);
+        await Expect(await m.PostAsJsonAsync($"/api/v1/tax/certificates/{entered.GetProperty("id").GetGuid()}/void", new { reason = "Wrong amount" }, Ct), HttpStatusCode.OK);
+        await Expect(await m.PostAsJsonAsync("/api/v1/tax/certificates", wrong with { taxWithheld = 50m }, Ct), HttpStatusCode.Created); // the number is free again
+        Assert.Equal(3, (await Expect(await m.GetAsync("/api/v1/tax/certificates?year=2026", Ct), HttpStatusCode.OK)).GetArrayLength());
+        Assert.Equal(2, (await Expect(await m.GetAsync("/api/v1/tax/returns?year=2026", Ct), HttpStatusCode.OK)).GetArrayLength());
+        Assert.Equal(2, (await Expect(await m.GetAsync("/api/v1/tax/returns/VAT/2026/11/documents", Ct), HttpStatusCode.OK)).GetArrayLength());
+        Assert.False((await Expect(await m.GetAsync("/api/v1/tax/returns/VAT/2026/11", Ct), HttpStatusCode.OK)).GetProperty("changed").GetBoolean());
+        await Expect(await m.GetAsync("/api/v1/tax/etims/setup", Ct), HttpStatusCode.OK);
+        await Expect(await m.PostAsync("/api/v1/tax/etims/retry", null, Ct), HttpStatusCode.OK);
+
         Assert.True(await SqlRefused("UPDATE tax.returns SET payable = 1 WHERE obligation_code = 'VAT'"));
         Assert.True(await SqlRefused("UPDATE tax.withholding_certificates SET tax_withheld = 1"));
         Assert.True(await SqlRefused("DELETE FROM tax.etims_documents"));

@@ -380,6 +380,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Bank-specific setup template (chart of accounts, posting rules, roles, wording) and regulator reports (CBK) fed from the ERP side
 
 **Tax (tax)**
+- [x] Screens (2026-12-24): filing calendar, returns (prepare, file, pay, the invoices behind a VAT return), certificates that can be voided, eTIMS queue, taxes we file with a first month. A draft whose books changed cannot be filed before it is prepared again
+- [ ] Screens: paying a return posts nothing to the ledger (enter a journal or bank payment too); a filed return cannot be corrected, only a warning shows that its month changed; our own PIN and the eTIMS mode are in the settings file, no screen; no print; a database seeded before 2026-12-24 has no demo taxes, and its accountant role lacks the certificates, set-up and eTIMS permissions (both added on the office `zen36_dev`)
 - [ ] Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes; today Off or Simulate only
 - [ ] PAYE/NSSF/SHIF/AHL returns from `hr` payroll through an `Hr.Contracts` lookup (P10 monthly CSV, P9 yearly per employee); today entered by hand
 - [ ] iTax upload files in the exact VAT3/WHT templates (today rpt CSV with the same columns), annual income tax and installment tax, amended returns, penalties and interest
@@ -455,7 +457,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] HR and payroll screens (2026-12-24): employees (own pay items, payslips), pay items with dated rates and tax bands, payroll run with a preview, approval, post again, payslip to print; correcting a pay item's name/accounts and a hire date
 - [ ] HR and payroll screens: printed payslip has no company name or logo; a wrong rate cannot be corrected (only a later one added); a waiting run can only be rejected; anyone with `hr.employees.view` sees salaries; one payslip printed at a time; the lists show at most 120 runs; a database seeded before 2026-12-24 has no demo pay items or payroll (added on the office `zen36_dev`)
 - [ ] The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right)
-- [ ] Screens: the 39 planned ones. "Settings" (`/settings`) has no API yet
+- [ ] Screens: the 35 planned ones. "Settings" (`/settings`) has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`
