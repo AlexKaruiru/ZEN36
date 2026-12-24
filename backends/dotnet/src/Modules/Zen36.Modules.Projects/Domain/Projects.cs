@@ -218,6 +218,28 @@ public sealed class Project : AuditableEntity
         milestones.Add(milestone);
         return milestone;
     }
+
+    /// <summary>Corrects a milestone that is not reached yet.</summary>
+    public Result UpdateMilestone(Milestone milestone, string name, DateOnly dueDate, decimal amount)
+    {
+        if (milestone.Status != MilestoneStatus.Pending)
+        {
+            return PrjErrors.Rule("milestone_state", $"Milestone {milestone.Sequence} is {milestone.Status}: only one not reached yet is changed.");
+        }
+
+        if (!PrjErrors.Text(name, 200) || amount <= 0 || !PrjErrors.Money(amount))
+        {
+            return PrjErrors.Invalid("Milestone name and an amount above zero are required.");
+        }
+
+        if (milestones.Where(m => m != milestone).Sum(m => m.Amount) + amount > ContractValue)
+        {
+            return PrjErrors.Rule("over_contract", $"Milestones would exceed the contract value {ContractValue:N2}.");
+        }
+
+        milestone.Set(name.Trim(), dueDate, amount);
+        return Result.Success();
+    }
 }
 
 public sealed class ProjectTask : Entity
@@ -310,6 +332,8 @@ public sealed class Milestone : Entity
         (Status, ReachedOn) = (MilestoneStatus.Reached, on);
         return Result.Success();
     }
+
+    internal void Set(string name, DateOnly dueDate, decimal amount) => (Name, DueDate, Amount) = (name, dueDate, amount);
 
     internal void Invoiced(string invoiceNumber) => (Status, InvoiceNumber) = (MilestoneStatus.Invoiced, invoiceNumber);
 }

@@ -126,6 +126,14 @@ public sealed class ProjectsBankingApiTests(PostgresApiFixture fixture) : IClass
         var project = await Expect(await m.GetAsync("/api/v1/prj/projects/PRJ1", Ct), HttpStatusCode.OK);
         Assert.Equal((8m, 18_000m, 31_000m), (project.GetProperty("hours").GetDecimal(), project.GetProperty("cost").GetDecimal(), project.GetProperty("unbilled").GetDecimal()));
 
+        var choices = await Expect(await m.GetAsync("/api/v1/prj/choices", Ct), HttpStatusCode.OK);
+        Assert.Contains(choices.GetProperty("incomeAccounts").EnumerateArray(), a => a.GetProperty("code").GetString() == "4700");
+        Assert.DoesNotContain(choices.GetProperty("incomeAccounts").EnumerateArray(), a => a.GetProperty("code").GetString() == "1100");
+        Assert.Contains(choices.GetProperty("customers").EnumerateArray(), c => c.GetProperty("name").GetString() == "Ministry of Works");
+        var preview = await Expect(await m.GetAsync("/api/v1/prj/billing/PRJ1?upTo=2026-12-20", Ct), HttpStatusCode.OK);
+        Assert.Equal((31_000m, 2), (preview.GetProperty("total").GetDecimal(), preview.GetProperty("lines").GetArrayLength()));
+        Assert.Equal("PRJ1", Assert.Single((await Expect(await m.GetAsync("/api/v1/prj/time/projects", Ct), HttpStatusCode.OK)).EnumerateArray()).GetProperty("code").GetString());
+
         var billed = await Expect(await m.PostAsJsonAsync("/api/v1/prj/projects/PRJ1/bill", new { upTo = (string?)"2026-12-20" }, Ct), Saved);
         Assert.Equal(31_000m, billed.GetProperty("amount").GetDecimal()); // 8h x 2,500 + 10,000 + 10%
         var arInvoice = await Expect(await m.GetAsync($"/api/v1/ledger/ar/invoices?customer=C1", Ct), HttpStatusCode.OK);
@@ -140,9 +148,14 @@ public sealed class ProjectsBankingApiTests(PostgresApiFixture fixture) : IClass
         var withMilestone = await Expect(await m.PostAsJsonAsync("/api/v1/prj/projects/PRJ2/milestones", new { name = "Concept approved", dueDate = "2026-12-18", amount = 100_000m }, Ct), Saved);
         var milestone = withMilestone.GetProperty("milestones")[0].GetProperty("id").GetGuid();
         Assert.False((await m.PostAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}/invoice", null, Ct)).IsSuccessStatusCode); // not reached yet
+        await Expect(await m.PutAsJsonAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}", new { name = "Concept agreed", dueDate = "2026-12-19", amount = 100_000m }, Ct), Saved);
         await Expect(await m.PostAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}/reach", null, Ct), Saved);
         await Expect(await m.PostAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}/invoice", null, Ct), Saved);
         Assert.Equal(100_000m, (await Expect(await m.GetAsync("/api/v1/prj/projects/PRJ2", Ct), HttpStatusCode.OK)).GetProperty("billed").GetDecimal());
+
+        var invoices = await Expect(await m.GetAsync("/api/v1/prj/billing", Ct), HttpStatusCode.OK);
+        Assert.Equal([31_000m, 100_000m], invoices.EnumerateArray().Select(b => b.GetProperty("billed").GetDecimal()));
+        Assert.NotEqual(JsonValueKind.Null, (await Expect(await m.GetAsync("/api/v1/prj/projects/PRJ2/invoices", Ct), HttpStatusCode.OK))[0].GetProperty("invoiceId").ValueKind);
 
         Assert.True(await SqlRefused($"UPDATE prj.time_entries SET hours = 1 WHERE id = '{timeId}'"));
         Assert.True(await SqlRefused($"DELETE FROM prj.time_entries WHERE id = '{timeId}'"));

@@ -7528,6 +7528,28 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/milestones/{id}:
+    put:
+      tags: [prj]
+      operationId: updateMilestone
+      summary: Corrects a milestone that is not reached yet.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MilestoneRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/prj/projects/{code}/milestones/{id}/reach:
     post:
       tags: [prj]
@@ -7638,6 +7660,55 @@ paths:
               schema: { $ref: "#/components/schemas/ProjectInvoiceDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/choices:
+    get:
+      tags: [prj]
+      operationId: listProjectChoices
+      summary: What the project forms offer (names only), for users who may see neither the ledger nor the user list.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectChoicesDto" }
+  /api/v1/prj/billing:
+    get:
+      tags: [prj]
+      operationId: listProjectBilling
+      summary: Billable projects not closed, with what can be invoiced now.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BillingSummaryDto" } }
+  /api/v1/prj/billing/{code}:
+    get:
+      tags: [prj]
+      operationId: getProjectBilling
+      summary: What billing up to a date (default today) would invoice, the milestones and the invoices so far.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: upTo, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectBillingDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/time/projects:
+    get:
+      tags: [prj]
+      operationId: listTimeProjects
+      summary: The active projects the signed-in user is on or manages, with their open tasks.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TimeProjectDto" } }
   /api/v1/prj/time:
     get:
       tags: [prj]
@@ -12134,6 +12205,7 @@ components:
         name: { type: string }
         manager: { type: string }
         customerCode: { type: [string, "null"] }
+        customerName: { type: [string, "null"] }
         branch: { type: [string, "null"] }
         billing: { type: string, enum: [NonBillable, FixedPrice, TimeAndMaterials] }
         contractValue: { type: number }
@@ -12159,6 +12231,7 @@ components:
         name: { type: string }
         manager: { type: string }
         customerCode: { type: [string, "null"] }
+        customerName: { type: [string, "null"] }
         billing: { type: string, enum: [NonBillable, FixedPrice, TimeAndMaterials] }
         status: { type: string, enum: [Active, OnHold, Completed, Closed] }
     LogTimeRequest:
@@ -12174,18 +12247,21 @@ components:
         person: { type: [string, "null"] }
     TimeEntryDto:
       type: object
-      required: [id, projectCode, taskCode, person, date, hours, description, billable, cost, value, status]
+      required: [id, projectCode, projectName, taskCode, taskName, person, date, hours, description, billable, status, canDecide]
       properties:
         id: { type: string, format: uuid }
         projectCode: { type: string }
+        projectName: { type: string }
         taskCode: { type: string }
+        taskName: { type: string }
+        canDecide: { type: boolean, description: The signed-in user may approve or reject it. }
         person: { type: string }
         date: { type: string, format: date }
         hours: { type: number }
         description: { type: string }
         billable: { type: boolean }
-        cost: { type: number }
-        value: { type: number }
+        cost: { type: [number, "null"], description: "Only for who may see the team's rates." }
+        value: { type: [number, "null"] }
         status: { type: string, enum: [Draft, Submitted, Approved, Rejected] }
         approvedBy: { type: [string, "null"] }
         rejectReason: { type: [string, "null"] }
@@ -12226,10 +12302,74 @@ components:
       required: []
       properties:
         upTo: { type: [string, "null"], format: date }
+    ProjectChoiceDto:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    ProjectChoicesDto:
+      type: object
+      required: [customers, incomeAccounts, taxCodes, people, branches]
+      properties:
+        customers: { type: array, items: { $ref: "#/components/schemas/ProjectChoiceDto" } }
+        incomeAccounts: { type: array, items: { $ref: "#/components/schemas/ProjectChoiceDto" } }
+        taxCodes: { type: array, items: { $ref: "#/components/schemas/ProjectChoiceDto" } }
+        people: { type: array, items: { $ref: "#/components/schemas/ProjectChoiceDto" } }
+        branches: { type: array, items: { $ref: "#/components/schemas/ProjectChoiceDto" } }
+    TimeProjectDto:
+      type: object
+      required: [code, name, startDate, billable, tasks, people]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        startDate: { type: string, format: date }
+        billable: { type: boolean }
+        tasks: { type: array, items: { $ref: "#/components/schemas/ProjectChoiceDto" } }
+        people: { type: array, items: { type: string } }
+    BillingSummaryDto:
+      type: object
+      required: [code, name, customerCode, customerName, billing, status, billed, unbilled]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        customerCode: { type: string }
+        customerName: { type: string }
+        billing: { type: string, enum: [NonBillable, FixedPrice, TimeAndMaterials] }
+        status: { type: string, enum: [Active, OnHold, Completed, Closed] }
+        billed: { type: number }
+        unbilled: { type: number }
+    ProjectBillLineDto:
+      type: object
+      required: [description, quantity, unitPrice, amount]
+      properties:
+        description: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        amount: { type: number }
+    ProjectBillingDto:
+      type: object
+      required: [code, name, customerCode, customerName, billing, status, contractValue, upTo, lines, total, milestones, invoices]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        customerCode: { type: string }
+        customerName: { type: string }
+        billing: { type: string, enum: [NonBillable, FixedPrice, TimeAndMaterials] }
+        status: { type: string, enum: [Active, OnHold, Completed, Closed] }
+        contractValue: { type: number }
+        taxCode: { type: [string, "null"] }
+        upTo: { type: string, format: date }
+        lines: { type: array, items: { $ref: "#/components/schemas/ProjectBillLineDto" } }
+        total: { type: number }
+        milestones: { type: array, items: { $ref: "#/components/schemas/MilestoneDto" } }
+        invoices: { type: array, items: { $ref: "#/components/schemas/ProjectInvoiceDto" } }
     ProjectInvoiceDto:
       type: object
-      required: [sequence, reference, kind, invoiceNumber, amount, invoiceDate]
+      required: [sequence, reference, kind, invoiceNumber, amount, invoiceDate, posted]
       properties:
+        invoiceId: { type: [string, "null"], format: uuid }
+        posted: { type: boolean, description: Approved and in the ledger. }
         sequence: { type: integer }
         reference: { type: string }
         kind: { type: string, enum: [TimeAndMaterials, Milestone] }

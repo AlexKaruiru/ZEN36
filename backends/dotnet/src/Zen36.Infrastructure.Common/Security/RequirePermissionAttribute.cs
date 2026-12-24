@@ -7,13 +7,15 @@ using Zen36.SharedKernel;
 namespace Zen36.Infrastructure.Common.Security;
 
 /// <summary>
-/// 403 unless the signed-in user holds the permission. Signing in itself is enforced for every endpoint by the fallback
+/// 403 unless the signed-in user holds the permission (or, when more are given, any one of them). Signing in itself is enforced for every endpoint by the fallback
 /// policy (see <see cref="Zen36Authentication"/>); mark public endpoints [AllowAnonymous].
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
-public sealed class RequirePermissionAttribute(string permission) : Attribute, IAuthorizationFilter
+public sealed class RequirePermissionAttribute(string permission, params string[] others) : Attribute, IAuthorizationFilter
 {
     public string Permission { get; } = permission;
+
+    public IReadOnlyList<string> Others { get; } = others;
 
     public void OnAuthorization(AuthorizationFilterContext context)
     {
@@ -22,11 +24,11 @@ public sealed class RequirePermissionAttribute(string permission) : Attribute, I
         {
             context.Result = new UnauthorizedResult();
         }
-        else if (!user.HasPermission(Permission))
+        else if (!user.HasPermission(Permission) && !Others.Any(user.HasPermission))
         {
             context.Result = new ObjectResult(new ProblemDetails
             {
-                Status = StatusCodes.Status403Forbidden, Title = "Forbidden", Detail = $"You need the permission {Permission}.",
+                Status = StatusCodes.Status403Forbidden, Title = "Forbidden", Detail = $"You need the permission {string.Join(" or ", [Permission, .. Others])}.",
                 Extensions = { ["code"] = "auth.permission_required" },
             }) { StatusCode = StatusCodes.Status403Forbidden };
         }

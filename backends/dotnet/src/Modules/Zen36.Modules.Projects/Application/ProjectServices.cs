@@ -6,9 +6,12 @@ using Zen36.SharedKernel;
 namespace Zen36.Modules.Projects.Application;
 
 /// <summary>Projects, tasks, team, milestones, time, costs and billing through AR.</summary>
-public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork unitOfWork, ICurrentUser currentUser, IClock clock, IReceivablesService receivables) : IProjectCosting
+public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork unitOfWork, ICurrentUser currentUser, IClock clock, IReceivablesService receivables,
+    IChartOfAccounts chart, ITaxCodeList taxCodes, ICustomerList customers) : IProjectCosting
 {
     public const string ApprovePermission = "prj.time.approve";
+
+    private const string ViewPermission = "prj.projects.view";
 
     private string Me => currentUser.UserName ?? string.Empty;
 
@@ -20,6 +23,11 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
 
     private async Task<Result<Project>> ProjectAsync(string? code, CancellationToken ct) =>
         await FindAsync(code, ct) is { } p ? p : PrjErrors.NotFound("Project", Norm(code));
+
+    private bool IsMe(string person) => string.Equals(person, Me, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Someone else's time, and what an hour costs and brings, is for whoever runs the project or may open it.</summary>
+    private bool SeesTeam(Project p) => Manages(p) || currentUser.HasPermission(ViewPermission);
 
     private bool Manages(Project p) => currentUser.HasPermission(ApprovePermission) || string.Equals(p.Manager, Me, StringComparison.OrdinalIgnoreCase);
 
@@ -33,7 +41,7 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
             return created.Error;
         }
 
-        if (await CustomerCheckAsync(created.Value.CustomerCode, ct) is { } bad)
+        if (await BillingCheckAsync(created.Value, ct) is { } bad)
         {
             return bad;
         }
@@ -69,7 +77,7 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
             return set.Error;
         }
 
-        if (await CustomerCheckAsync(p.CustomerCode, ct) is { } bad)
+        if (await BillingCheckAsync(p, ct) is { } bad)
         {
             return bad;
         }
@@ -97,9 +105,9 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
             }
         }
 
-        if (status == ProjectStatus.Closed && (await UnbilledAsync(p, null, ct)).Total > 0)
+        if (status == ProjectStatus.Closed && ((await UnbilledAsync(p, null, ct)).Total > 0 || p.Milestones.Any(m => m.Status == MilestoneStatus.Reached)))
         {
-            return PrjErrors.Rule("unbilled", $"Project {p.Code} has unbilled time or costs: bill them first.");
+            return PrjErrors.Rule("unbilled", $"Project {p.Code} has unbilled time, costs or milestones: bill them first.");
         }
 
         var set = p.SetStatus(status);
@@ -112,10 +120,19 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
         return await DtoAsync(p, ct);
     }
 
-    public async Task<IReadOnlyList<ProjectSummaryDto>> ListAsync(ProjectStatus? status, string? manager, CancellationToken ct) =>
-        [.. (await store.ListAsync<Project>(p => status == null || p.Status == status, ct))
+    public async Task<IReadOnlyList<ProjectSummaryDto>> ListAsync(ProjectStatus? status, string? manager, CancellationToken ct)
+    {
+        var names = await CustomerNamesAsync(ct);
+        return [.. (await store.ListAsync<Project>(p => status == null || p.Status == status, ct))
             .Where(p => currentUser.CanSeeOrgUnit(p.Branch) && (manager is null || string.Equals(p.Manager, manager.Trim(), StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(p => p.Code).Select(p => new ProjectSummaryDto(p.Code, p.Name, p.Manager, p.CustomerCode, p.Billing, p.Status))];
+            .OrderBy(p => p.Code).Select(p => new ProjectSummaryDto(p.Code, p.Name, p.Manager, p.CustomerCode, NameOf(names, p), p.Billing, p.Status))];
+    }
+
+    private async Task<Dictionary<string, string>> CustomerNamesAsync(CancellationToken ct) =>
+        (await customers.ListNamesAsync(ct)).ToDictionary(c => c.Code, c => c.Name);
+
+    private static string? NameOf(Dictionary<string, string> names, Project p) =>
+        p.CustomerCode is null ? null : names.GetValueOrDefault(p.CustomerCode, p.CustomerCode);
 
     public async Task<Result<ProjectDto>> GetAsync(string code, CancellationToken ct) =>
         await ProjectAsync(code, ct) is { IsSuccess: true, Value: var p } ? await DtoAsync(p, ct) : PrjErrors.NotFound("Project", Norm(code));
@@ -131,6 +148,10 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
 
     public Task<Result<ProjectDto>> AddMilestoneAsync(string code, MilestoneRequest r, CancellationToken ct) =>
         ChangeAsync(code, p => p.AddMilestone(r.Name, r.DueDate, r.Amount), ct);
+
+    public Task<Result<ProjectDto>> UpdateMilestoneAsync(string code, Guid milestoneId, MilestoneRequest r, CancellationToken ct) =>
+        ChangeAsync(code, p => p.Milestones.FirstOrDefault(m => m.Id == milestoneId) is { } m
+            ? p.UpdateMilestone(m, r.Name, r.DueDate, r.Amount) : PrjErrors.NotFound("Milestone", milestoneId.ToString()), ct);
 
     public Task<Result<ProjectDto>> ReachMilestoneAsync(string code, Guid milestoneId, CancellationToken ct) =>
         ChangeAsync(code, p => p.Milestones.FirstOrDefault(m => m.Id == milestoneId) is { } m ? m.Reach(clock.Today) : PrjErrors.NotFound("Milestone", milestoneId.ToString()), ct);
@@ -163,10 +184,28 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
         return await DtoAsync(p, ct);
     }
 
-    private async Task<Error?> CustomerCheckAsync(string? customerCode, CancellationToken ct) =>
-        customerCode is null ? null
-        : await receivables.GetCustomerAsync(customerCode, ct) is { IsActive: true } ? null
-        : PrjErrors.NotFound("Customer", customerCode);
+    /// <summary>What invoices will use must exist now, not fail on the day of billing.</summary>
+    private async Task<Error?> BillingCheckAsync(Project p, CancellationToken ct)
+    {
+        if (p.CustomerCode is null)
+        {
+            return null;
+        }
+
+        if (await receivables.GetCustomerAsync(p.CustomerCode, ct) is not { IsActive: true })
+        {
+            return PrjErrors.NotFound("Customer", p.CustomerCode);
+        }
+
+        if ((await chart.GetAsync([p.IncomeAccountCode!], ct)).FirstOrDefault() is not { IsActive: true, Type: "Income" })
+        {
+            return PrjErrors.Rule("income_account", $"Account {p.IncomeAccountCode} is not an active income account.");
+        }
+
+        return p.TaxCode is not null && (await taxCodes.ListUsableAsync(ct)).All(t => t.Code != p.TaxCode)
+            ? PrjErrors.Rule("tax_code", $"Tax code {p.TaxCode} is not one in use.")
+            : null;
+    }
 
     // ---- time ----
 
@@ -218,13 +257,22 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
         return Dto(created.Value, p);
     }
 
+    /// <summary>The active projects the signed-in user is on (or manages), with their open tasks.</summary>
+    public async Task<IReadOnlyList<TimeProjectDto>> TimeProjectsAsync(CancellationToken ct) =>
+        [.. (await store.ListAsync<Project>(p => p.Status == ProjectStatus.Active, ct))
+            .Where(p => currentUser.CanSeeOrgUnit(p.Branch) && p.Members.Count > 0 && (Manages(p) || p.Member(Me) is not null)).OrderBy(p => p.Code)
+            .Select(p => new TimeProjectDto(p.Code, p.Name, p.StartDate, p.Billing == BillingMethod.TimeAndMaterials,
+                [.. p.Tasks.Where(t => !t.IsClosed).OrderBy(t => t.Code).Select(t => new ProjectChoiceDto(t.Code, t.Name))],
+                [.. p.Members.Where(m => Manages(p) || IsMe(m.UserName)).Select(m => m.UserName).Order()]))];
+
+    /// <summary>The user's own time, and everyone's on projects they run or may open.</summary>
     public async Task<IReadOnlyList<TimeEntryDto>> TimeAsync(string? projectCode, string? person, TimeStatus? status, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var projects = (await store.ListAsync<Project>(null, ct)).Where(p => currentUser.CanSeeOrgUnit(p.Branch) && (projectCode is null || p.Code == Norm(projectCode)))
             .ToDictionary(p => p.Id);
         var who = PrjErrors.Opt(person);
         var rows = await store.ListAsync<TimeEntry>(t => t.WorkDate >= from && t.WorkDate <= to && (status == null || t.Status == status), ct);
-        return [.. rows.Where(t => projects.ContainsKey(t.ProjectId) && (who is null || string.Equals(t.Person, who, StringComparison.OrdinalIgnoreCase)))
+        return [.. rows.Where(t => projects.TryGetValue(t.ProjectId, out var p) && (IsMe(t.Person) || SeesTeam(p)) && (who is null || string.Equals(t.Person, who, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(t => t.WorkDate).ThenBy(t => t.Person).Select(t => Dto(t, projects[t.ProjectId]))];
     }
 
@@ -429,11 +477,7 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
             return PrjErrors.Rule("nothing_to_bill", $"Project {p.Code} has nothing approved to bill up to {upTo:yyyy-MM-dd}.");
         }
 
-        var lines = time.GroupBy(t => (t.Person, t.BillRate)).OrderBy(g => g.Key.Person)
-            .Select(g => new ArInvoiceLineInput($"{p.Code} time: {g.Key.Person}", p.IncomeAccountCode!, g.Sum(t => t.Hours), g.Key.BillRate, p.TaxCode))
-            .Concat(costs.GroupBy(c => c.Type).OrderBy(g => g.Key)
-                .Select(g => new ArInvoiceLineInput($"{p.Code} {g.Key.ToString().ToLowerInvariant()} costs", p.IncomeAccountCode!, 1, g.Sum(c => c.BillAmount), p.TaxCode)))
-            .ToList();
+        var lines = Lines(p, time, costs);
         var invoice = await InvoiceAsync(p, ProjectInvoiceKind.TimeAndMaterials, $"{p.Name}: time and costs up to {upTo:yyyy-MM-dd}", lines, total, upTo, ct);
         if (invoice.IsFailure)
         {
@@ -451,7 +495,48 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return Dto(invoice.Value);
+        return await DtoAsync(invoice.Value, p, ct);
+    }
+
+    private static List<ArInvoiceLineInput> Lines(Project p, List<TimeEntry> time, List<ProjectCost> costs) =>
+        [.. time.GroupBy(t => (t.Person, t.BillRate)).OrderBy(g => g.Key.Person)
+            .Select(g => new ArInvoiceLineInput($"{p.Code} time: {g.Key.Person}", p.IncomeAccountCode!, g.Sum(t => t.Hours), g.Key.BillRate, p.TaxCode))
+            .Concat(costs.GroupBy(c => c.Type).OrderBy(g => g.Key)
+                .Select(g => new ArInvoiceLineInput($"{p.Code} {g.Key.ToString().ToLowerInvariant()} costs", p.IncomeAccountCode!, 1, g.Sum(c => c.BillAmount), p.TaxCode)))];
+
+    /// <summary>Billable projects not closed yet, with what can be invoiced now.</summary>
+    public async Task<IReadOnlyList<BillingSummaryDto>> BillingListAsync(CancellationToken ct)
+    {
+        var names = await CustomerNamesAsync(ct);
+        var billed = (await store.ListAsync<ProjectInvoice>(null, ct)).ToLookup(i => i.ProjectId, i => i.Amount);
+        var time = (await store.ListAsync<TimeEntry>(t => t.Billable && t.Status == TimeStatus.Approved && t.InvoiceNumber == null, ct)).ToLookup(t => t.ProjectId, t => t.Value);
+        var costs = (await store.ListAsync<ProjectCost>(c => c.Billable && c.InvoiceNumber == null, ct)).ToLookup(c => c.ProjectId, c => c.BillAmount);
+        return [.. (await store.ListAsync<Project>(p => p.Billing != BillingMethod.NonBillable && p.Status != ProjectStatus.Closed, ct))
+            .Where(p => currentUser.CanSeeOrgUnit(p.Branch)).OrderBy(p => p.Code)
+            .Select(p => new BillingSummaryDto(p.Code, p.Name, p.CustomerCode!, NameOf(names, p)!, p.Billing, p.Status, billed[p.Id].Sum(),
+                time[p.Id].Sum() + costs[p.Id].Sum() + p.Milestones.Where(m => m.Status == MilestoneStatus.Reached).Sum(m => m.Amount)))];
+    }
+
+    /// <summary>What billing this project up to a date would invoice, and what was invoiced before.</summary>
+    public async Task<Result<ProjectBillingDto>> BillingAsync(string code, DateOnly? upTo, CancellationToken ct)
+    {
+        var found = await ProjectAsync(code, ct);
+        if (found.IsFailure)
+        {
+            return found.Error;
+        }
+
+        var p = found.Value;
+        if (p.Billing == BillingMethod.NonBillable)
+        {
+            return PrjErrors.Rule("not_billable", $"Project {p.Code} is not billed to a customer.");
+        }
+
+        var to = upTo ?? clock.Today;
+        var (time, costs, total) = p.Billing == BillingMethod.TimeAndMaterials ? await UnbilledAsync(p, to, ct) : ([], [], 0);
+        return new ProjectBillingDto(p.Code, p.Name, p.CustomerCode!, NameOf(await CustomerNamesAsync(ct), p)!, p.Billing, p.Status, p.ContractValue, p.TaxCode, to,
+            [.. Lines(p, time, costs).Select(l => new ProjectBillLineDto(l.Description, l.Quantity, l.UnitPrice, decimal.Round(l.Quantity * l.UnitPrice, 2, MidpointRounding.AwayFromZero)))],
+            total, Milestones(p), await InvoiceDtosAsync(p, ct));
     }
 
     public async Task<Result<ProjectInvoiceDto>> InvoiceMilestoneAsync(string code, Guid milestoneId, CancellationToken ct)
@@ -483,7 +568,7 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
 
         m.Invoiced(invoice.Value.InvoiceNumber);
         await unitOfWork.SaveChangesAsync(ct);
-        return Dto(invoice.Value);
+        return await DtoAsync(invoice.Value, p, ct);
     }
 
     public async Task<Result<IReadOnlyList<ProjectInvoiceDto>>> InvoicesAsync(string code, CancellationToken ct)
@@ -494,9 +579,18 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
             return found.Error;
         }
 
-        var p = found.Value;
+        return await InvoiceDtosAsync(found.Value, ct);
+    }
 
-        return (await store.ListAsync<ProjectInvoice>(i => i.ProjectId == p.Id, ct)).OrderBy(i => i.Sequence).Select(Dto).ToList();
+    private async Task<List<ProjectInvoiceDto>> InvoiceDtosAsync(Project p, CancellationToken ct)
+    {
+        var dtos = new List<ProjectInvoiceDto>();
+        foreach (var i in (await store.ListAsync<ProjectInvoice>(i => i.ProjectId == p.Id, ct)).OrderBy(i => i.Sequence))
+        {
+            dtos.Add(await DtoAsync(i, p, ct));
+        }
+
+        return dtos;
     }
 
     private async Task<Result<ProjectInvoice>> InvoiceAsync(Project p, ProjectInvoiceKind kind, string description, IReadOnlyList<ArInvoiceLineInput> lines, decimal amount,
@@ -545,19 +639,31 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
             + (p.Billing == BillingMethod.FixedPrice ? p.Milestones.Where(m => m.Status == MilestoneStatus.Reached).Sum(m => m.Amount) : 0);
         var tasks = p.Tasks.OrderBy(t => t.Code).Select(t => new ProjectTaskDto(t.Code, t.Name, t.BudgetHours, t.BudgetCost, t.IsClosed,
             time.Where(x => x.TaskId == t.Id).Sum(x => x.Hours), time.Where(x => x.TaskId == t.Id).Sum(x => x.Cost) + costs.Where(c => c.TaskId == t.Id).Sum(c => c.Amount))).ToList();
-        return new(p.Code, p.Name, p.Manager, p.CustomerCode, p.Branch, p.Billing, p.ContractValue, p.IncomeAccountCode, p.TaxCode, p.StartDate, p.EndDate, p.Status,
+        return new(p.Code, p.Name, p.Manager, p.CustomerCode, NameOf(await CustomerNamesAsync(ct), p), p.Branch, p.Billing, p.ContractValue, p.IncomeAccountCode, p.TaxCode, p.StartDate, p.EndDate, p.Status,
             tasks.Sum(t => t.BudgetHours), tasks.Sum(t => t.BudgetCost), tasks.Sum(t => t.Hours), tasks.Sum(t => t.Cost), billed, unbilled, tasks,
             [.. p.Members.OrderBy(m => m.UserName).Select(m => new ProjectMemberDto(m.UserName, m.Role, m.CostRate, m.BillRate))],
-            [.. p.Milestones.OrderBy(m => m.Sequence).Select(m => new MilestoneDto(m.Id, m.Sequence, m.Name, m.DueDate, m.Amount, m.Status, m.ReachedOn, m.InvoiceNumber))]);
+            Milestones(p));
     }
 
-    private static TimeEntryDto Dto(TimeEntry t, Project p) =>
-        new(t.Id, p.Code, p.Tasks.FirstOrDefault(x => x.Id == t.TaskId)?.Code ?? string.Empty, t.Person, t.WorkDate, t.Hours, t.Description, t.Billable, t.Cost, t.Value,
-            t.Status, t.ApprovedBy, t.RejectReason, t.InvoiceNumber);
+    private static List<MilestoneDto> Milestones(Project p) =>
+        [.. p.Milestones.OrderBy(m => m.Sequence).Select(m => new MilestoneDto(m.Id, m.Sequence, m.Name, m.DueDate, m.Amount, m.Status, m.ReachedOn, m.InvoiceNumber))];
+
+    private TimeEntryDto Dto(TimeEntry t, Project p)
+    {
+        var task = p.Tasks.FirstOrDefault(x => x.Id == t.TaskId);
+        var rates = SeesTeam(p);
+        return new(t.Id, p.Code, p.Name, task?.Code ?? string.Empty, task?.Name ?? string.Empty, t.Person, t.WorkDate, t.Hours, t.Description, t.Billable,
+            rates ? t.Cost : null, rates ? t.Value : null, t.Status, t.ApprovedBy, t.RejectReason, t.InvoiceNumber,
+            t.Status == TimeStatus.Submitted && Manages(p) && !IsMe(t.Person));
+    }
 
     private static ProjectCostDto Dto(ProjectCost c, Project p) =>
         new(c.Id, p.Tasks.FirstOrDefault(x => x.Id == c.TaskId)?.Code ?? string.Empty, c.CostDate, c.Type, c.Description, c.Amount, c.Billable, c.BillAmount, c.Source,
             c.SourceKey, c.InvoiceNumber);
 
-    private static ProjectInvoiceDto Dto(ProjectInvoice i) => new(i.Sequence, i.Reference, i.Kind, i.InvoiceNumber, i.Amount, i.InvoiceDate, i.UpTo);
+    private async Task<ProjectInvoiceDto> DtoAsync(ProjectInvoice i, Project p, CancellationToken ct)
+    {
+        var ar = await receivables.FindInvoiceAsync(p.CustomerCode!, i.Reference, ct);
+        return new(i.Sequence, i.Reference, i.Kind, i.InvoiceNumber, i.Amount, i.InvoiceDate, i.UpTo, ar?.InvoiceId, ar?.Posted ?? false);
+    }
 }

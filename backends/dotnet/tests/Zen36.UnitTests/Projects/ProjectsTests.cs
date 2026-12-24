@@ -22,7 +22,7 @@ public sealed class ProjectsTests
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    private ProjectService Service => new(store, store, user, clock, ar);
+    private ProjectService Service => new(store, store, user, clock, ar, new Books(), new Books(), new Books());
 
     private static T Ok<T>(Result<T> result)
     {
@@ -39,6 +39,10 @@ public sealed class ProjectsTests
         Assert.Equal("prj.invalid", (await s.CreateAsync(new("WEB", "Website", "pm", BillingMethod.TimeAndMaterials, new(2027, 5, 1)), Ct)).Error.Code); // no customer
         Assert.Equal("prj.not_found", (await s.CreateAsync(new("WEB", "Website", "pm", BillingMethod.TimeAndMaterials, new(2027, 5, 1), CustomerCode: "NOPE",
             IncomeAccountCode: "4300"), Ct)).Error.Code);
+        Assert.Equal("prj.income_account", (await s.CreateAsync(new("WEB", "Website", "pm", BillingMethod.TimeAndMaterials, new(2027, 5, 1), CustomerCode: "ACME",
+            IncomeAccountCode: "1000"), Ct)).Error.Code); // an asset
+        Assert.Equal("prj.tax_code", (await s.CreateAsync(new("WEB", "Website", "pm", BillingMethod.TimeAndMaterials, new(2027, 5, 1), CustomerCode: "ACME",
+            IncomeAccountCode: "4300", TaxCode: "OLD"), Ct)).Error.Code);
         Ok(await s.CreateAsync(new("web", "Website", "pm", BillingMethod.TimeAndMaterials, new(2027, 5, 1), CustomerCode: "acme", IncomeAccountCode: "4300", TaxCode: "s"), Ct));
         Ok(await s.AddTaskAsync("WEB", new("DESIGN", "Design", 40, 60_000), Ct));
         Ok(await s.AddTaskAsync("WEB", new("BUILD", "Build", 100, 150_000), Ct));
@@ -53,7 +57,9 @@ public sealed class ProjectsTests
         var t1 = Ok(await s.LogTimeAsync(new("WEB", "DESIGN", new(2027, 5, 3), 8, "Wireframes"), Ct));
         var t2 = Ok(await s.LogTimeAsync(new("WEB", "DESIGN", new(2027, 5, 4), 6, "Mock-ups"), Ct));
         Assert.Equal("prj.day_full", (await s.LogTimeAsync(new("WEB", "BUILD", new(2027, 5, 3), 17, "Too much"), Ct)).Error.Code);
-        Assert.Equal((8_000m, 20_000m), (t1.Cost, t1.Value));
+        Assert.Equal((null, null, false), (t1.Cost, t1.Value, t1.CanDecide)); // not shown the rates
+        var offered = Assert.Single(await s.TimeProjectsAsync(Ct));
+        Assert.Equal(("WEB", true, "BUILD,DESIGN", "ann"), (offered.Code, offered.Billable, string.Join(',', offered.Tasks.Select(t => t.Code)), string.Join(',', offered.People)));
         Ok(await s.SubmitTimeAsync(t1.Id, Ct));
         Ok(await s.SubmitTimeAsync(t2.Id, Ct));
         user.Name = "ben";
@@ -63,7 +69,12 @@ public sealed class ProjectsTests
         Ok(await s.SubmitTimeAsync(t3.Id, Ct));
         var late = Ok(await s.LogTimeAsync(new("WEB", "BUILD", new(2027, 5, 18), 2, "Late fixes"), Ct)); // stays draft
 
+        Assert.All(await s.TimeAsync(null, null, null, new(2027, 5, 1), new(2027, 5, 31), Ct), t => Assert.Equal("ben", t.Person)); // only one's own
+
         user.Name = "pm";
+        Assert.Equal(["ann", "ben"], Assert.Single(await s.TimeProjectsAsync(Ct)).People);
+        var waiting = await s.TimeAsync("web", null, TimeStatus.Submitted, new(2027, 5, 1), new(2027, 5, 31), Ct);
+        Assert.Equal([(8_000m, 20_000m, true), (6_000m, 15_000m, true), (6_000m, 15_000m, true)], waiting.Select(t => (t.Cost!.Value, t.Value!.Value, t.CanDecide)));
         Assert.Equal("prj.not_member", (await s.LogTimeAsync(new("WEB", "BUILD", new(2027, 5, 3), 2, "x", Person: "zed"), Ct)).Error.Code);
         Ok(await s.ApproveTimeAsync(t1.Id, Ct));
         Assert.Equal("prj.time_state", (await s.ApproveTimeAsync(t1.Id, Ct)).Error.Code);
@@ -88,6 +99,10 @@ public sealed class ProjectsTests
         Assert.Equal("prj.pending_time", (await s.SetStatusAsync("WEB", ProjectStatus.Completed, Ct)).Error.Code);
 
         // Up to 16 May: ann 14 h x 2,500, ben 5 h x 3,000, hosting 5,500 and the copywriter 12,000 (no markup from AP).
+        var preview = Ok(await s.BillingAsync("WEB", new(2027, 5, 16), Ct));
+        Assert.Equal((67_500m, "Acme Ltd", 4), (preview.Total, preview.CustomerName, preview.Lines.Count));
+        Assert.Equal(preview.Total, preview.Lines.Sum(l => l.Amount));
+        Assert.Equal(("WEB", 0m, 67_500m), Assert.Single((await s.BillingListAsync(Ct)).Select(b => (b.Code, b.Billed, b.Unbilled))));
         ar.FailNext = true;
         Assert.Equal("ar.down", (await s.BillAsync("WEB", new(new(2027, 5, 16)), Ct)).Error.Code);
         var inv = Ok(await s.BillAsync("WEB", new(new(2027, 5, 16)), Ct));
@@ -130,14 +145,19 @@ public sealed class ProjectsTests
         var deposit = p.Milestones.Single(m => m.Sequence == 1);
 
         Assert.Equal("prj.milestone_state", (await s.InvoiceMilestoneAsync("FIT", deposit.Id, Ct)).Error.Code); // not reached
+        Assert.Equal("prj.over_contract", (await s.UpdateMilestoneAsync("FIT", deposit.Id, new("Deposit", new(2027, 5, 1), 300_001), Ct)).Error.Code);
+        var renamed = Ok(await s.UpdateMilestoneAsync("FIT", deposit.Id, new("Down payment", new(2027, 5, 2), 300_000), Ct)).Milestones[0];
+        Assert.Equal(("Down payment", new DateOnly(2027, 5, 2)), (renamed.Name, renamed.DueDate));
         Ok(await s.ReachMilestoneAsync("FIT", deposit.Id, Ct));
+        Assert.Equal("prj.milestone_state", (await s.UpdateMilestoneAsync("FIT", deposit.Id, new("Deposit", new(2027, 5, 1), 1), Ct)).Error.Code);
         user.Name = "cal";
         var t = Ok(await s.LogTimeAsync(new("FIT", "WORKS", new(2027, 5, 19), 8, "Partitions"), Ct));
-        Assert.Equal((6_400m, 0m, false), (t.Cost, t.Value, t.Billable)); // fixed price: time is cost only
+        Assert.False(t.Billable); // fixed price: time is cost only
         Ok(await s.SubmitTimeAsync(t.Id, Ct));
         Assert.Equal("prj.not_allowed", (await s.ApproveTimeAsync(t.Id, Ct)).Error.Code);
         user.Name = "pm";
-        Ok(await s.ApproveTimeAsync(t.Id, Ct));
+        t = Ok(await s.ApproveTimeAsync(t.Id, Ct));
+        Assert.Equal((6_400m, 0m), (t.Cost, t.Value));
         Ok(await s.SetMemberAsync("FIT", new("pm", 1_500, 0), Ct));
         var own = Ok(await s.LogTimeAsync(new("FIT", "WORKS", new(2027, 5, 19), 1, "Site visit"), Ct));
         Ok(await s.SubmitTimeAsync(own.Id, Ct));
@@ -146,10 +166,12 @@ public sealed class ProjectsTests
         var wip = Ok(await new ProjectReportSource(store, s, user).RunAsync("prj.wip", Args(), Ct));
         Assert.Equal(new object?[] { "FIT", "ACME", 0m, 0m, 300_000m, 300_000m }, wip.Rows.Single());
         Assert.Equal("prj.not_billable", (await s.BillAsync("FIT", new(), Ct)).Error.Code);
+        Assert.Equal(300_000m, Assert.Single(await s.BillingListAsync(Ct)).Unbilled);
+        Assert.Empty(Ok(await s.BillingAsync("FIT", null, Ct)).Lines);
 
         ar.Existing = new(Guid.NewGuid(), "INV-900", 300_000, true); // an earlier try made the AR invoice
         var inv = Ok(await s.InvoiceMilestoneAsync("FIT", deposit.Id, Ct));
-        Assert.Equal(("PRJ-FIT-1", "INV-900", ProjectInvoiceKind.Milestone), (inv.Reference, inv.InvoiceNumber, inv.Kind));
+        Assert.Equal(("PRJ-FIT-1", "INV-900", ProjectInvoiceKind.Milestone, true), (inv.Reference, inv.InvoiceNumber, inv.Kind, inv.Posted));
         Assert.Empty(ar.Created);
         var after = Ok(await s.GetAsync("FIT", Ct));
         Assert.Equal((MilestoneStatus.Invoiced, 300_000m, 0m, 6_400m), (after.Milestones[0].Status, after.Billed, after.Unbilled, after.Cost));
@@ -203,6 +225,16 @@ public sealed class ProjectsTests
             Task.FromResult(customerCode == "ACME" ? new CustomerInfo("ACME", "Acme Ltd", "KES", true, true) : null);
 
         public Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken) => Task.FromResult(Existing);
+    }
+
+    private sealed class Books : IChartOfAccounts, ITaxCodeList, ICustomerList
+    {
+        public Task<IReadOnlyList<LedgerAccountInfo>> GetAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LedgerAccountInfo>>([.. codes.Select(c => new LedgerAccountInfo(c, c, c[0] == '4' ? "Income" : "Asset", true))]);
+
+        public Task<IReadOnlyList<TaxCodeInfo>> ListUsableAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TaxCodeInfo>>([new("S", "Standard", 16)]);
+
+        public Task<IReadOnlyList<CustomerName>> ListNamesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CustomerName>>([new("ACME", "Acme Ltd", true)]);
     }
 
     private sealed class User : ICurrentUser

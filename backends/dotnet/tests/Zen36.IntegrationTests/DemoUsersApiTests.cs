@@ -49,6 +49,10 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
             ("accountant", "/api/v1/fa/accounts", "/api/v1/hr/employees"),
             ("hrofficer", "/api/v1/hr/employees", "/api/v1/ledger/accounts"),
             ("hrofficer", "/api/v1/hr/accounts", "/api/v1/ledger/accounts"),
+            ("manager", "/api/v1/prj/choices", "/api/v1/ledger/accounts"),
+            ("member", "/api/v1/prj/time/projects", "/api/v1/prj/projects"),
+            ("accountant", "/api/v1/prj/billing", "/api/v1/prj/projects"),
+            ("approver", "/api/v1/prj/time?from=2026-12-01&to=2026-12-31", "/api/v1/prj/time/projects"),
             ("store", "/api/v1/inv/items", "/api/v1/hr/employees"),
             ("store", "/api/v1/inv/accounts", "/api/v1/ledger/accounts"), // names to choose from, not the ledger
             ("cashier", "/api/v1/pos/tills", "/api/v1/ledger/accounts"),
@@ -79,6 +83,9 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
         Assert.Equal(["Approved", "Pending"], assets.EnumerateArray().Select(x => x.GetProperty("status").GetString()));
         Assert.Equal(HttpStatusCode.OK, (await (await SignIn("teacher")).GetAsync("/api/v1/edu/students", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await (await SignIn("doctor")).GetAsync("/api/v1/hms/patients?q=Grace", Ct)).StatusCode);
+
+        var billing = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/prj/billing", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
+        Assert.Equal([300_000m, 77_250m], billing.EnumerateArray().Select(b => b.GetProperty("unbilled").GetDecimal())); // a milestone; 14.5 h + 2 h + hosting
 
         var approver = await SignIn("approver");
         Assert.Equal(HttpStatusCode.Forbidden, (await approver.PostAsJsonAsync("/api/v1/ledger/accounts", new { code = "1000", name = "Cash", type = "Asset" }, Ct)).StatusCode);

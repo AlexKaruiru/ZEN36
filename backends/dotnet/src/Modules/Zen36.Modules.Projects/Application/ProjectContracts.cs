@@ -43,18 +43,29 @@ public sealed record ProjectMemberDto(string UserName, string? Role, decimal Cos
 
 public sealed record MilestoneDto(Guid Id, int Sequence, string Name, DateOnly DueDate, decimal Amount, MilestoneStatus Status, DateOnly? ReachedOn, string? InvoiceNumber);
 
-public sealed record ProjectDto(string Code, string Name, string Manager, string? CustomerCode, string? Branch, BillingMethod Billing, decimal ContractValue,
+public sealed record ProjectDto(string Code, string Name, string Manager, string? CustomerCode, string? CustomerName, string? Branch, BillingMethod Billing, decimal ContractValue,
     string? IncomeAccountCode, string? TaxCode, DateOnly StartDate, DateOnly? EndDate, ProjectStatus Status, decimal BudgetHours, decimal BudgetCost,
     decimal Hours, decimal Cost, decimal Billed, decimal Unbilled, IReadOnlyList<ProjectTaskDto> Tasks, IReadOnlyList<ProjectMemberDto> Members,
     IReadOnlyList<MilestoneDto> Milestones);
 
-public sealed record ProjectSummaryDto(string Code, string Name, string Manager, string? CustomerCode, BillingMethod Billing, ProjectStatus Status);
+public sealed record ProjectSummaryDto(string Code, string Name, string Manager, string? CustomerCode, string? CustomerName, BillingMethod Billing, ProjectStatus Status);
 
 /// <summary>Person defaults to the signed-in user; logging for someone else needs prj.time.approve.</summary>
 public sealed record LogTimeRequest(string ProjectCode, string TaskCode, DateOnly Date, decimal Hours, string Description, bool Billable = true, string? Person = null);
 
-public sealed record TimeEntryDto(Guid Id, string ProjectCode, string TaskCode, string Person, DateOnly Date, decimal Hours, string Description, bool Billable,
-    decimal Cost, decimal Value, TimeStatus Status, string? ApprovedBy, string? RejectReason, string? InvoiceNumber);
+/// <summary>Cost and Value only for who may see the team's rates; CanDecide: the signed-in user may approve or reject it.</summary>
+public sealed record TimeEntryDto(Guid Id, string ProjectCode, string ProjectName, string TaskCode, string TaskName, string Person, DateOnly Date, decimal Hours,
+    string Description, bool Billable, decimal? Cost, decimal? Value, TimeStatus Status, string? ApprovedBy, string? RejectReason, string? InvoiceNumber, bool CanDecide);
+
+/// <summary>A project the signed-in user may log time on now. People: who they may log it for.</summary>
+public sealed record TimeProjectDto(string Code, string Name, DateOnly StartDate, bool Billable, IReadOnlyList<ProjectChoiceDto> Tasks, IReadOnlyList<string> People);
+
+/// <summary>A code (a user name for people) and its name.</summary>
+public sealed record ProjectChoiceDto(string Code, string Name);
+
+/// <summary>What a project form offers: customers, income accounts, tax codes, people and branches in use, names only.</summary>
+public sealed record ProjectChoicesDto(IReadOnlyList<ProjectChoiceDto> Customers, IReadOnlyList<ProjectChoiceDto> IncomeAccounts, IReadOnlyList<ProjectChoiceDto> TaxCodes,
+    IReadOnlyList<ProjectChoiceDto> People, IReadOnlyList<ProjectChoiceDto> Branches);
 
 public sealed record RejectTimeRequest(string Reason);
 
@@ -66,4 +77,15 @@ public sealed record ProjectCostDto(Guid Id, string TaskCode, DateOnly Date, Cos
 /// <summary>Bills approved billable time and billable costs dated up to UpTo (default today).</summary>
 public sealed record BillProjectRequest(DateOnly? UpTo = null);
 
-public sealed record ProjectInvoiceDto(int Sequence, string Reference, ProjectInvoiceKind Kind, string InvoiceNumber, decimal Amount, DateOnly InvoiceDate, DateOnly? UpTo);
+/// <summary>Amount is before tax. Posted: the invoice is approved and in the ledger.</summary>
+public sealed record ProjectInvoiceDto(int Sequence, string Reference, ProjectInvoiceKind Kind, string InvoiceNumber, decimal Amount, DateOnly InvoiceDate, DateOnly? UpTo,
+    Guid? InvoiceId, bool Posted);
+
+/// <summary>A billable project that is not closed, with what can be invoiced now.</summary>
+public sealed record BillingSummaryDto(string Code, string Name, string CustomerCode, string CustomerName, BillingMethod Billing, ProjectStatus Status, decimal Billed, decimal Unbilled);
+
+/// <summary>What the next invoice would say (Lines, up to UpTo, time-and-materials only), the milestones and the invoices so far. Amounts before tax.</summary>
+public sealed record ProjectBillingDto(string Code, string Name, string CustomerCode, string CustomerName, BillingMethod Billing, ProjectStatus Status, decimal ContractValue,
+    string? TaxCode, DateOnly UpTo, IReadOnlyList<ProjectBillLineDto> Lines, decimal Total, IReadOnlyList<MilestoneDto> Milestones, IReadOnlyList<ProjectInvoiceDto> Invoices);
+
+public sealed record ProjectBillLineDto(string Description, decimal Quantity, decimal UnitPrice, decimal Amount);

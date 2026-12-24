@@ -9,4 +9,12 @@ public interface ICustomerDirectory
     Task<Result> EnsureCustomerAsync(EnsureCustomerCommand command, CancellationToken cancellationToken);
 }
 
+/// <summary>The customers to choose from in another module's forms: names only, for users who may not see receivables.</summary>
+public interface ICustomerList
+{
+    Task<IReadOnlyList<CustomerName>> ListNamesAsync(CancellationToken cancellationToken);
+}
+
+public sealed record CustomerName(string Code, string Name, bool IsActive);
+
 public sealed record EnsureCustomerCommand(string Code, string Name, string CurrencyCode, string ReceivableAccountCode);

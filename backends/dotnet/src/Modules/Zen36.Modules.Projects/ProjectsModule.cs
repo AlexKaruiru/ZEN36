@@ -25,6 +25,7 @@ public sealed class ProjectsModule : IModule
         services.AddScoped<IProjectRepository, EfProjectRepository>();
         services.AddScoped<IProjectUnitOfWork, EfProjectUnitOfWork>();
         services.AddScoped<ProjectService>();
+        services.AddScoped<ProjectChoicesService>();
         services.AddScoped<IProjectCosting>(sp => sp.GetRequiredService<ProjectService>());
         services.AddScoped<Zen36.SharedKernel.Reporting.IReportSource, ProjectReportSource>();
     }

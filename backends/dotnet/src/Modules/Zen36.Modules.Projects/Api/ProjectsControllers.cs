@@ -61,6 +61,12 @@ public sealed class ProjectsController(ProjectService projects) : PrjControllerB
     [RequirePermission("prj.projects.manage")]
     public async Task<ActionResult<ProjectDto>> AddMilestone(string code, MilestoneRequest request, CancellationToken ct) => Respond(await projects.AddMilestoneAsync(code, request, ct));
 
+    /// <summary>Corrects a milestone that is not reached yet.</summary>
+    [HttpPut("{code}/milestones/{id:guid}")]
+    [RequirePermission("prj.projects.manage")]
+    public async Task<ActionResult<ProjectDto>> UpdateMilestone(string code, Guid id, MilestoneRequest request, CancellationToken ct) =>
+        Respond(await projects.UpdateMilestoneAsync(code, id, request, ct));
+
     [HttpPost("{code}/milestones/{id:guid}/reach")]
     [RequirePermission("prj.projects.manage")]
     public async Task<ActionResult<ProjectDto>> Reach(string code, Guid id, CancellationToken ct) => Respond(await projects.ReachMilestoneAsync(code, id, ct));
@@ -91,12 +97,41 @@ public sealed class ProjectsController(ProjectService projects) : PrjControllerB
     public async Task<ActionResult<ProjectInvoiceDto>> Bill(string code, BillProjectRequest request, CancellationToken ct) => Respond(await projects.BillAsync(code, request, ct));
 }
 
+/// <summary>What the project forms offer: names only.</summary>
+[Route("prj/choices")]
+public sealed class ProjectChoicesController(ProjectChoicesService choices) : PrjControllerBase
+{
+    [HttpGet]
+    [RequirePermission("prj.projects.manage")]
+    public async Task<ActionResult<ProjectChoicesDto>> Get(CancellationToken ct) => Ok(await choices.GetAsync(ct));
+}
+
+/// <summary>What can be billed, for whoever bills without seeing the projects themselves.</summary>
+[Route("prj/billing")]
+public sealed class ProjectBillingController(ProjectService projects) : PrjControllerBase
+{
+    [HttpGet]
+    [RequirePermission("prj.billing")]
+    public async Task<ActionResult<IReadOnlyList<BillingSummaryDto>>> List(CancellationToken ct) => Ok(await projects.BillingListAsync(ct));
+
+    /// <summary>What billing up to a date (default today) would invoice, and the invoices so far.</summary>
+    [HttpGet("{code}")]
+    [RequirePermission("prj.billing")]
+    public async Task<ActionResult<ProjectBillingDto>> Get(string code, [FromQuery] DateOnly? upTo, CancellationToken ct) => Respond(await projects.BillingAsync(code, upTo, ct));
+}
+
 /// <summary>Timesheets: log, submit, approve (project manager or approver, never one's own), reject, delete drafts.</summary>
 [Route("prj/time")]
 public sealed class TimeController(ProjectService projects) : PrjControllerBase
 {
-    [HttpGet]
+    /// <summary>The projects the signed-in user may log time on now, with their open tasks.</summary>
+    [HttpGet("projects")]
     [RequirePermission("prj.time.log")]
+    public async Task<ActionResult<IReadOnlyList<TimeProjectDto>>> Projects(CancellationToken ct) => Ok(await projects.TimeProjectsAsync(ct));
+
+    /// <summary>One's own time, and everyone's on projects one manages, approves or may open.</summary>
+    [HttpGet]
+    [RequirePermission("prj.time.log", "prj.time.approve")]
     public async Task<ActionResult<IReadOnlyList<TimeEntryDto>>> List([FromQuery] string? project, [FromQuery] string? person, [FromQuery] TimeStatus? status,
         [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) => Ok(await projects.TimeAsync(project, person, status, from, to, ct));
 
@@ -109,11 +144,11 @@ public sealed class TimeController(ProjectService projects) : PrjControllerBase
     public async Task<ActionResult<TimeEntryDto>> Submit(Guid id, CancellationToken ct) => Respond(await projects.SubmitTimeAsync(id, ct));
 
     [HttpPost("{id:guid}/approve")]
-    [RequirePermission("prj.time.log")]
+    [RequirePermission("prj.time.log", "prj.time.approve")]
     public async Task<ActionResult<TimeEntryDto>> Approve(Guid id, CancellationToken ct) => Respond(await projects.ApproveTimeAsync(id, ct));
 
     [HttpPost("{id:guid}/reject")]
-    [RequirePermission("prj.time.log")]
+    [RequirePermission("prj.time.log", "prj.time.approve")]
     public async Task<ActionResult<TimeEntryDto>> Reject(Guid id, RejectTimeRequest request, CancellationToken ct) => Respond(await projects.RejectTimeAsync(id, request, ct));
 
     [HttpDelete("{id:guid}")]

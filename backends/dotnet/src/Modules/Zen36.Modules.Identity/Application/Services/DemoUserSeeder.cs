@@ -22,6 +22,8 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
         ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "fa.", "tax.view", "tax.returns.prepare", "prj.billing", "-fin.periods.close", "-.approve"]),
         ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "pos.shifts.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify"]),
         ("HR_OFFICER", "HR officer", "hrofficer", ["hr.", "-hr.payroll.approve"]),
+        ("PROJECT_MANAGER", "Project manager", "manager", ["prj.", "-prj.time.approve", "-prj.billing"]), // still approves time on their own projects
+        ("TEAM_MEMBER", "Project team member", "member", ["prj.time.log"]),
         ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve"]),
         ("CASHIER", "Cashier", "cashier", ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create"]),
         ("TEACHER", "Teacher", "teacher", ["edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view"]),

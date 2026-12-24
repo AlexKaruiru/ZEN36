@@ -357,6 +357,12 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Correcting a wrong diagnosis (today it stays; add another primary), cancelling a billed visit (credit in AR)
 
 **Projects (prj)**
+- [x] Screens (2026-12-24): projects with tasks, team, milestones, time, costs and invoices; own time; approvals; billing with a preview; forms get customers, accounts, tax codes and people from `prj/choices`, so nobody needs ledger or user permissions
+- [ ] Take someone off the team (now: only their role and rates change); delete a task (now: close it); undo a reached milestone
+- [ ] A project invoice that is rejected in receivables still counts as billed, and its hours cannot be billed again
+- [ ] Hours the manager adds for someone else do not show under the manager's own "Time": that person sends them
+- [ ] Weekly timesheet grid, timer; project reports screen (`prj.reports.view` has no screen)
+- [ ] Demo users `manager` and `member` are not in the Java backend's demo levels; an existing `zen36_dev` gets the users from `seed-demo`, but the two demo projects only on a new database
 - [ ] Feed costs automatically: procurement bills, inventory issues and payroll calling `IProjectCosting` (contract built, callers not wired); a project dimension on GL journals in `fin` for project P&L in the ledger
 - [ ] WIP accounting entries (accrue unbilled revenue / capitalise costs) and revenue recognition by % complete
 - [ ] Sub-tasks (WBS hierarchy), task dependencies and Gantt dates, resource planning and capacity
@@ -449,7 +455,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] HR and payroll screens (2026-12-24): employees (own pay items, payslips), pay items with dated rates and tax bands, payroll run with a preview, approval, post again, payslip to print; correcting a pay item's name/accounts and a hire date
 - [ ] HR and payroll screens: printed payslip has no company name or logo; a wrong rate cannot be corrected (only a later one added); a waiting run can only be rejected; anyone with `hr.employees.view` sees salaries; one payslip printed at a time; the lists show at most 120 runs; a database seeded before 2026-12-24 has no demo pay items or payroll (added on the office `zen36_dev`)
 - [ ] The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right)
-- [ ] Screens: the 43 planned ones. "Settings" (`/settings`) has no API yet
+- [ ] Screens: the 39 planned ones. "Settings" (`/settings`) has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`
@@ -474,7 +480,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 **Cross-cutting**
 - [x] Demo users for Development: `Zen36.Host seed-demo` (9 levels, password 123456; STARTING.md "Test data")
 - [x] Demo business data in `seed-demo` (`DemoDataSeeder`, through the API; STARTING.md table)
-- [ ] Demo data not seeded yet: fee structures, exams, projects, legal contracts, banking maps, purchase/sales orders
+- [ ] Demo data not seeded yet: fee structures, exams, legal contracts, banking maps, purchase/sales orders
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)
 - [ ] Outbox/event bus to replace the idempotent cross-module posting stand-in
 - [x] Integration tests, migrations and triggers on PostgreSQL: every module, 51 tests (2026-12-22, `docs/TEST_LOG.md`)

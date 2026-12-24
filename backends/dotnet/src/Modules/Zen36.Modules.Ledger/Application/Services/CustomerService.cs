@@ -13,7 +13,7 @@ public sealed class CustomerService(
     IAccountRepository accounts,
     ILedgerUnitOfWork unitOfWork,
     IValidator<CreateCustomerRequest> createValidator,
-    IValidator<UpdateCustomerRequest> updateValidator) : ICustomerService, Contracts.ICustomerDirectory
+    IValidator<UpdateCustomerRequest> updateValidator) : ICustomerService, Contracts.ICustomerDirectory, Contracts.ICustomerList
 {
     public async Task<Result> EnsureCustomerAsync(Contracts.EnsureCustomerCommand command, CancellationToken cancellationToken)
     {
@@ -26,6 +26,8 @@ public sealed class CustomerService(
         return created.IsSuccess || created.Error.Code == LedgerErrors.CustomerCodeTaken(command.Code).Code ? Result.Success() : Result.Failure(created.Error);
     }
 
+    public async Task<IReadOnlyList<Contracts.CustomerName>> ListNamesAsync(CancellationToken cancellationToken) =>
+        [.. (await customers.ListAsync(cancellationToken)).Select(c => new Contracts.CustomerName(c.Code, c.Name, c.IsActive))];
 
     public async Task<IReadOnlyList<CustomerDto>> ListAsync(CancellationToken cancellationToken) =>
         (await customers.ListAsync(cancellationToken)).Select(c => c.ToDto()).ToList();

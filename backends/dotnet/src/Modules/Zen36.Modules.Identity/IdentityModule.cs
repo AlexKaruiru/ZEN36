@@ -47,6 +47,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<DemoUserSeeder>();
         services.AddScoped<IAuthService>(sp => sp.GetRequiredService<AuthService>());
         services.AddScoped<IUserAdminService, UserAdminService>();
+        services.AddScoped<Contracts.IUserDirectory, UserDirectory>();
         services.AddScoped<OrganisationService>();
         services.AddScoped<Contracts.IOrganisation>(sp => sp.GetRequiredService<OrganisationService>());
 

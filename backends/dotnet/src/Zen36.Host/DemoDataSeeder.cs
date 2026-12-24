@@ -53,6 +53,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         await AssetsAsync(ct);
         await StockAndPosAsync(ct);
         await PeopleAsync(ct);
+        await ProjectsAsync(ct);
         await SchoolAsync(ct);
         await HospitalAsync(ct);
         return true;
@@ -232,6 +233,39 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         if (rate is not null)
         {
             await Post("hrofficer", $"hr/pay-items/{code}/rates", rate, ct);
+        }
+    }
+
+    private async Task ProjectsAsync(CancellationToken ct)
+    {
+        log("Projects: a website billed by the hour, an office fit-out billed by milestones");
+        const string pm = "manager";
+        await Post(pm, "prj/projects", new { code = "WEB", name = "Customer website", manager = pm, billing = "TimeAndMaterials", startDate = "2026-12-01", endDate = "2027-02-28", customerCode = "C001", contractValue = 0m, incomeAccountCode = "4700", taxCode = "V16" }, ct);
+        await Post(pm, "prj/projects/WEB/tasks", new { code = "DESIGN", name = "Design", budgetHours = 40m, budgetCost = 60_000m }, ct);
+        await Post(pm, "prj/projects/WEB/tasks", new { code = "BUILD", name = "Build", budgetHours = 120m, budgetCost = 180_000m }, ct);
+        await Put(pm, "prj/projects/WEB/members", new { userName = pm, role = "Project manager", costRate = 2_000m, billRate = 5_000m }, ct);
+        await Put(pm, "prj/projects/WEB/members", new { userName = "member", role = "Designer", costRate = 1_200m, billRate = 3_500m }, ct);
+        await Time("member", "DESIGN", "2026-12-02", 8m, "First sketches", pm, ct);
+        await Time("member", "DESIGN", "2026-12-03", 6.5m, "Second round after comments", pm, ct);
+        await Time(pm, "DESIGN", "2026-12-03", 2m, "Meeting with the customer", "approver", ct);
+        await Time("member", "BUILD", "2026-12-04", 7m, "Home page", null, ct);
+        await Post(pm, "prj/projects/WEB/costs", new { taskCode = "BUILD", date = "2026-12-04", type = "Expense", description = "Hosting for a year", amount = 15_000m, billable = true, markupPercent = 10m }, ct);
+
+        await Post(pm, "prj/projects", new { code = "FITOUT", name = "Office fit-out", manager = pm, billing = "FixedPrice", startDate = "2026-12-01", customerCode = "C002", contractValue = 900_000m, incomeAccountCode = "4700", taxCode = "V16" }, ct);
+        await Post(pm, "prj/projects/FITOUT/tasks", new { code = "WORKS", name = "Works", budgetHours = 0m, budgetCost = 600_000m }, ct);
+        await Post(pm, "prj/projects/FITOUT/milestones", new { name = "Deposit", dueDate = "2026-12-05", amount = 300_000m }, ct);
+        var project = await Post(pm, "prj/projects/FITOUT/milestones", new { name = "Handover", dueDate = "2027-01-31", amount = 600_000m }, ct);
+        await Post(pm, $"prj/projects/FITOUT/milestones/{project.GetProperty("milestones")[0].GetProperty("id").GetGuid()}/reach", null, ct);
+    }
+
+    /// <summary>Hours sent for approval on WEB; without an approver they wait.</summary>
+    private async Task Time(string person, string taskCode, string date, decimal hours, string description, string? approver, CancellationToken ct)
+    {
+        var id = (await Post(person, "prj/time", new { projectCode = "WEB", taskCode, date, hours, description, billable = true }, ct)).GetProperty("id").GetGuid();
+        await Post(person, $"prj/time/{id}/submit", null, ct);
+        if (approver is not null)
+        {
+            await Post(approver, $"prj/time/{id}/approve", null, ct);
         }
     }
 

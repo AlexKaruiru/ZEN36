@@ -45,17 +45,22 @@ export function CardFooter({ className, ...props }: ComponentProps<"div">) {
 /** A part of a page under its own heading, e.g. a customer's invoices. */
 export function Section({
   title,
+  description,
   actions,
   children,
 }: {
   title: ReactNode;
+  description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold text-lg">{title}</h2>
+        <div>
+          <h2 className="font-semibold text-lg">{title}</h2>
+          {description && <p className="text-muted text-sm">{description}</p>}
+        </div>
         {actions}
       </div>
       {children}

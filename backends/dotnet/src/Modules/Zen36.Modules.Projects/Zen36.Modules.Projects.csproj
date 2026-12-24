@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- prj: projects and job costing (tasks, team rates, time, costs, milestones, billing via AR). Uses Ledger.Contracts only. -->
+  <!-- prj: projects and job costing (tasks, team rates, time, costs, milestones, billing via AR). Uses Ledger.Contracts and Identity.Contracts only. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
@@ -9,7 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
     <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
-    <!-- Ledger.Contracts (customers, AR invoices) only; architecture tests enforce it. -->
+    <!-- Ledger.Contracts (customers, AR invoices, accounts) and Identity.Contracts (people, branches) only; architecture tests enforce it. -->
+    <ProjectReference Include="..\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
     <ProjectReference Include="..\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
   </ItemGroup>
   <ItemGroup>
