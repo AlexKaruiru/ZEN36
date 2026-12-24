@@ -160,6 +160,13 @@ public sealed class HrPayrollApiTests(PostgresApiFixture fixture) : IClassFixtur
             await JournalLines(posted.GetProperty("journalId").GetGuid()));
         Assert.NotEqual(HttpStatusCode.Created, (await Maker.PostAsJsonAsync("/api/v1/hr/payroll-runs", new { period = "2026-12-01", payDate = "2026-12-29" }, Ct)).StatusCode);
 
+        Assert.Equal("maker", posted.GetProperty("changedBy").GetString());
+        var own = await Expect(await Maker.GetAsync("/api/v1/hr/employees/E1/payslips", Ct), HttpStatusCode.OK);
+        Assert.Equal(85_116.65m, Assert.Single(own.EnumerateArray()).GetProperty("payslip").GetProperty("net").GetDecimal());
+        Assert.Equal(0, (await Expect(await Maker.GetAsync("/api/v1/hr/employees/E3/payslips", Ct), HttpStatusCode.OK)).GetArrayLength());
+        Assert.Equal(7, (await Expect(await Maker.GetAsync("/api/v1/hr/accounts", Ct), HttpStatusCode.OK)).GetArrayLength());
+        await Expect(await Maker.PutAsJsonAsync("/api/v1/hr/pay-items/LOAN", new { name = "Loan", sequence = 4, expenseAccountCode = (string?)null, liabilityAccountCode = "2330" }, Ct), HttpStatusCode.OK);
+
         // Pension goes to 6% from January: a new rate version, no code change; December stays as posted.
         await Expect(await Maker.PostAsJsonAsync("/api/v1/hr/pay-items/PENS/rates",
             new { effectiveFrom = "2027-01-01", rate = (decimal?)6m, cap = (decimal?)null, relief = (decimal?)null, bands = (object[]?)null }, Ct), HttpStatusCode.OK);

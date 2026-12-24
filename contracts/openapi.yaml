@@ -3153,6 +3153,17 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SalesInvoiceDto" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/accounts:
+    get:
+      tags: [hr]
+      operationId: listPayAccounts
+      summary: Active GL accounts to choose from in pay items (names only), for users who may not see the ledger.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PayAccountDto" } }
   /api/v1/hr/pay-items:
     get:
       tags: [hr]
@@ -3194,6 +3205,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PayItemDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [hr]
+      operationId: updatePayItem
+      summary: Name, order and accounts, from the next run on. How the item is worked out never changes.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdatePayItemRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayItemDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/hr/pay-items/{code}/rates:
     post:
       tags: [hr]
@@ -3283,7 +3314,7 @@ paths:
     put:
       tags: [hr]
       operationId: updateEmployee
-      summary: Name, department, job title, exit date and basic salary; applies from the next run.
+      summary: Name, department, job title, dates and basic salary; applies from the next run.
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -3298,6 +3329,20 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/EmployeeDto" }
         "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/employees/{code}/payslips:
+    get:
+      tags: [hr]
+      operationId: listEmployeePayslips
+      summary: The employee's payslips, newest first.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EmployeePayslipDto" } }
         "404": { $ref: "#/components/responses/Problem" }
   /api/v1/hr/employees/{code}/pay-items:
     put:
@@ -9517,6 +9562,21 @@ components:
         sequence: { type: integer, description: "Order within the same basis step." }
         expenseAccountCode: { type: [string, "null"], maxLength: 20 }
         liabilityAccountCode: { type: [string, "null"], maxLength: 20 }
+    UpdatePayItemRequest:
+      type: object
+      required: [name, sequence]
+      properties:
+        name: { type: string, maxLength: 200 }
+        sequence: { type: integer }
+        expenseAccountCode: { type: [string, "null"], maxLength: 20 }
+        liabilityAccountCode: { type: [string, "null"], maxLength: 20 }
+    PayAccountDto:
+      type: object
+      required: [code, name, type]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/AccountType" }
     BandRequest:
       type: object
       required: [from, rate]
@@ -9580,6 +9640,7 @@ components:
         jobTitle: { type: [string, "null"], maxLength: 100 }
         exitDate: { type: [string, "null"], format: date }
         basicSalary: { type: number, minimum: 0 }
+        hireDate: { type: [string, "null"], format: date, description: "Only to correct it; null keeps the one on record." }
     EmployeePayItemRequest:
       type: object
       required: [payItemCode]
@@ -9639,7 +9700,7 @@ components:
         lines: { type: array, items: { $ref: "#/components/schemas/PayslipLineDto" } }
     PayrollRunDto:
       type: object
-      required: [id, number, period, payDate, grossTotal, deductionsTotal, employerCostTotal, netTotal, journalId, postingError, status, verifiedBy, verifiedAt, verifierRemarks, payslips]
+      required: [id, number, period, payDate, grossTotal, deductionsTotal, employerCostTotal, netTotal, journalId, postingError, status, verifiedBy, verifiedAt, verifierRemarks, changedBy, payslips]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [PAY-000001] }
@@ -9655,7 +9716,19 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: Who ran it. }
         payslips: { type: array, description: "Empty in lists.", items: { $ref: "#/components/schemas/PayslipDto" } }
+    EmployeePayslipDto:
+      type: object
+      required: [runId, runNumber, period, payDate, journalId, status, payslip]
+      properties:
+        runId: { type: string, format: uuid }
+        runNumber: { type: string, examples: [PAY-000001] }
+        period: { type: string, format: date }
+        payDate: { type: string, format: date }
+        journalId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        payslip: { $ref: "#/components/schemas/PayslipDto" }
     CreateFolderRequest:
       type: object
       required: [name]

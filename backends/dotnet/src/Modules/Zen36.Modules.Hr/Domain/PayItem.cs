@@ -109,6 +109,28 @@ public sealed partial class PayItem : AuditableEntity
         };
     }
 
+    /// <summary>Name, order and accounts, from the next run on. How it is worked out never changes: that needs a new item.</summary>
+    public Result Update(string name, int sequence, string? expenseAccount, string? liabilityAccount)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200)
+        {
+            return HrErrors.CodeInvalid;
+        }
+
+        var expense = string.IsNullOrWhiteSpace(expenseAccount) ? null : expenseAccount.Trim();
+        var liability = string.IsNullOrWhiteSpace(liabilityAccount) ? null : liabilityAccount.Trim();
+        if (expense is null != ExpenseAccountCode is null || liability is null != LiabilityAccountCode is null || expense?.Length > 20 || liability?.Length > 20)
+        {
+            return HrErrors.PayItemSetupInvalid;
+        }
+
+        Name = name.Trim();
+        Sequence = sequence;
+        ExpenseAccountCode = expense;
+        LiabilityAccountCode = liability;
+        return Result.Success();
+    }
+
     /// <summary>Adds a rate version. Fixed items have no rates.</summary>
     public Result AddRate(DateOnly effectiveFrom, decimal? rate, decimal? cap, decimal? relief, IReadOnlyList<(decimal From, decimal Rate)> bands)
     {

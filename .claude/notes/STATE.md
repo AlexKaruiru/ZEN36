@@ -445,8 +445,11 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] Point of sale screens (2026-12-24): Sell (open a shift, tap/search/scan items, last price and tax filled in, stock left, split payment, change, receipt), shifts (cash-up without showing what is expected, short/over, post again, void a sale), tills, payment methods
 - [ ] Point of sale screens: names of the ledger account and warehouse need `inv.stock.view` as well as `pos.setup.manage`; the ledger journal is shown as a number, without a link
 - [x] Fixed assets screens (2026-12-24): register with totals, new asset (also taken on from an old register), depreciation to come, moves, additions/revaluations/write-downs, disposals with gain or loss, depreciation runs month by month with a preview, categories; journals and post again
-- [ ] Fixed assets screens: no print or export of the register, no attachments; a waiting run, change or disposal can only be rejected, not corrected; the "Changes in value" tab reads all disposals and adjustments; an existing `zen36_dev` lacks the demo accounts 1590, 3200, 6500, 6590 and the Accountant role lacks `fa.` there (only a fresh seed has them)
-- [ ] Screens: the 46 planned ones. "Settings" (`/settings`) has no API yet
+- [ ] Fixed assets screens: no print or export of the register, no attachments; a waiting run, change or disposal can only be rejected, not corrected; the "Changes in value" tab reads all disposals and adjustments; a database seeded before 2026-12-24 needs accounts 1590, 3200, 6500, 6590 and `fa.` on the Accountant role added by hand (done on the office `zen36_dev`)
+- [x] HR and payroll screens (2026-12-24): employees (own pay items, payslips), pay items with dated rates and tax bands, payroll run with a preview, approval, post again, payslip to print; correcting a pay item's name/accounts and a hire date
+- [ ] HR and payroll screens: printed payslip has no company name or logo; a wrong rate cannot be corrected (only a later one added); a waiting run can only be rejected; anyone with `hr.employees.view` sees salaries; one payslip printed at a time; the lists show at most 120 runs; a database seeded before 2026-12-24 has no demo pay items or payroll (added on the office `zen36_dev`)
+- [ ] The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right)
+- [ ] Screens: the 43 planned ones. "Settings" (`/settings`) has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`
@@ -471,7 +474,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 **Cross-cutting**
 - [x] Demo users for Development: `Zen36.Host seed-demo` (9 levels, password 123456; STARTING.md "Test data")
 - [x] Demo business data in `seed-demo` (`DemoDataSeeder`, through the API; STARTING.md table)
-- [ ] Demo data not seeded yet: pay items and a payroll run, fee structures, exams, fixed assets, projects, legal contracts, banking maps, purchase/sales orders
+- [ ] Demo data not seeded yet: fee structures, exams, projects, legal contracts, banking maps, purchase/sales orders
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)
 - [ ] Outbox/event bus to replace the idempotent cross-module posting stand-in
 - [x] Integration tests, migrations and triggers on PostgreSQL: every module, 51 tests (2026-12-22, `docs/TEST_LOG.md`)

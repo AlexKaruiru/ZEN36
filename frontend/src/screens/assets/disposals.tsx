@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { posting, type View, ViewSelect, views } from "@/components/journal-records";
 import { PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
 import { Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
@@ -11,7 +12,7 @@ import { assetsApi, type Disposal } from "@/lib/api/fa/assets";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { DisposeDialog } from "./change-dialogs";
-import { paths, posting, useAssetNames, type View, ViewSelect, views } from "./shared";
+import { paths, useAssetNames } from "./shared";
 
 export default function DisposalsScreen() {
   const { open } = useWorkspace();
@@ -78,7 +79,9 @@ export default function DisposalsScreen() {
             rowId={(r) => r.id}
             onRowClick={(r) => open(`${paths.disposals}/${r.id}`)}
             toolbar={<ViewSelect value={view} onChange={setView} />}
-            empty={<EmptyState title={msg(view === "all" ? "asset.disposals.empty" : "asset.noneInView")} />}
+            empty={
+              <EmptyState title={msg(view === "all" ? "asset.disposals.empty" : "records.noneInView")} />
+            }
           />
         )}
       </QueryState>

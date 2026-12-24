@@ -183,7 +183,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
 
     private async Task PeopleAsync(CancellationToken ct)
     {
-        log("HR and CRM: employees, leads");
+        log("HR and CRM: employees, pay items, a payroll, leads");
         (string Code, string Name, string Department, string Title, decimal Basic)[] staff =
         [
             ("E001", "Achieng Otieno", "Finance", "Accountant", 120_000m), ("E002", "Brian Mwangi", "Stores", "Storekeeper", 45_000m),
@@ -195,6 +195,25 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
             await Post("hrofficer", "hr/employees", new { code, name, department, jobTitle = title, hireDate = "2025-01-06", exitDate = (string?)null, basicSalary = basic }, ct);
         }
 
+        // Rates for trying payroll, not to be relied on: check the law before using them for real.
+        await PayItem("HOUSE", "House allowance", "Earning", "Fixed", "Basic", taxable: true, false, false, 1, "6010", null, null, ct);
+        await PayItem("PENS", "Pension", "Deduction", "Percent", "Gross", false, reducesTaxable: true, appliesToAll: true, 1, null, "2310",
+            new { effectiveFrom = "2026-01-01", rate = (decimal?)6m, cap = (decimal?)6_480m }, ct);
+        await PayItem("PENSER", "Pension (employer)", "EmployerCost", "Percent", "Gross", false, false, appliesToAll: true, 2, "6020", "2310",
+            new { effectiveFrom = "2026-01-01", rate = (decimal?)6m, cap = (decimal?)6_480m }, ct);
+        await PayItem("PAYE", "Income tax (PAYE)", "Deduction", "Bands", "Taxable", false, false, appliesToAll: true, 1, null, "2320", new
+        {
+            effectiveFrom = "2026-01-01", relief = (decimal?)2_400m,
+            bands = new[] { new { from = 0m, rate = 10m }, new { from = 24_000m, rate = 25m }, new { from = 32_333m, rate = 30m }, new { from = 500_000m, rate = 32.5m }, new { from = 800_000m, rate = 35m } },
+        }, ct);
+        await PayItem("LOAN", "Staff loan", "Deduction", "Fixed", "Basic", false, false, false, 3, null, "2330", null, ct);
+        await Put("hrofficer", "hr/employees/E001/pay-items", new
+        {
+            items = new[] { new { payItemCode = "HOUSE", amount = 30_000m }, new { payItemCode = "LOAN", amount = 5_000m } },
+        }, ct);
+        var run = await Post("hrofficer", "hr/payroll-runs", new { period = "2026-11-01", payDate = "2026-11-28" }, ct);
+        await Approve($"hr/payroll-runs/{run.GetProperty("id").GetGuid()}", ct);
+
         foreach (var (name, company, value) in new[] { ("Jane Wambui", "Lakeside Hotel", 500_000m), ("Paul Odhiambo", "Kisumu Motors", 250_000m) })
         {
             await Post("admin", "crm/leads", new
@@ -202,6 +221,17 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
                 fullName = name, company, email = $"{name.Split(' ')[0].ToLowerInvariant()}@demo.zen36.test", phone = "+254700000001", source = "Website", owner = "admin",
                 estimatedValue = (decimal?)value,
             }, ct);
+        }
+    }
+
+    private async Task PayItem(
+        string code, string name, string kind, string method, string basis, bool taxable, bool reducesTaxable, bool appliesToAll, int sequence,
+        string? expenseAccountCode, string? liabilityAccountCode, object? rate, CancellationToken ct)
+    {
+        await Post("hrofficer", "hr/pay-items", new { code, name, kind, method, basis, taxable, reducesTaxable, appliesToAll, sequence, expenseAccountCode, liabilityAccountCode }, ct);
+        if (rate is not null)
+        {
+            await Post("hrofficer", $"hr/pay-items/{code}/rates", rate, ct);
         }
     }
 

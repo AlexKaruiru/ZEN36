@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { approvalFacts } from "@/components/approval-actions";
+import { posting } from "@/components/journal-records";
 import { JournalLink } from "@/components/ledger/links";
 import { PostingAlert } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
@@ -11,7 +12,7 @@ import { useScreenTab } from "@/components/workspace/workspace";
 import { type Adjustment, assetsApi } from "@/lib/api/fa/assets";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { AssetLink, posting, RecordHeader, useAccountLabel, useSeesLedger } from "./shared";
+import { AssetLink, RecordHeader, useAccountLabel, useSeesLedger } from "./shared";
 
 export default function AdjustmentScreen() {
   const id = useScreenTab().params.id ?? "";

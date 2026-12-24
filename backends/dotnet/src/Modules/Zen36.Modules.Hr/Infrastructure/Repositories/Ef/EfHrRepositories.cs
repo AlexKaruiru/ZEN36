@@ -35,6 +35,11 @@ internal sealed class EfHrRepository(HrDbContext db) : IHrRepository
     public async Task<IReadOnlyList<PayrollRun>> ListRunsAsync(CancellationToken cancellationToken) =>
         await db.Runs.AsNoTracking().OrderByDescending(r => r.Period).ThenByDescending(r => r.Number).Take(120).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<PayrollRun>> ListRunsOfAsync(Guid employeeId, CancellationToken cancellationToken) =>
+        await db.Runs.AsNoTracking().Where(r => r.Payslips.Any(p => p.EmployeeId == employeeId))
+            .Include(r => r.Payslips.Where(p => p.EmployeeId == employeeId)).ThenInclude(p => p.Lines)
+            .OrderByDescending(r => r.Period).ThenByDescending(r => r.Number).Take(120).ToListAsync(cancellationToken);
+
     public Task<PayrollRun?> GetRunAsync(Guid id, bool track, CancellationToken cancellationToken)
     {
         var query = db.Runs.Include(r => r.Payslips).ThenInclude(p => p.Lines).AsSplitQuery().Where(r => r.Id == id);

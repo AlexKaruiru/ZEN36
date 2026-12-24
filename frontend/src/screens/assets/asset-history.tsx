@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { posting } from "@/components/journal-records";
 import { PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
 import { type Column, DataTable, EmptyState } from "@/components/ui";
@@ -8,7 +9,7 @@ import { useWorkspace } from "@/components/workspace/workspace";
 import { type AssetTransfer, assetsApi, type ScheduleRow } from "@/lib/api/fa/assets";
 import { formatDate, formatMoney, formatMonth } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { paths, posting } from "./shared";
+import { paths } from "./shared";
 
 const scheduleAmount = (
   key: "charge" | "accumulated" | "netBookValue",

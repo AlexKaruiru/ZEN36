@@ -8,8 +8,11 @@ namespace Zen36.Modules.Hr.Application.Services;
 
 /// <summary>Pay items (with dated rate versions) and employees. Changes are audited; they take effect on the next run.</summary>
 // TODO(auth): salary and pay-item changes need their own permission (and maker-checker for banks) once roles exist.
-public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, IHrUnitOfWork unitOfWork) : IHrSetupService
+public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, IAccountList accountList, IHrUnitOfWork unitOfWork) : IHrSetupService
 {
+    public async Task<IReadOnlyList<PayAccountDto>> ListAccountsAsync(CancellationToken cancellationToken) =>
+        (await accountList.ListActiveAsync(cancellationToken)).Select(a => new PayAccountDto(a.Code, a.Name, a.Type)).ToList();
+
     public async Task<IReadOnlyList<PayItemDto>> ListPayItemsAsync(CancellationToken cancellationToken) =>
         (await store.ListPayItemsAsync(cancellationToken)).Select(i => i.ToDto()).ToList();
 
@@ -27,18 +30,7 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
         }
 
         var item = created.Value;
-        var wanted = new List<(string, string[])>();
-        if (item.ExpenseAccountCode is { } expense)
-        {
-            wanted.Add((expense, ["Expense"]));
-        }
-
-        if (item.LiabilityAccountCode is { } liability)
-        {
-            wanted.Add((liability, ["Liability"]));
-        }
-
-        var accounts = await CheckAccountsAsync(chart, wanted, cancellationToken);
+        var accounts = await CheckAccountsAsync(item, cancellationToken);
         if (accounts.IsFailure)
         {
             return accounts.Error;
@@ -51,6 +43,25 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
 
         store.Add(item);
         return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? item.ToDto() : HrErrors.PayItemExists(item.Code);
+    }
+
+    public async Task<Result<PayItemDto>> UpdatePayItemAsync(string code, UpdatePayItemRequest request, CancellationToken cancellationToken)
+    {
+        var item = await store.GetPayItemAsync(Norm(code), true, cancellationToken);
+        if (item is null)
+        {
+            return HrErrors.PayItemNotFound(Norm(code));
+        }
+
+        var updated = item.Update(request.Name, request.Sequence, request.ExpenseAccountCode, request.LiabilityAccountCode);
+        var accounts = updated.IsFailure ? updated : await CheckAccountsAsync(item, cancellationToken);
+        if (accounts.IsFailure)
+        {
+            return accounts.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return item.ToDto();
     }
 
     public Task<Result<PayItemDto>> AddPayItemRateAsync(string code, AddPayItemRateRequest request, CancellationToken cancellationToken) =>
@@ -94,7 +105,7 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
             return HrErrors.EmployeeNotFound(Norm(code));
         }
 
-        var updated = employee.Update(request.Name, request.Department, request.JobTitle, request.ExitDate, request.BasicSalary);
+        var updated = employee.Update(request.Name, request.Department, request.JobTitle, request.ExitDate, request.BasicSalary, request.HireDate);
         if (updated.IsFailure)
         {
             return updated.Error;
@@ -132,6 +143,22 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return employee.ToDto();
+    }
+
+    private Task<Result> CheckAccountsAsync(PayItem item, CancellationToken ct)
+    {
+        var wanted = new List<(string, string[])>();
+        if (item.ExpenseAccountCode is { } expense)
+        {
+            wanted.Add((expense, ["Expense"]));
+        }
+
+        if (item.LiabilityAccountCode is { } liability)
+        {
+            wanted.Add((liability, ["Liability"]));
+        }
+
+        return CheckAccountsAsync(chart, wanted, ct);
     }
 
     internal static async Task<Result> CheckAccountsAsync(IChartOfAccounts chart, IReadOnlyList<(string Code, string[] Types)> wanted, CancellationToken ct)

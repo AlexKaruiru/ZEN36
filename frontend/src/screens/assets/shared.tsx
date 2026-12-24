@@ -3,9 +3,10 @@
 import { type QueryKey, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ApprovalActions } from "@/components/approval-actions";
+import { posting } from "@/components/journal-records";
 import { AccountCodeSelect, accountLabel } from "@/components/ledger/account-select";
-import { isRefused, PostAgain, PostingBadge } from "@/components/posting";
-import { Badge, Combobox, PageHeader, Select, TextLink, toast } from "@/components/ui";
+import { PostAgain, PostingBadge } from "@/components/posting";
+import { Badge, Combobox, PageHeader, TextLink } from "@/components/ui";
 import { ScreenLink, useCan } from "@/components/workspace/workspace";
 import { type Asset, type AssetCategory, type AssetRecordKind, assetsApi } from "@/lib/api/fa/assets";
 import type { ApprovalStatus } from "@/lib/api/types";
@@ -73,12 +74,6 @@ interface AssetRecord {
   postingError: string | null;
   changedBy: string | null;
 }
-
-/** For the shared posting pieces: here a record is posted once it has its journal. */
-export const posting = <T extends Pick<AssetRecord, "journalId">>(record: T) => ({
-  ...record,
-  postedAt: record.journalId,
-});
 
 export function AssetBadge({ asset }: { asset: Asset }) {
   if (asset.disposedOn) return <Badge>{msg("asset.disposed")}</Badge>;
@@ -154,29 +149,3 @@ export function AssetLink({ id, number }: { id: string; number: string }) {
 }
 
 export const useSeesLedger = () => useCan("fin.accounts.view");
-
-/** After saving something new: waiting for approval, posted, or (said on its page) refused. */
-export function toastSaved(record: { number: string; status: ApprovalStatus; journalId: string | null }) {
-  if (record.status === "Pending") toast.success(msg("doc.sentForApproval", { number: record.number }));
-  else if (record.journalId) toast.success(msg("doc.saved", { number: record.number }));
-}
-
-/** The filter above each list. */
-export const views = {
-  all: () => true,
-  pending: (r: AssetRecord) => r.status === "Pending",
-  refused: (r: AssetRecord) => isRefused(posting(r)),
-};
-export type View = keyof typeof views;
-
-export function ViewSelect({ value, onChange }: { value: View; onChange: (view: View) => void }) {
-  return (
-    <Select aria-label={msg("common.show")} value={value} onChange={(e) => onChange(e.target.value as View)}>
-      {(Object.keys(views) as View[]).map((v) => (
-        <option key={v} value={v}>
-          {msg(`asset.view.${v}`)}
-        </option>
-      ))}
-    </Select>
-  );
-}

@@ -25,7 +25,7 @@ public sealed class PayrollTests
     private readonly Policy policy = new() { Required = false };
     private readonly Options options = new();
 
-    private HrSetupService Setup => new(store, ledger, store);
+    private HrSetupService Setup => new(store, ledger, ledger, store);
 
     private PayrollService Payroll => new(store, ledger, ledger, store, new User("payroll.officer"), new Clock(), policy, options);
 
@@ -44,6 +44,27 @@ public sealed class PayrollTests
         Ok(await Setup.CreateEmployeeAsync(new("E002", "Brian Otieno", "Stores", "Clerk", new(2026, 1, 10), null, 20000m), Ct));
         Ok(await Setup.CreateEmployeeAsync(new("E003", "Joins June", null, null, new(2027, 6, 1), null, 30000m), Ct));
         Ok(await Setup.CreateEmployeeAsync(new("E004", "Left April", null, null, new(2024, 1, 1), new(2027, 4, 30), 30000m), Ct));
+    }
+
+    [Fact]
+    public async Task Corrections_apply_to_the_next_run_and_leave_payslips_as_they_were()
+    {
+        await SeedAsync();
+        var may = Ok(await Payroll.CreateAsync(new(May, new(2027, 5, 28)), Ct));
+
+        Assert.Equal("Housing", Ok(await Setup.UpdatePayItemAsync("house", new("Housing", 5, "6120", null), Ct)).Name);
+        Assert.Equal("hr.pay_item_setup_invalid", (await Setup.UpdatePayItemAsync("HOUSE", new("Housing", 5, "6120", "2210"), Ct)).Error.Code); // an earning has no liability
+        Assert.Equal("hr.account_wrong_type", (await Setup.UpdatePayItemAsync("PENSION", new("Pension", 1, null, "6110"), Ct)).Error.Code);
+        Assert.Equal(new DateOnly(2025, 4, 1), Ok(await Setup.UpdateEmployeeAsync("E001", new("Asha Mwangi", "Finance", null, null, 55000m, new(2025, 4, 1)), Ct)).HireDate);
+        Assert.Equal(new DateOnly(2025, 4, 1), Ok(await Setup.UpdateEmployeeAsync("E001", new("Asha Mwangi", "Finance", null, null, 55000m), Ct)).HireDate); // not given: kept
+        Assert.Equal("hr.employee_invalid", (await Setup.UpdateEmployeeAsync("E004", new("Left April", null, null, new(2027, 4, 30), 1m, new(2027, 5, 1)), Ct)).Error.Code);
+
+        var june = Ok(await Payroll.CreateAsync(new(May.AddMonths(1), new(2027, 6, 28)), Ct));
+        var slips = Ok(await Payroll.ListPayslipsAsync("e001", Ct));
+        Assert.Equal([june.Number, may.Number], slips.Select(s => s.RunNumber));
+        Assert.Equal([65000m, 60000m], slips.Select(s => s.Payslip.Gross));
+        Assert.Equal(["Housing", "House allowance"], slips.Select(s => s.Payslip.Lines[0].PayItemName));
+        Assert.Equal("hr.employee_not_found", (await Payroll.ListPayslipsAsync("E999", Ct)).Error.Code);
     }
 
     private static T Ok<T>(Result<T> result)
@@ -156,8 +177,10 @@ public sealed class PayrollTests
         Assert.Equal(HrErrors.PayrollAccountsNotSet, (await Payroll.CreateAsync(new(May, May), Ct)).Error);
     }
 
-    private sealed class FakeLedger : IPostingService, IChartOfAccounts
+    private sealed class FakeLedger : IPostingService, IChartOfAccounts, IAccountList
     {
+        public Task<IReadOnlyList<LedgerAccountInfo>> ListActiveAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public string? Refuse { get; set; }
 
         public List<PostJournalCommand> Posted { get; } = [];
@@ -202,6 +225,9 @@ public sealed class PayrollTests
         public void Add(PayItem item) => Items.Add(item);
 
         public Task<IReadOnlyList<PayrollRun>> ListRunsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<PayrollRun>>(Runs);
+
+        public Task<IReadOnlyList<PayrollRun>> ListRunsOfAsync(Guid employeeId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PayrollRun>>(Runs.Where(r => r.Payslips.Any(p => p.EmployeeId == employeeId)).OrderByDescending(r => r.Period).ToList());
 
         public Task<PayrollRun?> GetRunAsync(Guid id, bool track, CancellationToken cancellationToken) => Task.FromResult(Runs.SingleOrDefault(r => r.Id == id));
 

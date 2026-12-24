@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { views as waiting } from "@/components/journal-records";
 import { QueryState } from "@/components/query-state";
 import {
   Button,
@@ -18,7 +19,7 @@ import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import type { Asset } from "@/lib/api/fa/assets";
 import { formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { AssetBadge, inUse, paths, useAssets, useCategories, views as waiting } from "./shared";
+import { AssetBadge, inUse, paths, useAssets, useCategories } from "./shared";
 
 const views = {
   current: (a: Asset) => a.disposedOn === null && a.status !== "Rejected",
@@ -122,13 +123,13 @@ export default function AssetsScreen() {
                     >
                       {(Object.keys(views) as View[]).map((v) => (
                         <option key={v} value={v}>
-                          {msg(`asset.view.${v}`)}
+                          {msg(`records.view.${v}`)}
                         </option>
                       ))}
                     </Select>
                   </>
                 }
-                empty={<EmptyState title={msg(all.length ? "asset.noneInView" : "asset.empty")} />}
+                empty={<EmptyState title={msg(all.length ? "records.noneInView" : "asset.empty")} />}
               />
             </div>
           );

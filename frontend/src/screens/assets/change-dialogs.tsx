@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { toastSaved } from "@/components/journal-records";
 import { AmountInput, Field, Input, Select } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace/workspace";
 import { type AdjustmentKind, type Asset, assetsApi } from "@/lib/api/fa/assets";
 import type { AccountType } from "@/lib/api/types";
 import { addDays, endOfMonth, formatMoney, formatMonth, parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { AssetAccountSelect, AssetSelect, paths, refresh, toastSaved, useAssets } from "./shared";
+import { AssetAccountSelect, AssetSelect, paths, refresh, useAssets } from "./shared";
 
 /** Each kind of change, and the accounts its other side may go to (the backend checks the same). */
 const adjustmentKinds: Record<AdjustmentKind, AccountType[]> = {

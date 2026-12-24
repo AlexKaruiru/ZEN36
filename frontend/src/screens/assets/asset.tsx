@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { approvalFacts } from "@/components/approval-actions";
+import { posting } from "@/components/journal-records";
 import { JournalLink } from "@/components/ledger/links";
 import { PostingAlert } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
@@ -19,7 +20,6 @@ import {
   AssetBadge,
   inUse,
   methodText,
-  posting,
   RecordHeader,
   useAccountLabel,
   useCategories,

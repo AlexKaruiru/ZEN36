@@ -91,7 +91,7 @@ it("pins favourites, keeps them, and hides those the client no longer has", asyn
   await user.click(screen.getByRole("button", { name: "Add Post a journal to favourites" }));
   await user.click(screen.getByRole("button", { name: "HR and payroll" }));
   await user.click(screen.getByRole("button", { name: "Add Employees to favourites" }));
-  expect(favourites()).toEqual(["Post a journal", "Employees, not built yet"]);
+  expect(favourites()).toEqual(["Post a journal", "Employees"]);
 
   cleanup();
   show("/", [{ code: "fin", name: "Finance" }]); // HR was taken away
@@ -100,6 +100,13 @@ it("pins favourites, keeps them, and hides those the client no longer has", asyn
     screen.getAllByRole("button", { name: "Remove Post a journal from favourites" })[0] as HTMLElement,
   );
   expect(screen.queryByText("Favourites")).toBeNull();
+});
+
+it("marks what is not built yet", () => {
+  const planned = screens.find((s) => s.planned && s.menu && s.module);
+  if (!planned?.module) return; // all built: nothing to mark any more
+  show(planned.path, [{ code: planned.module, name: planned.module }]);
+  expect(screen.getAllByRole("link", { name: /, not built yet$/ })[0]).toBeVisible();
 });
 
 it("groups the modules only when there are many", () => {

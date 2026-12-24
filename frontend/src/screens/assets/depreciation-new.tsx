@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toastSaved } from "@/components/journal-records";
 import { ProblemMessage } from "@/components/problem-message";
 import { QueryState } from "@/components/query-state";
 import {
@@ -24,7 +25,7 @@ import { ApiProblem } from "@/lib/api/problem";
 import { formatMoney, formatMonth, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { RunLines } from "./run-lines";
-import { paths, refresh, toastSaved } from "./shared";
+import { paths, refresh } from "./shared";
 
 /** Whether this is the first run, and what must be finished before it: a run may not pass a change still on its way. */
 async function loadStart() {

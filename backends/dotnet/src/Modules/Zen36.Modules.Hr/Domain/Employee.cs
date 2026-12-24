@@ -43,14 +43,16 @@ public sealed class Employee : AuditableEntity
         return updated.IsFailure ? updated.Error : employee;
     }
 
-    public Result Update(string name, string? department, string? jobTitle, DateOnly? exitDate, decimal basicSalary)
+    /// <param name="hireDate">Only to correct it; null keeps the one on record.</param>
+    public Result Update(string name, string? department, string? jobTitle, DateOnly? exitDate, decimal basicSalary, DateOnly? hireDate = null)
     {
+        var hired = hireDate ?? HireDate;
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200)
         {
             return HrErrors.CodeInvalid;
         }
 
-        if (basicSalary < 0 || decimal.Round(basicSalary, 2) != basicSalary || department?.Trim().Length > 100 || jobTitle?.Trim().Length > 100 || exitDate < HireDate)
+        if (basicSalary < 0 || decimal.Round(basicSalary, 2) != basicSalary || department?.Trim().Length > 100 || jobTitle?.Trim().Length > 100 || exitDate < hired)
         {
             return HrErrors.EmployeeInvalid;
         }
@@ -58,6 +60,7 @@ public sealed class Employee : AuditableEntity
         Name = name.Trim();
         Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
         JobTitle = string.IsNullOrWhiteSpace(jobTitle) ? null : jobTitle.Trim();
+        HireDate = hired;
         ExitDate = exitDate;
         BasicSalary = basicSalary;
         return Result.Success();

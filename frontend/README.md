@@ -57,6 +57,7 @@ in the right colours. `/design` (development only) shows every component. `skins
 | A month and year | `MonthInput` (`components/ui`), gives the first day of the month |
 | Choosing a ledger account from any list of accounts | `AccountCodeSelect` (`components/ledger/account-select.tsx`) |
 | An approved document that stock or the ledger refused | `PostingBadge`, `PostingAlert`, `PostAgain` (`components/posting.tsx`) |
+| Records that become one journal once approved (assets, payroll) | `posting`, `toastSaved`, `ViewSelect` + `views` (`components/journal-records.tsx`) |
 | Which invoices or bills the money pays | `AllocationTable` ("Pay oldest first") |
 | Who owes what, by age | `AgingTable` |
 | A link to a record | `JournalLink`, `PartyLink`; else `TextLink` with `ScreenLink` |

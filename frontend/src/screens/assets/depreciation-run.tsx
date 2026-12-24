@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { approvalFacts } from "@/components/approval-actions";
+import { posting } from "@/components/journal-records";
 import { JournalLink } from "@/components/ledger/links";
 import { PostingAlert } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
@@ -12,7 +13,7 @@ import { assetsApi, type DepreciationRun } from "@/lib/api/fa/assets";
 import { formatMoney, formatMonth } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { RunLines } from "./run-lines";
-import { posting, RecordHeader, useSeesLedger } from "./shared";
+import { RecordHeader, useSeesLedger } from "./shared";
 
 export default function DepreciationRunScreen() {
   const id = useScreenTab().params.id ?? "";

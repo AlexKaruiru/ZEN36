@@ -20,6 +20,9 @@ public interface IHrRepository
 
     Task<IReadOnlyList<PayrollRun>> ListRunsAsync(CancellationToken cancellationToken);
 
+    /// <summary>Newest first, each with only this employee's payslip.</summary>
+    Task<IReadOnlyList<PayrollRun>> ListRunsOfAsync(Guid employeeId, CancellationToken cancellationToken);
+
     Task<PayrollRun?> GetRunAsync(Guid id, bool track, CancellationToken cancellationToken);
 
     /// <summary>A run for the period that is pending or approved (rejected runs do not count).</summary>
@@ -46,11 +49,15 @@ public interface IHrUnitOfWork
 
 public interface IHrSetupService
 {
+    Task<IReadOnlyList<PayAccountDto>> ListAccountsAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<PayItemDto>> ListPayItemsAsync(CancellationToken cancellationToken);
 
     Task<Result<PayItemDto>> GetPayItemAsync(string code, CancellationToken cancellationToken);
 
     Task<Result<PayItemDto>> CreatePayItemAsync(CreatePayItemRequest request, CancellationToken cancellationToken);
+
+    Task<Result<PayItemDto>> UpdatePayItemAsync(string code, UpdatePayItemRequest request, CancellationToken cancellationToken);
 
     Task<Result<PayItemDto>> AddPayItemRateAsync(string code, AddPayItemRateRequest request, CancellationToken cancellationToken);
 
@@ -69,6 +76,8 @@ public interface IHrSetupService
 
 public interface IPayrollService
 {
+    Task<Result<IReadOnlyList<EmployeePayslipDto>>> ListPayslipsAsync(string employeeCode, CancellationToken cancellationToken);
+
     Task<Result<PayrollRunDto>> PreviewAsync(CreatePayrollRunRequest request, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PayrollRunDto>> ListAsync(CancellationToken cancellationToken);

@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toastSaved } from "@/components/journal-records";
 import { ProblemMessage } from "@/components/problem-message";
 import {
   Alert,
@@ -19,7 +20,7 @@ import { useSubmit } from "@/components/use-submit";
 import { ScreenLink, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { assetsApi } from "@/lib/api/fa/assets";
 import { msg } from "@/lib/i18n/msg";
-import { methodText, paths, refresh, toastSaved, useCategories } from "./shared";
+import { methodText, paths, refresh, useCategories } from "./shared";
 import { blankTerms, TermsFields, termsComplete, toTerms } from "./terms";
 
 const blank = () => ({ categoryCode: "", name: "", description: "", location: "", serialNumber: "" });

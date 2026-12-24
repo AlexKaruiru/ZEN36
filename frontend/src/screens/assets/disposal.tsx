@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { approvalFacts } from "@/components/approval-actions";
+import { posting } from "@/components/journal-records";
 import { JournalLink } from "@/components/ledger/links";
 import { PostingAlert } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
@@ -12,7 +13,7 @@ import { assetsApi, type Disposal } from "@/lib/api/fa/assets";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { gainText } from "./change-dialogs";
-import { AssetLink, posting, RecordHeader, useAccountLabel, useSeesLedger } from "./shared";
+import { AssetLink, RecordHeader, useAccountLabel, useSeesLedger } from "./shared";
 
 export default function DisposalScreen() {
   const id = useScreenTab().params.id ?? "";

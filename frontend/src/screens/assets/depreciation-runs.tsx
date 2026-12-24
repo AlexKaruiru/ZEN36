@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { posting, type View, ViewSelect, views } from "@/components/journal-records";
 import { PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
 import { Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
@@ -9,7 +10,7 @@ import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { assetsApi, type DepreciationRun } from "@/lib/api/fa/assets";
 import { formatMoney, formatMonth } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { paths, posting, type View, ViewSelect, views } from "./shared";
+import { paths } from "./shared";
 
 const columns: Column<DepreciationRun>[] = [
   {
@@ -56,7 +57,7 @@ export default function DepreciationRunsScreen() {
             onRowClick={(r) => open(`${path}/${r.id}`)}
             searchable={false}
             toolbar={<ViewSelect value={view} onChange={setView} />}
-            empty={<EmptyState title={msg(view === "all" ? "asset.runs.empty" : "asset.noneInView")} />}
+            empty={<EmptyState title={msg(view === "all" ? "asset.runs.empty" : "records.noneInView")} />}
           />
         )}
       </QueryState>

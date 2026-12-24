@@ -9,6 +9,12 @@ public sealed record CreatePayItemRequest(
     string Code, string Name, PayItemKind Kind, PayMethod Method, PayBasis Basis, bool Taxable, bool ReducesTaxable, bool AppliesToAll, int Sequence,
     string? ExpenseAccountCode, string? LiabilityAccountCode);
 
+/// <summary>How the item is worked out (kind, method, basis, tax) never changes; an account cannot be left out or added.</summary>
+public sealed record UpdatePayItemRequest(string Name, int Sequence, string? ExpenseAccountCode, string? LiabilityAccountCode);
+
+/// <summary>An active GL account to choose from, for users who may not see the ledger.</summary>
+public sealed record PayAccountDto(string Code, string Name, string Type);
+
 public sealed record BandRequest(decimal From, decimal Rate);
 
 /// <summary>Percent items: Rate (and optional Cap). Bands items: Bands (first From = 0), optional Relief and Cap.</summary>
@@ -22,7 +28,7 @@ public sealed record PayItemDto(
 
 public sealed record CreateEmployeeRequest(string Code, string Name, string? Department, string? JobTitle, DateOnly HireDate, DateOnly? ExitDate, decimal BasicSalary);
 
-public sealed record UpdateEmployeeRequest(string Name, string? Department, string? JobTitle, DateOnly? ExitDate, decimal BasicSalary);
+public sealed record UpdateEmployeeRequest(string Name, string? Department, string? JobTitle, DateOnly? ExitDate, decimal BasicSalary, DateOnly? HireDate = null);
 
 public sealed record EmployeePayItemRequest(string PayItemCode, decimal? Amount);
 
@@ -45,7 +51,10 @@ public sealed record PayslipDto(
 public sealed record PayrollRunDto(
     Guid Id, string Number, DateOnly Period, DateOnly PayDate, decimal GrossTotal, decimal DeductionsTotal, decimal EmployerCostTotal, decimal NetTotal,
     Guid? JournalId, string? PostingError, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
-    IReadOnlyList<PayslipDto> Payslips);
+    string? ChangedBy, IReadOnlyList<PayslipDto> Payslips);
+
+/// <summary>One employee's payslip with the run it belongs to.</summary>
+public sealed record EmployeePayslipDto(Guid RunId, string RunNumber, DateOnly Period, DateOnly PayDate, Guid? JournalId, ApprovalStatus Status, PayslipDto Payslip);
 
 internal static class HrMappings
 {
@@ -60,8 +69,10 @@ internal static class HrMappings
 
     public static PayrollRunDto ToDto(this PayrollRun r) => new(
         r.Id, r.Number, r.Period, r.PayDate, r.GrossTotal, r.DeductionsTotal, r.EmployerCostTotal, r.NetTotal, r.JournalId, r.PostingError,
-        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks,
-        r.Payslips.OrderBy(p => p.EmployeeCode, StringComparer.Ordinal).Select(p => new PayslipDto(
-            p.EmployeeCode, p.EmployeeName, p.Basic, p.Gross, p.Taxable, p.Deductions, p.EmployerCost, p.Net,
-            p.Lines.OrderBy(l => l.LineNo).Select(l => new PayslipLineDto(l.PayItemCode, l.PayItemName, l.Kind, l.Amount)).ToList())).ToList());
+        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.Maker,
+        r.Payslips.OrderBy(p => p.EmployeeCode, StringComparer.Ordinal).Select(ToDto).ToList());
+
+    public static PayslipDto ToDto(this Payslip p) => new(
+        p.EmployeeCode, p.EmployeeName, p.Basic, p.Gross, p.Taxable, p.Deductions, p.EmployerCost, p.Net,
+        p.Lines.OrderBy(l => l.LineNo).Select(l => new PayslipLineDto(l.PayItemCode, l.PayItemName, l.Kind, l.Amount)).ToList());
 }

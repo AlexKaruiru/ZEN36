@@ -8,6 +8,15 @@ using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Hr.Api.Controllers;
 
+[Route("hr/accounts")]
+public sealed class PayAccountsController(IHrSetupService setup) : ApiControllerBase
+{
+    /// <summary>Active GL accounts to choose from in pay items (names only), for users who may not see the ledger.</summary>
+    [RequirePermission("hr.payroll.view")]
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<PayAccountDto>>> List(CancellationToken cancellationToken) => Ok(await setup.ListAccountsAsync(cancellationToken));
+}
+
 [Route("hr/pay-items")]
 public sealed class PayItemsController(IHrSetupService setup) : ApiControllerBase
 {
@@ -25,6 +34,12 @@ public sealed class PayItemsController(IHrSetupService setup) : ApiControllerBas
     [HttpPost]
     public async Task<ActionResult<PayItemDto>> Create(CreatePayItemRequest request, CancellationToken cancellationToken) =>
         Created(await setup.CreatePayItemAsync(request, cancellationToken));
+
+    /// <summary>Name, order and accounts, from the next run on.</summary>
+    [RequirePermission("hr.pay_items.edit")]
+    [HttpPut("{code}")]
+    public async Task<ActionResult<PayItemDto>> Update(string code, UpdatePayItemRequest request, CancellationToken cancellationToken) =>
+        Respond(await setup.UpdatePayItemAsync(code, request, cancellationToken));
 
     /// <summary>Add a rate version (statutory rate change) effective from a date. Earlier versions keep applying to earlier periods.</summary>
     [RequirePermission("hr.pay_items.edit")]
@@ -48,7 +63,7 @@ public sealed class PayItemsController(IHrSetupService setup) : ApiControllerBas
 }
 
 [Route("hr/employees")]
-public sealed class EmployeesController(IHrSetupService setup) : ApiControllerBase
+public sealed class EmployeesController(IHrSetupService setup, IPayrollService payroll) : ApiControllerBase
 {
     [RequirePermission("hr.employees.view")]
     [HttpGet]
@@ -73,6 +88,12 @@ public sealed class EmployeesController(IHrSetupService setup) : ApiControllerBa
     [HttpPut("{code}")]
     public async Task<ActionResult<EmployeeDto>> Update(string code, UpdateEmployeeRequest request, CancellationToken cancellationToken) =>
         Respond(await setup.UpdateEmployeeAsync(code, request, cancellationToken));
+
+    /// <summary>The employee's payslips, newest first.</summary>
+    [RequirePermission("hr.payroll.view")]
+    [HttpGet("{code}/payslips")]
+    public async Task<ActionResult<IReadOnlyList<EmployeePayslipDto>>> Payslips(string code, CancellationToken cancellationToken) =>
+        Respond(await payroll.ListPayslipsAsync(code, cancellationToken));
 
     /// <summary>Replace the employee's own pay items (statutory items that apply to all are not assigned).</summary>
     [RequirePermission("hr.pay_items.edit")]

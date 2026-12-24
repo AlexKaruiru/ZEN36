@@ -35,6 +35,20 @@ public sealed class PayrollService(
     public async Task<IReadOnlyList<PayrollRunDto>> ListAsync(CancellationToken cancellationToken) =>
         (await store.ListRunsAsync(cancellationToken)).Select(r => r.ToDto()).ToList();
 
+    public async Task<Result<IReadOnlyList<EmployeePayslipDto>>> ListPayslipsAsync(string employeeCode, CancellationToken cancellationToken)
+    {
+        var code = (employeeCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (await store.GetEmployeeAsync(code, false, cancellationToken) is not { } employee)
+        {
+            return HrErrors.EmployeeNotFound(code);
+        }
+
+        return (await store.ListRunsOfAsync(employee.Id, cancellationToken))
+            .SelectMany(r => r.Payslips.Where(p => p.EmployeeId == employee.Id)
+                .Select(p => new EmployeePayslipDto(r.Id, r.Number, r.Period, r.PayDate, r.JournalId, r.Status, p.ToDto())))
+            .ToList();
+    }
+
     public async Task<Result<PayrollRunDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await store.GetRunAsync(id, false, cancellationToken) is { } r ? r.ToDto() : HrErrors.RunNotFound(id);
 
