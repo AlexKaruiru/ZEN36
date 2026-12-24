@@ -29,7 +29,7 @@ public sealed class BankingTests
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    private BankingSetupService Setup => new(store, store, org);
+    private BankingSetupService Setup => new(store, store, org, new Accounts());
 
     private AccessService Access => new(store, store, user, clock, staff, org, gateway, Options.Create(options));
 
@@ -69,12 +69,12 @@ public sealed class BankingTests
         Ok(await a.RegisterAsync(new("E5", "Eve Njeri", "ENJERI", "002", ["TELLER"]), Ct));
         Ok(await a.RegisterAsync(new("X99", "Old contractor", "XCON", "001", ["VIEWER"]), Ct));
 
-        var sync = await a.SyncAsync(null, Ct);
+        var sync = Ok(await a.SyncAsync(null, Ct));
         Assert.Equal([("E1", AccessKind.Create, "001", "CASH-OFFICER,TELLER", AccessStatus.PendingApproval), ("E2", AccessKind.Change, "002", "APPROVER,BRANCH-MGR", AccessStatus.PendingApproval),
             ("E5", AccessKind.Disable, "002", "TELLER", AccessStatus.Approved)], sync.Raised.Select(r => (r.StaffCode, r.Kind, r.CoreBranchCode, string.Join(',', r.Roles), r.Status)));
         Assert.Equal(["E3", "E4"], sync.Skipped.Select(x => x.StaffCode));
         Assert.Equal(["X99"], sync.UnknownStaff);
-        Assert.Empty((await a.SyncAsync(null, Ct)).Raised); // open requests are left alone
+        Assert.Empty(Ok(await a.SyncAsync(null, Ct)).Raised); // open requests are left alone
 
         var leavers = Ok(await new BankingReportSource(store, staff, clock).RunAsync("bnk.leavers", Args(), Ct));
         Assert.Equal(new object?[] { "E5", "Eve Njeri", new DateOnly(2027, 3, 1), 9, "ENJERI", sync.Raised[2].Number, "Approved" }, leavers.Rows.Single());
@@ -117,9 +117,25 @@ public sealed class BankingTests
         user.Name = "maker";
         Ok(await a.RaiseAsync(new("E1", AccessKind.Change, Roles: ["TELLER"]), Ct));
         staff.People[0] = staff.People[0] with { ExitDate = new(2027, 3, 9) };
-        var left = await a.SyncAsync(null, Ct);
+        var left = Ok(await a.SyncAsync(null, Ct));
         Assert.Equal(("E1", AccessKind.Disable, AccessReason.Leaver), (left.Raised.Single().StaffCode, left.Raised.Single().Kind, left.Raised.Single().Reason));
         Assert.Equal("Superseded: the staff member left.", (await a.RequestsAsync(AccessStatus.Rejected, "E1", Ct)).Single().LastError);
+
+        // Core banking keeps failing on the leaver: the automatic attempts run out, then someone sends it again.
+        options.Gateway.MaxAttempts = 2;
+        gateway.FailFor = "E1";
+        Ok(await a.ProcessAsync(Ct));
+        Ok(await a.ProcessAsync(Ct));
+        gateway.FailFor = null;
+        Assert.Empty(Ok(await a.ProcessAsync(Ct)).Requests);
+        var stuck = left.Raised.Single().Number;
+        Assert.Equal(AccessStatus.Approved, Ok(await a.RetryAsync(stuck, Ct)).Status);
+        Assert.Equal(1, Ok(await a.ProcessAsync(Ct)).Done);
+        Assert.Equal("bnk.request_state", (await a.RetryAsync(stuck, Ct)).Error.Code);
+
+        var choices = await new BankingChoicesService(staff, org, new Accounts(), gateway, user, clock, Options.Create(options)).GetAsync(Ct);
+        Assert.Equal((true, 6, 3, 4), (choices.LinkOn, choices.Staff.Count, choices.Branches.Count, choices.Accounts.Count)); // departments are no branches
+        Assert.False(choices.Staff.Single(s => s.Code == "E1").IsActive);
     }
 
     [Fact]
@@ -139,7 +155,16 @@ public sealed class BankingTests
         Ok(await s.SetGlMapAsync(new("10150", "1110"), Ct));
         Ok(await s.SetGlMapAsync(new("20100", "2100"), Ct));
         Ok(await s.SetGlMapAsync(new("40100", "4100"), Ct));
+        Assert.Equal("bnk.not_found", (await s.SetGlMapAsync(new("40100", "9999"), Ct)).Error.Code); // no such ledger account
+        var wrong = Ok(await s.SetGlMapAsync(new("40199", "4100"), Ct));
+        Assert.True((await s.RemoveMapAsync<GlMap>(wrong.Id, Ct)).IsSuccess);
+        Assert.Equal(4, (await s.GlMapsAsync(Ct)).Count);
+        Ok(await Gl.ImportAsync(new(day.AddDays(1), [new("10100", 5, 0), new("99999", 0, 5)]), Ct)); // the wrong day: taken away again
+        Assert.Equal([(day.AddDays(1), 1), (day, 0)], (await Gl.ListAsync(day, day.AddDays(1), Ct)).Select(d => (d.BusinessDate, d.Unmapped)));
+        Assert.True((await Gl.RemoveAsync(day.AddDays(1), Ct)).IsSuccess);
         var posted = Ok(await Gl.PostAsync(day, Ct));
+        Assert.NotNull(posted.JournalId);
+        Assert.Equal("bnk.posted", (await Gl.RemoveAsync(day, Ct)).Error.Code);
         Assert.Equal((GlBatchStatus.Posted, 7L), (posted.Status, posted.JournalNumber));
 
         var cmd = posting.Posted.Single();
@@ -171,6 +196,12 @@ public sealed class BankingTests
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
+    private sealed class Accounts : IAccountList
+    {
+        public Task<IReadOnlyList<LedgerAccountInfo>> ListActiveAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<LedgerAccountInfo>>(
+            [new("1110", "Cash", "Asset", true), new("2100", "Deposits", "Liability", true), new("4100", "Interest", "Income", true), new("4200", "Fees", "Income", true)]);
     }
 
     private sealed class Staff : IStaffDirectory

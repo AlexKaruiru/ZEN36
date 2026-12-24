@@ -1,5 +1,5 @@
 import type { NewStatementLine, StatementLine } from "@/lib/api/ledger/bank";
-import { parseDelimited } from "@/lib/delimited";
+import { columnsOf, parseDelimited, readSigned } from "@/lib/delimited";
 
 export interface StatementFile {
   lines: NewStatementLine[];
@@ -11,7 +11,7 @@ export interface StatementFile {
   noHeader: boolean;
 }
 
-/** Column names banks use, best first. Compared in lower case without what stands in brackets: "Debit (KES)" is "debit". */
+/** Column names banks use, best first. */
 const names = {
   date: [
     "date",
@@ -47,20 +47,13 @@ const names = {
 };
 type Columns = Partial<Record<keyof typeof names, number>>;
 
-const plain = (header: string) =>
-  header
-    .toLowerCase()
-    .replace(/\(.*?\)/g, "")
-    .replace(/[^a-z]+/g, " ")
-    .trim();
-
 /** Reads a statement saved as CSV or copied from a spreadsheet: a date, a description, and one amount or money in and out. */
 export function readStatement(text: string): StatementFile {
   const rows = parseDelimited(text);
   const file: StatementFile = { lines: [], problems: [], skipped: 0, noHeader: false };
-  const headerAt = rows.findIndex((row) => isUsable(columnsOf(row)));
+  const headerAt = rows.findIndex((row) => isUsable(columnsOf(row, names)));
   if (headerAt < 0) return { ...file, noHeader: rows.length > 0 };
-  const columns = columnsOf(rows[headerAt] ?? []);
+  const columns = columnsOf(rows[headerAt] ?? [], names);
 
   rows.slice(headerAt + 1).forEach((cells, i) => {
     const cell = (name: keyof Columns) => cells[columns[name] ?? -1] ?? "";
@@ -79,16 +72,6 @@ export function readStatement(text: string): StatementFile {
   return file;
 }
 
-function columnsOf(row: string[]): Columns {
-  const headers = row.map(plain);
-  const found: Columns = {};
-  for (const key of Object.keys(names) as (keyof typeof names)[]) {
-    const name = names[key].find((n) => headers.includes(n));
-    if (name) found[key] = headers.indexOf(name);
-  }
-  return found;
-}
-
 const isUsable = (c: Columns) =>
   c.date !== undefined &&
   c.description !== undefined &&
@@ -101,15 +84,6 @@ function amountOf(amount: string, moneyIn: string, moneyOut: string): number {
   const outgoing = moneyOut ? readSigned(moneyOut) : 0;
   if (income && outgoing) return Number.NaN; // which one is it?
   return income || (outgoing && -Math.abs(outgoing)); // some banks show money out with a minus
-}
-
-/** "1,200.50", "-1200.5", "(1,200.50)", "KES 1,200.50", "1,200.50 DR". */
-export function readSigned(text: string): number {
-  const match = /^(\()?([A-Z]{3})?([-+])?([\d,]*\.?\d*)(\))?(CR|DR)?$/i.exec(text.replace(/\s/g, ""));
-  const digits = match?.[4]?.replace(/,/g, "") ?? "";
-  if (!/\d/.test(digits)) return text.trim() === "-" ? 0 : Number.NaN;
-  const minus = match?.[1] || match?.[3] === "-" || match?.[6]?.toUpperCase() === "DR";
-  return minus ? -Number(digits) : Number(digits);
 }
 
 const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];

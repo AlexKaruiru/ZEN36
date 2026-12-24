@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { parseDelimited } from "@/lib/delimited";
-import { importedBefore, readDay, readSigned, readStatement } from "./statement-file";
+import { parseDelimited, readSigned } from "@/lib/delimited";
+import { importedBefore, readDay, readStatement } from "./statement-file";
 
 it("reads CSV with quotes, semicolons or tabs", () => {
   expect(parseDelimited('\uFEFFa,"1,200.50","say ""hi"""\r\n\r\nb,2,"two\nlines"')).toEqual([

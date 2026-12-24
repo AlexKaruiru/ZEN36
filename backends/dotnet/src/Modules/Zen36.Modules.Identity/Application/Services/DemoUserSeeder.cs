@@ -27,6 +27,7 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
         ("SALES_MANAGER", "Sales manager", "salesmanager", ["crm.", "sales.", "-.approve"]),
         ("SALESPERSON", "Salesperson", "sales", ["crm.", "-crm.opportunities.view_all", "sales.orders.view"]), // own opportunities only
         ("LEGAL_OFFICER", "Legal officer", "legal", ["legal.", "edms.", "-.approve"]),
+        ("BANK_OPERATIONS", "Bank operations officer", "banking", ["bnk.", "-.approve"]),
         ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve"]),
         ("CASHIER", "Cashier", "cashier", ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create"]),
         ("TEACHER", "Teacher", "teacher", ["edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view"]),

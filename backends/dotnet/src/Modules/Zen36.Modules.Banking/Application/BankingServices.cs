@@ -8,12 +8,12 @@ using Zen36.SharedKernel;
 namespace Zen36.Modules.Banking.Application;
 
 /// <summary>Branch, role and GL account maps, and the register of core banking users.</summary>
-public sealed class BankingSetupService(IBankingRepository store, IBankingUnitOfWork unitOfWork, IOrganisation organisation)
+public sealed class BankingSetupService(IBankingRepository store, IBankingUnitOfWork unitOfWork, IOrganisation organisation, IAccountList accounts)
 {
     private static string Norm(string? code) => (code ?? string.Empty).Trim().ToUpperInvariant();
 
     public async Task<IReadOnlyList<BranchMapDto>> BranchMapsAsync(CancellationToken ct) =>
-        [.. (await store.ListAsync<BranchMap>(null, ct)).OrderBy(m => m.OrgUnitCode).Select(m => new BranchMapDto(m.OrgUnitCode, m.CoreBranchCode))];
+        [.. (await store.ListAsync<BranchMap>(null, ct)).OrderBy(m => m.OrgUnitCode).Select(m => new BranchMapDto(m.Id, m.OrgUnitCode, m.CoreBranchCode))];
 
     public async Task<Result<BranchMapDto>> SetBranchMapAsync(BranchMapRequest r, CancellationToken ct)
     {
@@ -39,7 +39,7 @@ public sealed class BankingSetupService(IBankingRepository store, IBankingUnitOf
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return new BranchMapDto(map.OrgUnitCode, map.CoreBranchCode);
+        return new BranchMapDto(map.Id, map.OrgUnitCode, map.CoreBranchCode);
     }
 
     public async Task<IReadOnlyList<RoleMapDto>> RoleMapsAsync(CancellationToken ct) =>
@@ -70,11 +70,13 @@ public sealed class BankingSetupService(IBankingRepository store, IBankingUnitOf
         return Dto(map);
     }
 
-    public async Task<Result> RemoveRoleMapAsync(Guid id, CancellationToken ct)
+    /// <summary>Removes a branch, role or GL account map. What was already sent or posted through it stays.</summary>
+    public async Task<Result> RemoveMapAsync<T>(Guid id, CancellationToken ct)
+        where T : Entity
     {
-        if ((await store.ListAsync<RoleMap>(m => m.Id == id, ct)).FirstOrDefault() is not { } map)
+        if ((await store.ListAsync<T>(m => m.Id == id, ct)).FirstOrDefault() is not { } map)
         {
-            return BnkErrors.NotFound("Role map", id.ToString());
+            return BnkErrors.NotFound("Map", id.ToString());
         }
 
         store.Remove(map);
@@ -83,14 +85,20 @@ public sealed class BankingSetupService(IBankingRepository store, IBankingUnitOf
     }
 
     public async Task<IReadOnlyList<GlMapDto>> GlMapsAsync(CancellationToken ct) =>
-        [.. (await store.ListAsync<GlMap>(null, ct)).OrderBy(m => m.CoreAccount).Select(m => new GlMapDto(m.CoreAccount, m.AccountCode))];
+        [.. (await store.ListAsync<GlMap>(null, ct)).OrderBy(m => m.CoreAccount).Select(m => new GlMapDto(m.Id, m.CoreAccount, m.AccountCode))];
 
     public async Task<Result<GlMapDto>> SetGlMapAsync(GlMapRequest r, CancellationToken ct)
     {
+        var account = (r.AccountCode ?? string.Empty).Trim();
+        if (account.Length > 0 && !(await accounts.ListActiveAsync(ct)).Any(a => a.Code == account))
+        {
+            return BnkErrors.NotFound("Ledger account", account);
+        }
+
         var map = (await store.ListAsync<GlMap>(m => m.CoreAccount == Norm(r.CoreAccount), ct)).FirstOrDefault();
         if (map is null)
         {
-            var created = GlMap.Create(r.CoreAccount, r.AccountCode);
+            var created = GlMap.Create(r.CoreAccount, account);
             if (created.IsFailure)
             {
                 return created.Error;
@@ -98,13 +106,13 @@ public sealed class BankingSetupService(IBankingRepository store, IBankingUnitOf
 
             store.Add(map = created.Value);
         }
-        else if (map.Set(r.AccountCode) is { IsFailure: true } bad)
+        else if (map.Set(account) is { IsFailure: true } bad)
         {
             return bad.Error;
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return new GlMapDto(map.CoreAccount, map.AccountCode);
+        return new GlMapDto(map.Id, map.CoreAccount, map.AccountCode);
     }
 
     private static RoleMapDto Dto(RoleMap m) => new(m.Id, m.JobTitle, m.Department, m.Roles.Split(','));
@@ -147,7 +155,7 @@ public sealed class AccessService(IBankingRepository store, IBankingUnitOfWork u
     /// disabled), staff whose mapped roles or branch changed get a change, leavers with an active user get a disable
     /// (approved at once; pending requests for them are dropped). Staff with an open request are left alone.
     /// </summary>
-    public async Task<AccessSyncDto> SyncAsync(DateOnly? asOf, CancellationToken ct)
+    public async Task<Result<AccessSyncDto>> SyncAsync(DateOnly? asOf, CancellationToken ct)
     {
         var date = asOf ?? clock.Today;
         var people = await staff.ListAsync(ct);
@@ -209,9 +217,13 @@ public sealed class AccessService(IBankingRepository store, IBankingUnitOfWork u
         }
 
         raised.ForEach(store.Add);
-        await unitOfWork.SaveChangesAsync(ct);
+        if (!await unitOfWork.TrySaveChangesAsync(ct))
+        {
+            return BnkErrors.Busy;
+        }
+
         var known = people.Select(p => Norm(p.Code)).ToHashSet();
-        return new(date, [.. raised.Select(Dto)], skipped, [.. users.Keys.Where(k => !known.Contains(k)).Order()]);
+        return new AccessSyncDto(date, [.. raised.Select(Dto)], skipped, [.. users.Keys.Where(k => !known.Contains(k)).Order()]);
     }
 
     public async Task<Result<AccessRequestDto>> RaiseAsync(RaiseAccessRequest r, CancellationToken ct)
@@ -277,8 +289,7 @@ public sealed class AccessService(IBankingRepository store, IBankingUnitOfWork u
         }
 
         store.Add(request.Value);
-        await unitOfWork.SaveChangesAsync(ct);
-        return Dto(request.Value);
+        return await unitOfWork.TrySaveChangesAsync(ct) ? Dto(request.Value) : BnkErrors.Busy;
     }
 
     public async Task<IReadOnlyList<AccessRequestDto>> RequestsAsync(AccessStatus? status, string? staffCode, CancellationToken ct) =>
@@ -288,6 +299,8 @@ public sealed class AccessService(IBankingRepository store, IBankingUnitOfWork u
     public Task<Result<AccessRequestDto>> ApproveAsync(string number, CancellationToken ct) => ChangeAsync(number, r => r.Approve(Me), ct);
 
     public Task<Result<AccessRequestDto>> RejectAsync(string number, RejectAccessRequest body, CancellationToken ct) => ChangeAsync(number, r => r.Reject(Me, body.Reason), ct);
+
+    public Task<Result<AccessRequestDto>> RetryAsync(string number, CancellationToken ct) => ChangeAsync(number, r => r.Retry(), ct);
 
     /// <summary>Sends approved requests, and failed ones under the attempt limit, to core banking, oldest first.</summary>
     public async Task<Result<AccessProcessDto>> ProcessAsync(CancellationToken ct)
@@ -412,15 +425,34 @@ public sealed class CoreGlService(IBankingRepository store, IBankingUnitOfWork u
         return await unitOfWork.TrySaveChangesAsync(ct) ? await DtoAsync(batch.Value, ct) : BnkErrors.Exists("GL batch for", r.BusinessDate.ToString("yyyy-MM-dd"));
     }
 
-    public async Task<IReadOnlyList<GlBatchDto>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    public async Task<IReadOnlyList<GlDayDto>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var list = new List<GlBatchDto>();
-        foreach (var b in (await store.ListAsync<CoreGlBatch>(b => b.BusinessDate >= from && b.BusinessDate <= to, ct)).OrderBy(b => b.BusinessDate))
+        var mapped = (await store.ListAsync<GlMap>(null, ct)).Select(m => m.CoreAccount).ToHashSet();
+        return
+        [
+            .. (await store.ListAsync<CoreGlBatch>(b => b.BusinessDate >= from && b.BusinessDate <= to, ct)).OrderByDescending(b => b.BusinessDate)
+                .Select(b => new GlDayDto(b.BusinessDate, b.Status, b.Debit, b.Credit, b.Lines.Count,
+                    b.Status == GlBatchStatus.Posted ? 0 : b.Lines.Select(l => l.CoreAccount).Distinct().Count(a => !mapped.Contains(a)), b.JournalNumber)),
+        ];
+    }
+
+    /// <summary>Takes away a day that is not posted, so that the right totals can be imported in its place.</summary>
+    public async Task<Result> RemoveAsync(DateOnly date, CancellationToken ct)
+    {
+        if ((await store.ListAsync<CoreGlBatch>(b => b.BusinessDate == date, ct)).FirstOrDefault() is not { } batch)
         {
-            list.Add(await DtoAsync(b, ct));
+            return BnkErrors.NotFound("GL batch for", date.ToString("yyyy-MM-dd"));
         }
 
-        return list;
+        if (batch.Status == GlBatchStatus.Posted)
+        {
+            return BnkErrors.Rule("posted", $"The GL batch for {date:yyyy-MM-dd} is already posted (journal {batch.JournalNumber}).");
+        }
+
+        batch.Lines.ToList().ForEach(store.Remove);
+        store.Remove(batch);
+        await unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
     }
 
     public async Task<Result<GlBatchDto>> GetAsync(DateOnly date, CancellationToken ct) =>
@@ -462,7 +494,7 @@ public sealed class CoreGlService(IBankingRepository store, IBankingUnitOfWork u
             return posted.Error;
         }
 
-        batch.Posted(posted.Value.Number, currentUser.UserName ?? string.Empty);
+        batch.Posted(posted.Value.JournalId, posted.Value.Number, currentUser.UserName ?? string.Empty);
         await unitOfWork.SaveChangesAsync(ct);
         return await DtoAsync(batch, ct);
     }
@@ -470,8 +502,23 @@ public sealed class CoreGlService(IBankingRepository store, IBankingUnitOfWork u
     private async Task<GlBatchDto> DtoAsync(CoreGlBatch b, CancellationToken ct)
     {
         var maps = (await store.ListAsync<GlMap>(null, ct)).ToDictionary(m => m.CoreAccount, m => m.AccountCode);
-        return new(b.BusinessDate, b.Status, b.Debit, b.Credit, b.JournalNumber, b.PostedBy,
+        return new(b.BusinessDate, b.Status, b.Debit, b.Credit, b.JournalNumber, b.JournalId, b.PostedBy,
             [.. b.Lines.OrderBy(l => l.CoreAccount).Select(l => new GlLineDto(l.CoreAccount, l.Name, l.Debit, l.Credit, maps.GetValueOrDefault(l.CoreAccount)))]);
+    }
+}
+
+/// <summary>The names the banking forms offer.</summary>
+public sealed class BankingChoicesService(IStaffDirectory staff, IOrganisation organisation, IAccountList accounts, ICoreBankingGateway gateway, ICurrentUser currentUser,
+    IClock clock, IOptions<BankingOptions> options)
+{
+    public async Task<BankingChoicesDto> GetAsync(CancellationToken ct)
+    {
+        string[] access = ["bnk.access.view", "bnk.access.request", "bnk.setup.manage"];
+        var people = access.Any(currentUser.HasPermission) ? await staff.ListAsync(ct) : [];
+        return new(options.Value.SystemName, gateway.Enabled, BnkErrors.Opt(options.Value.DefaultCoreBranch)?.ToUpperInvariant(),
+            [.. people.OrderBy(p => p.Name).Select(p => new StaffChoiceDto(p.Code, p.Name, p.Department, p.JobTitle, p.IsActiveOn(clock.Today)))],
+            [.. (await organisation.ListAsync(ct)).Where(u => u is { IsActive: true, Kind: "Branch" or "Company" }).OrderBy(u => u.Name).Select(u => new BankingChoiceDto(u.Code, u.Name))],
+            [.. (await accounts.ListActiveAsync(ct)).Select(a => new BankingAccountDto(a.Code, a.Name, a.Type))]);
     }
 }
 

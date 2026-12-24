@@ -15,6 +15,8 @@ public static class BnkErrors
 
     public static readonly Error GatewayOff = Error.Rule("bnk.gateway_off", "The core banking link is off: set Banking:Gateway:Mode (Simulate until an adapter is installed).");
 
+    public static readonly Error Busy = Error.Conflict("bnk.busy", "Someone else raised a request at the same moment. Try again.");
+
     internal static Result Code(string? value, int max, string what, out string normalized)
     {
         normalized = (value ?? string.Empty).Trim().ToUpperInvariant();
@@ -301,6 +303,18 @@ public sealed class AccessRequest : AuditableEntity
         return Result.Success();
     }
 
+    /// <summary>Sends a failed request once more, also after its last automatic attempt; a disable that failed has no other way out.</summary>
+    public Result Retry()
+    {
+        if (Status != AccessStatus.Failed)
+        {
+            return BnkErrors.Rule("request_state", $"Request {Number} is {Status}.");
+        }
+
+        Status = AccessStatus.Approved;
+        return Result.Success();
+    }
+
     internal void Succeeded(string coreUserId, DateTimeOffset at) => (Status, CoreUserId, CompletedAt, LastError, Attempts) = (AccessStatus.Done, coreUserId, at, null, Attempts + 1);
 
     /// <summary>The staff member left: a pending create, change or enable is dropped (the disable replaces it).</summary>
@@ -327,6 +341,8 @@ public sealed class CoreGlBatch : AuditableEntity
     public GlBatchStatus Status { get; private set; }
 
     public long? JournalNumber { get; private set; }
+
+    public Guid? JournalId { get; private set; }
 
     public string? PostedBy { get; private set; }
 
@@ -362,7 +378,8 @@ public sealed class CoreGlBatch : AuditableEntity
         return batch.Debit == batch.Credit ? batch : BnkErrors.Rule("unbalanced", $"Debits {batch.Debit:N2} and credits {batch.Credit:N2} differ.");
     }
 
-    internal void Posted(long journalNumber, string by) => (Status, JournalNumber, PostedBy) = (GlBatchStatus.Posted, journalNumber, by);
+    internal void Posted(Guid journalId, long journalNumber, string by) =>
+        (Status, JournalId, JournalNumber, PostedBy) = (GlBatchStatus.Posted, journalId, journalNumber, by);
 }
 
 public sealed class CoreGlLine : Entity

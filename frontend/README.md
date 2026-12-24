@@ -46,12 +46,12 @@ in the right colours. `/design` (development only) shows every component. `skins
 | Choosing or dropping a file | `FileInput` in a `Field`; send it with `upload` (`lib/api/client.ts`) |
 | Showing or downloading a stored file | `FileButtons` (`components/documents/stored-file.tsx`) |
 | Which part of a list to show | `ViewSelect` (`components/view-select.tsx`) |
-| A record that needs a second person | `ApprovalActions` (approve, reject, "someone else must"), `approvalFacts`; for set-up and budgets, which can be corrected, `ChangeApproval` (with send back) and `changeFacts` |
+| A record that needs a second person | `ApprovalActions` (approve, reject, "someone else must"; `remarksOnApprove={false}` where the API keeps no remarks), `approvalFacts`; for set-up and budgets, which can be corrected, `ChangeApproval` (with send back) and `changeFacts` |
 | An account, tax code, currency | `AccountSelect`, `useTaxCodes`, `useCurrencies` (`components/ledger/pickers`) |
 | A customer or supplier | `PartySelect`, `PartyLink`, `useParties` with `side={receivables}` or `side={payables}` (`components/ledger/trade`) |
 | A receivables or payables screen | One set in `src/screens/ledger/trade/` for both; what differs is in the `Side` (`components/ledger/trade`) and the `ar.*` / `ap.*` texts |
 | A bank account | `BankSelect` (`except` for the other side of a transfer), `BankLink`, `useBankAccounts` (`components/ledger/bank`) |
-| A CSV file or cells pasted from a spreadsheet | `parseDelimited` (`lib/delimited`); see `screens/ledger/bank/import-dialog` for a preview before sending |
+| A CSV file or cells pasted from a spreadsheet | `parseDelimited`, `columnsOf` (find columns by name), `readSigned` (amounts) (`lib/delimited`); see `screens/ledger/bank/import-dialog` for a preview before sending |
 | Adding and removing lines in a form | `AddLine`, `RemoveLine` (`components/line-buttons`) |
 | Invoice, bill or order lines | `DocumentLines` (lines, tax, totals; `target` for a stock item instead of an account), `Totals` |
 | Part of an order: received, delivered, invoiced | `QuantityLines` (`components/orders`) |

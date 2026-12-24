@@ -57,6 +57,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         await TaxAsync(ct);
         await CustomersAsync(ct);
         await LegalAsync(ct);
+        await BankingAsync(ct);
         await SchoolAsync(ct);
         await HospitalAsync(ct);
         return true;
@@ -304,6 +305,31 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         await Post(s, "crm/activities", new { kind = "Meeting", subject = "Show the booking screens", dueOn = today.AddDays(5), assignedTo = "sales", opportunityId = booking }, ct);
         await Post(m, "crm/activities", new { kind = "Note", subject = "Board decides in January", accountId = clinic }, ct);
         await Post(s, "crm/tickets", new { accountId = hotel, contactId = mary, subject = "Receipt printer offline", description = "At the front desk since this morning.", category = "Hardware", priority = "High", assignedTo = "sales" }, ct);
+    }
+
+    private async Task BankingAsync(CancellationToken ct)
+    {
+        log("Banking: role and account maps, access requests from HR, two days of core banking totals");
+        const string b = "banking";
+        foreach (var (job, roles) in new[] { ("Accountant", new[] { "GL-VIEW", "REPORTS" }), ("Cashier", ["TELLER", "ENQUIRY"]), ("Storekeeper", ["ENQUIRY"]) })
+        {
+            await Put(b, "bnk/maps/roles", new { jobTitle = job, roles }, ct);
+        }
+
+        foreach (var (core, account) in new[] { ("10001", "1020"), ("10050", "1010"), ("40001", "4000") })
+        {
+            await Put(b, "bnk/maps/gl", new { coreAccount = core, accountCode = account }, ct);
+        }
+
+        await Post(b, "bnk/access/users", new { staffCode = "E003", name = "Cynthia Wanjiru", coreUserId = "CWANJIRU", coreBranchCode = "001", roles = new[] { "TELLER" } }, ct); // the sync asks for ENQUIRY too
+        var raised = (await Post(b, "bnk/access/sync", null, ct)).GetProperty("raised").EnumerateArray().First(r => r.GetProperty("staffCode").GetString() == "E001");
+        await Post("approver", $"bnk/access/requests/{raised.GetProperty("number").GetString()}/approve", null, ct);
+        await Post("approver", "bnk/access/process", null, ct); // the others wait for the approver
+
+        object Line(string coreAccount, string name, decimal debit, decimal credit) => new { coreAccount, name, debit, credit };
+        await Post(b, "bnk/gl", new { businessDate = "2026-12-21", lines = new[] { Line("10001", "Vault cash", 84_500m, 0m), Line("10050", "Nostro KCB", 0m, 72_000m), Line("40001", "Account fees", 0m, 12_500m) } }, ct);
+        await Post(b, "bnk/gl/2026-12-21/post", null, ct);
+        await Post(b, "bnk/gl", new { businessDate = "2026-12-22", lines = new[] { Line("10001", "Vault cash", 51_300m, 0m), Line("20100", "Savings deposits", 0m, 51_300m) } }, ct); // 20100 has no ledger account yet
     }
 
     private async Task LegalAsync(CancellationToken ct)

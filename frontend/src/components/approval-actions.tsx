@@ -22,6 +22,8 @@ interface ApprovalActionsProps {
   sendBack?: (remarks: string | null) => Promise<unknown>;
   /** What rejecting does; the default is for documents, which cannot be changed. */
   rejectEffect?: string;
+  /** False when the backend keeps no remarks with an approval. */
+  remarksOnApprove?: boolean;
   /** "sm" inside a table. */
   size?: "sm";
   refresh: QueryKey[];
@@ -45,6 +47,7 @@ export function ApprovalActions({
   reject,
   sendBack,
   rejectEffect = msg("approval.rejectBody"),
+  remarksOnApprove = true,
   size,
   refresh,
 }: ApprovalActionsProps) {
@@ -87,9 +90,11 @@ export function ApprovalActions({
           refresh={refresh}
           onDone={() => toast.success(msg(done, { name }))}
         >
-          <Field label={msg(approving ? "approval.remarks" : "approval.reason")} required={!approving}>
-            <Textarea value={remarks} maxLength={500} onChange={(e) => setRemarks(e.target.value)} />
-          </Field>
+          {(!approving || remarksOnApprove) && (
+            <Field label={msg(approving ? "approval.remarks" : "approval.reason")} required={!approving}>
+              <Textarea value={remarks} maxLength={500} onChange={(e) => setRemarks(e.target.value)} />
+            </Field>
+          )}
         </ActionDialog>
       )}
     </>

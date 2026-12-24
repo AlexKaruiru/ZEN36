@@ -218,6 +218,14 @@ public sealed class ProjectsBankingApiTests(PostgresApiFixture fixture) : IClass
                 new { coreAccount = "10001", debit = 5_000m, credit = 0m, name = (string?)"Cash" }, new { coreAccount = "40001", debit = 0m, credit = 5_000m, name = (string?)"Fees" },
             },
         }, Ct), Saved);
+        // Totals for the wrong day can go until they are posted; a map can go too.
+        var wrong = new { businessDate = "2026-12-22", lines = new[] { new { coreAccount = "10001", debit = 5m, credit = 0m }, new { coreAccount = "40001", debit = 0m, credit = 5m } } };
+        await Expect(await m.PostAsJsonAsync("/api/v1/bnk/gl", wrong, Ct), Saved);
+        Assert.Equal(HttpStatusCode.NoContent, (await m.DeleteAsync("/api/v1/bnk/gl/2026-12-22", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await m.GetAsync("/api/v1/bnk/gl/2026-12-22", Ct)).StatusCode);
+        Assert.False((await m.PutAsJsonAsync("/api/v1/bnk/maps/gl", new { coreAccount = "40002", accountCode = "NONE" }, Ct)).IsSuccessStatusCode);
+        var extra = await Expect(await m.PutAsJsonAsync("/api/v1/bnk/maps/gl", new { coreAccount = "40002", accountCode = "4000" }, Ct), Saved);
+        Assert.Equal(HttpStatusCode.NoContent, (await m.DeleteAsync($"/api/v1/bnk/maps/gl/{extra.GetProperty("id").GetGuid()}", Ct)).StatusCode);
         var posted = await Expect(await Checker.PostAsync("/api/v1/bnk/gl/2026-12-21/post", null, Ct), Saved);
         Assert.Equal("Posted", posted.GetProperty("status").GetString());
         Assert.Equal([("1010", 5_000m, 0m), ("4000", 0m, 5_000m)], await JournalByNumber(posted.GetProperty("journalNumber").GetInt64()));
@@ -230,6 +238,8 @@ public sealed class ProjectsBankingApiTests(PostgresApiFixture fixture) : IClass
         Assert.True(await SqlRefused("UPDATE bnk.access_requests SET roles = 'ADMIN'"));
         Assert.True(await SqlRefused("DELETE FROM bnk.core_users"));
         Assert.True(await SqlRefused("UPDATE bnk.gl_lines SET debit = 1"));
+        Assert.True(await SqlRefused("DELETE FROM bnk.gl_lines"));
         Assert.True(await SqlRefused("DELETE FROM bnk.gl_batches"));
+        Assert.False((await m.DeleteAsync("/api/v1/bnk/gl/2026-12-21", Ct)).IsSuccessStatusCode);
     }
 }

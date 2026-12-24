@@ -8145,6 +8145,17 @@ paths:
               schema: { $ref: "#/components/schemas/BranchMapDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/maps/branches/{id}:
+    delete:
+      tags: [bnk]
+      operationId: removeBranchMap
+      summary: Removes a branch map.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Deleted.
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/bnk/maps/roles:
     get:
       tags: [bnk]
@@ -8208,6 +8219,28 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/GlMapDto" }
         "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/maps/gl/{id}:
+    delete:
+      tags: [bnk]
+      operationId: removeGlMap
+      summary: Removes a GL account map.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Deleted.
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/choices:
+    get:
+      tags: [bnk]
+      operationId: getBankingChoices
+      summary: Names the banking forms offer, and whether the link to core banking is on.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankingChoicesDto" }
   /api/v1/bnk/access/users:
     get:
       tags: [bnk]
@@ -8250,6 +8283,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AccessSyncDto" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/bnk/access/requests:
     get:
       tags: [bnk]
@@ -8318,6 +8352,21 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/bnk/access/requests/{number}/retry:
+    post:
+      tags: [bnk]
+      operationId: retryAccessRequest
+      summary: Lets the next "process" send a failed request again, also when it has used all its attempts.
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/bnk/access/process:
     post:
       tags: [bnk]
@@ -8342,7 +8391,7 @@ paths:
           description: OK.
           content:
             application/json:
-              schema: { type: array, items: { $ref: "#/components/schemas/GlBatchDto" } }
+              schema: { type: array, items: { $ref: "#/components/schemas/GlDayDto" } }
     post:
       tags: [bnk]
       operationId: importCoreGlBatch
@@ -8374,6 +8423,17 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/GlBatchDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [bnk]
+      operationId: removeCoreGlBatch
+      summary: Takes away a day that is not posted yet, to import it again.
+      parameters:
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        "204":
+          description: Deleted.
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/bnk/gl/{date}/post:
     post:
       tags: [bnk]
@@ -12840,8 +12900,9 @@ components:
         coreBranchCode: { type: string }
     BranchMapDto:
       type: object
-      required: [orgUnitCode, coreBranchCode]
+      required: [id, orgUnitCode, coreBranchCode]
       properties:
+        id: { type: string, format: uuid }
         orgUnitCode: { type: string }
         coreBranchCode: { type: string }
     RoleMapRequest:
@@ -12867,8 +12928,9 @@ components:
         accountCode: { type: string }
     GlMapDto:
       type: object
-      required: [coreAccount, accountCode]
+      required: [id, coreAccount, accountCode]
       properties:
+        id: { type: string, format: uuid }
         coreAccount: { type: string }
         accountCode: { type: string }
     RegisterCoreUserRequest:
@@ -12970,6 +13032,49 @@ components:
         debit: { type: number }
         credit: { type: number }
         accountCode: { type: [string, "null"] }
+    GlDayDto:
+      type: object
+      required: [businessDate, status, debit, credit, lines, unmapped]
+      properties:
+        businessDate: { type: string, format: date }
+        status: { type: string, enum: [Imported, Posted] }
+        debit: { type: number }
+        credit: { type: number }
+        lines: { type: integer }
+        unmapped: { type: integer, description: Core accounts without a ledger account. The day cannot be posted yet. }
+        journalNumber: { type: [integer, "null"] }
+    BankingChoicesDto:
+      type: object
+      required: [systemName, linkOn, staff, branches, accounts]
+      properties:
+        systemName: { type: string }
+        linkOn: { type: boolean, description: "False: approved access requests cannot be sent yet." }
+        defaultCoreBranch: { type: [string, "null"] }
+        staff: { type: array, description: Empty for users who only handle GL totals., items: { $ref: "#/components/schemas/StaffChoiceDto" } }
+        branches: { type: array, items: { $ref: "#/components/schemas/BankingChoiceDto" } }
+        accounts: { type: array, items: { $ref: "#/components/schemas/BankingAccountDto" } }
+    StaffChoiceDto:
+      type: object
+      required: [code, name, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        department: { type: [string, "null"] }
+        jobTitle: { type: [string, "null"] }
+        isActive: { type: boolean }
+    BankingChoiceDto:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    BankingAccountDto:
+      type: object
+      required: [code, name, type]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/AccountType" }
     GlBatchDto:
       type: object
       required: [businessDate, status, debit, credit, lines]
@@ -12979,5 +13084,6 @@ components:
         debit: { type: number }
         credit: { type: number }
         journalNumber: { type: [integer, "null"] }
+        journalId: { type: [string, "null"], format: uuid }
         postedBy: { type: [string, "null"] }
         lines: { type: array, items: { $ref: "#/components/schemas/GlLineDto" } }

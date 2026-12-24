@@ -44,3 +44,36 @@ function separatorOf(text: string): string {
   const count = (c: string) => start.split(c).length;
   return count(";") > count(",") ? ";" : ",";
 }
+
+const plain = (header: string) =>
+  header
+    .toLowerCase()
+    .replace(/\(.*?\)/g, "")
+    .replace(/[^a-z]+/g, " ")
+    .trim();
+
+/**
+ * Which column is which, by the names people give them (best first) in the row with the headings. Compared in lower case
+ * without what stands in brackets: "Debit (KES)" is "debit".
+ */
+export function columnsOf<K extends string>(
+  row: string[],
+  names: Record<K, string[]>,
+): Partial<Record<K, number>> {
+  const headers = row.map(plain);
+  const found: Partial<Record<K, number>> = {};
+  for (const key of Object.keys(names) as K[]) {
+    const name = names[key].find((n) => headers.includes(n));
+    if (name) found[key] = headers.indexOf(name);
+  }
+  return found;
+}
+
+/** "1,200.50", "-1200.5", "(1,200.50)", "KES 1,200.50", "1,200.50 DR". */
+export function readSigned(text: string): number {
+  const match = /^(\()?([A-Z]{3})?([-+])?([\d,]*\.?\d*)(\))?(CR|DR)?$/i.exec(text.replace(/\s/g, ""));
+  const digits = match?.[4]?.replace(/,/g, "") ?? "";
+  if (!/\d/.test(digits)) return text.trim() === "-" ? 0 : Number.NaN;
+  const minus = match?.[1] || match?.[3] === "-" || match?.[6]?.toUpperCase() === "DR";
+  return minus ? -Number(digits) : Number(digits);
+}

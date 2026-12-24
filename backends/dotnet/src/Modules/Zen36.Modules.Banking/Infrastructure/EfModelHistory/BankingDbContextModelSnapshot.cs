@@ -16,7 +16,7 @@ partial class BankingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222082050_InitialBanking";
+    public override string LastMigrationId => "20261224191813_AddJournalId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -216,6 +216,10 @@ partial class BankingDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("created_by");
+
+                b.Property<Guid?>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
 
                 b.Property<long?>("JournalNumber")
                     .HasColumnType("bigint")

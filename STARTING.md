@@ -108,6 +108,7 @@ to change it), with no forced change and no expiry. It refuses to run outside De
 | salesmanager | SALES_MANAGER | CRM with everyone's opportunities; sales quotations, orders, deliveries and invoices except approvals |
 | sales | SALESPERSON | CRM with their own opportunities; sees sales orders |
 | legal | LEGAL_OFFICER | contracts, cases, obligations and lawyers' fees except approvals; documents |
+| banking | BANK_OPERATIONS | core banking access, daily GL totals and mapping except approvals |
 | store | STOREKEEPER | inventory (no approvals), goods receipts, deliveries |
 | cashier | CASHIER | POS: open/close shift, sell |
 | teacher | TEACHER | students view, marks, attendance, results |
@@ -138,6 +139,7 @@ applies. It is skipped when account 1010 already exists. Account codes match `ap
 | HR and CRM | employees E001-E005; pay items for house allowance, pension, income tax and a loan (example rates, not legal advice); payroll for November 2026, approved; leads Jane Wambui, Paul Odhiambo |
 | Customers (CRM) | accounts Lakeside Hotel (C001) and Baraka Clinics with contacts; leads Joyce Muthoni (qualified) and Hassan Ali; opportunities of `sales` (2) and `salesmanager` (1); activities; a ticket |
 | Legal and documents | contracts Riverside Plaza lease, internet and phones, security guards (waiting); case Unpaid delivery claim with a lawyer's invoice from S004; two obligations; folders. The office `zen36_dev` has the lease (with a file), the case and the obligations, entered by hand |
+| Banking | roles for the jobs of E001-E003, ledger accounts for core accounts 10001, 10050 and 40001; core banking users for E001 and E003; totals of 21 Dec 2026 (posted) and 22 Dec 2026 (account 20100 missing) |
 | Projects | WEB (hours and costs, C001): approved time, one entry waiting, hosting cost, 77,250.00 to bill; FITOUT (fixed price 900,000.00, C002): deposit milestone reached |
 | School | term 2026-T3, grade G7, streams 7E/7W, subjects MAT/ENG/SCI, students A001-A006; `teacher` is class teacher of 7E and teaches MAT there |
 | Hospital | payers CASH and INS1 (10% co-pay), services CONS/FBC/AMOX/BED, ward GEN (6 beds), patients P001 (insured) and P002 |

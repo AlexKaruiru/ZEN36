@@ -57,6 +57,8 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
             ("sales", "/api/v1/crm/accounts", "/api/v1/sales/invoices"),
             ("legal", "/api/v1/legal/choices", "/api/v1/ledger/accounts"),
             ("legal", "/api/v1/edms/folders", "/api/v1/ledger/ap/bills"),
+            ("banking", "/api/v1/bnk/choices", "/api/v1/hr/employees"),
+            ("approver", "/api/v1/bnk/access/requests", "/api/v1/no-such-thing"),
             ("store", "/api/v1/inv/items", "/api/v1/hr/employees"),
             ("store", "/api/v1/inv/accounts", "/api/v1/ledger/accounts"), // names to choose from, not the ledger
             ("cashier", "/api/v1/pos/tills", "/api/v1/ledger/accounts"),
@@ -80,7 +82,8 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
         Assert.False(await data.SeedAsync(Ct));
         var accountant = await SignIn("accountant");
         var tb = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/ledger/reports/trial-balance?to=2026-12-31", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
-        Assert.Contains("2000000", tb.GetRawText().Replace(".00", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal); // opening capital
+        Assert.Equal(2_037_750m, tb.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("accountCode").GetString() == "3000").GetProperty("credit").GetDecimal()); // capital and opening stock
+        Assert.Equal(tb.GetProperty("totalDebit").GetDecimal(), tb.GetProperty("totalCredit").GetDecimal());
         var invoices = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/ledger/ar/invoices", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
         Assert.Equal(2, invoices.GetArrayLength()); // one approved, one waiting for the approver
         var assets = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/fa/assets", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
@@ -102,6 +105,13 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
         // The lease's notice day is passed or near, a hearing is coming and one return is late; the reminders have them all.
         var reminders = JsonDocument.Parse(await (await (await SignIn("legal")).GetAsync("/api/v1/legal/reminders?days=30", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
         Assert.Equal(["Annual company return", "Business permit", "Office lease, Riverside Plaza", "Unpaid delivery claim"], reminders.EnumerateArray().Select(r => r.GetProperty("title").GetString()).Order());
+
+        // One change is live in core banking, the others wait; a day is posted, the next lacks a ledger account.
+        var bank = await SignIn("banking");
+        async Task<List<JsonElement>> Rows(string path) => [.. JsonDocument.Parse(await (await bank.GetAsync("/api/v1/bnk/" + path, Ct)).Content.ReadAsStringAsync(Ct)).RootElement.EnumerateArray()];
+        Assert.Equal(["E001", "E003"], (await Rows("access/users")).Select(u => u.GetProperty("staffCode").GetString()));
+        Assert.Equal(["E002", "E003"], (await Rows("access/requests?status=PendingApproval")).Select(r => r.GetProperty("staffCode").GetString()).Order());
+        Assert.Equal([("Imported", 1), ("Posted", 0)], (await Rows("gl?from=2026-12-01&to=2026-12-31")).Select(d => (d.GetProperty("status").GetString(), d.GetProperty("unmapped").GetInt32())));
 
         var approver = await SignIn("approver");
         Assert.Equal(HttpStatusCode.Forbidden, (await approver.PostAsJsonAsync("/api/v1/ledger/accounts", new { code = "1000", name = "Cash", type = "Asset" }, Ct)).StatusCode);

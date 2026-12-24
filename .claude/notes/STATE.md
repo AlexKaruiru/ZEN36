@@ -388,6 +388,11 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Team members linked to `iam` users / `hr` staff (today free-text user names)
 
 **Banking (bnk)**
+- [x] Screens (2026-12-24): access per person, comparison with HR, access requests (approve, reject, send, send again), daily GL totals (import from a file or cells, choose missing accounts, post, remove), mapping of jobs, branches and accounts. API: choices, remove a map or a day not posted, retry a failed request, journal id on a day (migrations `bnk/003`, `bnk/004`)
+- [ ] A rejected request comes back at every comparison with HR; comparing and sending are started by hand (no schedule)
+- [ ] One person with both the import and the post permission can import and post a day alone (no second person)
+- [ ] The journal and the day are saved separately: if saving the day fails after the journal is posted, removing and importing that day again would meet the old journal
+- [ ] A posted day shows today's account mapping, not the one it was posted with; reasons for people left out and errors of core banking come in English from the API
 - [ ] Real gateway adapters per core banking product (T24, Flexcube, Finacle, BR.NET, Craft Silicon cores): API or file drop (CSV/SFTP) for user admin; read back the core's user list to reconcile (today our register is trusted)
 - [ ] Automatic GL fetch from core banking (scheduled job, file formats per product) instead of the import API; reconciliation report of core totals vs ledger balances per account
 - [ ] Scheduled sync and process jobs (today API calls), same-day leaver alerts (needs notifications), dormant-user and password-age reports from the core
@@ -475,7 +480,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right)
 - [x] CRM screens (2026-12-24): accounts, leads, opportunities, pipeline, activities, tickets
 - [x] Legal and Documents screens (2026-12-24)
-- [ ] Screens: the 21 planned ones (Education 8, Hospital 8, Banking 4, Settings 1). "Settings" (`/settings`) has no API yet
+- [ ] Screens: the 17 planned ones (Education 8, Hospital 8, Settings 1). "Settings" (`/settings`) has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`
@@ -512,7 +517,7 @@ to a staff member is a ticket. Separate from the CRM tickets, which are for cust
 **Cross-cutting**
 - [x] Demo users for Development: `Zen36.Host seed-demo` (9 levels, password 123456; STARTING.md "Test data")
 - [x] Demo business data in `seed-demo` (`DemoDataSeeder`, through the API; STARTING.md table)
-- [ ] Demo data not seeded yet: fee structures, exams, banking maps, purchase/sales orders
+- [ ] Demo data not seeded yet: fee structures, exams, purchase/sales orders
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)
 - [ ] Outbox/event bus to replace the idempotent cross-module posting stand-in
 - [x] Integration tests, migrations and triggers on PostgreSQL: every module, 51 tests (2026-12-22, `docs/TEST_LOG.md`)

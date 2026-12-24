@@ -35,10 +35,6 @@ const planned: [
   ["/hospital/wards", "menu.hms.wards", "hms", "hms.wards", "section.patients"],
   ["/hospital/billing", "menu.hms.billing", "hms", "hms.billing", "section.services"],
   ["/hospital/setup", "menu.hms.setup", "hms", "hms.setup.manage", "section.set_up"],
-  ["/banking/access", "menu.bnk.access", "bnk", "bnk.access.view"],
-  ["/banking/approvals", "menu.bnk.approvals", "bnk", "bnk.access.approve"],
-  ["/banking/gl", "menu.bnk.gl", "bnk", "bnk.gl.import bnk.gl.post"],
-  ["/banking/maps", "menu.bnk.maps", "bnk", "bnk.setup.manage"],
   ["/settings", "menu.core.settings", "core", "core.settings.view"],
 ];
 
