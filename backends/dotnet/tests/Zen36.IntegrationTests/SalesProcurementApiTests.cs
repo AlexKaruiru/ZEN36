@@ -181,6 +181,8 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
             lines = new[] { new { itemCode = (string?)"PAPER", incomeAccountCode = "4000", description = "A4 paper", quantity = 30m, unitPrice = 800m, taxCode = (string?)"V16" } },
         }, Ct), HttpStatusCode.Created);
         var soId = so.GetProperty("id").GetGuid();
+        Assert.StartsWith("SO-", so.GetProperty("number").GetString(), StringComparison.Ordinal);
+        Assert.Equal("maker", so.GetProperty("createdBy").GetString());
         await Approve($"sales/sales-orders/{soId}");
         var overDeliver = await Maker.PostAsJsonAsync("/api/v1/sales/deliveries", new { orderId = soId, date = "2026-12-11", notes = (string?)null, lines = new[] { new { lineNo = 1, quantity = 31m } } }, Ct);
         Assert.NotEqual(HttpStatusCode.Created, overDeliver.StatusCode);

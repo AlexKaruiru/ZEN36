@@ -73,7 +73,7 @@ public sealed class SellingService(
 
         return await unitOfWork.InTransactionAsync<SalesOrderDto>(async ct =>
         {
-            var number = $"PO-{await unitOfWork.NextNumberAsync("PO", ct):D6}";
+            var number = $"SO-{await unitOfWork.NextNumberAsync("SO", ct):D6}";
             var created = SalesOrder.Create(
                 number, customer.Code, customer.Name, customer.CurrencyCode, request.OrderDate, request.ExpectedDate, request.WarehouseCode,
                 request.Reference, request.Notes,

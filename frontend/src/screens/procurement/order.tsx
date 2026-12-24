@@ -1,22 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { ActionDialog } from "@/components/action-dialog";
+import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
 import { PartyLink, payables } from "@/components/ledger/trade";
+import { EndOrder } from "@/components/orders/end-order";
 import { QueryState } from "@/components/query-state";
-import {
-  Button,
-  Card,
-  CardBody,
-  type Column,
-  DataTable,
-  Facts,
-  PageHeader,
-  Section,
-  toast,
-} from "@/components/ui";
+import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader, Section } from "@/components/ui";
 import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { type PurchaseOrder, purchasingApi } from "@/lib/api/procurement/purchasing";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
@@ -41,7 +31,7 @@ const columns: Column<Line>[] = [
   },
   quantity("quantity", msg("doc.ordered")),
   quantity("received", msg("po.received")),
-  quantity("invoiced", msg("po.invoiced")),
+  quantity("invoiced", msg("order.invoiced")),
   {
     accessorKey: "unitPrice",
     header: msg("doc.unitPrice"),
@@ -75,6 +65,7 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
     queryKey: ["proc", "invoices", { orderId: order.id }],
     queryFn: () => purchasingApi.invoices(order.id),
   });
+  const mayEdit = useCan("proc.orders.edit");
   const mayReceive = useCan("proc.receipts.edit");
   const mayInvoice = useCan("proc.invoices.match");
 
@@ -99,7 +90,15 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
               reject={(remarks) => purchasingApi.decideOrder(order.id, "reject", remarks)}
               refresh={[["proc"]]}
             />
-            <EndOrder order={order} />
+            {mayEdit && isOpen(order) && (
+              <EndOrder
+                number={order.number}
+                started={order.lines.some((l) => l.received > 0)}
+                body={{ close: msg("po.closeBody"), cancel: msg("po.cancelBody") }}
+                end={(how) => purchasingApi.endOrder(order.id, how)}
+                refresh={[["proc"]]}
+              />
+            )}
             {mayInvoice && canInvoice(order) && (
               <Button variant="secondary" onClick={() => open(`${paths.orders}/${order.id}/invoice`)}>
                 {msg("pi.new")}
@@ -117,11 +116,14 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
             <Facts
               items={[
                 { label: msg("ap.party"), value: <PartyLink side={payables} code={order.supplierCode} /> },
-                { label: msg("po.date"), value: formatDate(order.orderDate) },
+                { label: msg("order.date"), value: formatDate(order.orderDate) },
                 { label: msg("po.expected"), value: order.expectedDate && formatDate(order.expectedDate) },
                 { label: msg("po.receiveInto"), value: order.warehouseCode },
                 { label: msg("ledger.journal.reference"), value: order.reference },
-                { label: msg("po.beforeTax"), value: `${formatMoney(order.netTotal)} ${order.currencyCode}` },
+                {
+                  label: msg("order.beforeTax"),
+                  value: `${formatMoney(order.netTotal)} ${order.currencyCode}`,
+                },
                 ...approvalFacts(order),
                 { label: msg("doc.notes"), value: order.notes, wide: true },
               ]}
@@ -129,7 +131,7 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
           </CardBody>
         </Card>
         <DataTable
-          label={msg("po.lines")}
+          label={msg("order.lines")}
           columns={columns}
           rows={order.lines}
           rowId={(l) => String(l.lineNo)}
@@ -161,32 +163,6 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
           </Section>
         )}
       </div>
-    </>
-  );
-}
-
-/** Nothing has come in: cancel it. Part of it has: close it, no more is expected. */
-function EndOrder({ order }: { order: PurchaseOrder }) {
-  const allowed = useCan("proc.orders.edit");
-  const [asking, setAsking] = useState(false);
-  if (!allowed || !isOpen(order)) return null;
-  const how = order.lines.some((l) => l.received > 0) ? "close" : "cancel";
-  return (
-    <>
-      <Button variant="secondary" onClick={() => setAsking(true)}>
-        {msg(`po.${how}`)}
-      </Button>
-      <ActionDialog
-        open={asking}
-        onClose={() => setAsking(false)}
-        title={`${msg(`po.${how}`)}: ${order.number}`}
-        description={msg(`po.${how}Body`)}
-        submitLabel={msg(`po.${how}`)}
-        danger
-        action={() => purchasingApi.endOrder(order.id, how)}
-        refresh={[["proc"]]}
-        onDone={() => toast.success(msg(`po.${how}Done`, { name: order.number }))}
-      />
     </>
   );
 }

@@ -83,7 +83,7 @@ function InvoicePage({ invoice }: { invoice: SupplierInvoice }) {
           </CardBody>
         </Card>
         <DataTable
-          label={msg("po.lines")}
+          label={msg("order.lines")}
           columns={columns}
           rows={invoice.lines}
           rowId={(l) => String(l.orderLineNo)}

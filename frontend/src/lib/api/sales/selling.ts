@@ -1,0 +1,37 @@
+import { get, query, send } from "../client";
+import type { components } from "../schema";
+
+type Schemas = components["schemas"];
+
+export type SalesOrder = Schemas["SalesOrderDto"];
+export type Delivery = Schemas["DeliveryDto"];
+export type SalesInvoice = Schemas["SalesInvoiceDto"];
+
+const orders = "/v1/sales/sales-orders";
+const deliveries = "/v1/sales/deliveries";
+const invoices = "/v1/sales/sales-invoices";
+type Decision = "approve" | "reject";
+
+/** Lists: the newest 500. */
+export const sellingApi = {
+  orders: (state?: Schemas["OrderState"]) => get<SalesOrder[]>(`${orders}${query({ state })}`),
+  order: (id: string) => get<SalesOrder>(`${orders}/${id}`),
+  createOrder: (request: Schemas["CreateSalesOrderRequest"]) => send<SalesOrder>("POST", orders, request),
+  decideOrder: (id: string, decision: Decision, remarks: string | null) =>
+    send<SalesOrder>("POST", `${orders}/${id}/${decision}`, { remarks }),
+  /** close: no more is delivered. cancel: only while nothing has gone out. */
+  endOrder: (id: string, how: "close" | "cancel") => send<SalesOrder>("POST", `${orders}/${id}/${how}`, {}),
+
+  deliveries: (orderId?: string) => get<Delivery[]>(`${deliveries}${query({ orderId })}`),
+  delivery: (id: string) => get<Delivery>(`${deliveries}/${id}`),
+  createDelivery: (request: Schemas["CreateDeliveryRequest"]) => send<Delivery>("POST", deliveries, request),
+  decideDelivery: (id: string, decision: Decision, remarks: string | null) =>
+    send<Delivery>("POST", `${deliveries}/${id}/${decision}`, { remarks }),
+  /** Once more to inventory, after it refused. */
+  postDelivery: (id: string) => send<Delivery>("POST", `${deliveries}/${id}/post`, {}),
+
+  invoices: (orderId?: string) => get<SalesInvoice[]>(`${invoices}${query({ orderId })}`),
+  invoice: (id: string) => get<SalesInvoice>(`${invoices}/${id}`),
+  createInvoice: (request: Schemas["CreateSalesInvoiceRequest"]) =>
+    send<SalesInvoice>("POST", invoices, request),
+};

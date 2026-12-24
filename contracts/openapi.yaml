@@ -9354,7 +9354,7 @@ components:
         invoiced: { type: number }
     SalesOrderDto:
       type: object
-      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [SO-000001] }
@@ -9372,6 +9372,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/SalesOrderLineDto" } }
     DeliveryLineRequest:
       type: object
@@ -9398,7 +9400,7 @@ components:
         unitPrice: { type: number }
     DeliveryDto:
       type: object
-      required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, lines]
+      required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [DN-000001] }
@@ -9414,6 +9416,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/DeliveryLineDto" } }
     SalesInvoiceLineRequest:
       type: object

@@ -89,7 +89,7 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
           </CardBody>
         </Card>
         <DataTable
-          label={msg("po.lines")}
+          label={msg("order.lines")}
           columns={columns}
           rows={receipt.lines}
           rowId={(l) => String(l.orderLineNo)}

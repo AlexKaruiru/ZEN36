@@ -13,9 +13,6 @@ const planned: [
   needs: string,
   section?: Screen["section"],
 ][] = [
-  ["/sales/sales-orders", "menu.sales.sales_orders", "sales", "sales.orders.view"],
-  ["/sales/deliveries", "menu.sales.deliveries", "sales", "sales.orders.view"],
-  ["/sales/sales-invoices", "menu.sales.sales_invoices", "sales", "sales.orders.view"],
   ["/fa/assets", "menu.fa.assets", "fa", "fa.assets.view"],
   ["/fa/depreciation-runs", "menu.fa.depreciation_runs", "fa", "fa.assets.view"],
   ["/fa/disposals", "menu.fa.disposals", "fa", "fa.assets.view"],

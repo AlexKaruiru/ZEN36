@@ -1,25 +1,28 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { estimate, Totals } from "@/components/ledger/document-lines";
 import { useTaxCodes } from "@/components/ledger/pickers";
+import { OrderEntry } from "@/components/orders/order-entry";
 import { Field, Input, toast } from "@/components/ui";
 import { purchasingApi } from "@/lib/api/procurement/purchasing";
 import { today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { OrderEntry } from "./order-entry";
-import { canInvoice, paths, toInvoice } from "./shared";
+import { canInvoice, paths, toInvoice, useOrders } from "./shared";
 
 export default function NewSupplierInvoiceScreen() {
   const [invoiceDate, setInvoiceDate] = useState(today);
   const [number, setNumber] = useState("");
-  const queries = useQueryClient();
+  const orders = useOrders();
   const { data: taxCodes } = useTaxCodes();
   return (
     <OrderEntry
       title={msg("pi.new")}
       intro={msg("pi.new.intro")}
+      orders={orders}
+      orderLabel={msg("po.one")}
+      partyName={(o) => o.supplierName}
+      refresh={[["proc"], ["ledger"]]}
       eligible={canInvoice}
       openOf={toInvoice}
       openLabel={msg("pi.notInvoiced")}
@@ -58,7 +61,6 @@ export default function NewSupplierInvoiceScreen() {
         });
         toast.success(msg("pi.done", { number: saved.number, bill: saved.billNumber }));
         setNumber("");
-        queries.invalidateQueries({ queryKey: ["ledger"] });
         return `${paths.invoices}/${saved.id}`;
       }}
     >

@@ -23,7 +23,7 @@ const columns: Column<PurchaseOrder>[] = [
   { accessorKey: "supplierName", header: msg("ap.party") },
   {
     accessorKey: "orderDate",
-    header: msg("po.date"),
+    header: msg("order.date"),
     cell: ({ row }) => formatDate(row.original.orderDate),
   },
   {
@@ -35,7 +35,7 @@ const columns: Column<PurchaseOrder>[] = [
   { accessorKey: "currencyCode", header: msg("doc.currency") },
   {
     accessorKey: "netTotal",
-    header: msg("po.beforeTax"),
+    header: msg("order.beforeTax"),
     meta: { numeric: true },
     cell: ({ row }) => formatMoney(row.original.netTotal),
   },
@@ -79,7 +79,7 @@ export default function OrdersScreen() {
                 ))}
               </Select>
             }
-            empty={<EmptyState title={msg(view === "all" ? "po.empty" : "po.noneInView")} />}
+            empty={<EmptyState title={msg(view === "all" ? "po.empty" : "order.noneInView")} />}
           />
         )}
       </QueryState>

@@ -50,6 +50,8 @@ in the right colours. `/design` (development only) shows every component. `skins
 | Invoice, bill or order lines | `DocumentLines` (lines, tax, totals; `target` for a stock item instead of an account), `Totals` |
 | Part of an order: received, delivered, invoiced | `QuantityLines` (`components/orders`) |
 | Choosing a warehouse, a stock item or account | `WarehouseSelect`, `ItemSelect`, `ItemOrAccountSelect`, `StockAccountSelect` (names only, for people without the ledger) (`components/inventory/pickers.tsx`) |
+| Part of an order: received, delivered or invoiced now | `OrderEntry` (`components/orders/order-entry.tsx`) |
+| Closing or cancelling an order | `EndOrder` (`components/orders/end-order.tsx`) |
 | An approved document that stock or the ledger refused | `PostingBadge`, `PostingAlert`, `PostAgain` (`components/posting.tsx`) |
 | Which invoices or bills the money pays | `AllocationTable` ("Pay oldest first") |
 | Who owes what, by age | `AgingTable` |

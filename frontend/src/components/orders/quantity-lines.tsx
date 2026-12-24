@@ -7,6 +7,8 @@ import { msg } from "@/lib/i18n/msg";
 export interface QuantityLine {
   lineNo: number;
   name: string;
+  /** Under the name. */
+  note?: string;
   ordered: number;
   /** The most that can be entered now. */
   open: number;
@@ -54,7 +56,10 @@ export function QuantityLines({ lines, value, onChange, openLabel, label }: Quan
             key={line.lineNo}
             className={`grid grid-cols-2 items-center gap-3 border-line border-b pb-4 text-sm lg:border-0 lg:pb-0 ${columns}`}
           >
-            <span className="col-span-2 font-medium lg:col-span-1 lg:font-normal">{line.name}</span>
+            <span className="col-span-2 font-medium lg:col-span-1 lg:font-normal">
+              {line.name}
+              {line.note && <span className="block font-normal text-muted text-xs">{line.note}</span>}
+            </span>
             {facts(line).map((f) => (
               <span key={f.label} className="tabular-nums lg:text-right">
                 <span className="mr-2 text-muted lg:sr-only">{f.label}</span>

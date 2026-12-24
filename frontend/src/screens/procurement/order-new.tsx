@@ -83,7 +83,7 @@ export default function NewOrderScreen() {
                   onChange={(supplierCode) => set({ supplierCode })}
                 />
               </Field>
-              <Field label={msg("po.date")} required>
+              <Field label={msg("order.date")} required>
                 <Input
                   type="date"
                   value={order.orderDate}
@@ -148,7 +148,7 @@ export default function NewOrderScreen() {
           </CardBody>
           <CardFooter>
             <Button type="submit" loading={busy}>
-              {msg("po.save")}
+              {msg("order.save")}
             </Button>
           </CardFooter>
         </form>
