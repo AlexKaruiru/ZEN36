@@ -50,9 +50,6 @@ const planned: [
   ["/legal/obligations", "menu.legal.obligations", "legal", "legal.obligations.manage legal.contracts.view"],
   ["/legal/reminders", "menu.legal.reminders", "legal", "legal.contracts.view"],
   ["/edms/documents", "menu.edms.documents", "edms", "edms.documents.view"],
-  ["/reports", "menu.rpt.reports", "rpt", ""],
-  ["/reports/runs", "menu.rpt.runs", "rpt", ""],
-  ["/reports/schedules", "menu.rpt.schedules", "rpt", "rpt.schedules.manage"],
   ["/settings", "menu.core.settings", "core", "core.settings.view"],
 ];
 

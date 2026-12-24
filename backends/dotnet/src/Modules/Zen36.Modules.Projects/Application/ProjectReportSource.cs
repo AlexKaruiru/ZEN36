@@ -11,22 +11,24 @@ public sealed class ProjectReportSource(IProjectRepository store, ProjectService
 
     private static ReportColumn Num(string key, string label) => new(key, label, ReportColumnType.Number);
 
+    private static ReportColumn Money(string key, string label) => new(key, label, ReportColumnType.Money);
+
     public IReadOnlyList<ReportDefinition> Reports { get; } =
     [
         new("prj.summary", "Project profitability", "prj", Permission, "Per project: budget, approved hours and cost, billed, unbilled and margin.",
             [new("status", "Status (Active, OnHold, Completed, Closed)", ReportParameterType.Text)],
-            [new("project", "Project"), new("name", "Name"), new("customer", "Customer"), new("billing", "Billing"), new("status", "Status"), Num("budgetCost", "Budget cost"),
-                Num("hours", "Hours"), Num("cost", "Cost"), Num("billed", "Billed"), Num("unbilled", "Unbilled"), Num("margin", "Margin"), Num("budgetUsed", "Budget used %")]),
+            [new("project", "Project"), new("name", "Name"), new("customer", "Customer"), new("billing", "Billing"), new("status", "Status"), Money("budgetCost", "Budget cost"),
+                Num("hours", "Hours"), Money("cost", "Cost"), Money("billed", "Billed"), Money("unbilled", "Unbilled"), Money("margin", "Margin"), Num("budgetUsed", "Budget used %")]),
         new("prj.tasks", "Budget vs actual by task", "prj", Permission, "Budgeted and approved hours and cost per task of a project.",
             [new("project", "Project", ReportParameterType.Text, Required: true)],
-            [new("task", "Task"), new("name", "Name"), Num("budgetHours", "Budget hours"), Num("hours", "Hours"), Num("budgetCost", "Budget cost"), Num("cost", "Cost"),
-                Num("variance", "Cost left")]),
-        new("prj.timesheets", "Timesheets", "prj", Permission, "Approved hours from..to per person and project.",
+            [new("task", "Task"), new("name", "Name"), Num("budgetHours", "Budget hours"), Num("hours", "Hours"), Money("budgetCost", "Budget cost"), Money("cost", "Cost"),
+                Money("variance", "Cost left")]),
+        new("prj.timesheets", "Timesheets", "prj", Permission, "Approved hours between two days per person and project.",
             [new("from", "From", ReportParameterType.Date, Required: true), new("to", "To", ReportParameterType.Date, Required: true)],
-            [new("person", "Person"), new("project", "Project"), Num("hours", "Hours"), Num("billableHours", "Billable hours"), Num("cost", "Cost"), Num("value", "Billable value"),
+            [new("person", "Person"), new("project", "Project"), Num("hours", "Hours"), Num("billableHours", "Billable hours"), Money("cost", "Cost"), Money("value", "Billable value"),
                 Num("utilisation", "Billable %")]),
         new("prj.wip", "Work in progress", "prj", Permission, "Approved billable time, billable costs and reached milestones not invoiced yet.", [],
-            [new("project", "Project"), new("customer", "Customer"), Num("time", "Time"), Num("costs", "Costs"), Num("milestones", "Milestones"), Num("total", "Total")]),
+            [new("project", "Project"), new("customer", "Customer"), Money("time", "Time"), Money("costs", "Costs"), Money("milestones", "Milestones"), Money("total", "Total")]),
     ];
 
     public async Task<Result<ReportDataset>> RunAsync(string code, ReportArgs args, CancellationToken cancellationToken)

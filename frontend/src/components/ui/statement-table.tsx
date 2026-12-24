@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import type { Doc, DocTable } from "@/lib/documents/document";
+import { textOf } from "@/lib/documents/from-columns";
 import { formatMoney } from "@/lib/format";
+import { msg } from "@/lib/i18n/msg";
+import { PreviewButton } from "../documents/preview";
 import { Card } from "./card";
 
 /** null leaves the cell empty. */
@@ -25,13 +29,22 @@ export function StatementTable({
   first,
   columns,
   parts,
+  period,
 }: {
   label: string;
   /** Heading above the names. */
   first: string;
   columns: string[];
   parts: StatementPart[];
+  /** "01 Jan 2026 – 31 Dec 2026": adds a "Preview" (PDF, Excel, CSV) of the statement. */
+  period?: string;
 }) {
+  const asDocument = (): Doc => ({
+    title: label,
+    fileName: `${label} ${period}`,
+    facts: [{ label: msg("file.for"), value: period }],
+    tables: [statementDocTable(first, columns, parts)],
+  });
   const names = "sticky left-0 min-w-40 bg-surface px-3 py-2 text-left sm:px-5";
   const cells = (amounts: Amounts) =>
     amounts.map((amount, i) => (
@@ -39,7 +52,7 @@ export function StatementTable({
         {amount !== null && formatMoney(amount)}
       </td>
     ));
-  return (
+  const statement = (
     <Card className="overflow-x-auto">
       {/* Separate borders, on the cells: the names stay in view while scrolling and would paint over shared ones. */}
       <table className="w-full border-separate border-spacing-0 text-sm" aria-label={label}>
@@ -99,4 +112,26 @@ export function StatementTable({
       </table>
     </Card>
   );
+  if (period === undefined) return statement;
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <PreviewButton of={asDocument} />
+      </div>
+      {statement}
+    </div>
+  );
+}
+
+/** A statement for a file: headings and totals as strong rows. */
+export function statementDocTable(first: string, columns: string[], parts: StatementPart[]): DocTable {
+  return {
+    columns: [{ label: first }, ...columns.map((label) => ({ label, kind: "money" as const }))],
+    rows: parts.flatMap((part) => [
+      ...(part.title ? [{ cells: [part.title], strong: true }] : []),
+      ...(part.rows ?? []).map((r) => ({ cells: [textOf(r.name), ...r.amounts] })),
+      ...(part.rows?.length === 0 && part.empty ? [{ cells: [part.empty] }] : []),
+      ...(part.total ? [{ cells: [part.total.label, ...part.total.amounts], strong: true }] : []),
+    ]),
+  };
 }

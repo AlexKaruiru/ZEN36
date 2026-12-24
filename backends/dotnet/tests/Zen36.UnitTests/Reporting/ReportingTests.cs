@@ -54,6 +54,10 @@ public sealed class ReportingTests
         Assert.Equal(new DateOnly(2026, 11, 1), svc.ResolveArgs(report, new Dictionary<string, string?> { ["from"] = "@prevMonthStart" }).Value.Date("from"));
         Assert.Equal(new DateOnly(2026, 11, 30), svc.ResolveArgs(report, new Dictionary<string, string?> { ["from"] = "@prevMonthEnd" }).Value.Date("from"));
         Assert.Equal(12.5m, svc.ResolveArgs(report, new Dictionary<string, string?> { ["from"] = "@today", ["min"] = "12.5" }).Value.Number("min"));
+
+        _clock.UtcNow = new DateTimeOffset(2027, 1, 5, 6, 0, 0, TimeSpan.Zero); // the month before is last year's
+        decimal? Min(string text) => svc.ResolveArgs(report, new Dictionary<string, string?> { ["from"] = "@today", ["min"] = text }).Value.Number("min");
+        Assert.Equal([12m, 2026m, 1m, 2027m, 2026m], new[] { Min("@prevMonth"), Min("@prevMonthYear"), Min("@month"), Min("@year"), Min("@prevYear") });
     }
 
     [Fact]
@@ -72,6 +76,8 @@ public sealed class ReportingTests
         var page = Encoding.UTF8.GetString(_store.Files[html.Value.Id].Content);
         Assert.Contains("&lt;script&gt;", page);
         Assert.DoesNotContain("<script>", page);
+        Assert.Contains("<td class=\"n\">10.00</td><td>01 Dec 2026</td>", page);
+        Assert.Contains("From: 2026-12-01", page);
 
         Assert.Equal(ErrorType.Validation, (await Service("ann", "test.view").ExportAsync("test.sales", new("pdf", new() { ["from"] = "2026-12-01" }), Ct)).Error.Type);
         Assert.Equal(ErrorType.NotFound, (await Service("bob", "test.view").GetFileAsync(csv.Value.Id, Ct)).Error.Type);
@@ -108,16 +114,44 @@ public sealed class ReportingTests
         Assert.Equal(("ann", ReportRunStatus.Succeeded, "2026-12-21"), (run.RequestedBy, run.Status, _source.LastFrom?.ToString("yyyy-MM-dd")));
         Assert.Equal(new DateTimeOffset(2026, 12, 23, 6, 0, 0, TimeSpan.Zero), _store.Schedules[0].NextRunAt);
 
-        _owners.Grants["ann"] = [];
+        Assert.Contains("2026-12-21", run.ParametersJson); // the day it used, not "@yesterday"
+
+        _owners.Units["ann"] = ["NRB"];
         _clock.UtcNow = new DateTimeOffset(2026, 12, 23, 6, 1, 0, TimeSpan.Zero);
+        Assert.Equal(1, await system.RunDueSchedulesAsync(Ct));
+        Assert.Equal(["NRB"], _source.LastUnits); // sees what its owner may see, no more
+        Assert.Null(SystemActor.Current);
+
+        _owners.Grants.Remove("ann"); // the account was closed
+        _clock.UtcNow = new DateTimeOffset(2026, 12, 24, 6, 1, 0, TimeSpan.Zero);
+        Assert.Equal(1, await system.RunDueSchedulesAsync(Ct));
+        Assert.Equal(ReportRunStatus.Failed, _store.Runs[^1].Status);
+
+        _owners.Grants["ann"] = [];
+        _clock.UtcNow = new DateTimeOffset(2026, 12, 25, 6, 1, 0, TimeSpan.Zero);
         Assert.Equal(1, await system.RunDueSchedulesAsync(Ct));
         Assert.Equal(ReportRunStatus.Failed, _store.Runs[^1].Status);
         Assert.Equal(_store.Runs[^1].Id, _store.Schedules[0].LastRunId);
     }
 
+    [Fact]
+    public async Task Only_the_owner_changes_a_schedule()
+    {
+        var ann = Service("ann", "test.view", ReportService.ManageSchedules);
+        var id = (await ann.CreateScheduleAsync(new("Daily", "test.sales", "csv", new() { ["from"] = "@today" }, ScheduleFrequency.Daily, new TimeOnly(6, 0), null, null), Ct)).Value.Id;
+        var weekly = new UpdateScheduleRequest("Weekly", new() { ["from"] = "@monthStart" }, ScheduleFrequency.Weekly, new TimeOnly(5, 0), DayOfWeek.Friday, null);
+        Assert.Equal(ErrorType.NotFound, (await Service("audit", "test.view", ReportService.ViewAllRuns).UpdateScheduleAsync(id, weekly, Ct)).Error.Type);
+        Assert.Equal(ErrorType.Validation, (await ann.UpdateScheduleAsync(id, weekly with { DayOfWeek = null }, Ct)).Error.Type);
+
+        var changed = (await ann.UpdateScheduleAsync(id, weekly, Ct)).Value;
+        Assert.Equal(("Weekly", "@monthStart", new DateTimeOffset(2026, 12, 25, 5, 0, 0, TimeSpan.Zero)), (changed.Name, changed.Parameters["from"], changed.NextRunAt));
+    }
+
     private sealed class Source : IReportSource
     {
         public DateOnly? LastFrom { get; private set; }
+
+        public IReadOnlyCollection<string>? LastUnits { get; private set; }
 
         public IReadOnlyList<ReportDefinition> Reports { get; } =
         [
@@ -129,6 +163,7 @@ public sealed class ReportingTests
         public Task<Result<ReportDataset>> RunAsync(string code, ReportArgs args, CancellationToken cancellationToken)
         {
             LastFrom = args.Date("from");
+            LastUnits = SystemActor.OrgUnits;
             return Task.FromResult<Result<ReportDataset>>(new ReportDataset(
                 [["=HYPERLINK(1)", 10m, new DateOnly(2026, 12, 1)], ["Smith, \"J\"", -5.25m, null], ["<script>", 0m, null]],
                 [null, 4.75m, null]));
@@ -183,6 +218,10 @@ public sealed class ReportingTests
     private sealed class Owners : IUserPermissionSource
     {
         public Dictionary<string, IReadOnlyCollection<string>> Grants { get; } = [];
+
+        public Dictionary<string, IReadOnlyCollection<string>> Units { get; } = [];
+
+        public Task<IReadOnlyCollection<string>?> GetOrgUnitsAsync(string userName, CancellationToken cancellationToken) => Task.FromResult(Units.GetValueOrDefault(userName));
 
         public Task<IReadOnlyCollection<string>?> GetPermissionsAsync(string userName, CancellationToken cancellationToken) =>
             Task.FromResult(Grants.GetValueOrDefault(userName));

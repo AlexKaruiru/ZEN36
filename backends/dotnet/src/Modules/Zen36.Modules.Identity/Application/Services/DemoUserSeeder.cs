@@ -19,7 +19,7 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
     public static readonly IReadOnlyList<(string Role, string Name, string User, string[] Grants)> Levels =
     [
         ("ADMIN", "Administrator", "admin", ["*"]),
-        ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "fa.", "tax.", "-tax.returns.file", "prj.billing", "-fin.periods.close", "-.approve"]),
+        ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "fa.", "tax.", "-tax.returns.file", "prj.billing", "rpt.schedules.manage", "-fin.periods.close", "-.approve"]),
         ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "pos.shifts.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify"]),
         ("HR_OFFICER", "HR officer", "hrofficer", ["hr.", "-hr.payroll.approve"]),
         ("PROJECT_MANAGER", "Project manager", "manager", ["prj.", "-prj.time.approve", "-prj.billing"]), // still approves time on their own projects

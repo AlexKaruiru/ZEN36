@@ -6,19 +6,23 @@ namespace Zen36.Infrastructure.Common.Security;
 /// </summary>
 public static class SystemActor
 {
-    private static readonly AsyncLocal<string?> Actor = new();
+    private static readonly AsyncLocal<(string? Name, IReadOnlyCollection<string>? OrgUnits)> Actor = new();
 
-    public static string? Current => Actor.Value;
+    public static string? Current => Actor.Value.Name;
+
+    /// <summary>Units the work is limited to; null = every unit.</summary>
+    public static IReadOnlyCollection<string>? OrgUnits => Actor.Value.OrgUnits;
 
     /// <param name="name">Shown as CreatedBy/ModifiedBy, e.g. "system:bootstrap".</param>
-    public static IDisposable Begin(string name)
+    /// <param name="orgUnits">Work done for one user: only the units that user may see.</param>
+    public static IDisposable Begin(string name, IReadOnlyCollection<string>? orgUnits = null)
     {
         var previous = Actor.Value;
-        Actor.Value = name;
+        Actor.Value = (name, orgUnits);
         return new Scope(previous);
     }
 
-    private sealed class Scope(string? previous) : IDisposable
+    private sealed class Scope((string? Name, IReadOnlyCollection<string>? OrgUnits) previous) : IDisposable
     {
         public void Dispose() => Actor.Value = previous;
     }

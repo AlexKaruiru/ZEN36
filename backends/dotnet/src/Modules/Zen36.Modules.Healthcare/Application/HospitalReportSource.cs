@@ -15,19 +15,21 @@ public sealed class HospitalReportSource(IHospitalRepository store, HospitalSetu
 
     private static ReportColumn Num(string key, string label) => new(key, label, ReportColumnType.Number);
 
+    private static ReportColumn Money(string key, string label) => new(key, label, ReportColumnType.Money);
+
     public IReadOnlyList<ReportDefinition> Reports { get; } =
     [
         new("hms.census", "Bed census", "hms", Permission, "Beds, patients in bed and occupancy per ward now.", [],
             [new("ward", "Ward"), new("name", "Name"), Num("beds", "Beds"), Num("occupied", "In bed"), Num("free", "Free"), Num("occupancy", "Occupancy %")]),
-        new("hms.revenue", "Revenue by department", "hms", Permission, "Charges from..to per department, split between payers and patients.", [From, To],
-            [new("department", "Department"), Num("charges", "Charges"), Num("payer", "Payers"), Num("patient", "Patients"), Num("total", "Total")]),
-        new("hms.top_diagnoses", "Top diagnoses", "hms", Permission, "Most frequent diagnoses (ICD-10) of visits started from..to.", [From, To],
+        new("hms.revenue", "Revenue by department", "hms", Permission, "Charges between two days per department, split between payers and patients.", [From, To],
+            [new("department", "Department"), Money("charges", "Charges"), Money("payer", "Payers"), Money("patient", "Patients"), Money("total", "Total")]),
+        new("hms.top_diagnoses", "Top diagnoses", "hms", Permission, "Most frequent diagnoses (ICD-10) of visits started between two days.", [From, To],
             [Num("rank", "Rank"), new("code", "ICD-10"), new("description", "Description"), Num("visits", "Visits")]),
-        new("hms.claims", "Claims", "hms", Permission, "Payer invoices billed from..to with status and batch.",
+        new("hms.claims", "Claims", "hms", Permission, "Payer invoices billed between two days, with status and batch.",
             [From, To, new("payer", "Payer", ReportParameterType.Text)],
             [new("payer", "Payer"), new("visit", "Visit"), new("patient", "Patient"), new("member", "Member no"), new("preAuth", "Pre-auth"), new("invoice", "Invoice"),
-                Num("amount", "Amount"), new("billed", "Billed", ReportColumnType.Date), new("status", "Status"), new("batch", "Batch")]),
-        new("hms.drug_usage", "Drug usage", "hms", Permission, "Drugs dispensed from..to.", [From, To],
+                Money("amount", "Amount"), new("billed", "Billed", ReportColumnType.Date), new("status", "Status"), new("batch", "Batch")]),
+        new("hms.drug_usage", "Drug usage", "hms", Permission, "Drugs dispensed between two days.", [From, To],
             [new("code", "Service"), new("item", "Item"), new("name", "Drug"), Num("orders", "Dispensings"), Num("quantity", "Quantity")]),
     ];
 

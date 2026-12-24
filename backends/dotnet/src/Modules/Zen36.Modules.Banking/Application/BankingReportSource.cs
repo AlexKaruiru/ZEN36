@@ -16,6 +16,8 @@ public sealed class BankingReportSource(IBankingRepository store, IStaffDirector
 
     private static ReportColumn Num(string key, string label) => new(key, label, ReportColumnType.Number);
 
+    private static ReportColumn Money(string key, string label) => new(key, label, ReportColumnType.Money);
+
     public IReadOnlyList<ReportDefinition> Reports { get; } =
     [
         new("bnk.access_register", "Core banking access on a date", "bnk", Permission, "Staff with an active core banking user at the end of the day, with branch and roles (from completed requests).",
@@ -23,11 +25,11 @@ public sealed class BankingReportSource(IBankingRepository store, IStaffDirector
             [new("staff", "Staff"), new("name", "Name"), new("user", "Core user"), new("branch", "Branch"), new("roles", "Roles"), new("since", "Since", ReportColumnType.Date), new("request", "Last request")]),
         new("bnk.leavers", "Leavers with access", "bnk", Permission, "Staff who left in HR but whose core banking user is still active.", [],
             [new("staff", "Staff"), new("name", "Name"), new("exit", "Left", ReportColumnType.Date), Num("days", "Days since"), new("user", "Core user"), new("request", "Open request"), new("status", "Request status")]),
-        new("bnk.requests", "Access requests", "bnk", Permission, "Requests raised from..to with maker, checker and outcome.", [From, To],
+        new("bnk.requests", "Access requests", "bnk", Permission, "Requests raised between two days, with maker, checker and outcome.", [From, To],
             [new("number", "Request"), new("kind", "Kind"), new("reason", "Reason"), new("staff", "Staff"), new("name", "Name"), new("branch", "Branch"), new("roles", "Roles"),
                 new("status", "Status"), new("requestedBy", "Raised by"), new("approvedBy", "Approved by"), new("completed", "Completed", ReportColumnType.Date), new("error", "Error")]),
-        new("bnk.gl_batches", "Core banking GL batches", "bnk", Permission, "Daily GL totals imported from..to and their ledger journals.", [From, To],
-            [new("date", "Business date", ReportColumnType.Date), Num("lines", "Lines"), Num("debit", "Debit"), Num("credit", "Credit"), new("status", "Status"), Num("journal", "Journal")]),
+        new("bnk.gl_batches", "Core banking GL batches", "bnk", Permission, "Daily GL totals imported between two days, and their ledger journals.", [From, To],
+            [new("date", "Business date", ReportColumnType.Date), Num("lines", "Lines"), Money("debit", "Debit"), Money("credit", "Credit"), new("status", "Status"), new("journal", "Journal")]),
     ];
 
     public async Task<Result<ReportDataset>> RunAsync(string code, ReportArgs args, CancellationToken cancellationToken)

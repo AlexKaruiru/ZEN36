@@ -45,6 +45,24 @@ export async function send<T>(method: "POST" | "PUT" | "DELETE", path: string, b
   return (response.status === 204 ? undefined : await response.json()) as T; // 204: done, nothing to say
 }
 
+/** Saves a file of the backend on the user's computer. */
+export async function download(path: string, fileName: string): Promise<void> {
+  saveBlob(await (await call(path)).blob(), fileName);
+}
+
+/** The text of a file of the backend. */
+export const getText = async (path: string) => (await call(path)).text();
+
+/** Saves a file made in the browser. */
+export function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000); // Safari reads it after the click
+}
+
 /** "?a=1&b=2" from the values that are filled in. */
 export function query(values: Record<string, string | number | boolean | null | undefined>): string {
   const filled = Object.entries(values).filter(([, v]) => v !== undefined && v !== null && v !== "");

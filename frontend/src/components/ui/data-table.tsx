@@ -15,7 +15,10 @@ import {
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
+import type { Doc } from "@/lib/documents/document";
+import { tableOf } from "@/lib/documents/from-columns";
 import { msg } from "@/lib/i18n/msg";
+import { PreviewButton } from "../documents/preview";
 import { Button } from "./button";
 import { Card } from "./card";
 import { EmptyState } from "./page";
@@ -43,6 +46,8 @@ interface DataTableProps<T> {
   searchable?: boolean;
   /** Filters or buttons next to the search box. */
   toolbar?: ReactNode;
+  /** "Preview" (PDF, Excel, CSV) of the rows found; on for lists to search, off for the lines of one document. */
+  preview?: boolean;
   empty?: ReactNode;
   pageSize?: number;
   /**
@@ -71,6 +76,7 @@ export function DataTable<T>({
   fromServer,
   searchable = !fromServer,
   toolbar,
+  preview = searchable || Boolean(fromServer),
   empty,
   pageSize = 25,
 }: DataTableProps<T>) {
@@ -107,11 +113,24 @@ export function DataTable<T>({
   const visible = table.getRowModel().rows;
   const found = table.getFilteredRowModel().rows.length;
   const { pageIndex } = table.getState().pagination;
+  const canPreview = preview && found > 0;
+  /** Every row found, in the order on the screen. */
+  const asDocument = (): Doc => ({
+    title: label,
+    facts: [{ label: msg("common.search"), value: search }],
+    tables: [
+      tableOf(
+        columns,
+        table.getPrePaginationRowModel().rows.map((r) => r.original),
+      ),
+    ],
+    notes: [fromServer?.more && msg("file.onlyLoaded", { count: found })].filter((n) => n !== false),
+  });
   const from = found === 0 ? 0 : pageIndex * pageSize + 1;
 
   return (
     <Card className="overflow-hidden">
-      {(searchable || toolbar) && (
+      {(searchable || toolbar || canPreview) && (
         <div className="flex flex-col gap-2 border-line border-b p-3 sm:flex-row sm:items-center sm:justify-between">
           {searchable && (
             <SearchInput
@@ -123,7 +142,12 @@ export function DataTable<T>({
               }}
             />
           )}
-          {toolbar && <div className="flex flex-wrap gap-2">{toolbar}</div>}
+          {(toolbar || canPreview) && (
+            <div className="flex flex-wrap gap-2 sm:ml-auto">
+              {toolbar}
+              {canPreview && <PreviewButton of={asDocument} />}
+            </div>
+          )}
         </div>
       )}
 

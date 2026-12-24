@@ -27,6 +27,10 @@ public sealed record CreateScheduleRequest(
     string Name, string ReportCode, string Format, Dictionary<string, string?>? Parameters, ScheduleFrequency Frequency, TimeOnly TimeOfDayUtc,
     DayOfWeek? DayOfWeek, int? DayOfMonth);
 
+/// <summary>The report, format and owner stay: earlier runs refer to them.</summary>
+public sealed record UpdateScheduleRequest(
+    string Name, Dictionary<string, string?>? Parameters, ScheduleFrequency Frequency, TimeOnly TimeOfDayUtc, DayOfWeek? DayOfWeek, int? DayOfMonth);
+
 public sealed record SetScheduleActiveRequest(bool IsActive);
 
 public sealed record ScheduleDto(
@@ -80,6 +84,8 @@ public interface IReportService
     Task<IReadOnlyList<ScheduleDto>> ListSchedulesAsync(CancellationToken cancellationToken);
 
     Task<Result<ScheduleDto>> CreateScheduleAsync(CreateScheduleRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ScheduleDto>> UpdateScheduleAsync(Guid id, UpdateScheduleRequest request, CancellationToken cancellationToken);
 
     Task<Result<ScheduleDto>> SetScheduleActiveAsync(Guid id, bool active, CancellationToken cancellationToken);
 

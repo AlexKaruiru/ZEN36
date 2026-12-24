@@ -38,7 +38,8 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
         SystemActor.Current is not null || accessor.HttpContext?.User.HasClaim(PermissionClaim, permission) == true;
 
     public IReadOnlyCollection<string>? OrgUnits =>
-        SystemActor.Current is null && accessor.HttpContext?.User.FindAll(OrgUnitClaim).Select(c => c.Value).ToList() is { Count: > 0 } units ? units : null;
+        SystemActor.Current is not null ? SystemActor.OrgUnits
+        : accessor.HttpContext?.User.FindAll(OrgUnitClaim).Select(c => c.Value).ToList() is { Count: > 0 } units ? units : null;
 
     public bool IsSupervisedIn(string module) =>
         SystemActor.Current is null && accessor.HttpContext?.User.HasClaim(PermissionClaim, Zen36.SharedKernel.Auditing.Supervision.For(module)) == true;

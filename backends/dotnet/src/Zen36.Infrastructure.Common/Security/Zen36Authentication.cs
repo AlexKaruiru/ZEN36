@@ -92,6 +92,9 @@ public static class Zen36Authentication
 public interface IUserPermissionSource
 {
     Task<IReadOnlyCollection<string>?> GetPermissionsAsync(string userName, CancellationToken cancellationToken);
+
+    /// <summary>Units the user may see; null = every unit.</summary>
+    Task<IReadOnlyCollection<string>?> GetOrgUnitsAsync(string userName, CancellationToken cancellationToken);
 }
 
 internal sealed class ExternalPermissionsTransformation(IServiceProvider services) : IClaimsTransformation

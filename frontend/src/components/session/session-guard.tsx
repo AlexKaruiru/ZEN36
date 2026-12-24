@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Button, Dialog } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace/workspace";
 import { setPageUser } from "@/lib/api/client";
+import { letterhead } from "@/lib/documents/document";
 import { msg } from "@/lib/i18n/msg";
 import { sessionLost, sessionRestored, useLostSession } from "@/lib/session/lost";
 import { SignInForm } from "./sign-in-form";
@@ -22,8 +23,10 @@ export function announceSignOut() {
  * When the session ends, asks for the password over the page: everything typed in the open tabs stays, and the call that
  * was refused goes on by itself. If someone else signed in on this browser, the page must start again as that user.
  */
-export function SessionGuard({ userName }: { userName: string }) {
+export function SessionGuard({ userName, company = "" }: { userName: string; company?: string }) {
   setPageUser(userName);
+  letterhead.user = userName;
+  letterhead.company = company;
   const lost = useLostSession();
   const { unsaved } = useWorkspace();
   const idle = unsaved.size === 0;

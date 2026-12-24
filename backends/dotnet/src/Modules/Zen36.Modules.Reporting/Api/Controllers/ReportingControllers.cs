@@ -68,6 +68,12 @@ public sealed class ReportSchedulesController(IReportService reports) : Reportin
     public async Task<ActionResult<ScheduleDto>> Create(CreateScheduleRequest request, CancellationToken cancellationToken) =>
         Created(await reports.CreateScheduleAsync(request, cancellationToken));
 
+    /// <summary>Only the owner. The next run follows the new timetable.</summary>
+    [RequirePermission(ReportService.ManageSchedules)]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ScheduleDto>> Update(Guid id, UpdateScheduleRequest request, CancellationToken cancellationToken) =>
+        Respond(await reports.UpdateScheduleAsync(id, request, cancellationToken));
+
     [RequirePermission(ReportService.ManageSchedules)]
     [HttpPost("{id:guid}/active")]
     public async Task<ActionResult<ScheduleDto>> SetActive(Guid id, SetScheduleActiveRequest request, CancellationToken cancellationToken) =>

@@ -28,6 +28,14 @@ internal static class Cell
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString() ?? string.Empty,
     };
+
+    /// <summary>For people: 7,500.00 and 01 Dec 2026.</summary>
+    public static string Readable(object? value, ReportColumnType type) => value switch
+    {
+        decimal m => m.ToString(type == ReportColumnType.Money ? "#,##0.00##" : "#,##0.####", CultureInfo.InvariantCulture),
+        DateOnly d => d.ToString("dd MMM yyyy", CultureInfo.InvariantCulture),
+        _ => Text(value),
+    };
 }
 
 /// <summary>RFC 4180 CSV, UTF-8 with BOM (Excel opens it right). Text starting with = + - @ gets a leading ' (formula injection).</summary>
@@ -89,7 +97,7 @@ internal sealed class HtmlReportEngine : IReportEngine
         var right = report.Columns.Select(c => c.Type is ReportColumnType.Money or ReportColumnType.Number).ToArray();
         var sb = new StringBuilder();
         sb.Append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>").Append(E(report.Name)).Append("</title><style>")
-          .Append("body{font-family:system-ui,sans-serif;font-size:12px;margin:24px}table{border-collapse:collapse;width:100%}")
+          .Append("body{font-family:system-ui,sans-serif;font-size:12px;margin:24px}thead{display:table-header-group}tr{break-inside:avoid}table{border-collapse:collapse;width:100%}")
           .Append("th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}")
           .Append("tfoot td{font-weight:600;border-top:2px solid #333}.meta{color:#555}</style></head><body><h1>").Append(E(report.Name)).Append("</h1>");
         sb.Append("<p class=\"meta\">").Append(E(string.Join(", ", parameters.Where(p => !string.IsNullOrEmpty(p.Value)).Select(p => $"{p.Key}: {p.Value}"))))
@@ -103,14 +111,14 @@ internal sealed class HtmlReportEngine : IReportEngine
         sb.Append("</tr></thead><tbody>");
         foreach (var row in data.Rows)
         {
-            Row(sb, row, right);
+            Row(sb, row);
         }
 
         sb.Append("</tbody>");
         if (data.Totals is { } totals)
         {
             sb.Append("<tfoot>");
-            Row(sb, totals, right);
+            Row(sb, totals);
             sb.Append("</tfoot>");
         }
 
@@ -123,12 +131,12 @@ internal sealed class HtmlReportEngine : IReportEngine
         sb.Append("</body></html>");
         return Encoding.UTF8.GetBytes(sb.ToString());
 
-        static void Row(StringBuilder sb, IReadOnlyList<object?> row, bool[] right)
+        void Row(StringBuilder sb, IReadOnlyList<object?> row)
         {
             sb.Append("<tr>");
             for (var i = 0; i < row.Count; i++)
             {
-                sb.Append(right[i] ? "<td class=\"n\">" : "<td>").Append(WebUtility.HtmlEncode(Cell.Text(row[i]))).Append("</td>");
+                sb.Append(right[i] ? "<td class=\"n\">" : "<td>").Append(WebUtility.HtmlEncode(Cell.Readable(row[i], report.Columns[i].Type))).Append("</td>");
             }
 
             sb.Append("</tr>");

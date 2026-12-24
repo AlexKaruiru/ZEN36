@@ -29,6 +29,9 @@ public sealed class PermissionResolver(IIdentityRepository store, ModuleRegistry
     public async Task<IReadOnlyCollection<string>?> GetPermissionsAsync(string userName, CancellationToken cancellationToken) =>
         await store.FindUserAsync(userName.Trim().ToLowerInvariant(), cancellationToken) is { CanSignIn: true } user ? await ForUserAsync(user, cancellationToken) : null;
 
+    public async Task<IReadOnlyCollection<string>?> GetOrgUnitsAsync(string userName, CancellationToken cancellationToken) =>
+        await store.FindUserAsync(userName.Trim().ToLowerInvariant(), cancellationToken) is { } user ? await OrgScopeAsync(user.Id, cancellationToken) : [];
+
     /// <summary>Unknown names, or names of switched-off modules, among <paramref name="permissions"/> ("supervised:&lt;module&gt;" allowed).</summary>
     public IReadOnlyList<string> Unknown(IEnumerable<string> permissions) =>
         permissions.Select(p => p.Trim()).Where(p => p != Role.AllPermissions && !registry.Permissions.Contains(p) && !IsEnabledSupervision(p)).Distinct().ToList();

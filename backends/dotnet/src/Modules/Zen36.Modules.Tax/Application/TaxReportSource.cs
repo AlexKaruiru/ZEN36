@@ -14,25 +14,25 @@ public sealed class TaxReportSource(ITaxRegister register, ITaxRepository store,
 
     private static readonly ReportParameter Month = new("month", "Month", ReportParameterType.Number, Required: true);
 
-    private static ReportColumn Num(string key, string label) => new(key, label, ReportColumnType.Number);
+    private static ReportColumn Money(string key, string label) => new(key, label, ReportColumnType.Money);
 
     public IReadOnlyList<ReportDefinition> Reports { get; } =
     [
         new("tax.vat_sales", "VAT sales schedule", "tax", Permission, "Posted sales of a month with VAT: customer PIN, eTIMS control number, invoice, taxable value and VAT.",
             [Year, Month],
             [new("pin", "PIN of purchaser"), new("name", "Name of purchaser"), new("controlNumber", "eTIMS / CU invoice no"), new("date", "Invoice date", ReportColumnType.Date),
-                new("invoice", "Invoice no"), new("description", "Description"), new("taxCode", "Tax code"), Num("taxable", "Taxable value"), Num("vat", "Amount of VAT")]),
+                new("invoice", "Invoice no"), new("description", "Description"), new("taxCode", "Tax code"), Money("taxable", "Taxable value"), Money("vat", "Amount of VAT")]),
         new("tax.vat_purchases", "VAT purchases schedule", "tax", Permission, "Posted purchases of a month with input VAT: supplier PIN, supplier invoice, taxable value and VAT.",
             [Year, Month],
             [new("pin", "PIN of supplier"), new("name", "Name of supplier"), new("date", "Invoice date", ReportColumnType.Date), new("invoice", "Supplier invoice no"),
-                new("number", "Our bill no"), new("description", "Description"), new("taxCode", "Tax code"), Num("taxable", "Taxable value"), Num("vat", "Amount of VAT")]),
+                new("number", "Our bill no"), new("description", "Description"), new("taxCode", "Tax code"), Money("taxable", "Taxable value"), Money("vat", "Amount of VAT")]),
         new("tax.withholding", "Withholding certificates", "tax", Permission, "Withholding income tax and VAT certificates of a month, received and issued.",
             [Year, Month],
             [new("direction", "Direction"), new("kind", "Kind"), new("certificate", "Certificate no"), new("date", "Date", ReportColumnType.Date), new("pin", "PIN"),
-                new("name", "Name"), new("invoice", "Invoice no"), Num("gross", "Gross"), Num("withheld", "Tax withheld")]),
+                new("name", "Name"), new("invoice", "Invoice no"), Money("gross", "Gross"), Money("withheld", "Tax withheld")]),
         new("tax.calendar", "Tax filing calendar", "tax", Permission, "Every obligation per month of a year: due date and status (Filed, Paid, Due, Overdue, Upcoming).",
             [Year],
-            [new("period", "Period"), new("obligation", "Obligation"), new("due", "Due", ReportColumnType.Date), new("status", "Status"), Num("payable", "Payable"),
+            [new("period", "Period"), new("obligation", "Obligation"), new("due", "Due", ReportColumnType.Date), new("status", "Status"), Money("payable", "Payable"),
                 new("acknowledgement", "Acknowledgement")]),
     ];
 

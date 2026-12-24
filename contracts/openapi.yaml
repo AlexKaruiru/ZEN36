@@ -5319,6 +5319,27 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/rpt/schedules/{id}:
+    put:
+      tags: [rpt]
+      operationId: updateReportSchedule
+      summary: Name, values and timetable; only its owner. The report and format stay.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateReportScheduleRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportScheduleDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/rpt/schedules/{id}/active:
     post:
       tags: [rpt]
@@ -10661,6 +10682,7 @@ components:
         permissions: { type: array, items: { type: string } }
         modules: { type: array, items: { $ref: "#/components/schemas/ModuleEntitlementDto" } }
         orgUnits: { type: [array, "null"], items: { type: string }, description: "Units you may see; null = every unit." }
+        companyName: { type: [string, "null"], description: "The company in the organisation, for printed documents; null when not set up." }
         branches: { type: boolean, description: "The client has branches (Iam:Branches): branch units, and users limited to some of them." }
     CreateUserRequest:
       type: object
@@ -10843,6 +10865,16 @@ components:
         timeOfDayUtc: { type: string, examples: ["06:00:00"] }
         dayOfWeek: { type: [string, "null"], enum: [Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, null] }
         dayOfMonth: { type: [integer, "null"], minimum: 1, maximum: 28 }
+    UpdateReportScheduleRequest:
+      type: object
+      required: [name, frequency, timeOfDayUtc]
+      properties:
+        name: { type: string, maxLength: 100 }
+        parameters: { type: object, additionalProperties: { type: [string, "null"] }, description: "As in CreateReportScheduleRequest." }
+        frequency: { $ref: "#/components/schemas/ScheduleFrequency" }
+        timeOfDayUtc: { type: string, examples: ["06:00:00"] }
+        dayOfWeek: { type: [string, "null"], enum: [Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, null] }
+        dayOfMonth: { type: [integer, "null"], minimum: 1, maximum: 28 }
     SetScheduleActiveRequest:
       type: object
       required: [isActive]
@@ -10859,7 +10891,7 @@ components:
         parameters: { type: object, additionalProperties: { type: [string, "null"] } }
         frequency: { $ref: "#/components/schemas/ScheduleFrequency" }
         timeOfDayUtc: { type: string }
-        dayOfWeek: { type: [string, "null"] }
+        dayOfWeek: { type: [string, "null"], enum: [Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, null] }
         dayOfMonth: { type: [integer, "null"] }
         owner: { type: string }
         isActive: { type: boolean }

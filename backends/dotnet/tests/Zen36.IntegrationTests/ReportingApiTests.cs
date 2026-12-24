@@ -100,6 +100,11 @@ public sealed class ReportingApiTests(PostgresApiFixture fixture) : IClassFixtur
             name = "Monthly TB", reportCode = "fin.trial_balance", format = "csv", parameters = new Dictionary<string, string?>(), frequency = "Monthly",
             timeOfDayUtc = "05:00:00", dayOfWeek = (string?)null, dayOfMonth = (int?)1,
         }, Ct), Saved);
+        var moved = await Expect(await m.PutAsJsonAsync($"/api/v1/rpt/schedules/{schedule.GetProperty("id").GetGuid()}", new
+        {
+            name = "Weekly TB", parameters = new Dictionary<string, string?> { ["to"] = "@today" }, frequency = "Weekly", timeOfDayUtc = "04:00:00", dayOfWeek = "Monday",
+        }, Ct), HttpStatusCode.OK);
+        Assert.Equal(("Weekly TB", "Monday"), (moved.GetProperty("name").GetString(), moved.GetProperty("dayOfWeek").GetString()));
         var paused = await Expect(await m.PostAsJsonAsync($"/api/v1/rpt/schedules/{schedule.GetProperty("id").GetGuid()}/active", new { isActive = false }, Ct), HttpStatusCode.OK);
         Assert.False(paused.GetProperty("isActive").GetBoolean());
 

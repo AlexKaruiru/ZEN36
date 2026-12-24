@@ -149,6 +149,13 @@ public sealed class ReportSchedule : AuditableEntity
     public static Result<ReportSchedule> Create(string name, string reportCode, string format, string parametersJson, ScheduleFrequency frequency,
         TimeOnly timeOfDayUtc, DayOfWeek? dayOfWeek, int? dayOfMonth, string owner, DateTimeOffset now)
     {
+        var schedule = new ReportSchedule { ReportCode = reportCode, Format = format, Owner = owner, IsActive = true };
+        var set = schedule.Change(name, parametersJson, frequency, timeOfDayUtc, dayOfWeek, dayOfMonth, now);
+        return set.IsFailure ? set.Error : schedule;
+    }
+
+    public Result Change(string name, string parametersJson, ScheduleFrequency frequency, TimeOnly timeOfDayUtc, DayOfWeek? dayOfWeek, int? dayOfMonth, DateTimeOffset now)
+    {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 100)
         {
             return ReportingErrors.ScheduleInvalid("Name is required (at most 100 characters).");
@@ -164,14 +171,11 @@ public sealed class ReportSchedule : AuditableEntity
             return ReportingErrors.ScheduleInvalid("A monthly schedule needs dayOfMonth 1 to 28.");
         }
 
-        var schedule = new ReportSchedule
-        {
-            Name = name.Trim(), ReportCode = reportCode, Format = format, ParametersJson = parametersJson, Frequency = frequency, TimeOfDayUtc = timeOfDayUtc,
-            DayOfWeek = frequency == ScheduleFrequency.Weekly ? dayOfWeek : null, DayOfMonth = frequency == ScheduleFrequency.Monthly ? dayOfMonth : null,
-            Owner = owner, IsActive = true,
-        };
-        schedule.NextRunAt = schedule.NextAfter(now);
-        return schedule;
+        (Name, ParametersJson, Frequency, TimeOfDayUtc) = (name.Trim(), parametersJson, frequency, timeOfDayUtc);
+        DayOfWeek = frequency == ScheduleFrequency.Weekly ? dayOfWeek : null;
+        DayOfMonth = frequency == ScheduleFrequency.Monthly ? dayOfMonth : null;
+        NextRunAt = NextAfter(now);
+        return Result.Success();
     }
 
     /// <summary>First slot strictly after <paramref name="after"/>. Missed slots (server down) are skipped, not caught up.</summary>

@@ -57,7 +57,7 @@ internal sealed class LedgerReportSource(IFinancialReportService reports) : IRep
                 return new ReportDataset(
                     [.. Section("Income", v.Income), .. Section("Expenses", v.Expenses)],
                     [null, null, "Net profit", v.NetProfit],
-                    [$"Total income {v.TotalIncome}", $"Total expenses {v.TotalExpenses}"]);
+                    [FormattableString.Invariant($"Total income {v.TotalIncome:#,##0.00##}"), FormattableString.Invariant($"Total expenses {v.TotalExpenses:#,##0.00##}")]);
             }
 
             case "fin.balance_sheet":
@@ -66,7 +66,7 @@ internal sealed class LedgerReportSource(IFinancialReportService reports) : IRep
                 return new ReportDataset(
                     [.. Section("Assets", v.Assets), .. Section("Liabilities", v.Liabilities), .. Section("Equity", v.Equity), ["Equity", null, "Current earnings", v.CurrentEarnings]],
                     [null, null, "Assets - liabilities - equity", v.Difference],
-                    [$"As of {v.AsOf:yyyy-MM-dd}", $"Total assets {v.TotalAssets}", $"Total liabilities {v.TotalLiabilities}", $"Total equity {v.TotalEquity}"]);
+                    [$"As of {v.AsOf:yyyy-MM-dd}", FormattableString.Invariant($"Total assets {v.TotalAssets:#,##0.00##}"), FormattableString.Invariant($"Total liabilities {v.TotalLiabilities:#,##0.00##}"), FormattableString.Invariant($"Total equity {v.TotalEquity:#,##0.00##}")]);
             }
 
             default:

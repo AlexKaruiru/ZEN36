@@ -337,6 +337,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Production: generate the RSA key (`Auth:SigningKeyPath`) and set `Iam:BootstrapToken` via env/secrets, never git
 
 **Reporting (rpt)**
+- [x] Screens (2026-12-24): catalogue of every module's reports, run on the screen, download (CSV or a page to print), earlier runs, schedules in the user's own time with days that move along. A schedule stops when its owner may not sign in any more and sees only the owner's branches; month tokens (`@prevMonth`, `@prevMonthYear`) for the tax reports; schedules can be changed by their owner
+- [ ] Screens: codes such as project, exam or payer are typed, not picked; a schedule cannot be deleted, only switched off; "today" in the backend is the UTC day (before 03:00 in Kenya that is yesterday); the printed page has no company name or logo; a database seeded before 2026-12-24 lacks `rpt.schedules.manage` for its accountant (added on the office `zen36_dev`)
 - [ ] Excel (ClosedXML) and PDF (Gotenberg/QuestPDF) engines; per-client templates (`reports/templates/`); golden-file tests per engine
 - [ ] Reports from the other modules (aged AR/AP, stock valuation, payroll register, depreciation schedule, POS Z report, CRM pipeline)
 - [ ] `reporting` schema views on a read replica; row-level scope (branch/department) in data providers
@@ -457,7 +459,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] HR and payroll screens (2026-12-24): employees (own pay items, payslips), pay items with dated rates and tax bands, payroll run with a preview, approval, post again, payslip to print; correcting a pay item's name/accounts and a hire date
 - [ ] HR and payroll screens: printed payslip has no company name or logo; a wrong rate cannot be corrected (only a later one added); a waiting run can only be rejected; anyone with `hr.employees.view` sees salaries; one payslip printed at a time; the lists show at most 120 runs; a database seeded before 2026-12-24 has no demo pay items or payroll (added on the office `zen36_dev`)
 - [ ] The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right)
-- [ ] Screens: the 35 planned ones. "Settings" (`/settings`) has no API yet
+- [ ] Screens: the 32 planned ones. "Settings" (`/settings`) has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`

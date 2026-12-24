@@ -105,6 +105,37 @@ public sealed class ReportService(
     public async Task<IReadOnlyList<ScheduleDto>> ListSchedulesAsync(CancellationToken cancellationToken) =>
         [.. (await store.ListSchedulesAsync(user.HasPermission(ViewAllRuns) ? null : user.UserName, cancellationToken)).Select(ToDto)];
 
+    public async Task<Result<ScheduleDto>> UpdateScheduleAsync(Guid id, UpdateScheduleRequest request, CancellationToken cancellationToken)
+    {
+        var schedule = await store.GetScheduleAsync(id, true, cancellationToken);
+        if (schedule is null || schedule.Owner != user.UserName) // it runs with the owner's permissions: nobody else says on what
+        {
+            return ReportingErrors.ScheduleNotFound;
+        }
+
+        var found = Find(schedule.ReportCode, null);
+        if (found.IsFailure)
+        {
+            return found.Error;
+        }
+
+        var raw = request.Parameters ?? [];
+        var args = ResolveArgs(found.Value.Report, raw);
+        if (args.IsFailure)
+        {
+            return args.Error;
+        }
+
+        var changed = schedule.Change(request.Name, Json(raw), request.Frequency, request.TimeOfDayUtc, request.DayOfWeek, request.DayOfMonth, clock.UtcNow);
+        if (changed.IsFailure)
+        {
+            return changed.Error;
+        }
+
+        await store.SaveChangesAsync(cancellationToken);
+        return ToDto(schedule);
+    }
+
     public async Task<Result<ScheduleDto>> CreateScheduleAsync(CreateScheduleRequest request, CancellationToken cancellationToken)
     {
         var found = Find(request.ReportCode, null);
@@ -163,11 +194,12 @@ public sealed class ReportService(
             }
 
             var raw = JsonSerializer.Deserialize<Dictionary<string, string?>>(due.ParametersJson) ?? [];
-            var granted = await ownerPermissions.GetPermissionsAsync(due.Owner, cancellationToken);
+            var granted = await ownerPermissions.GetPermissionsAsync(due.Owner, cancellationToken) ?? []; // null: the owner may not sign in any more
             var found = Find(due.ReportCode, granted);
             Result<ReportRun> run;
             try
             {
+                using var actor = SystemActor.Begin(user.UserName!, await ownerPermissions.GetOrgUnitsAsync(due.Owner, cancellationToken));
                 run = found.IsFailure
                     ? found.Error
                     : await RenderAndStoreAsync(found.Value.Report, found.Value.Source, due.Format, raw, due.Id, due.Owner, cancellationToken);
@@ -220,14 +252,16 @@ public sealed class ReportService(
             return data.Error;
         }
 
-        var content = engine.Render(report, data.Value.Data, raw, started, requestedBy);
+        var used = data.Value.Args.Values.Where(v => v.Value is not null).ToDictionary(v => v.Key, v => (string?)Cell.Text(v.Value)); // days, not "@today"
+        var labels = report.Parameters.Where(p => used.ContainsKey(p.Name)).ToDictionary(p => p.Label, p => used[p.Name]);
+        var content = engine.Render(report, data.Value.Data, labels, started, requestedBy);
         if (content.Length > _options.MaxFileBytes)
         {
             return ReportingErrors.FileTooLarge(_options.MaxFileBytes);
         }
 
         var fileName = $"{report.Code.Replace('.', '-')}-{started:yyyyMMdd-HHmmss}.{engine.Extension}";
-        var run = ReportRun.Succeeded(report.Code, engine.Format, Json(raw), scheduleId, requestedBy, data.Value.Data.Rows.Count, fileName, engine.ContentType, content,
+        var run = ReportRun.Succeeded(report.Code, engine.Format, Json(used), scheduleId, requestedBy, data.Value.Data.Rows.Count, fileName, engine.ContentType, content,
             started, clock.UtcNow);
         store.Add(run);
         store.Add(new ReportFile(run.Id, content));
@@ -266,6 +300,7 @@ public sealed class ReportService(
     /// <summary>
     /// Checks and converts raw parameter text. Dates take yyyy-MM-dd or a token that moves with the calendar (handy for
     /// schedules): @today, @yesterday, @monthStart, @monthEnd, @prevMonthStart, @prevMonthEnd, @yearStart, @prevYearEnd.
+    /// Numbers take @year and @month (this month), @prevMonthYear and @prevMonth (the month before), @prevYear.
     /// </summary>
     public Result<ReportArgs> ResolveArgs(ReportDefinition report, IReadOnlyDictionary<string, string?> raw)
     {
@@ -293,7 +328,7 @@ public sealed class ReportService(
             object? value = p.Type switch
             {
                 ReportParameterType.Date => ParseDate(text),
-                ReportParameterType.Number => decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n : null,
+                ReportParameterType.Number => ParseNumber(text),
                 ReportParameterType.Boolean => bool.TryParse(text, out var b) ? b : null,
                 _ => text.Length <= 200 ? text : null,
             };
@@ -306,6 +341,21 @@ public sealed class ReportService(
         }
 
         return new ReportArgs(values);
+    }
+
+    private decimal? ParseNumber(string text)
+    {
+        var today = clock.Today;
+        var before = today.AddMonths(-1);
+        return text.ToLowerInvariant() switch
+        {
+            "@year" => today.Year,
+            "@month" => today.Month,
+            "@prevmonthyear" => before.Year,
+            "@prevmonth" => before.Month,
+            "@prevyear" => today.Year - 1,
+            _ => decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n : null,
+        };
     }
 
     private DateOnly? ParseDate(string text)
