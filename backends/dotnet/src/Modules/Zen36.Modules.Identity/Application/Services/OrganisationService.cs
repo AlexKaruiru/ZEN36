@@ -14,6 +14,12 @@ public sealed record RenameOrgUnitRequest(string Name);
 
 public sealed record SetOrgUnitActiveRequest(bool IsActive);
 
+/// <summary>What documents print about the client. Name = the company in the organisation; null when there is none yet.</summary>
+public sealed record CompanyDto(string? Name, string? Address, string? Phone, string? Email, string? Website, string? TaxPin, string? Logo);
+
+/// <summary>Replaces everything; leave out what is not to be printed. Logo: a PNG or JPEG as a data URL.</summary>
+public sealed record SetCompanyRequest(string? Address, string? Phone, string? Email, string? Website, string? TaxPin, string? Logo);
+
 public sealed record SetUserScopeRequest(IReadOnlyList<string>? UnitCodes);
 
 /// <summary>Assigned: the units given to the user. Effective: those plus everything under them; null = every unit.</summary>
@@ -92,6 +98,40 @@ public sealed class OrganisationService(
             unit.SetActive(active);
             return Result.Success();
         }, cancellationToken);
+
+    public async Task<CompanyDto> GetCompanyAsync(CancellationToken cancellationToken) =>
+        ToDto((await CompanyAsync(cancellationToken))?.Name, await store.GetCompanyDetailsAsync(cancellationToken));
+
+    public Task<Result<CompanyDto>> SetCompanyAsync(SetCompanyRequest request, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync<CompanyDto>(async ct =>
+        {
+            if (await CompanyAsync(ct) is not { } company)
+            {
+                return OrganisationErrors.NoCompany;
+            }
+
+            await unitOfWork.LockAsync<OrgUnit>([company.Id], ct);
+            var found = await store.GetCompanyDetailsAsync(ct);
+            var details = found ?? new CompanyDetails(company.Id);
+            var changed = details.Change(request.Address, request.Phone, request.Email, request.Website, request.TaxPin, request.Logo);
+            if (changed.IsFailure)
+            {
+                return changed.Error;
+            }
+
+            if (found is null)
+            {
+                store.Add(details);
+            }
+
+            await unitOfWork.SaveChangesAsync(ct);
+            return ToDto(company.Name, details);
+        }, cancellationToken);
+
+    private async Task<OrgUnit?> CompanyAsync(CancellationToken cancellationToken) =>
+        (await store.ListOrgUnitsAsync(cancellationToken)).FirstOrDefault(u => u.Kind == OrgUnitKind.Company);
+
+    private static CompanyDto ToDto(string? name, CompanyDetails? d) => new(name, d?.Address, d?.Phone, d?.Email, d?.Website, d?.TaxPin, d?.Logo);
 
     public async Task<Result<UserScopeDto>> GetUserScopeAsync(Guid userId, CancellationToken cancellationToken) =>
         await store.GetUserAsync(userId, false, cancellationToken) is { } user ? await ScopeDtoAsync(user, cancellationToken) : IdentityErrors.UserNotFound(userId);

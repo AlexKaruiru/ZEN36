@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { PreviewButton } from "@/components/documents/preview";
 import { JournalLink } from "@/components/ledger/links";
 import { useAccounts } from "@/components/ledger/pickers";
 import { QueryState } from "@/components/query-state";
@@ -23,6 +24,7 @@ import {
 import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { clientApi } from "@/lib/api/client";
 import type { JournalEntry } from "@/lib/api/types";
+import type { Doc } from "@/lib/documents/document";
 import { formatDate, formatDateTime, formatMoney, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { moduleName } from "@/lib/screens";
@@ -62,6 +64,38 @@ function Journal({ entry }: { entry: JournalEntry }) {
     })),
   ];
 
+  const asPaper = (): Doc => ({
+    title: msg("file.journal"),
+    number: String(entry.number),
+    fileName: title,
+    facts: [
+      { label: msg("ledger.journal.date"), value: entry.entryDate },
+      { label: msg("ledger.journal.reference"), value: entry.reference },
+      { label: msg("ledger.journal.postedBy"), value: entry.postedBy },
+      { label: msg("ledger.col.status"), value: entry.status },
+    ],
+    tables: [
+      {
+        columns: [
+          { label: msg("ledger.col.account") },
+          { label: msg("ledger.col.memo") },
+          { label: msg("ledger.col.debit"), kind: "money" },
+          { label: msg("ledger.col.credit"), kind: "money" },
+        ],
+        rows: entry.lines.map((l) => ({
+          cells: [
+            `${l.accountCode} ${nameOf.get(l.accountId) ?? ""}`.trim(),
+            l.memo,
+            l.debit || null,
+            l.credit || null,
+          ],
+        })),
+        total: [msg("ledger.col.total"), null, entry.totalDebit, entry.totalDebit], // always equal
+      },
+    ],
+    notes: [entry.description],
+  });
+
   return (
     <>
       <PageHeader
@@ -73,12 +107,14 @@ function Journal({ entry }: { entry: JournalEntry }) {
         }
         description={entry.description}
         actions={
-          canReverse &&
-          entry.status === "Posted" && (
-            <Button variant="secondary" onClick={() => setReversing(true)}>
-              {msg("ledger.journal.reverse")}
-            </Button>
-          )
+          <>
+            <PreviewButton of={asPaper} />
+            {canReverse && entry.status === "Posted" && (
+              <Button variant="secondary" onClick={() => setReversing(true)}>
+                {msg("ledger.journal.reverse")}
+              </Button>
+            )}
+          </>
         }
       />
       <div className="space-y-6">

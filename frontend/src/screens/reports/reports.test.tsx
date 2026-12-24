@@ -22,6 +22,12 @@ vi.mock("@/components/workspace/workspace", () => ({
   useCan: (p: string) => permissions.includes(p),
   ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
 }));
+// The real one is tested in lib/documents; it takes seconds in jsdom.
+vi.mock("@/lib/documents/pdf", () => ({
+  toPdf: async () => new Blob(["%PDF"]),
+  fitsPdf: () => true,
+  pdfRowLimit: 3000,
+}));
 const { answers, calls, sent } = fakeBackend();
 
 const rpt = "/api/v1/rpt";
@@ -72,7 +78,7 @@ const run: ReportRun = {
   scheduleId: null,
   requestedBy: "ann",
   status: "Succeeded",
-  rowCount: 900,
+  rowCount: 2,
   error: null,
   fileName: "profit.csv",
   contentType: "text/csv",
@@ -81,6 +87,8 @@ const run: ReportRun = {
   startedAt: "2026-12-01T06:00:00Z",
   finishedAt: "2026-12-01T06:00:01Z",
 };
+const csv = "\uFEFFName,On,Amount\r\nSales,2026-11-12,7500\r\n'=Rent,,-500.5\r\nNet profit,,6999.5\r\n";
+const file = () => new Response(csv);
 const schedule: Schedule = {
   id: "s1",
   name: "Monthly VAT",
@@ -100,6 +108,11 @@ const inDialog = (name: string) => within(screen.getByRole("dialog")).getByRole(
 const combo = (name: RegExp) => screen.getByRole("combobox", { name });
 const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 const saved: string[] = [];
+/** The open preview, on its spreadsheet side. */
+const preview = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("tab", { name: "Spreadsheet" }));
+  return within(await screen.findByRole("table", { name: "Spreadsheet" }));
+};
 
 beforeEach(() => {
   open.mockReset();
@@ -130,7 +143,7 @@ it("runs a report and downloads what is on the screen", async () => {
     [`GET ${rpt}/reports`]: [profit],
     [`POST ${rpt}/reports/${profit.code}/run`]: result,
     [`POST ${rpt}/reports/${profit.code}/export`]: run,
-    [`GET ${rpt}/runs/r1/file`]: {},
+    [`GET ${rpt}/runs/r1/file`]: file,
   });
   show(<ReportScreen />);
   const from = await screen.findByLabelText(/^From/);
@@ -151,8 +164,19 @@ it("runs a report and downloads what is on the screen", async () => {
   expect(screen.getByText("Year-end left out")).toBeVisible();
 
   fireEvent.change(from, { target: { value: "2026-01-01" } }); // not shown yet, so not in the file
-  await user.click(button("Excel (CSV)"));
-  await waitFor(() => expect(saved).toEqual(["profit.csv"]));
+  await user.click(button("Preview"));
+  const sheet = await preview(user);
+  expect(sheet.getByRole("row", { name: "6 Sales 12 Nov 2026 7,500.00" })).toBeVisible();
+  expect(sheet.getByRole("row", { name: "7 =Rent -500.50" })).toBeVisible();
+  expect(sheet.getByRole("row", { name: "8 Net profit 6,999.50" })).toBeVisible();
+  expect(sheet.getByText("Year-end left out")).toBeVisible();
+  await user.click(inDialog("Download CSV"));
+  await user.click(inDialog("Download PDF"));
+  await waitFor(() => expect(saved).toEqual(["profit.csv", "profit.pdf"]));
+  await user.click(inDialog("Close"));
+  await user.click(button("Preview")); // the same file, not another one
+  await preview(user);
+  expect(calls().filter((c) => c.endsWith("/export"))).toHaveLength(1);
   expect(sent(`POST ${rpt}/reports/${profit.code}/export`)).toEqual({
     format: "csv",
     parameters: { from: "2026-11-01", to: "2026-11-30", branch: null },
@@ -182,7 +206,7 @@ it("says so when the report is not there for this user", async () => {
   expect(await screen.findByText("This report is not there.")).toBeVisible();
 });
 
-it("downloads an earlier run again, but not a failed one", async () => {
+it("previews an earlier run again, but not a failed one", async () => {
   const user = userEvent.setup();
   answers({
     [`GET ${rpt}/reports`]: [profit],
@@ -190,15 +214,14 @@ it("downloads an earlier run again, but not a failed one", async () => {
       run,
       { ...run, id: "r2", scheduleId: "s1", status: "Failed", fileName: null, error: "You may not run it." },
     ],
-    [`GET ${rpt}/runs/r1/file`]: {},
+    [`GET ${rpt}/runs/r1/file`]: file,
   });
   show(<ReportRunsScreen />);
   expect((await screen.findAllByText("You may not run it."))[0]).toBeVisible();
   expect((await screen.findAllByText("From: 01 Nov 2026, To: 30 Nov 2026"))[0]).toBeVisible();
   expect(screen.getAllByText("by itself")[0]).toBeVisible();
-  const again = screen.getAllByRole("button", { name: "Excel (CSV)" });
-  await user.click(again[0] as HTMLElement);
-  await waitFor(() => expect(saved).toEqual(["profit.csv"]));
+  await user.click(screen.getAllByRole("button", { name: "Preview" })[1] as HTMLElement); // the first is the list's own
+  expect((await preview(user)).getByRole("row", { name: "6 Sales 12 Nov 2026 7,500.00" })).toBeVisible();
   expect(calls()).toContain(`GET ${rpt}/runs/r1/file`);
 });
 
@@ -241,7 +264,7 @@ it("changes and switches off a schedule; only its owner may change it", async ()
   });
   show(<ReportSchedulesScreen />);
   const table = within(await screen.findByRole("table", { name: "Scheduled reports" }));
-  expect(await table.findAllByText("Last month · Excel (CSV)")).toHaveLength(2);
+  expect(await table.findAllByText("Last month")).toHaveLength(2);
   expect(table.getAllByText("Every day at 06:00")).toHaveLength(2);
   expect(table.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
   await user.click(table.getByRole("button", { name: "Edit" }));

@@ -15,6 +15,12 @@ vi.mock("@/components/workspace/workspace", () => ({
   useCan: (p: string) => permissions.includes(p),
   ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
 }));
+vi.mock("@/lib/picture", () => ({
+  shrinkPicture: async (file: File) => {
+    if (file.type !== "image/png") throw new Error("no picture");
+    return "data:image/png;base64,small";
+  },
+}));
 const { answers, calls, sent } = fakeBackend();
 beforeEach(() => {
   permissions = ["core.org.view", "core.org.manage", "core.users.view"];
@@ -150,4 +156,38 @@ it("asks for a period of security events and narrows them to what was refused", 
   await user.selectOptions(screen.getByRole("combobox", { name: "What" }), "Refused and locked");
   expect(screen.queryByText("jane")).toBeNull();
   expect(within(screen.getByRole("table")).getByText("stranger")).toBeVisible();
+});
+
+it("keeps what documents print about the company", async () => {
+  const user = userEvent.setup({ applyAccept: false });
+  const company = { name: "Zen Ltd", address: "Old Road", phone: null, taxPin: null, logo: null };
+  answers({
+    [`GET ${I}/org-units`]: units,
+    [`GET ${I}/company`]: company,
+    [`PUT ${I}/company`]: company,
+  });
+  show(<OrganisationScreen />);
+  await act(user, "Zen Ltd", "Address, PIN and logo");
+  const address = await screen.findByRole("textbox", { name: /^Address/ });
+  expect(address).toHaveValue("Old Road");
+  await user.clear(address);
+  await user.type(address, "12 Moi Avenue");
+  await user.type(screen.getByLabelText(/^KRA PIN/), "p051234567a");
+  await user.upload(screen.getByLabelText("Logo"), new File(["x"], "logo.txt", { type: "text/plain" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("not a picture");
+  await user.upload(screen.getByLabelText("Logo"), new File(["x"], "logo.png", { type: "image/png" }));
+  expect(await screen.findByRole("img", { name: "Logo" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Save details" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(sent(`PUT ${I}/company`)).toEqual({
+    address: "12 Moi Avenue",
+    phone: "",
+    email: "",
+    website: "",
+    taxPin: "P051234567A",
+    logo: "data:image/png;base64,small",
+  });
+  // Only the company has them.
+  await user.click(screen.getByRole("button", { name: "Actions for Nairobi" }));
+  expect(screen.queryByRole("menuitem", { name: "Address, PIN and logo" })).toBeNull();
 });

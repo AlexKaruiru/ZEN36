@@ -24,8 +24,10 @@ import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { type OrgUnit, organisationApi } from "@/lib/api/settings/organisation";
 import { msg } from "@/lib/i18n/msg";
 import { toTree } from "@/lib/tree";
+import { CompanyDialog } from "./company-dialog";
 
-type Doing = { what: "add"; under: OrgUnit | null } | { what: "rename" | "active"; unit: OrgUnit };
+type Doing =
+  { what: "add"; under: OrgUnit | null } | { what: "rename" | "active"; unit: OrgUnit } | { what: "papers" };
 
 export default function OrganisationScreen() {
   const units = useOrgUnits();
@@ -85,6 +87,11 @@ export default function OrganisationScreen() {
                           <MenuItem onSelect={() => setDoing({ what: "rename", unit })}>
                             {msg("org.rename")}
                           </MenuItem>
+                          {unit.kind === "Company" && (
+                            <MenuItem onSelect={() => setDoing({ what: "papers" })}>
+                              {msg("org.papers")}
+                            </MenuItem>
+                          )}
                           {/* Under one that is off, nothing can be switched on. */}
                           {(unit.isActive || above.every((a) => a.isActive)) && (
                             <MenuItem
@@ -105,6 +112,7 @@ export default function OrganisationScreen() {
         }
       </QueryState>
       {doing?.what === "add" && <AddDialog under={doing.under} onClose={close} />}
+      {doing?.what === "papers" && <CompanyDialog onClose={close} />}
       {doing?.what === "rename" && <RenameDialog unit={doing.unit} onClose={close} />}
       {doing?.what === "active" && <ActiveDialog unit={doing.unit} onClose={close} />}
     </>

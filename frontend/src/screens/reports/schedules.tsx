@@ -12,7 +12,7 @@ import { formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { sayValues } from "./parameters";
 import { ScheduleDialog } from "./schedule-dialog";
-import { formatName, paths, reportName, schedulesKey, useReports } from "./shared";
+import { paths, reportName, schedulesKey, useReports } from "./shared";
 import { fromKept, sayWhen } from "./timetable";
 
 /** Reports that run by themselves. The files land in the report runs. */
@@ -33,9 +33,7 @@ export default function ReportSchedulesScreen() {
       cell: ({ row: { original: s } }) => (
         <>
           {reportName(reports, s.reportCode)}
-          <span className="block text-muted text-xs">
-            {[sayValues(find(s), s.parameters), formatName(s.format)].filter(Boolean).join(" · ")}
-          </span>
+          <span className="block text-muted text-xs">{sayValues(find(s), s.parameters)}</span>
         </>
       ),
     },

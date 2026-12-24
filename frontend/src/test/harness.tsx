@@ -39,11 +39,13 @@ export function fakeBackend() {
     answers: (routes: Record<string, Answer>) =>
       backend.mockImplementation(async (url: string, init?: RequestInit) => {
         const key = `${init?.method ?? "GET"} ${url.split("?")[0]}`;
-        const found = routes[key];
+        // Every preview asks for it.
+        const found = { "GET /api/v1/iam/company": {}, ...routes }[key];
         if (found === undefined) throw new Error(`unexpected ${key}`);
         const sent = init?.body ? JSON.parse(String(init.body)) : undefined;
         const body = typeof found === "function" ? found(new URL(url, "http://x").searchParams, sent) : found;
         if (body === null) return new Response(null, { status: 204 });
+        if (body instanceof Response) return body; // a file
         return new Response(JSON.stringify(body), {
           status: typeof body.status === "number" ? body.status : 200,
         });

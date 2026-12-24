@@ -15,6 +15,10 @@ public static class OrganisationErrors
 
     public static readonly Error OneCompany = Error.Rule("iam.one_company", "There is already a company; add branches and departments under it.");
 
+    public static readonly Error NoCompany = Error.Rule("iam.no_company", "Add the company to the organisation first.");
+
+    public static Error CompanyInvalid(string message) => Error.Validation("iam.company_invalid", message);
+
     public static readonly Error BranchesOff = Error.Rule("iam.branches_off", "Branches are switched off for this client (Iam:Branches).");
 
     public static Error UnknownUnits(IEnumerable<string> codes) =>
@@ -86,6 +90,78 @@ public sealed class OrgUnit : AuditableEntity
     }
 
     public void SetActive(bool active) => IsActive = active;
+}
+
+/// <summary>What the client's papers print besides the company's name. One row, with the id of the company's <see cref="OrgUnit"/>.</summary>
+public sealed class CompanyDetails : AuditableEntity
+{
+    /// <summary>A data URL. The screen shrinks the picture first, so this is far more than a sharp logo needs.</summary>
+    public const int MaxLogo = 200_000;
+
+    private CompanyDetails()
+    {
+    }
+
+    public CompanyDetails(Guid companyId) => Id = companyId;
+
+    public string? Address { get; private set; }
+
+    public string? Phone { get; private set; }
+
+    public string? Email { get; private set; }
+
+    public string? Website { get; private set; }
+
+    public string? TaxPin { get; private set; }
+
+    public string? Logo { get; private set; }
+
+    /// <summary>Replaces everything; empty = not printed.</summary>
+    public Result Change(string? address, string? phone, string? email, string? website, string? taxPin, string? logo)
+    {
+        var pin = Clean(taxPin)?.ToUpperInvariant();
+        var (a, p, e, w, l) = (Clean(address), Clean(phone), Clean(email), Clean(website), Clean(logo));
+        if (a?.Length > 300 || p?.Length > 50 || e?.Length > 100 || w?.Length > 100)
+        {
+            return OrganisationErrors.CompanyInvalid("Address up to 300 characters, phone 50, e-mail and website 100.");
+        }
+
+        if (e is not null && (e.Contains(' ') || e.IndexOf('@') is <= 0 || e.EndsWith('@')))
+        {
+            return OrganisationErrors.CompanyInvalid("The e-mail address is not complete.");
+        }
+
+        if (pin is not null && (pin.Length is < 5 or > 20 || !pin.All(char.IsAsciiLetterOrDigit)))
+        {
+            return OrganisationErrors.CompanyInvalid("The tax PIN has 5 to 20 letters and digits, such as P051234567A.");
+        }
+
+        if (l is not null && !IsPicture(l))
+        {
+            return OrganisationErrors.CompanyInvalid("The logo must be a PNG or JPEG picture of at most 150 KB.");
+        }
+
+        (Address, Phone, Email, Website, TaxPin, Logo) = (a, p, e, w, pin, l);
+        return Result.Success();
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>The first bytes must be those of a PNG or JPEG: a file named so may be something else.</summary>
+    private static bool IsPicture(string logo)
+    {
+        ReadOnlySpan<byte> png = [0x89, 0x50, 0x4E, 0x47], jpeg = [0xFF, 0xD8, 0xFF];
+        const string pngUrl = "data:image/png;base64,", jpegUrl = "data:image/jpeg;base64,";
+        var isPng = logo.StartsWith(pngUrl, StringComparison.Ordinal);
+        if (logo.Length > MaxLogo || (!isPng && !logo.StartsWith(jpegUrl, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        var bytes = new byte[logo.Length];
+        return Convert.TryFromBase64String(logo[(isPng ? pngUrl : jpegUrl).Length..], bytes, out var length)
+            && bytes.AsSpan(0, length).StartsWith(isPng ? png : jpeg);
+    }
 }
 
 /// <summary>A unit a user may see. A user with no rows sees every unit; a unit includes everything under it.</summary>

@@ -1,4 +1,4 @@
-import { download, get, query, send } from "../client";
+import { download, get, getText, query, send } from "../client";
 import type { components } from "../schema";
 
 type Schemas = components["schemas"];
@@ -27,6 +27,8 @@ export const reportsApi = {
   /** The newest: the user's own, or everyone's for who may see them. */
   runs: (take: number) => get<ReportRun[]>(`${root}/runs${query({ take })}`),
   download: (run: ReportRun) => download(`${root}/runs/${run.id}/file`, run.fileName ?? run.reportCode),
+
+  text: (run: ReportRun) => getText(`${root}/runs/${run.id}/file`),
 
   schedules: () => get<Schedule[]>(`${root}/schedules`),
   addSchedule: (reportCode: string, format: ReportFormat, change: ScheduleChange) =>

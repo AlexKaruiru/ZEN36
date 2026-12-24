@@ -68,6 +68,10 @@ internal sealed class EfIdentityRepository(IdentityDbContext db) : IIdentityRepo
 
     public void Add(OrgUnit unit) => db.OrgUnits.Add(unit);
 
+    public Task<CompanyDetails?> GetCompanyDetailsAsync(CancellationToken cancellationToken) => db.CompanyDetails.FirstOrDefaultAsync(cancellationToken);
+
+    public void Add(CompanyDetails details) => db.CompanyDetails.Add(details);
+
     public async Task<IReadOnlyList<UserOrgScope>> GetScopeRowsAsync(Guid userId, CancellationToken cancellationToken) =>
         await db.UserOrgScopes.Where(s => s.UserId == userId).ToListAsync(cancellationToken);
 

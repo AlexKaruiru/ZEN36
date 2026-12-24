@@ -3,16 +3,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { PreviewButton } from "@/components/documents/preview";
 import { Totals } from "@/components/ledger/document-lines";
 import { JournalLink } from "@/components/ledger/links";
 import { useAccounts } from "@/components/ledger/pickers";
-import { PartyLink, type Side } from "@/components/ledger/trade";
+import { PartyLink, type Side, useParties } from "@/components/ledger/trade";
 import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
 import { useScreenTab } from "@/components/workspace/workspace";
 import type { TradeDocument } from "@/lib/api/ledger/trade";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { documentPaper } from "./papers";
 import { DocumentBadge } from "./shared";
 
 export function DocumentScreen({ side }: { side: Side }) {
@@ -28,6 +30,7 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(document.number), [setTitle, document.number]);
   const { data: accounts = [] } = useAccounts();
+  const { data: parties = [] } = useParties(side);
   const accountNames = new Map(accounts.map((a) => [a.code, a.name]));
 
   const columns: Column<TradeDocument["lines"][number]>[] = [
@@ -70,15 +73,26 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
         }
         description={document.description}
         actions={
-          <ApprovalActions
-            name={document.number}
-            record={document}
-            permission={`fin.${side.key}.approve`}
-            effect={msg(`${side.key}.approveDocumentEffect`)}
-            approve={(remarks) => side.api.decideDocument(document.id, "approve", remarks)}
-            reject={(remarks) => side.api.decideDocument(document.id, "reject", remarks)}
-            refresh={[["ledger"]]}
-          />
+          <>
+            <PreviewButton
+              of={() =>
+                documentPaper(
+                  side,
+                  document,
+                  parties.find((p) => p.code === document.partyCode),
+                )
+              }
+            />
+            <ApprovalActions
+              name={document.number}
+              record={document}
+              permission={`fin.${side.key}.approve`}
+              effect={msg(`${side.key}.approveDocumentEffect`)}
+              approve={(remarks) => side.api.decideDocument(document.id, "approve", remarks)}
+              reject={(remarks) => side.api.decideDocument(document.id, "reject", remarks)}
+              refresh={[["ledger"]]}
+            />
+          </>
         }
       />
       <div className="space-y-6">

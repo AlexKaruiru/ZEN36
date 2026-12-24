@@ -34,8 +34,19 @@ export interface Doc {
   slip?: boolean;
 }
 
-/** Who the papers are from and who makes them; set once by the page (SessionGuard). */
-export const letterhead = { company: "", user: "" };
+export interface Letterhead {
+  name?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  taxPin?: string | null;
+  /** A data URL. */
+  logo?: string | null;
+}
+
+/** Who the papers are from (see letterhead.ts) and who makes them (SessionGuard). */
+export const printing: { company: Letterhead; user: string } = { company: {}, user: "" };
 
 export const isNumeric = (kind?: ColumnKind) => kind === "money" || kind === "number";
 

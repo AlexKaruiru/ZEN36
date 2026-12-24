@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, changeFacts } from "@/components/approval-actions";
+import { PreviewButton } from "@/components/documents/preview";
 import { posting } from "@/components/journal-records";
 import { JournalLink } from "@/components/ledger/links";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
@@ -12,7 +13,7 @@ import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/works
 import { type PayrollRun, payrollApi } from "@/lib/api/hr/payroll";
 import { formatDate, formatMonth } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { Payslips, totalFacts } from "./payslips";
+import { Payslips, payrollPaper, totalFacts } from "./payslips";
 import { paths } from "./shared";
 
 export default function PayrollRunScreen() {
@@ -40,6 +41,7 @@ function RunPage({ run }: { run: PayrollRun }) {
         description={msg("pay.run.of", { month: formatMonth(run.period) })}
         actions={
           <>
+            <PreviewButton of={() => payrollPaper(run)} />
             <ApprovalActions
               name={run.number}
               record={{ status: run.status, createdBy: run.changedBy }}

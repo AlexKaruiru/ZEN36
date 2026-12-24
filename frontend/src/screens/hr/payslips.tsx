@@ -1,8 +1,18 @@
 "use client";
 
-import { type Column, DataTable, type Fact, StatementTable } from "@/components/ui";
+import {
+  type Column,
+  DataTable,
+  type Fact,
+  type StatementPart,
+  StatementTable,
+  statementDocTable,
+} from "@/components/ui";
 import type { PayItemKind, PayrollRun, Payslip } from "@/lib/api/hr/payroll";
-import { formatMoney } from "@/lib/format";
+import { approvalLines, markOf } from "@/lib/documents/approval";
+import type { Doc } from "@/lib/documents/document";
+import { tableOf } from "@/lib/documents/from-columns";
+import { formatMoney, formatMonth } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
 type Totals = Pick<
@@ -50,39 +60,86 @@ export function Payslips({ payslips, onOpen }: { payslips: Payslip[]; onOpen: (s
 }
 
 /** From the basic salary down to what is paid, line by line. */
-export function PayslipStatement({ payslip }: { payslip: Payslip }) {
+function payslipParts(payslip: Payslip): StatementPart[] {
   const rows = (kind: PayItemKind) =>
     payslip.lines
       .filter((l) => l.kind === kind)
       .map((l) => ({ id: l.payItemCode, name: l.payItemName, amounts: [l.amount] }));
   const employer = rows("EmployerCost");
+  return [
+    {
+      rows: [{ id: "basic", name: msg("hr.basic"), amounts: [payslip.basic] }, ...rows("Earning")],
+      total: { label: msg("pay.gross"), amounts: [payslip.gross] },
+    },
+    {
+      title: msg("pay.deductions"),
+      rows: rows("Deduction"),
+      empty: msg("common.none"),
+      total: { label: msg("pay.deductionsTotal"), amounts: [payslip.deductions] },
+    },
+    { total: { label: msg("pay.net"), amounts: [payslip.net] }, strong: true },
+    ...(employer.length
+      ? [
+          {
+            title: msg("pay.employerCosts"),
+            rows: employer,
+            total: { label: msg("pay.employerTotal"), amounts: [payslip.employerCost] },
+          },
+        ]
+      : []),
+  ];
+}
+
+export function PayslipStatement({ payslip }: { payslip: Payslip }) {
   return (
     <StatementTable
       label={msg("pay.payslip")}
       first={msg("pay.item")}
       columns={[msg("doc.amount")]}
-      parts={[
-        {
-          rows: [{ id: "basic", name: msg("hr.basic"), amounts: [payslip.basic] }, ...rows("Earning")],
-          total: { label: msg("pay.gross"), amounts: [payslip.gross] },
-        },
-        {
-          title: msg("pay.deductions"),
-          rows: rows("Deduction"),
-          empty: msg("common.none"),
-          total: { label: msg("pay.deductionsTotal"), amounts: [payslip.deductions] },
-        },
-        { total: { label: msg("pay.net"), amounts: [payslip.net] }, strong: true },
-        ...(employer.length
-          ? [
-              {
-                title: msg("pay.employerCosts"),
-                rows: employer,
-                total: { label: msg("pay.employerTotal"), amounts: [payslip.employerCost] },
-              },
-            ]
-          : []),
-      ]}
+      parts={payslipParts(payslip)}
     />
   );
 }
+
+/** Not approved yet, or refused: it says so across the page. */
+export const payslipPaper = (run: PayrollRun, slip: Payslip): Doc => ({
+  title: msg("pay.payslip"),
+  number: formatMonth(run.period),
+  fileName: `${msg("pay.payslip")} ${slip.employeeCode} ${run.period.slice(0, 7)}`,
+  mark: markOf(run),
+  facts: [
+    { label: msg("hr.employee.one"), value: slip.employeeName },
+    { label: msg("hr.staffNo"), value: slip.employeeCode },
+    { label: msg("pay.payDate"), value: run.payDate },
+    { label: msg("pay.taxablePay"), value: formatMoney(slip.taxable) },
+  ],
+  tables: [statementDocTable(msg("pay.item"), [msg("doc.amount")], payslipParts(slip))],
+});
+
+/** Everyone's pay of the month on one list, to check and sign. */
+export const payrollPaper = (run: PayrollRun): Doc => ({
+  title: msg("file.payroll"),
+  number: run.number,
+  mark: markOf(run),
+  facts: [
+    { label: msg("file.for"), value: formatMonth(run.period) },
+    { label: msg("pay.payDate"), value: run.payDate },
+    { label: msg("menu.hr.employees"), value: run.payslips.length },
+    ...approvalLines({ createdBy: run.changedBy, verifiedBy: run.verifiedBy }),
+  ],
+  tables: [
+    {
+      ...tableOf(columns, run.payslips),
+      total: [
+        msg("ledger.col.total"),
+        null,
+        run.payslips.reduce((sum, p) => sum + Math.round(p.basic * 10_000), 0) / 10_000,
+        run.grossTotal,
+        run.deductionsTotal,
+        run.netTotal,
+      ],
+    },
+  ],
+  sums: [{ label: msg("pay.employerCosts"), value: run.employerCostTotal }],
+  sign: [msg("file.paidBy"), msg("file.approvedBy")],
+});

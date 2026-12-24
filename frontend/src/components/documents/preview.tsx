@@ -1,12 +1,12 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
 import { Download, ExternalLink, FileText } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { saveBlob } from "@/lib/api/client";
 import { toProblem } from "@/lib/api/problem";
 import { cn } from "@/lib/cn";
 import { type Doc, fileNameOf, isNumeric } from "@/lib/documents/document";
+import { loadLetterhead } from "@/lib/documents/letterhead";
 import { fitsPdf, pdfRowLimit, toPdf } from "@/lib/documents/pdf";
 import { cellText, sheetRows, toCsv, toExcel } from "@/lib/documents/sheet";
 import { formatNumber } from "@/lib/format";
@@ -36,15 +36,26 @@ export function PreviewButton({
   className?: string;
 }) {
   const [doc, setDoc] = useState<Doc | null>(null);
-  const make = useMutation({ mutationFn: async () => of(), onSuccess: setDoc, onError: sayError });
+  const [busy, setBusy] = useState(false);
+  const make = async () => {
+    setBusy(true);
+    try {
+      const [made] = await Promise.all([of(), loadLetterhead()]);
+      setDoc(made);
+    } catch (error) {
+      sayError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
       <Button
         variant={variant}
         size={size}
         className={cn("print:hidden", className)}
-        loading={make.isPending}
-        onClick={() => make.mutate()}
+        loading={busy}
+        onClick={make}
       >
         <FileText aria-hidden />
         {label}
@@ -53,6 +64,8 @@ export function PreviewButton({
     </>
   );
 }
+
+type Kind = "pdf" | "xlsx" | "csv";
 
 const sayError = (error: unknown) => {
   const { detail, title } = toProblem(error);
@@ -82,19 +95,24 @@ export function DocumentPreview({ doc, onClose }: { doc: Doc; onClose: () => voi
   }, [doc, fits]);
 
   const name = fileNameOf(doc);
-  const save = useMutation({
-    mutationFn: async (kind: "pdf" | "xlsx" | "csv") => {
+  const [saving, setSaving] = useState<Kind | null>(null);
+  const save = async (kind: Kind) => {
+    setSaving(kind);
+    try {
       const blob = kind === "pdf" ? pdf?.blob : kind === "xlsx" ? await toExcel(doc) : toCsv(doc);
       if (blob) saveBlob(blob, `${name}.${kind}`);
-    },
-    onError: sayError,
-  });
-  const button = (kind: "pdf" | "xlsx" | "csv", text: string, first = false) => (
+    } catch (error) {
+      sayError(error);
+    } finally {
+      setSaving(null);
+    }
+  };
+  const button = (kind: Kind, text: string, first = false) => (
     <Button
       variant={first ? "primary" : "secondary"}
-      disabled={(kind === "pdf" && !pdf) || save.isPending}
-      loading={save.isPending && save.variables === kind}
-      onClick={() => save.mutate(kind)}
+      disabled={(kind === "pdf" && !pdf) || saving !== null}
+      loading={saving === kind}
+      onClick={() => save(kind)}
     >
       <Download aria-hidden />
       {text}
@@ -128,7 +146,7 @@ export function DocumentPreview({ doc, onClose }: { doc: Doc; onClose: () => voi
             ) : pdf ? (
               <>
                 <iframe
-                  src={pdf.url}
+                  src={`${pdf.url}#navpanes=0`}
                   title={title}
                   className="h-[58dvh] w-full rounded border border-line bg-white"
                 />
@@ -181,7 +199,7 @@ function Sheet({ doc }: { doc: Doc }) {
           </thead>
           <tbody>
             {rows.slice(0, shownRows).map((row, n) => {
-              const wide = !row.kinds && row.kind !== "fact";
+              const wide = !row.kinds;
               return (
                 // biome-ignore lint/suspicious/noArrayIndexKey: rows of a finished file never move
                 <tr key={n}>

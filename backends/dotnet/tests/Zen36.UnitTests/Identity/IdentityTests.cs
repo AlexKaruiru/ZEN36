@@ -253,6 +253,32 @@ public sealed class IdentityTests
     }
 
     [Fact]
+    public async Task Company_details_for_the_documents()
+    {
+        const string png = "data:image/png;base64,iVBORw0KGgo=";
+        var org = new OrganisationService(store, store, user, clock, options);
+        SetCompanyRequest request = new(" 12 Moi Avenue\nNairobi ", "0700 000000", "info@zen.test", "", "p051234567a", png);
+        Assert.Null((await org.GetCompanyAsync(Ct)).Name);
+        Assert.Equal("iam.no_company", (await org.SetCompanyAsync(request, Ct)).Error.Code);
+        Ok(await org.CreateAsync(new("HQ", "Zen Ltd", OrgUnitKind.Company, null), Ct));
+
+        Assert.Equal(new CompanyDto("Zen Ltd", "12 Moi Avenue\nNairobi", "0700 000000", "info@zen.test", null, "P051234567A", png), Ok(await org.SetCompanyAsync(request, Ct)));
+        SetCompanyRequest[] refused =
+        [
+            request with { Address = new string('x', 301) }, request with { Email = "info" }, request with { TaxPin = "P05 1" },
+            request with { Logo = "https://zen.test/logo.png" }, request with { Logo = "data:image/png;base64,PHN2Zz4=" }, // <svg>
+            request with { Logo = png + new string('A', CompanyDetails.MaxLogo) },
+        ];
+        foreach (var bad in refused)
+        {
+            Assert.Equal("iam.company_invalid", (await org.SetCompanyAsync(bad, Ct)).Error.Code);
+        }
+
+        Assert.Equal(png, (await org.GetCompanyAsync(Ct)).Logo); // a refused change changes nothing
+        Assert.Null(Ok(await org.SetCompanyAsync(request with { Logo = null }, Ct)).Logo);
+    }
+
+    [Fact]
     public void Every_module_declares_the_permissions_of_its_manifest()
     {
         IModule[] modules =
@@ -299,6 +325,12 @@ public sealed class IdentityTests
         public Task<OrgUnit?> GetOrgUnitAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Units.FirstOrDefault(u => u.Id == id));
 
         public void Add(OrgUnit unit) => Units.Add(unit);
+
+        public CompanyDetails? Company { get; private set; }
+
+        public Task<CompanyDetails?> GetCompanyDetailsAsync(CancellationToken cancellationToken) => Task.FromResult(Company);
+
+        public void Add(CompanyDetails details) => Company = details;
 
         public Task<IReadOnlyList<UserOrgScope>> GetScopeRowsAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<UserOrgScope>>([.. Scopes.Where(r => r.UserId == userId)]);

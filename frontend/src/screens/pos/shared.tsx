@@ -3,11 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { PreviewButton } from "@/components/documents/preview";
 import { PostingBadge } from "@/components/posting";
 import { AmountInput, Badge, Facts, Field, Textarea, toast } from "@/components/ui";
 import { posApi, type Sale, type Shift } from "@/lib/api/pos/pos";
 import { formatDateTime, formatMoney, formatNumber, parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { salePaper } from "./papers";
 
 export const paths = { shifts: "/pos/shifts" };
 
@@ -82,6 +84,9 @@ export function Receipt({ sale }: { sale: Sale }) {
   const tax = sale.lines.reduce((sum, l) => sum + l.tax, 0);
   return (
     <div className="space-y-4 text-sm">
+      <div className="flex justify-end">
+        <PreviewButton size="sm" of={() => salePaper(sale)} />
+      </div>
       <ul className="divide-y divide-line border-line border-y">
         {sale.lines.map((l) => (
           <li key={l.lineNo} className="flex justify-between gap-4 py-2">

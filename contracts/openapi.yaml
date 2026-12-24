@@ -5408,6 +5408,35 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/company:
+    get:
+      tags: [iam]
+      operationId: getCompany
+      summary: What documents print about the client. Every signed-in user may read it; all null when not set up.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompanyDto" }
+        "401": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [iam]
+      operationId: setCompany
+      summary: Replaces the details of the company in the organisation (core.org.manage). Leave out what is not to be printed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetCompanyRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompanyDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/iam/org-units/{id}/rename:
     post:
       tags: [iam]
@@ -10682,7 +10711,6 @@ components:
         permissions: { type: array, items: { type: string } }
         modules: { type: array, items: { $ref: "#/components/schemas/ModuleEntitlementDto" } }
         orgUnits: { type: [array, "null"], items: { type: string }, description: "Units you may see; null = every unit." }
-        companyName: { type: [string, "null"], description: "The company in the organisation, for printed documents; null when not set up." }
         branches: { type: boolean, description: "The client has branches (Iam:Branches): branch units, and users limited to some of them." }
     CreateUserRequest:
       type: object
@@ -10926,6 +10954,25 @@ components:
         name: { type: string, maxLength: 100 }
         kind: { $ref: "#/components/schemas/OrgUnitKind" }
         parentCode: { type: [string, "null"] }
+    CompanyDto:
+      type: object
+      properties:
+        name: { type: [string, "null"], description: "The company in the organisation." }
+        address: { type: [string, "null"], description: "May have several lines." }
+        phone: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+        website: { type: [string, "null"] }
+        taxPin: { type: [string, "null"] }
+        logo: { type: [string, "null"], description: "PNG or JPEG as a data URL." }
+    SetCompanyRequest:
+      type: object
+      properties:
+        address: { type: [string, "null"], maxLength: 300 }
+        phone: { type: [string, "null"], maxLength: 50 }
+        email: { type: [string, "null"], maxLength: 100 }
+        website: { type: [string, "null"], maxLength: 100 }
+        taxPin: { type: [string, "null"], maxLength: 20 }
+        logo: { type: [string, "null"], maxLength: 200000, description: "PNG or JPEG as a data URL." }
     RenameOrgUnitRequest:
       type: object
       required: [name]

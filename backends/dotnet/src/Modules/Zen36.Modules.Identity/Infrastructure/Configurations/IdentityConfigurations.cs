@@ -137,6 +137,23 @@ internal sealed class OrgUnitConfiguration : IEntityTypeConfiguration<OrgUnit>
     }
 }
 
+internal sealed class CompanyDetailsConfiguration : IEntityTypeConfiguration<CompanyDetails>
+{
+    public void Configure(EntityTypeBuilder<CompanyDetails> b)
+    {
+        b.ToTable("company_details");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Address).HasMaxLength(300);
+        b.Property(x => x.Phone).HasMaxLength(50);
+        b.Property(x => x.Email).HasMaxLength(100);
+        b.Property(x => x.Website).HasMaxLength(100);
+        b.Property(x => x.TaxPin).HasMaxLength(20);
+        b.Property(x => x.Logo).HasMaxLength(CompanyDetails.MaxLogo);
+        b.HasOne<OrgUnit>().WithOne().HasForeignKey<CompanyDetails>(x => x.Id).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class UserOrgScopeConfiguration : IEntityTypeConfiguration<UserOrgScope>
 {
     public void Configure(EntityTypeBuilder<UserOrgScope> b)

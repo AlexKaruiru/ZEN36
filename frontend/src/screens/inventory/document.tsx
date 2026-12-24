@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { PreviewButton } from "@/components/documents/preview";
 import { useItems, useStockAccounts, useWarehouseNames } from "@/components/inventory/pickers";
 import { JournalLink } from "@/components/ledger/links";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
@@ -10,6 +11,9 @@ import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
 import { useCan, useScreenTab } from "@/components/workspace/workspace";
 import { type StockDocument, stockApi } from "@/lib/api/inventory/stock";
+import { approvalLines, markOf } from "@/lib/documents/approval";
+import type { Doc } from "@/lib/documents/document";
+import { tableOf } from "@/lib/documents/from-columns";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { documentValue, lineValue, refresh } from "./shared";
@@ -72,6 +76,30 @@ function DocumentPage({ document }: { document: StockDocument }) {
   if (document.postedAt)
     columns.push(amount("value", msg("stock.value"), isCount ? lineValue : (l) => l.value));
 
+  const warehouse = (code: string | null) => code && (names.get(code) ?? code);
+  const asPaper = (): Doc => ({
+    title: msg(`stock.kind.${kind}`),
+    number: document.number,
+    mark: markOf(document),
+    facts: [
+      {
+        label: msg(kind === "Transfer" ? "stock.from" : "stock.warehouse"),
+        value: warehouse(document.warehouseCode),
+      },
+      { label: msg("stock.to"), value: warehouse(document.toWarehouseCode) },
+      { label: msg("ledger.journal.date"), value: document.date },
+      { label: msg("ledger.journal.reference"), value: document.reference },
+      ...approvalLines(document),
+    ],
+    tables: [tableOf(columns, document.lines)],
+    sums:
+      value !== null
+        ? [{ label: msg(isCount ? "stock.valueChange" : "stock.value"), value, strong: true }]
+        : [],
+    notes: [document.notes],
+    sign: [msg("file.deliveredBy"), msg("file.receivedBy")],
+  });
+
   return (
     <>
       <PageHeader
@@ -84,6 +112,7 @@ function DocumentPage({ document }: { document: StockDocument }) {
         description={msg(`stock.kind.${kind}`)}
         actions={
           <>
+            <PreviewButton of={asPaper} />
             <ApprovalActions
               name={document.number}
               record={document}

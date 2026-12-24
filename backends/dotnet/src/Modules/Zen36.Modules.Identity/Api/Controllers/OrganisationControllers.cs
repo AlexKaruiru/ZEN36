@@ -28,6 +28,19 @@ public sealed class OrgUnitsController(OrganisationService organisation) : Ident
         Respond(await organisation.SetActiveAsync(id, request.IsActive, cancellationToken));
 }
 
+/// <summary>Address, tax PIN and logo for the documents. Everyone who signs in may read it: they print papers.</summary>
+[Route("iam/company")]
+public sealed class CompanyController(OrganisationService organisation) : IdentityControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<CompanyDto>> Get(CancellationToken cancellationToken) => Ok(await organisation.GetCompanyAsync(cancellationToken));
+
+    [RequirePermission("core.org.manage")]
+    [HttpPut]
+    public async Task<ActionResult<CompanyDto>> Set(SetCompanyRequest request, CancellationToken cancellationToken) =>
+        Respond(await organisation.SetCompanyAsync(request, cancellationToken));
+}
+
 /// <summary>Which units a user may see (branch scope). No units = every unit. Takes effect at the next sign-in or refresh.</summary>
 [Route("iam/users/{id:guid}/scope")]
 public sealed class UserScopeController(OrganisationService organisation) : IdentityControllerBase

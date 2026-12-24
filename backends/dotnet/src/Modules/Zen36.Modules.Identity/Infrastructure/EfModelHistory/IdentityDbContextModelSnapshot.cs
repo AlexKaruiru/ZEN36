@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223182310_AddMaker";
+    public override string LastMigrationId => "20261224172501_AddCompanyDetails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -133,6 +133,67 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_users_lower", "user_name = lower(user_name) AND email = lower(email)");
                     });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.CompanyDetails", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Address")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("address");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("email");
+
+                b.Property<string>("Logo")
+                    .HasMaxLength(200000)
+                    .HasColumnType("character varying(200000)")
+                    .HasColumnName("logo");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Phone")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("phone");
+
+                b.Property<string>("TaxPin")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("tax_pin");
+
+                b.Property<string>("Website")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("website");
+
+                b.HasKey("Id")
+                    .HasName("pk_company_details");
+
+                b.ToTable("company_details", "iam");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.OrgUnit", b =>
@@ -637,6 +698,16 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_audit_log_entity_type_entity_id");
 
                 b.ToTable("audit_log", "iam");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.CompanyDetails", b =>
+            {
+                b.HasOne("Zen36.Modules.Identity.Domain.OrgUnit", null)
+                    .WithOne()
+                    .HasForeignKey("Zen36.Modules.Identity.Domain.CompanyDetails", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_company_details_org_units_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.OrgUnit", b =>

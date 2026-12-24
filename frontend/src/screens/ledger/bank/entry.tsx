@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { PreviewButton } from "@/components/documents/preview";
 import { BankLink, useBankAccounts } from "@/components/ledger/bank";
 import { JournalLink } from "@/components/ledger/links";
 import { useAccounts } from "@/components/ledger/pickers";
@@ -10,6 +11,8 @@ import { QueryState } from "@/components/query-state";
 import { Card, CardBody, Facts, PageHeader, StatusBadge } from "@/components/ui";
 import { useScreenTab } from "@/components/workspace/workspace";
 import { type BankEntry, bankApi } from "@/lib/api/ledger/bank";
+import { approvalLines, markOf } from "@/lib/documents/approval";
+import type { Doc } from "@/lib/documents/document";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
@@ -27,6 +30,30 @@ function BankEntryPage({ entry }: { entry: BankEntry }) {
   const counter = accounts.find((a) => a.code === entry.counterAccountCode);
   const currency = banks.find((b) => b.code === entry.bankAccountCode)?.currencyCode ?? "";
   const received = entry.kind === "Receipt";
+  const nameOf = (code: string) => `${code} ${accounts.find((a) => a.code === code)?.name ?? ""}`.trim();
+  const asPaper = (): Doc => ({
+    title: msg(`bank.kind.${entry.kind}`),
+    number: entry.number,
+    mark: markOf(entry),
+    facts: [
+      { label: msg("ledger.journal.date"), value: entry.entryDate },
+      { label: msg(received ? "bank.into" : "bank.from"), value: nameOf(entry.bankAccountCode) },
+      {
+        label: msg(entry.toBankAccountCode ? "bank.into" : received ? "bank.source" : "bank.purpose"),
+        value: nameOf(entry.toBankAccountCode ?? entry.counterAccountCode),
+      },
+      { label: msg("ledger.journal.reference"), value: entry.reference },
+      ...approvalLines(entry),
+    ],
+    tables: [
+      {
+        columns: [{ label: msg("ledger.journal.description") }, { label: msg("doc.amount"), kind: "money" }],
+        rows: [{ cells: [entry.description, entry.amount] }],
+        total: [`${msg("ledger.col.total")} ${currency}`.trim(), entry.amount],
+      },
+    ],
+    sign: [msg("file.approvedBy"), msg("file.receivedBy")],
+  });
   return (
     <>
       <PageHeader
@@ -38,15 +65,18 @@ function BankEntryPage({ entry }: { entry: BankEntry }) {
         }
         description={entry.description}
         actions={
-          <ApprovalActions
-            name={entry.number}
-            record={entry}
-            permission="fin.bank.approve"
-            effect={msg("bank.approveEffect")}
-            approve={(remarks) => bankApi.decideEntry(entry.id, "approve", remarks)}
-            reject={(remarks) => bankApi.decideEntry(entry.id, "reject", remarks)}
-            refresh={[["ledger"]]}
-          />
+          <>
+            <PreviewButton of={asPaper} />
+            <ApprovalActions
+              name={entry.number}
+              record={entry}
+              permission="fin.bank.approve"
+              effect={msg("bank.approveEffect")}
+              approve={(remarks) => bankApi.decideEntry(entry.id, "approve", remarks)}
+              reject={(remarks) => bankApi.decideEntry(entry.id, "reject", remarks)}
+              refresh={[["ledger"]]}
+            />
+          </>
         }
       />
       <Card>

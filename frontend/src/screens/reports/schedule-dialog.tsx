@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
 import { Field, Input, Select, toast } from "@/components/ui";
-import { type Report, type ReportFormat, reportsApi, type Schedule } from "@/lib/api/reports/reports";
+import { type Report, reportsApi, type Schedule } from "@/lib/api/reports/reports";
 import { msg } from "@/lib/i18n/msg";
 import { moduleName } from "@/lib/screens";
 import { firstValues, ParameterFields } from "./parameters";
-import { formatName, schedulesKey, useReports } from "./shared";
+import { schedulesKey, useReports } from "./shared";
 import { fromKept, type Timetable, toKept, type Weekday, weekdays } from "./timetable";
 
 /** A new timetable, for `report` or one chosen here, or changes to one of the user's own. */
@@ -23,7 +23,6 @@ export function ScheduleDialog({
   const reports = useReports().data ?? [];
   const [report, setReport] = useState(given);
   const [name, setName] = useState(schedule?.name ?? given?.name ?? "");
-  const [format, setFormat] = useState<ReportFormat>("csv");
   const [values, setValues] = useState(() => schedule?.parameters ?? (given ? firstValues(given, true) : {}));
   const [when, setWhen] = useState<Timetable>(() =>
     schedule ? fromKept(schedule) : { frequency: "Monthly", time: "06:00", weekday: "Monday", day: 1 },
@@ -50,13 +49,13 @@ export function ScheduleDialog({
         const change = { name: name.trim(), parameters: values, ...kept };
         return schedule
           ? reportsApi.changeSchedule(schedule.id, change)
-          : reportsApi.addSchedule(report.code, format, change);
+          : reportsApi.addSchedule(report.code, "csv", change);
       }}
       refresh={[schedulesKey]}
       onDone={(s) => toast.success(msg("party.saved", { name: s.name }))}
     >
       {!schedule && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div>
           <Field label={msg("rpt.report")} required>
             <Select value={report?.code ?? ""} onChange={(e) => choose(e.target.value)}>
               <option value="" disabled>
@@ -73,12 +72,6 @@ export function ScheduleDialog({
                     ))}
                 </optgroup>
               ))}
-            </Select>
-          </Field>
-          <Field label={msg("rpt.file")} required>
-            <Select value={format} onChange={(e) => setFormat(e.target.value as ReportFormat)}>
-              <option value="csv">{formatName("csv")}</option>
-              <option value="html">{formatName("html")}</option>
             </Select>
           </Field>
         </div>

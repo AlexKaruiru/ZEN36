@@ -22,6 +22,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
 
+    public DbSet<CompanyDetails> CompanyDetails => Set<CompanyDetails>();
+
     public DbSet<UserOrgScope> UserOrgScopes => Set<UserOrgScope>();
 
     protected override string Schema => SchemaName;

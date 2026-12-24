@@ -1,7 +1,7 @@
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { formatDateTime } from "../format";
 import { msg } from "../i18n/msg";
-import { type Doc, type DocTable, filledFacts, isNumeric, letterhead } from "./document";
+import { type Doc, type DocTable, filledFacts, isNumeric, printing } from "./document";
 import { cellText } from "./sheet";
 
 /** More rows take the browser too long; Excel and CSV have no such limit. */
@@ -57,30 +57,57 @@ function tableContent(table: DocTable, slip: boolean): Content {
   ];
 }
 
+/** The logo, the name and how to reach them. */
+function letterhead(slip: boolean): Content[] {
+  const { name, address, phone, email, website, taxPin, logo } = printing.company;
+  const alignment = slip ? ("center" as const) : ("left" as const);
+  const lines = [
+    address,
+    [phone, email, website].filter(Boolean).join(slip ? "\n" : "  |  "),
+    taxPin && msg("file.taxPin", { pin: taxPin }),
+  ].filter(Boolean);
+  return [
+    ...(logo
+      ? [{ image: logo, fit: slip ? [130, 50] : [180, 60], alignment, margin: [0, 0, 0, 6] } as Content]
+      : []),
+    { text: name ?? "", bold: true, fontSize: slip ? 11 : 13, alignment },
+    ...(lines.length
+      ? [
+          {
+            text: lines.join("\n"),
+            alignment,
+            color: slip ? undefined : muted,
+            margin: [0, 2, 0, 0],
+          } as Content,
+        ]
+      : []),
+  ];
+}
+
 export function pdfDefinition(doc: Doc, now = new Date().toISOString()): TDocumentDefinitions {
   const slip = doc.slip ?? false;
   const widest = Math.max(0, ...doc.tables.map((t) => t.columns.length));
   const facts = filledFacts(doc).map(({ label, value }) => ({
-    text: [{ text: `${label}  `, color: muted }, { text: cellText(value) }],
+    text: [{ text: `${label}  `, color: muted }, { text: cellText(value, "date") }],
     margin: [0, 0, 8, 3] as [number, number, number, number],
   }));
   const half = Math.ceil(facts.length / 2);
   const notes = (doc.notes ?? []).filter((n): n is string => Boolean(n));
   const heading: Content[] = slip
     ? [
-        { text: letterhead.company, bold: true, fontSize: 11, alignment: "center" },
+        ...letterhead(true),
         {
           text: [doc.title, doc.number].filter(Boolean).join(" "),
           bold: true,
           alignment: "center",
-          margin: [0, 2, 0, 6],
+          margin: [0, 6, 0, 6],
         },
         { stack: facts },
       ]
     : [
         {
           columns: [
-            { text: letterhead.company, bold: true, fontSize: 13 },
+            { stack: letterhead(false) },
             {
               width: "auto",
               alignment: "right",
@@ -106,7 +133,10 @@ export function pdfDefinition(doc: Doc, now = new Date().toISOString()): TDocume
     pageSize: slip ? { width: 226, height: "auto" } : "A4", // 80 mm paper roll
     pageOrientation: !slip && widest > 7 ? "landscape" : "portrait",
     pageMargins: slip ? [12, 12, 12, 12] : [36, 36, 36, 44],
-    info: { title: [doc.title, doc.number].filter(Boolean).join(" "), author: letterhead.company || "ZEN36" },
+    info: {
+      title: [doc.title, doc.number].filter(Boolean).join(" "),
+      author: printing.company.name || "ZEN36",
+    },
     defaultStyle: { fontSize: slip || widest > 9 ? 8 : 9, color: "#111827" },
     ...(doc.mark && !slip ? { watermark: { text: doc.mark, opacity: 0.12, bold: true } } : {}),
     content: [
@@ -170,7 +200,7 @@ export function pdfDefinition(doc: Doc, now = new Date().toISOString()): TDocume
             fontSize: 7.5,
             color: muted,
             columns: [
-              { text: msg("file.printed", { at: formatDateTime(now), user: letterhead.user }) },
+              { text: msg("file.printed", { at: formatDateTime(now), user: printing.user }) },
               { text: msg("file.page", { page, pages }), alignment: "right", width: "auto" },
             ],
           }),

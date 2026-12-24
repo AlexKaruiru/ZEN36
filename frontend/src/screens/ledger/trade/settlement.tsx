@@ -1,11 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { PreviewButton } from "@/components/documents/preview";
 import { JournalLink } from "@/components/ledger/links";
 import { useAccounts } from "@/components/ledger/pickers";
-import { PartyLink, type Side } from "@/components/ledger/trade";
+import { PartyLink, type Side, useParties } from "@/components/ledger/trade";
 import { QueryState } from "@/components/query-state";
 import {
   Card,
@@ -21,6 +22,7 @@ import { useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import type { Settlement } from "@/lib/api/ledger/trade";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { settlementPaper } from "./papers";
 
 export function SettlementScreen({ side }: { side: Side }) {
   const id = useScreenTab().params.id ?? "";
@@ -36,10 +38,13 @@ function SettlementPage({ side, settlement }: { side: Side; settlement: Settleme
   const { open } = useWorkspace();
   useEffect(() => setTitle(settlement.number), [setTitle, settlement.number]);
   const { data: accounts = [] } = useAccounts();
-  const { data: documents = [] } = useQuery({
+  const { data: parties = [] } = useParties(side);
+  const ofParty = {
     queryKey: ["ledger", side.key, "documents", { party: settlement.partyCode }],
     queryFn: () => side.api.documents({ party: settlement.partyCode }),
-  });
+  };
+  const { data: documents = [] } = useQuery(ofParty);
+  const queries = useQueryClient();
   const byId = new Map(documents.map((i) => [i.id, i]));
   const bank = accounts.find((a) => a.code === settlement.bankAccountCode);
 
@@ -73,15 +78,28 @@ function SettlementPage({ side, settlement }: { side: Side; settlement: Settleme
           </span>
         }
         actions={
-          <ApprovalActions
-            name={settlement.number}
-            record={settlement}
-            permission={`fin.${side.key}.approve`}
-            effect={msg(`${side.key}.approveSettlementEffect`)}
-            approve={(remarks) => side.api.decideSettlement(settlement.id, "approve", remarks)}
-            reject={(remarks) => side.api.decideSettlement(settlement.id, "reject", remarks)}
-            refresh={[["ledger"]]}
-          />
+          <>
+            <PreviewButton
+              of={async () => {
+                const all = await queries.ensureQueryData(ofParty); // it names what was paid
+                return settlementPaper(
+                  side,
+                  settlement,
+                  new Map(all.map((d) => [d.id, d])),
+                  parties.find((p) => p.code === settlement.partyCode),
+                );
+              }}
+            />
+            <ApprovalActions
+              name={settlement.number}
+              record={settlement}
+              permission={`fin.${side.key}.approve`}
+              effect={msg(`${side.key}.approveSettlementEffect`)}
+              approve={(remarks) => side.api.decideSettlement(settlement.id, "approve", remarks)}
+              reject={(remarks) => side.api.decideSettlement(settlement.id, "reject", remarks)}
+              refresh={[["ledger"]]}
+            />
+          </>
         }
       />
       <div className="space-y-6">

@@ -50,6 +50,11 @@ public interface IIdentityRepository
 
     void Add(OrgUnit unit);
 
+    /// <summary>Tracked.</summary>
+    Task<CompanyDetails?> GetCompanyDetailsAsync(CancellationToken cancellationToken);
+
+    void Add(CompanyDetails details);
+
     Task<IReadOnlyList<UserOrgScope>> GetScopeRowsAsync(Guid userId, CancellationToken cancellationToken);
 
     void Add(UserOrgScope row);

@@ -1,8 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { PreviewButton } from "@/components/documents/preview";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
@@ -10,6 +11,7 @@ import { useScreenTab } from "@/components/workspace/workspace";
 import { type Delivery, sellingApi } from "@/lib/api/sales/selling";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { deliveryPaper } from "./papers";
 import { OrderLink } from "./shared";
 
 const refresh = [["sales"], ["inv"], ["ledger"]];
@@ -40,6 +42,14 @@ export default function DeliveryScreen() {
 function DeliveryPage({ delivery }: { delivery: Delivery }) {
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(delivery.number), [setTitle, delivery.number]);
+  const queries = useQueryClient();
+  const asPaper = async () => {
+    const order = await queries.ensureQueryData({
+      queryKey: ["sales", "order", delivery.orderId],
+      queryFn: () => sellingApi.order(delivery.orderId),
+    });
+    return deliveryPaper(delivery, order.customerName);
+  };
   return (
     <>
       <PageHeader
@@ -52,6 +62,7 @@ function DeliveryPage({ delivery }: { delivery: Delivery }) {
         description={delivery.notes}
         actions={
           <>
+            <PreviewButton of={asPaper} />
             <ApprovalActions
               name={delivery.number}
               record={delivery}

@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { PreviewButton } from "@/components/documents/preview";
 import { PartyLink, payables } from "@/components/ledger/trade";
 import { EndOrder } from "@/components/orders/end-order";
 import { QueryState } from "@/components/query-state";
@@ -11,6 +12,7 @@ import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/works
 import { type PurchaseOrder, purchasingApi } from "@/lib/api/procurement/purchasing";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { orderPaper } from "./papers";
 import { canInvoice, canReceive, invoiceColumns, isOpen, OrderBadge, paths, receiptColumns } from "./shared";
 
 type Line = PurchaseOrder["lines"][number];
@@ -81,6 +83,7 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
         description={order.supplierName}
         actions={
           <>
+            <PreviewButton of={() => orderPaper(order)} />
             <ApprovalActions
               name={order.number}
               record={order}

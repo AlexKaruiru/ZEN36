@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { PreviewButton } from "@/components/documents/preview";
 import { QueryState } from "@/components/query-state";
 import {
   Badge,
@@ -19,6 +20,7 @@ import { toProblem } from "@/lib/api/problem";
 import { type ReportRun, reportsApi } from "@/lib/api/reports/reports";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { runPaper } from "./paper";
 import { sayValues } from "./parameters";
 import { formatName, reportName, runsKey, useReports } from "./shared";
 
@@ -79,6 +81,17 @@ export default function ReportRunsScreen() {
             <Badge tone="danger">{msg("rpt.failed")}</Badge>
             <span className="block text-danger text-xs">{r.error}</span>
           </>
+        ) : r.format === "csv" ? (
+          <PreviewButton
+            variant="ghost"
+            size="sm"
+            of={() =>
+              runPaper(
+                r,
+                reports?.find((d) => d.code === r.reportCode),
+              )
+            }
+          />
         ) : (
           <Button
             variant="ghost"

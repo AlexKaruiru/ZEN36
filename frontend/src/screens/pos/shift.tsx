@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { PreviewButton } from "@/components/documents/preview";
 import { isRefused, PostAgain } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
 import {
@@ -26,6 +27,7 @@ import { useCan, useScreenTab } from "@/components/workspace/workspace";
 import { posApi, type Sale, type Shift } from "@/lib/api/pos/pos";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { shiftPaper } from "./papers";
 import { asPosted, CloseShiftDialog, Difference, Receipt, ShiftBadge } from "./shared";
 
 const columns: Column<Sale>[] = [
@@ -93,6 +95,7 @@ function ShiftPage({ shift }: { shift: Shift }) {
         description={shift.closeNote}
         actions={
           <>
+            <PreviewButton of={() => shiftPaper(shift)} />
             {canClose && shift.status === "Open" && (
               <Button onClick={() => setDoing({ what: "close" })}>{msg("shift.close")}</Button>
             )}

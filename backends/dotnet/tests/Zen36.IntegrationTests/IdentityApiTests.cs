@@ -91,6 +91,18 @@ public sealed class IdentityApiTests(PostgresApiFixture fixture) : IClassFixture
         var admin = Bearer(adminTokens.GetProperty("accessToken").GetString()!);
         var me = await Expect(await admin.GetAsync("/api/v1/iam/me", Ct), HttpStatusCode.OK);
         Assert.Equal("admin", me.GetProperty("userName").GetString());
+
+        // ---- What documents print about the client.
+        var company = await Expect(await admin.GetAsync("/api/v1/iam/company", Ct), HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null, company.GetProperty("name").ValueKind); // not set up yet
+        await Expect(await admin.PostAsJsonAsync("/api/v1/iam/org-units", new { code = "HQ", name = "Zen Traders Ltd", kind = "Company" }, Ct), HttpStatusCode.Created);
+        var details = new { address = "12 Moi Avenue\nNairobi", taxPin = "P051234567A", logo = "data:image/png;base64,iVBORw0KGgo=" };
+        await Expect(await admin.PutAsJsonAsync("/api/v1/iam/company", details, Ct), HttpStatusCode.OK);
+        await Expect(await admin.PutAsJsonAsync("/api/v1/iam/company", details with { address = "14 Moi Avenue" }, Ct), HttpStatusCode.OK);
+        company = await Expect(await admin.GetAsync("/api/v1/iam/company", Ct), HttpStatusCode.OK);
+        Assert.Equal("Zen Traders Ltd", company.GetProperty("name").GetString());
+        Assert.Equal("14 Moi Avenue", company.GetProperty("address").GetString());
+        Assert.Equal(details.logo, company.GetProperty("logo").GetString());
         Assert.Equal(HttpStatusCode.Unauthorized, (await Bearer("not-a-token").GetAsync("/api/v1/iam/me", Ct)).StatusCode);
 
         // ---- A role that may only look at users, made by the admin and approved by someone else.

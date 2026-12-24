@@ -24,6 +24,11 @@ vi.mock("@/components/workspace/workspace", () => ({
   useCan: (p: string) => permissions.includes(p),
   ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
 }));
+vi.mock("@/lib/documents/pdf", () => ({
+  toPdf: async () => new Blob(["%PDF"]),
+  fitsPdf: () => true,
+  pdfRowLimit: 3000,
+}));
 const { answers, calls, sent } = fakeBackend();
 
 const hr = "/api/v1/hr";
@@ -151,6 +156,8 @@ const field = (name: RegExp) => screen.getByRole("textbox", { name });
 const combo = (name: RegExp) => screen.getByRole("combobox", { name });
 
 beforeEach(() => {
+  URL.createObjectURL = () => "blob:x";
+  URL.revokeObjectURL = () => {};
   open.mockReset();
   params = { code: "E1", id: "r1" };
   permissions = [
@@ -383,15 +390,16 @@ it("approves a run, and posts it again after the ledger refused", async () => {
   expect(await screen.findByText("Posted")).toBeVisible();
 });
 
-it("prints one employee's payslip, from basic salary to net pay", async () => {
-  const print = vi.fn();
-  vi.stubGlobal("print", print);
+it("shows one employee's payslip and previews it, from basic salary to net pay", async () => {
   answers(lists);
   show(<PayslipScreen />);
   expect(await screen.findByRole("row", { name: "Gross pay 120,000.00" })).toBeVisible();
   expect(screen.getByRole("row", { name: "Income tax 31,883.35" })).toBeVisible();
   expect(screen.getByRole("row", { name: "Net pay 88,116.65" })).toBeVisible();
   expect(screen.getByRole("row", { name: "Pension (employer) 5,000.00" })).toBeVisible();
-  await userEvent.setup().click(button("Print"));
-  expect(print).toHaveBeenCalled();
+  const user = userEvent.setup();
+  await user.click(button("Preview"));
+  await user.click(await screen.findByRole("tab", { name: "Spreadsheet" }));
+  expect(await screen.findByRole("row", { name: /Net pay 88,116.65$/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Download PDF" })).toBeVisible();
 });

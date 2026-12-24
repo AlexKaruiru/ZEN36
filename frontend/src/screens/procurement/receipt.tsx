@@ -1,8 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { PreviewButton } from "@/components/documents/preview";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
@@ -10,6 +11,7 @@ import { useScreenTab } from "@/components/workspace/workspace";
 import { type GoodsReceipt, purchasingApi } from "@/lib/api/procurement/purchasing";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { receiptPaper } from "./papers";
 import { OrderLink } from "./shared";
 
 const refresh = [["proc"], ["inv"], ["ledger"]];
@@ -40,6 +42,14 @@ export default function ReceiptScreen() {
 function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(receipt.number), [setTitle, receipt.number]);
+  const queries = useQueryClient();
+  const asPaper = async () => {
+    const order = await queries.ensureQueryData({
+      queryKey: ["proc", "order", receipt.orderId],
+      queryFn: () => purchasingApi.order(receipt.orderId),
+    });
+    return receiptPaper(receipt, order.supplierName);
+  };
   return (
     <>
       <PageHeader
@@ -52,6 +62,7 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
         description={receipt.notes}
         actions={
           <>
+            <PreviewButton of={asPaper} />
             <ApprovalActions
               name={receipt.number}
               record={receipt}

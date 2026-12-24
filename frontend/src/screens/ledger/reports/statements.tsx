@@ -14,7 +14,7 @@ import {
   StatementTable,
 } from "@/components/ui";
 import { reportsApi, type StatementRow } from "@/lib/api/ledger/finance";
-import { formatMoney, today } from "@/lib/format";
+import { formatDate, formatMoney, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { rangeOf } from "@/lib/ranges";
 
@@ -22,6 +22,8 @@ const named = (row: { accountCode: string; accountName: string }) => ({
   id: row.accountCode,
   name: `${row.accountCode} ${row.accountName}`,
 });
+/** Without a first day: everything up to the last. */
+const days = ({ from, to }: DateRangeValue) => [from, to].filter(Boolean).map(formatDate).join(" – ");
 const lines = (rows: StatementRow[]) => rows.map((r) => ({ ...named(r), amounts: [r.amount] }));
 
 export function TrialBalance() {
@@ -54,6 +56,7 @@ export function TrialBalance() {
             ) : (
               <StatementTable
                 label={label}
+                period={days(range)}
                 first={msg("ledger.col.account")}
                 columns={[msg("ledger.col.debit"), msg("ledger.col.credit")]}
                 parts={[
@@ -96,6 +99,7 @@ export function ProfitAndLoss() {
         {(pl) => (
           <StatementTable
             label={label}
+            period={days(range)}
             first={msg("ledger.col.account")}
             columns={[msg("doc.amount")]}
             parts={[
@@ -155,6 +159,7 @@ export function BalanceSheet() {
             )}
             <StatementTable
               label={label}
+              period={formatDate(asOf)}
               first={msg("ledger.col.account")}
               columns={[msg("doc.amount")]}
               parts={[

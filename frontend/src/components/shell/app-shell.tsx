@@ -22,7 +22,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
   };
   return (
     <WorkspaceProvider userName={userName} loaded={access}>
-      <SessionGuard userName={userName} company={loaded?.me.companyName ?? ""} />
+      <SessionGuard userName={userName} />
       <MenuProvider prefs={await menuPrefs(userName)}>
         <ScreenSearchProvider>
           <div className="flex min-h-dvh">

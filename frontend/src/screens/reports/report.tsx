@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Download } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { CalendarClock } from "lucide-react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { PreviewButton } from "@/components/documents/preview";
 import { ProblemMessage } from "@/components/problem-message";
 import { QueryState } from "@/components/query-state";
 import {
@@ -15,23 +16,23 @@ import {
   EmptyState,
   Facts,
   PageHeader,
-  toast,
 } from "@/components/ui";
 import { useCan, useScreenTab } from "@/components/workspace/workspace";
 import { toProblem } from "@/lib/api/problem";
 import {
   type Report,
   type ReportColumn,
-  type ReportFormat,
   type ReportResult,
+  type ReportRun,
   reportsApi,
   type Values,
 } from "@/lib/api/reports/reports";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { runPaper } from "./paper";
 import { firstValues, ParameterFields, sayValues } from "./parameters";
 import { ScheduleDialog } from "./schedule-dialog";
-import { formatName, runsKey, useReports } from "./shared";
+import { runsKey, useReports } from "./shared";
 
 /** Any report of any module: what it asks for, then its rows. */
 export default function ReportScreen() {
@@ -134,7 +135,7 @@ function Result({ result }: { result: ReportResult }) {
         <p className="text-muted text-sm">
           {[used, msg("rpt.rows", { count: formatNumber(result.totalRows) })].filter(Boolean).join(" · ")}
         </p>
-        {result.totalRows > 0 && <Downloads result={result} />}
+        {result.totalRows > 0 && <Preview result={result} />}
       </div>
       {result.truncated && <Alert>{msg("rpt.truncated", { shown: formatNumber(rows.length) })}</Alert>}
       <Totals result={result} />
@@ -144,6 +145,7 @@ function Result({ result }: { result: ReportResult }) {
         rows={rows}
         rowId={(r) => r.id}
         pageSize={50}
+        preview={false} // the one above has every row
         empty={<EmptyState title={msg("rpt.empty")} />}
       />
     </section>
@@ -175,35 +177,25 @@ function Totals({ result: { report, rows, totals, notes } }: { result: ReportRes
   );
 }
 
-/** Every row as a file, for the same days as on the screen. */
-function Downloads({ result }: { result: ReportResult }) {
+/** Every row as a file, for the same days as on the screen. The backend makes and keeps it once; asking again shows the same. */
+function Preview({ result }: { result: ReportResult }) {
   const queries = useQueryClient();
-  const values: Values = Object.fromEntries(
-    Object.entries(result.parameters).map(([name, v]) => [name, v == null ? null : String(v)]),
-  );
-  const save = useMutation({
-    mutationFn: async (format: ReportFormat) => {
-      const run = await reportsApi.export(result.report.code, format, values);
-      queries.invalidateQueries({ queryKey: runsKey });
-      await reportsApi.download(run);
-    },
-    onError: (error) => toast.error(toProblem(error).detail ?? toProblem(error).title ?? ""),
-  });
-  return (
-    <div className="flex flex-wrap gap-2">
-      {(["csv", "html"] as const).map((format) => (
-        <Button
-          key={format}
-          variant="secondary"
-          size="sm"
-          loading={save.isPending && save.variables === format}
-          disabled={save.isPending}
-          onClick={() => save.mutate(format)}
-        >
-          <Download aria-hidden />
-          {formatName(format)}
-        </Button>
-      ))}
-    </div>
-  );
+  const made = useRef<Promise<ReportRun>>(undefined);
+  const make = () => {
+    const values: Values = Object.fromEntries(
+      Object.entries(result.parameters).map(([name, v]) => [name, v == null ? null : String(v)]),
+    );
+    made.current ??= reportsApi.export(result.report.code, "csv", values).then(
+      (run) => {
+        queries.invalidateQueries({ queryKey: runsKey });
+        return run;
+      },
+      (error) => {
+        made.current = undefined; // the next press tries again
+        throw error;
+      },
+    );
+    return made.current;
+  };
+  return <PreviewButton of={async () => runPaper(await make(), result.report, result.notes)} />;
 }

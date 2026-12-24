@@ -31,7 +31,9 @@ export function sheetRows(doc: Doc): SheetRow[] {
   const rows: SheetRow[] = [
     { kind: "title", cells: [[doc.title, doc.number].filter(Boolean).join(" ")] },
     ...(doc.mark ? [{ kind: "note" as const, cells: [doc.mark] }] : []),
-    ...filledFacts(doc).map((f): SheetRow => ({ kind: "fact", cells: [f.label, f.value] })),
+    ...filledFacts(doc).map(
+      (f): SheetRow => ({ kind: "fact", cells: [f.label, f.value], kinds: ["text", "date"] }),
+    ),
   ];
   for (const table of doc.tables) {
     rows.push(gap);
@@ -97,8 +99,7 @@ export async function toExcel(doc: Doc): Promise<Blob> {
       if (kind === "head") cell.fill = grey;
       if (kind === "total") cell.border = { top: { style: "medium" } };
       // A long title or note runs over the cells beside it.
-      if (kinds || kind === "fact")
-        widths[i] = Math.min(60, Math.max(widths[i] ?? 10, cellText(value, as).length + 2));
+      if (kinds) widths[i] = Math.min(60, Math.max(widths[i] ?? 10, cellText(value, as).length + 2));
     });
     if (kind === "title") row.font = { bold: true, size: 14 };
     else if (kind !== "row" && kind !== "note" && kind !== "fact") row.font = { bold: true };

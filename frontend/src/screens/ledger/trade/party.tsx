@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { PreviewButton } from "@/components/documents/preview";
 import { useAccounts } from "@/components/ledger/pickers";
 import { type Side, useParties } from "@/components/ledger/trade";
 import { QueryState } from "@/components/query-state";
@@ -22,6 +23,7 @@ import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/works
 import type { Party } from "@/lib/api/ledger/trade";
 import { formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { statementPaper } from "./papers";
 import { PartyDialog } from "./party-dialog";
 import { documentColumns, settlementColumns } from "./shared";
 
@@ -67,6 +69,11 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
   });
   const owed = unpaid.data?.reduce((sum, i) => sum + i.outstanding, 0);
   const close = () => setDialog(null);
+  // The backend sends the newest 1000 of each: with more than that a running balance would be wrong.
+  const all =
+    documents.data && settlements.data && Math.max(documents.data.length, settlements.data.length) < 1000
+      ? { documents: documents.data, settlements: settlements.data }
+      : null;
 
   return (
     <>
@@ -79,16 +86,24 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
         }
         description={code}
         actions={
-          canEdit && (
-            <>
-              <Button variant="secondary" onClick={() => setDialog("active")}>
-                {msg(isActive ? "common.deactivate" : "common.activate")}
-              </Button>
-              <Button variant="secondary" onClick={() => setDialog("edit")}>
-                {msg("common.edit")}
-              </Button>
-            </>
-          )
+          <>
+            {all && (
+              <PreviewButton
+                label={msg("file.statement")}
+                of={() => statementPaper(side, party, all.documents, all.settlements)}
+              />
+            )}
+            {canEdit && (
+              <>
+                <Button variant="secondary" onClick={() => setDialog("active")}>
+                  {msg(isActive ? "common.deactivate" : "common.activate")}
+                </Button>
+                <Button variant="secondary" onClick={() => setDialog("edit")}>
+                  {msg("common.edit")}
+                </Button>
+              </>
+            )}
+          </>
         }
       />
       <div className="space-y-8">

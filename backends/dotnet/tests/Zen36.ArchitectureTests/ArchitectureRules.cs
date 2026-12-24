@@ -58,6 +58,7 @@ public sealed class ArchitectureRules
     private static readonly HashSet<string> SignInOnly =
     [
         "MeController.Me", "AuthController.ChangePassword", // the user's own session and password
+        "CompanyController.Get", // printed on every document
         "TimetablesController.Mine", // the signed-in teacher's own timetable
         // Reporting checks each report's own permission, and lists only the user's own runs and schedules without rpt.runs.view_all.
         "ReportsController.List", "ReportsController.Get", "ReportsController.Run", "ReportsController.Export",
