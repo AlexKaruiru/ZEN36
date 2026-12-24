@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { AccountCodeSelect } from "@/components/ledger/account-select";
 import { Combobox } from "@/components/ui";
 import { type BalanceFilter, stockApi } from "@/lib/api/inventory/stock";
 import type { AccountType } from "@/lib/api/types";
@@ -57,26 +58,8 @@ export function ItemSelect({ except = [], ...props }: PickerProps) {
 }
 
 /** `value` is the account's code. */
-export function StockAccountSelect({
-  type,
-  value,
-  onChange,
-}: {
-  type: AccountType[];
-  value: string;
-  onChange: (code: string) => void;
-}) {
-  const { data = [], isLoading } = useStockAccounts();
-  return (
-    <Combobox
-      options={data
-        .filter((a) => type.includes(a.type))
-        .map((a) => ({ value: a.code, label: `${a.code} ${a.name}` }))}
-      placeholder={msg(isLoading ? "common.loading" : "ledger.journal.pickAccount")}
-      value={value}
-      onChange={onChange}
-    />
-  );
+export function StockAccountSelect(props: Omit<Parameters<typeof AccountCodeSelect>[0], "accounts">) {
+  return <AccountCodeSelect accounts={useStockAccounts().data} {...props} />;
 }
 
 /** What a line is for: "item:PAPER" from stock, or "account:6100" for anything else. */

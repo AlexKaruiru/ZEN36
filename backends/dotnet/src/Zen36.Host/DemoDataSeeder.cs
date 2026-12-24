@@ -50,6 +50,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         }
 
         await LedgerAsync(ct);
+        await AssetsAsync(ct);
         await StockAndPosAsync(ct);
         await PeopleAsync(ct);
         await SchoolAsync(ct);
@@ -70,15 +71,15 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         (string Code, string Name, string Type)[] chart =
         [
             ("1010", "Bank - KCB", "Asset"), ("1020", "Cash on hand", "Asset"), ("1030", "M-Pesa float", "Asset"), ("1100", "Trade receivables", "Asset"),
-            ("1200", "Inventory", "Asset"), ("1300", "VAT input", "Asset"), ("1500", "Equipment", "Asset"),
+            ("1200", "Inventory", "Asset"), ("1300", "VAT input", "Asset"), ("1500", "Equipment", "Asset"), ("1590", "Accumulated depreciation", "Asset"),
             ("2100", "Trade payables", "Liability"), ("2150", "Goods received not invoiced", "Liability"), ("2200", "VAT output", "Liability"),
             ("2300", "Net pay due", "Liability"), ("2310", "Pension payable", "Liability"), ("2320", "PAYE payable", "Liability"), ("2330", "Staff loans payable", "Liability"),
-            ("3000", "Capital", "Equity"),
+            ("3000", "Capital", "Equity"), ("3200", "Revaluation reserve", "Equity"),
             ("4000", "Sales", "Income"), ("4500", "Shop sales", "Income"), ("4600", "Consultation fees", "Income"), ("4610", "Laboratory fees", "Income"),
             ("4620", "Pharmacy sales", "Income"), ("4630", "Ward fees", "Income"), ("4700", "Project income", "Income"), ("4800", "School fees", "Income"),
             ("5100", "Cost of sales", "Expense"), ("5800", "Cash over/short", "Expense"), ("5900", "Stock adjustments", "Expense"),
             ("6000", "Salaries", "Expense"), ("6010", "Allowances", "Expense"), ("6020", "Employer pension", "Expense"), ("6100", "Rent", "Expense"),
-            ("6200", "Electricity", "Expense"), ("6300", "Legal fees", "Expense"),
+            ("6200", "Electricity", "Expense"), ("6300", "Legal fees", "Expense"), ("6500", "Depreciation", "Expense"), ("6590", "Gain or loss on assets sold", "Expense"),
         ];
         var ids = new Dictionary<string, Guid>();
         foreach (var (code, name, type) in chart)
@@ -116,6 +117,33 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
             customerCode = "C002", invoiceDate = "2026-12-20", reference = "LPO-202", description = "Site survey",
             lines = new[] { new { description = "Survey days", incomeAccountCode = "4000", quantity = 4m, unitPrice = 25_000m, taxCode = "V16" } },
         }, ct);
+    }
+
+    private async Task AssetsAsync(CancellationToken ct)
+    {
+        log("Fixed assets: two categories, a delivery van in use, a laptop waiting for approval");
+        const string a = "accountant";
+        foreach (var (code, name, method, life, rate) in new[]
+                 {
+                     ("COMPUTERS", "Computers", "StraightLine", (int?)36, (decimal?)null), ("VEHICLES", "Motor vehicles", "ReducingBalance", null, 25m),
+                 })
+        {
+            await Post("admin", "fa/categories", new
+            {
+                code, name, method, usefulLifeMonths = life, annualRatePercent = rate, assetAccountCode = "1500",
+                accumulatedDepreciationAccountCode = "1590", depreciationExpenseAccountCode = "6500", disposalAccountCode = "6590",
+            }, ct);
+        }
+
+        Task<JsonElement> Buy(string categoryCode, string name, string location, string serialNumber, string date, decimal cost) =>
+            Post(a, "fa/assets", new
+            {
+                categoryCode, name, location, serialNumber,
+                terms = new { acquisitionDate = date, cost, residualValue = 0m, fundingAccountCode = "1010", openingAccumulatedDepreciation = 0m },
+            }, ct);
+        var van = await Buy("VEHICLES", "Delivery van", "Nairobi", "KDA 123A", "2026-11-20", 480_000m);
+        await Approve($"fa/assets/{van.GetProperty("id").GetGuid()}", ct);
+        await Buy("COMPUTERS", "Accounts laptop", "Head office", "LT-0042", "2026-12-15", 90_000m);
     }
 
     private async Task StockAndPosAsync(CancellationToken ct)

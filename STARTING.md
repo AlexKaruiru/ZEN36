@@ -100,7 +100,7 @@ to change it), with no forced change and no expiry. It refuses to run outside De
 | User | Role | Can do |
 |---|---|---|
 | admin | ADMIN | everything |
-| accountant | ACCOUNTANT | all finance except approvals, period close, reversals; tax returns prepare; project billing |
+| accountant | ACCOUNTANT | all finance and fixed assets except approvals, period close, reversals; tax returns prepare; project billing |
 | approver | APPROVER | every approval and every view, period close, reversals, tax filing, timesheet approval, lab verification; creates nothing |
 | hrofficer | HR_OFFICER | HR and payroll except payroll approval |
 | store | STOREKEEPER | inventory (no approvals), goods receipts, deliveries |
@@ -127,7 +127,8 @@ applies. It is skipped when account 1010 already exists. Account codes match `ap
 
 | Area | What you get |
 |---|---|
-| Finance | KES; monthly periods 2026-2027; 32 accounts; VAT 16% (V16); bank KCB → 1010; opening capital 2,000,000; customers C001-C003; suppliers S001-S003; AR invoice LPO-101 approved, LPO-202 waiting for `approver` |
+| Finance | KES; monthly periods 2026-2027; 36 accounts; VAT 16% (V16); bank KCB → 1010; opening capital 2,000,000; customers C001-C003; suppliers S001-S003; AR invoice LPO-101 approved, LPO-202 waiting for `approver` |
+| Fixed assets | categories COMPUTERS (3 years) and VEHICLES (25% a year); a delivery van in use, a laptop waiting for `approver` |
 | Stock and shop | warehouses MAIN, SHOP, PHARM; items SODA, BREAD, PAPER, AMOX with opening stock; payment methods CASH, MPESA; till T1 (SHOP) for `cashier` |
 | HR and CRM | employees E001-E005; leads Jane Wambui, Paul Odhiambo |
 | School | term 2026-T3, grade G7, streams 7E/7W, subjects MAT/ENG/SCI, students A001-A006; `teacher` is class teacher of 7E and teaches MAT there |

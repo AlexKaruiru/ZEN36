@@ -5,6 +5,9 @@ namespace Zen36.Modules.FixedAssets.Application.Interfaces;
 
 public interface IAssetCategoryService
 {
+    /// <summary>Active GL accounts, names only: for users who may not see the ledger.</summary>
+    Task<IReadOnlyList<AssetAccountDto>> ListAccountsAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<AssetCategoryDto>> ListAsync(CancellationToken cancellationToken);
 
     Task<Result<AssetCategoryDto>> GetAsync(string code, CancellationToken cancellationToken);
@@ -58,7 +61,8 @@ public interface IAdjustmentService
 
 public interface IDepreciationService
 {
-    Task<Result<DepreciationRunDto>> PreviewAsync(DateOnly month, CancellationToken cancellationToken);
+    /// <summary>What a run would charge; without a month, for the next one that is due (at the latest the current month).</summary>
+    Task<Result<DepreciationRunDto>> PreviewAsync(DateOnly? month, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<DepreciationRunDto>> ListAsync(CancellationToken cancellationToken);
 

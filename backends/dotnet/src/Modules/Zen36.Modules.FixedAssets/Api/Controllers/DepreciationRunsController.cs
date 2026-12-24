@@ -18,7 +18,7 @@ public sealed class DepreciationRunsController(IDepreciationService depreciation
     [RequirePermission("fa.assets.view")]
 
     [HttpGet("preview")]
-    public async Task<ActionResult<DepreciationRunDto>> Preview([FromQuery] DateOnly month, CancellationToken cancellationToken) =>
+    public async Task<ActionResult<DepreciationRunDto>> Preview([FromQuery] DateOnly? month, CancellationToken cancellationToken) =>
         Respond(await depreciation.PreviewAsync(month, cancellationToken));
 
     [RequirePermission("fa.assets.view")]

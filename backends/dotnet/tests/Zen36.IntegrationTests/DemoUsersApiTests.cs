@@ -46,6 +46,7 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
             ("admin", "/api/v1/iam/users", "/api/v1/no-such-thing"),
             ("accountant", "/api/v1/ledger/accounts", "/api/v1/hr/employees"),
             ("approver", "/api/v1/ledger/ar/invoices", "/api/v1/no-such-thing"), // sees everything, makes nothing
+            ("accountant", "/api/v1/fa/accounts", "/api/v1/hr/employees"),
             ("hrofficer", "/api/v1/hr/employees", "/api/v1/ledger/accounts"),
             ("store", "/api/v1/inv/items", "/api/v1/hr/employees"),
             ("store", "/api/v1/inv/accounts", "/api/v1/ledger/accounts"), // names to choose from, not the ledger
@@ -73,6 +74,8 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
         Assert.Contains("2000000", tb.GetRawText().Replace(".00", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal); // opening capital
         var invoices = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/ledger/ar/invoices", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
         Assert.Equal(2, invoices.GetArrayLength()); // one approved, one waiting for the approver
+        var assets = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/fa/assets", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
+        Assert.Equal(["Approved", "Pending"], assets.EnumerateArray().Select(x => x.GetProperty("status").GetString()));
         Assert.Equal(HttpStatusCode.OK, (await (await SignIn("teacher")).GetAsync("/api/v1/edu/students", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await (await SignIn("doctor")).GetAsync("/api/v1/hms/patients?q=Grace", Ct)).StatusCode);
 

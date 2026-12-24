@@ -130,6 +130,22 @@ public sealed class FixedAssetServiceTests
     }
 
     [Fact]
+    public async Task Months_with_nothing_due_need_no_run()
+    {
+        var first = await PostedAssetAsync();
+        Assert.True((await Depreciation.CreateAsync(new CreateDepreciationRunRequest(Jan), CancellationToken.None)).IsSuccess);
+        Assert.True((await Disposals.CreateAsync(new CreateDisposalRequest(first.Id, new DateOnly(2027, 2, 10), 0m, null, "Scrapped"), CancellationToken.None)).IsSuccess);
+        var april = Jan.AddMonths(3);
+        var bought = await Assets.CreateAsync(NewAsset() with { Terms = NewAsset().Terms with { AcquisitionDate = april, DepreciationStartMonth = april } }, CancellationToken.None);
+        Assert.NotNull(bought.Value.JournalId);
+
+        var late = await Depreciation.CreateAsync(new CreateDepreciationRunRequest(april.AddMonths(1)), CancellationToken.None);
+        Assert.Equal(FaErrors.RunOutOfSequence(april), late.Error); // February and March have nothing due, April has
+        Assert.True((await Depreciation.CreateAsync(new CreateDepreciationRunRequest(april), CancellationToken.None)).IsSuccess);
+        Assert.Equal("fa.run_out_of_sequence", (await Depreciation.CreateAsync(new CreateDepreciationRunRequest(april), CancellationToken.None)).Error.Code);
+    }
+
+    [Fact]
     public async Task A_pending_run_blocks_disposals_and_the_next_run()
     {
         await PostedAssetAsync();

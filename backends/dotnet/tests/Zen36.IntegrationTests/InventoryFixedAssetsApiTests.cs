@@ -202,6 +202,8 @@ public sealed class InventoryFixedAssetsApiTests(PostgresApiFixture fixture) : I
             },
         }, Ct), HttpStatusCode.Created);
         var id = asset.GetProperty("id").GetGuid();
+        Assert.Equal("maker", asset.GetProperty("changedBy").GetString());
+        Assert.Contains("1500", (await Expect(await Maker.GetAsync("/api/v1/fa/accounts", Ct), HttpStatusCode.OK)).GetRawText(), StringComparison.Ordinal);
         Assert.NotEqual(HttpStatusCode.OK, (await Maker.PostAsJsonAsync($"/api/v1/fa/assets/{id}/approve", new { remarks = "mine" }, Ct)).StatusCode);
         var capitalised = await Approve($"fa/assets/{id}");
         Assert.Equal([("1500", 1_200_000m, 0m), ("2100", 0m, 1_200_000m)], await JournalLines(capitalised.GetProperty("journalId").GetGuid()));
@@ -216,6 +218,9 @@ public sealed class InventoryFixedAssetsApiTests(PostgresApiFixture fixture) : I
         var runId = run.GetProperty("id").GetGuid();
         var runPosted = await Approve($"fa/depreciation-runs/{runId}");
         Assert.Equal([("1590", 0m, 20_000m), ("6500", 20_000m, 0m)], await JournalLines(runPosted.GetProperty("journalId").GetGuid()));
+        var listed = (await Expect(await Maker.GetAsync("/api/v1/fa/depreciation-runs", Ct), HttpStatusCode.OK)).EnumerateArray().Single();
+        Assert.Equal((20_000m, 0), (listed.GetProperty("total").GetDecimal(), listed.GetProperty("lines").GetArrayLength())); // the list leaves the lines out
+        Assert.Equal(1, (await Expect(await Maker.GetAsync($"/api/v1/fa/depreciation-runs/{runId}", Ct), HttpStatusCode.OK)).GetProperty("lines").GetArrayLength());
         Assert.NotEqual(HttpStatusCode.Created, (await Maker.PostAsJsonAsync("/api/v1/fa/depreciation-runs", new { month = "2026-12-01" }, Ct)).StatusCode); // same month twice
 
         await Expect(await Maker.PostAsJsonAsync($"/api/v1/fa/assets/{id}/transfers", new { date = "2026-12-15", toLocation = "Mombasa", reason = "New depot" }, Ct), HttpStatusCode.OK);

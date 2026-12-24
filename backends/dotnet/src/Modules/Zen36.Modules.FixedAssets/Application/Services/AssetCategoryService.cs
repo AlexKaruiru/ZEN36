@@ -11,9 +11,13 @@ namespace Zen36.Modules.FixedAssets.Application.Services;
 public sealed class AssetCategoryService(
     IAssetCategoryRepository categories,
     IChartOfAccounts chart,
+    IAccountList accountList,
     IFaUnitOfWork unitOfWork,
     IValidator<CreateAssetCategoryRequest> validator) : IAssetCategoryService
 {
+    public async Task<IReadOnlyList<AssetAccountDto>> ListAccountsAsync(CancellationToken cancellationToken) =>
+        (await accountList.ListActiveAsync(cancellationToken)).Select(a => new AssetAccountDto(a.Code, a.Name, a.Type)).ToList();
+
     public async Task<IReadOnlyList<AssetCategoryDto>> ListAsync(CancellationToken cancellationToken) =>
         (await categories.ListAsync(cancellationToken)).Select(c => c.ToDto()).ToList();
 

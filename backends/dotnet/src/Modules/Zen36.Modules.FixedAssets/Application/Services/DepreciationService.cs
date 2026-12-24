@@ -25,9 +25,16 @@ public sealed class DepreciationService(
 
     private int Decimals => options.CurrentValue.AmountDecimals;
 
-    public async Task<Result<DepreciationRunDto>> PreviewAsync(DateOnly month, CancellationToken cancellationToken)
+    public async Task<Result<DepreciationRunDto>> PreviewAsync(DateOnly? month, CancellationToken cancellationToken)
     {
-        var run = DepreciationRun.Create(month, await assets.ListInServiceAsync(month, cancellationToken), Decimals);
+        var wanted = month ?? FixedAsset.FirstOfMonth(clock.Today);
+        var inService = await assets.ListInServiceAsync(wanted, cancellationToken);
+        if (month is null && await runs.LatestAsync(cancellationToken) is { } latest)
+        {
+            wanted = FirstDue(inService, latest.Month.AddMonths(1), wanted) ?? wanted;
+        }
+
+        var run = DepreciationRun.Create(wanted, inService, Decimals);
         return run.IsFailure ? run.Error : run.Value.ToDto(preview: true);
     }
 
@@ -46,12 +53,18 @@ public sealed class DepreciationService(
                 return FaErrors.RunPending;
             }
 
-            if (await runs.LatestAsync(ct) is { } latest && request.Month != latest.Month.AddMonths(1))
+            var inService = await assets.ListInServiceAsync(request.Month, ct);
+            if (await runs.LatestAsync(ct) is { } latest)
             {
-                return FaErrors.RunOutOfSequence(latest.Month.AddMonths(1));
+                var next = latest.Month.AddMonths(1);
+                var expected = request.Month < next ? next : FirstDue(inService, next, request.Month.AddMonths(-1));
+                if (expected is { } month)
+                {
+                    return FaErrors.RunOutOfSequence(month);
+                }
             }
 
-            var created = DepreciationRun.Create(request.Month, await assets.ListInServiceAsync(request.Month, ct), Decimals);
+            var created = DepreciationRun.Create(request.Month, inService, Decimals);
             if (created.IsFailure)
             {
                 return created.Error;
@@ -89,6 +102,20 @@ public sealed class DepreciationService(
         var result = await WithLockedAsync(id, (run, ct) =>
             run.ReadyToPost ? PostIfApprovedAsync(run, ct) : Task.FromResult<Result>(FaErrors.NotPostable(run.Number)), cancellationToken);
         return result is { IsSuccess: true, Value.PostingError: { } reason } ? FaErrors.PostingFailed(result.Value.Number, reason) : result;
+    }
+
+    /// <summary>The first month something is due; a month without (all written off, the next asset bought later) needs no run.</summary>
+    private DateOnly? FirstDue(IReadOnlyList<FixedAsset> inService, DateOnly from, DateOnly through)
+    {
+        for (var month = from; month <= through; month = month.AddMonths(1))
+        {
+            if (inService.Any(a => a.Project(month, Decimals).Count > 0))
+            {
+                return month;
+            }
+        }
+
+        return null;
     }
 
     private async Task<Result> PostIfApprovedAsync(DepreciationRun run, CancellationToken ct)

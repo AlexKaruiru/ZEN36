@@ -9,6 +9,7 @@ export * from "./date-range";
 export * from "./facts";
 export * from "./field";
 export * from "./menu";
+export * from "./month-input";
 export * from "./overlay";
 export * from "./page";
 export * from "./period-picker";

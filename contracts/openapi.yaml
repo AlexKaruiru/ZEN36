@@ -1751,6 +1751,17 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/fa/accounts:
+    get:
+      tags: [fixed-assets]
+      operationId: listAssetAccounts
+      summary: Active GL accounts to choose from in asset forms (names only), for users who may not see the ledger.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AssetAccountDto" } }
   /api/v1/fa/categories:
     get:
       tags: [fixed-assets]
@@ -2004,7 +2015,7 @@ paths:
     get:
       tags: [fixed-assets]
       operationId: listDepreciationRuns
-      summary: Newest first, at most 120.
+      summary: Newest first, at most 120, without their lines.
       responses:
         "200":
           description: OK.
@@ -2033,9 +2044,9 @@ paths:
     get:
       tags: [fixed-assets]
       operationId: previewDepreciationRun
-      summary: What a run for the month would charge; saves nothing.
+      summary: What a run for the month would charge; saves nothing. Without a month, for the next one that is due, at the latest the current month.
       parameters:
-        - { name: month, in: query, required: true, schema: { type: string, format: date } }
+        - { name: month, in: query, required: false, schema: { type: string, format: date } }
       responses:
         "200":
           description: OK.
@@ -8892,9 +8903,16 @@ components:
         description: { type: [string, "null"], maxLength: 500 }
         location: { type: [string, "null"], maxLength: 100 }
         serialNumber: { type: [string, "null"], maxLength: 100 }
+    AssetAccountDto:
+      type: object
+      required: [code, name, type]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/AccountType" }
     AssetDto:
       type: object
-      required: [id, number, name, description, location, serialNumber, categoryCode, acquisitionDate, cost, residualValue, fundingAccountCode, method, usefulLifeMonths, annualRatePercent, depreciationStartMonth, accumulatedDepreciation, netBookValue, depreciatedToMonth, disposedOn, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks]
+      required: [id, number, name, description, location, serialNumber, categoryCode, acquisitionDate, cost, residualValue, fundingAccountCode, method, usefulLifeMonths, annualRatePercent, depreciationStartMonth, accumulatedDepreciation, netBookValue, depreciatedToMonth, disposedOn, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks, changedBy]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [FA-000001] }
@@ -8921,6 +8939,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "The maker: who entered it or last corrected it; someone else must approve." }
     ScheduleRowDto:
       type: object
       required: [month, charge, accumulated, netBookValue]
@@ -8946,7 +8965,7 @@ components:
     DepreciationRunDto:
       type: object
       description: id and status are null in a preview.
-      required: [id, number, month, total, lines, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks]
+      required: [id, number, month, total, lines, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks, changedBy]
       properties:
         id: { type: [string, "null"], format: uuid }
         number: { type: string, examples: [DEP-2027-01] }
@@ -8958,7 +8977,8 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
-        lines: { type: array, items: { $ref: "#/components/schemas/DepreciationRunLineDto" } }
+        changedBy: { type: [string, "null"], description: "The maker: who entered it or last corrected it; someone else must approve." }
+        lines: { type: array, description: "Empty in the list; get the run for its lines.", items: { $ref: "#/components/schemas/DepreciationRunLineDto" } }
     CreateDisposalRequest:
       type: object
       required: [assetId, disposalDate, proceeds, reason]
@@ -8970,7 +8990,7 @@ components:
         reason: { type: string, minLength: 1, maxLength: 200 }
     DisposalDto:
       type: object
-      required: [id, number, assetId, assetNumber, disposalDate, proceeds, proceedsAccountCode, reason, gainOrLoss, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks]
+      required: [id, number, assetId, assetNumber, disposalDate, proceeds, proceedsAccountCode, reason, gainOrLoss, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks, changedBy]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [DSP-000001] }
@@ -8987,6 +9007,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "The maker: who entered it or last corrected it; someone else must approve." }
     TransferAssetRequest:
       type: object
       required: [date]
@@ -9020,7 +9041,7 @@ components:
         reason: { type: string, maxLength: 200 }
     AdjustmentDto:
       type: object
-      required: [id, number, assetId, assetNumber, kind, date, amount, contraAccountCode, reason, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks]
+      required: [id, number, assetId, assetNumber, kind, date, amount, contraAccountCode, reason, status, journalId, postingError, verifiedBy, verifiedAt, verifierRemarks, changedBy]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [ADJ-000001] }
@@ -9037,6 +9058,7 @@ components:
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], description: "The maker: who entered it or last corrected it; someone else must approve." }
     StockAccountDto:
       type: object
       required: [code, name, type]

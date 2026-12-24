@@ -7,6 +7,17 @@ using Zen36.Modules.FixedAssets.Application.Interfaces;
 
 namespace Zen36.Modules.FixedAssets.Api.Controllers;
 
+/// <summary>What asset forms choose from.</summary>
+[Route("fa/accounts")]
+public sealed class AssetAccountsController(IAssetCategoryService categories) : ApiControllerBase
+{
+    /// <summary>Active GL accounts, names only: for users who may not see the ledger.</summary>
+    [RequirePermission("fa.assets.view")]
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<AssetAccountDto>>> List(CancellationToken cancellationToken) =>
+        Ok(await categories.ListAccountsAsync(cancellationToken));
+}
+
 [Route("fa/categories")]
 public sealed class AssetCategoriesController(IAssetCategoryService categories) : ApiControllerBase
 {

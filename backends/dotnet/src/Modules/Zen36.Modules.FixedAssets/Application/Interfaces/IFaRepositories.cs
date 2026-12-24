@@ -31,6 +31,7 @@ public interface IFixedAssetRepository
 
 public interface IDepreciationRunRepository
 {
+    /// <summary>Newest first, without their lines (one per asset, so a list would load thousands).</summary>
     Task<IReadOnlyList<DepreciationRun>> ListAsync(CancellationToken cancellationToken);
 
     Task<DepreciationRun?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);

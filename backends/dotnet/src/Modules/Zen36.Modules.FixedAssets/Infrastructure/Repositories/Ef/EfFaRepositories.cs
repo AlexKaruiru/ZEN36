@@ -61,7 +61,7 @@ internal sealed class EfFixedAssetRepository(FixedAssetsDbContext db) : IFixedAs
 internal sealed class EfDepreciationRunRepository(FixedAssetsDbContext db) : IDepreciationRunRepository
 {
     public async Task<IReadOnlyList<DepreciationRun>> ListAsync(CancellationToken cancellationToken) =>
-        await db.DepreciationRuns.AsNoTracking().Include(r => r.Lines).OrderByDescending(r => r.Month).Take(120).ToListAsync(cancellationToken);
+        await db.DepreciationRuns.AsNoTracking().OrderByDescending(r => r.Month).ThenByDescending(r => r.CreatedAt).Take(120).ToListAsync(cancellationToken);
 
     public Task<DepreciationRun?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
     {

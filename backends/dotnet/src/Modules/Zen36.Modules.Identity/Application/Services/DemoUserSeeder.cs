@@ -19,7 +19,7 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
     public static readonly IReadOnlyList<(string Role, string Name, string User, string[] Grants)> Levels =
     [
         ("ADMIN", "Administrator", "admin", ["*"]),
-        ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "tax.view", "tax.returns.prepare", "prj.billing", "-fin.periods.close", "-.approve"]),
+        ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "fa.", "tax.view", "tax.returns.prepare", "prj.billing", "-fin.periods.close", "-.approve"]),
         ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "pos.shifts.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify"]),
         ("HR_OFFICER", "HR officer", "hrofficer", ["hr.", "-hr.payroll.approve"]),
         ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve"]),

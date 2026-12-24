@@ -54,6 +54,8 @@ in the right colours. `/design` (development only) shows every component. `skins
 | Closing or cancelling an order | `EndOrder` (`components/orders/end-order.tsx`) |
 | A set-up record that is switched off instead of deleted | `ActiveBadge`, `SetActiveDialog` (`components/active-status.tsx`) |
 | A quantity with − and + | `QuantityInput` (`components/ui`) |
+| A month and year | `MonthInput` (`components/ui`), gives the first day of the month |
+| Choosing a ledger account from any list of accounts | `AccountCodeSelect` (`components/ledger/account-select.tsx`) |
 | An approved document that stock or the ledger refused | `PostingBadge`, `PostingAlert`, `PostAgain` (`components/posting.tsx`) |
 | Which invoices or bills the money pays | `AllocationTable` ("Pay oldest first") |
 | Who owes what, by age | `AgingTable` |
