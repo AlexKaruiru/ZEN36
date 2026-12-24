@@ -8,7 +8,8 @@ import { useWorkspace } from "@/components/workspace/workspace";
 import { crmApi, type Opportunity, type Stage } from "@/lib/api/crm/crm";
 import { parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { CrmAccountSelect, openStages, orNull, refresh, stageText, useChoices } from "./shared";
+import { orNull } from "@/lib/text";
+import { CrmAccountSelect, openStages, refresh, stageText, useChoices } from "./shared";
 
 interface Money {
   amount: string;

@@ -4,12 +4,14 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { QueryState } from "@/components/query-state";
 import { Button, PageHeader } from "@/components/ui";
+import { ViewSelect } from "@/components/view-select";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import type { Opportunity } from "@/lib/api/crm/crm";
 import { msg } from "@/lib/i18n/msg";
+import { same } from "@/lib/text";
 import { OpportunityDialog } from "./opportunity-dialogs";
 import { isLate, OpportunityTable } from "./opportunity-table";
-import { isOpenDeal, paths, same, useOpportunities, ViewSelect } from "./shared";
+import { isOpenDeal, paths, useOpportunities } from "./shared";
 
 const views = {
   open: isOpenDeal,

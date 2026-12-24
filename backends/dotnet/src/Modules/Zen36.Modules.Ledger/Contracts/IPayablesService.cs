@@ -20,6 +20,14 @@ public interface IPayablesService
     Task<ExistingApBill?> FindBillAsync(string supplierCode, string supplierInvoiceNumber, CancellationToken cancellationToken);
 }
 
+/// <summary>The suppliers to choose from in another module's forms: names only, for users who may not see payables.</summary>
+public interface ISupplierList
+{
+    Task<IReadOnlyList<SupplierName>> ListActiveAsync(CancellationToken cancellationToken);
+}
+
+public sealed record SupplierName(string Code, string Name);
+
 public sealed record SupplierInfo(string Code, string Name, string CurrencyCode, bool IsBaseCurrency, bool IsActive);
 
 public sealed record ExistingApBill(Guid InvoiceId, string Number, string? Reference, decimal GrossTotal, bool Posted);

@@ -140,9 +140,13 @@ public sealed class CrmEdmsLegalApiTests(PostgresApiFixture fixture) : IClassFix
         var upload = File("lease.txt", "Lease version one", "Office lease");
         upload.Add(new StringContent(folder.GetProperty("id").GetGuid().ToString()), "FolderId");
         upload.Add(new StringContent("Lease"), "Category");
+        upload.Add(new StringContent("legal"), "Module");
+        upload.Add(new StringContent("legal.contract"), "RecordType");
+        upload.Add(new StringContent("c-1"), "RecordId");
         var doc = await Expect(await m.PostAsync("/api/v1/edms/documents", upload, Ct), HttpStatusCode.Created);
         var id = doc.GetProperty("id").GetGuid();
         Assert.Equal(1, doc.GetProperty("currentVersion").GetInt32());
+        Assert.Equal("c-1", doc.GetProperty("links")[0].GetProperty("recordId").GetString());
 
         Assert.False((await m.PostAsync("/api/v1/edms/documents", File("run.exe", "MZ", "Program"), Ct)).IsSuccessStatusCode); // blocked extension
 
@@ -157,7 +161,7 @@ public sealed class CrmEdmsLegalApiTests(PostgresApiFixture fixture) : IClassFix
         Assert.Equal("Lease version one", await (await m.GetAsync($"/api/v1/edms/documents/{id}/content?version=1", Ct)).Content.ReadAsStringAsync(Ct));
 
         var linked = await Expect(await m.PostAsJsonAsync($"/api/v1/edms/documents/{id}/links", new { module = "legal", recordType = "contract", recordId = "CON-000001" }, Ct), HttpStatusCode.OK, HttpStatusCode.Created);
-        Assert.Single(linked.GetProperty("links").EnumerateArray());
+        Assert.Equal(2, linked.GetProperty("links").GetArrayLength());
         var found = await Expect(await m.GetAsync("/api/v1/edms/documents?module=legal&recordType=contract&recordId=CON-000001", Ct), HttpStatusCode.OK);
         Assert.Single(found.EnumerateArray());
 
@@ -204,6 +208,14 @@ public sealed class CrmEdmsLegalApiTests(PostgresApiFixture fixture) : IClassFix
         var contractId = contract.GetProperty("id").GetGuid();
         Assert.Equal(("PendingApproval", "2026-10-02"), (contract.GetProperty("state").GetString(), contract.GetProperty("noticeDate").GetString()));
         Assert.False((await m.PostAsJsonAsync($"/api/v1/legal/contracts/{contractId}/approve", new { remarks = "mine" }, Ct)).IsSuccessStatusCode);
+        object Terms(string start, string end) => new { title = "Office lease", counterparty = "Lakeview Properties", startDate = start, endDate = end, noticeDays = 90, autoRenew = true, renewalTermMonths = 12 };
+        // Waiting: every date may be corrected, also to an earlier one; whoever does may not approve.
+        await Expect(await Checker.PutAsJsonAsync($"/api/v1/legal/contracts/{contractId}", Terms("2026-02-01", "2026-11-30"), Ct), HttpStatusCode.OK);
+        Assert.False((await Checker.PostAsJsonAsync($"/api/v1/legal/contracts/{contractId}/approve", new { remarks = "mine" }, Ct)).IsSuccessStatusCode);
+        var fixedAgain = await Expect(await m.PutAsJsonAsync($"/api/v1/legal/contracts/{contractId}", Terms("2026-01-01", "2026-12-31"), Ct), HttpStatusCode.OK);
+        Assert.Equal("maker", fixedAgain.GetProperty("createdBy").GetString());
+        var choices = await Expect(await m.GetAsync("/api/v1/legal/choices", Ct), HttpStatusCode.OK);
+        Assert.Equal(("ADV1", "6300"), (choices.GetProperty("suppliers")[0].GetProperty("code").GetString(), choices.GetProperty("feesAccountCode").GetString()));
         await Expect(await Checker.PostAsJsonAsync($"/api/v1/legal/contracts/{contractId}/approve", new { remarks = "ok" }, Ct), HttpStatusCode.OK);
         var renewed = await Expect(await m.PostAsJsonAsync($"/api/v1/legal/contracts/{contractId}/renew", new { newEndDate = (string?)null, note = "Another year" }, Ct), HttpStatusCode.OK);
         Assert.Equal("2027-12-31", renewed.GetProperty("endDate").GetString());
@@ -250,6 +262,7 @@ public sealed class CrmEdmsLegalApiTests(PostgresApiFixture fixture) : IClassFix
         Assert.True(done.GetProperty("completions")[0].GetProperty("late").GetBoolean());
         await Expect(await m.GetAsync("/api/v1/legal/reminders", Ct), HttpStatusCode.OK);
 
+        Assert.True(await SqlRefused($"UPDATE legal.contracts SET start_date = '2020-01-01' WHERE id = '{contractId}'"));
         Assert.True(await SqlRefused($"UPDATE legal.contracts SET title = 'X' WHERE id = '{contractId}'"));
         Assert.True(await SqlRefused($"UPDATE legal.cases SET outcome = 'Won' WHERE id = '{caseId}'"));
         Assert.True(await SqlRefused("UPDATE legal.contract_renewals SET note = 'X'"));

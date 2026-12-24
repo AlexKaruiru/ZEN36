@@ -6,10 +6,11 @@ public sealed record CreateFolderRequest(string Name, Guid? ParentId);
 
 public sealed record FolderDto(Guid Id, Guid? ParentId, string Name, string Path);
 
-/// <summary>Metadata sent with the file (multipart form fields).</summary>
-public sealed record UploadDocumentRequest(string Title, Guid? FolderId, string? Category, IReadOnlyList<string>? Tags, DateOnly? RetainUntil, string? Comment);
+/// <summary>Metadata sent with the file (multipart form fields). Link: the record it is attached to at once.</summary>
+public sealed record UploadDocumentRequest(string Title, Guid? FolderId, string? Category, IReadOnlyList<string>? Tags, DateOnly? RetainUntil, string? Comment, LinkRequest? Link = null);
 
-public sealed record UpdateDocumentRequest(string Title, string? Category, IReadOnlyList<string>? Tags);
+/// <summary>FolderId null: in no folder.</summary>
+public sealed record UpdateDocumentRequest(string Title, string? Category, IReadOnlyList<string>? Tags, Guid? FolderId = null);
 
 public sealed record LinkRequest(string Module, string RecordType, string RecordId);
 

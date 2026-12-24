@@ -55,6 +55,8 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
             ("approver", "/api/v1/prj/time?from=2026-12-01&to=2026-12-31", "/api/v1/prj/time/projects"),
             ("salesmanager", "/api/v1/crm/choices", "/api/v1/ledger/accounts"),
             ("sales", "/api/v1/crm/accounts", "/api/v1/sales/invoices"),
+            ("legal", "/api/v1/legal/choices", "/api/v1/ledger/accounts"),
+            ("legal", "/api/v1/edms/folders", "/api/v1/ledger/ap/bills"),
             ("store", "/api/v1/inv/items", "/api/v1/hr/employees"),
             ("store", "/api/v1/inv/accounts", "/api/v1/ledger/accounts"), // names to choose from, not the ledger
             ("cashier", "/api/v1/pos/tills", "/api/v1/ledger/accounts"),
@@ -96,6 +98,10 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
         Assert.Equal(["Staff training", "Booking and point of sale"], await Titles("sales", "opportunities", "title"));
         Assert.Equal(["Prospecting", "Proposal"], await Titles("sales", "opportunities/pipeline", "stage"));
         Assert.Equal(["Joyce Muthoni", "Booking and point of sale", "Baraka Clinics"], await Titles("sales", "activities", "about"));
+
+        // The lease's notice day is passed or near, a hearing is coming and one return is late; the reminders have them all.
+        var reminders = JsonDocument.Parse(await (await (await SignIn("legal")).GetAsync("/api/v1/legal/reminders?days=30", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
+        Assert.Equal(["Annual company return", "Business permit", "Office lease, Riverside Plaza", "Unpaid delivery claim"], reminders.EnumerateArray().Select(r => r.GetProperty("title").GetString()).Order());
 
         var approver = await SignIn("approver");
         Assert.Equal(HttpStatusCode.Forbidden, (await approver.PostAsJsonAsync("/api/v1/ledger/accounts", new { code = "1000", name = "Cash", type = "Asset" }, Ct)).StatusCode);

@@ -3559,7 +3559,7 @@ paths:
     put:
       tags: [edms]
       operationId: updateDocument
-      summary: Title, category and tags (not for archived documents).
+      summary: Title, folder, category and tags (not for archived documents).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -3701,6 +3701,17 @@ paths:
               schema: { $ref: "#/components/schemas/DocumentDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/choices:
+    get:
+      tags: [legal]
+      operationId: getLegalChoices
+      summary: What the forms offer, for users who may see neither the ledger nor the user list.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LegalChoicesDto" }
   /api/v1/legal/contracts:
     get:
       tags: [legal]
@@ -3740,6 +3751,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ContractDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [legal]
+      operationId: correctContract
+      summary: Only while it waits for approval; whoever corrects it may not approve it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateContractRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/legal/contracts/{id}/approve:
     post:
       tags: [legal]
@@ -3860,6 +3891,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CaseDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [legal]
+      operationId: updateCase
+      summary: Open cases only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCaseRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaseDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/legal/cases/{id}/events:
     post:
       tags: [legal]
@@ -3927,6 +3978,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ObligationDto" }
         "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/legal/obligations/{id}:
+    put:
+      tags: [legal]
+      operationId: updateObligation
+      summary: Not once a one-off obligation is done.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateObligationRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ObligationDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/legal/obligations/{id}/complete:
     post:
       tags: [legal]
@@ -3952,6 +4024,7 @@ paths:
     get:
       tags: [legal]
       operationId: listLegalFees
+      summary: Fees of cases need legal.cases.view, fees of contracts legal.contracts.view; others are left out.
       parameters:
         - { name: caseId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: contractId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -3984,7 +4057,7 @@ paths:
     get:
       tags: [legal]
       operationId: legalReminders
-      summary: Contract notice dates, obligation due dates and case next actions up to asOf + days (default Legal:ReminderDays), overdue included.
+      summary: Contract notice dates, obligation due dates and case next actions up to asOf + days (default Legal:ReminderDays), overdue included. Contracts and cases only for who may see them. A contract that renews by itself stays until the renewal is recorded.
       parameters:
         - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 366 } }
@@ -10062,6 +10135,9 @@ components:
         tags: { type: array, maxItems: 20, items: { type: string, maxLength: 50 } }
         retainUntil: { type: string, format: date }
         comment: { type: string, maxLength: 500 }
+        module: { type: string, description: "With recordType and recordId: attach it to that record at once." }
+        recordType: { type: string, maxLength: 50 }
+        recordId: { type: string, maxLength: 100 }
     DocumentVersionForm:
       type: object
       required: [file]
@@ -10075,6 +10151,7 @@ components:
         title: { type: string, maxLength: 200 }
         category: { type: [string, "null"], maxLength: 50 }
         tags: { type: [array, "null"], items: { type: string } }
+        folderId: { type: [string, "null"], format: uuid, description: "Null: in no folder." }
     LinkRequest:
       type: object
       required: [module, recordType, recordId]
@@ -10130,6 +10207,22 @@ components:
         createdAt: { type: string, format: date-time }
         versions: { type: array, description: "Newest first.", items: { $ref: "#/components/schemas/DocumentVersionDto" } }
         links: { type: array, items: { $ref: "#/components/schemas/DocumentLinkDto" } }
+    LegalChoicesDto:
+      type: object
+      required: [people, suppliers, expenseAccounts, taxCodes, feesAccountCode, currencyCode]
+      properties:
+        people: { type: array, items: { $ref: "#/components/schemas/LegalChoiceDto" } }
+        suppliers: { type: array, items: { $ref: "#/components/schemas/LegalChoiceDto" } }
+        expenseAccounts: { type: array, items: { $ref: "#/components/schemas/LegalChoiceDto" } }
+        taxCodes: { type: array, items: { $ref: "#/components/schemas/LegalChoiceDto" } }
+        feesAccountCode: { type: [string, "null"], description: "Booked to when a fee names no account." }
+        currencyCode: { type: string }
+    LegalChoiceDto:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
     CreateContractRequest:
       type: object
       required: [title, counterparty, startDate, noticeDays, autoRenew]
@@ -10167,7 +10260,7 @@ components:
         createdAt: { type: string, format: date-time }
     ContractDto:
       type: object
-      required: [id, number, title, counterparty, startDate, endDate, noticeDays, noticeDate, autoRenew, state, status, renewals]
+      required: [id, number, title, counterparty, startDate, endDate, noticeDays, noticeDate, autoRenew, state, status, createdBy, verifiedBy, verifierRemarks, renewals]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [LC-000001] }
@@ -10187,6 +10280,7 @@ components:
         terminatedOn: { type: [string, "null"], format: date }
         terminationReason: { type: [string, "null"] }
         status: { $ref: "#/components/schemas/ApprovalStatus" }
+        createdBy: { type: string, description: "Who entered or last corrected it: may not approve it." }
         verifiedBy: { type: [string, "null"] }
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
@@ -10255,6 +10349,15 @@ components:
         owner: { type: [string, "null"], maxLength: 100 }
         frequency: { type: string, enum: [OneOff, Monthly, Quarterly, HalfYearly, Annually] }
         firstDueDate: { type: string, format: date }
+    UpdateObligationRequest:
+      type: object
+      required: [title, frequency, nextDueDate]
+      properties:
+        title: { type: string, maxLength: 200 }
+        authority: { type: [string, "null"], maxLength: 200 }
+        owner: { type: [string, "null"], maxLength: 100 }
+        frequency: { type: string, enum: [OneOff, Monthly, Quarterly, HalfYearly, Annually] }
+        nextDueDate: { type: string, format: date }
     CompleteObligationRequest:
       type: object
       required: [completedOn]

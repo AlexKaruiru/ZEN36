@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Edms.Application.Interfaces;
@@ -28,6 +29,9 @@ public sealed class EdmsModule : IModule
     {
         services.AddModuleDbContext<EdmsDbContext>(configuration);
         services.Configure<EdmsOptions>(configuration.GetSection(EdmsOptions.SectionName));
+        // A relative path is under the application's folder, wherever it was started from.
+        services.AddOptions<EdmsOptions>().PostConfigure<IHostEnvironment>((o, host) =>
+            o.StoragePath = string.IsNullOrWhiteSpace(o.StoragePath) ? string.Empty : Path.GetFullPath(o.StoragePath, host.ContentRootPath));
 
         services.AddScoped<IEdmsRepository, EfEdmsRepository>();
         services.AddScoped<IEdmsUnitOfWork, EfEdmsUnitOfWork>();

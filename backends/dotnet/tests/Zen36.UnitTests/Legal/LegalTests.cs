@@ -21,7 +21,9 @@ public sealed class LegalTests
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    private LegalService Service => new(store, ledger, ledger, store, new User("legal1"), clock, policy, options);
+    private LegalService Service => As("legal1");
+
+    private LegalService As(string user, params string[] without) => new(store, ledger, ledger, store, new User(user, without), clock, policy, options);
 
     private static T Ok<T>(Result<T> result)
     {
@@ -54,6 +56,45 @@ public sealed class LegalTests
         Assert.Equal("legal.contract_terms_invalid", (await Service.CreateContractAsync(Lease() with { EndDate = null }, Ct)).Error.Code);
         Assert.Equal("legal.dates_invalid", (await Service.CreateContractAsync(Lease() with { EndDate = new(2025, 1, 1) }, Ct)).Error.Code);
         Assert.Single(store.Contracts); // failed creates leave nothing
+    }
+
+    [Fact]
+    public async Task Details_can_be_corrected_while_that_makes_sense()
+    {
+        policy.Required = true;
+        var c = Ok(await Service.CreateContractAsync(Lease(), Ct));
+        var corrected = Ok(await Service.CorrectContractAsync(c.Id, Lease(false) with { Title = "Shop lease", StartDate = new(2026, 2, 1), EndDate = new(2027, 1, 31) }, Ct));
+        Assert.Equal(("Shop lease", new DateOnly(2027, 1, 31), ContractState.PendingApproval), (corrected.Title, corrected.EndDate!.Value, corrected.State));
+        Assert.Equal("legal.dates_invalid", (await Service.CorrectContractAsync(c.Id, Lease() with { EndDate = new(2020, 1, 1) }, Ct)).Error.Code);
+        Ok(await Service.ApproveContractAsync(c.Id, null, Ct));
+        Assert.Equal("legal.contract_decided", (await Service.CorrectContractAsync(c.Id, Lease(), Ct)).Error.Code);
+
+        CreateCaseRequest dispute = new("Dispute", null, null, null, null, CaseRole.Defendant, null, null, new(2027, 1, 10));
+        var legalCase = Ok(await Service.CreateCaseAsync(dispute, Ct));
+        Assert.Equal("Kamau & Co", Ok(await Service.UpdateCaseAsync(legalCase.Id, dispute with { Counsel = "Kamau & Co" }, Ct)).Counsel);
+        Ok(await Service.CloseCaseAsync(legalCase.Id, new(new(2027, 4, 9), "Settled"), Ct));
+        Assert.Equal("legal.case_closed", (await Service.UpdateCaseAsync(legalCase.Id, dispute, Ct)).Error.Code);
+
+        var once = Ok(await Service.CreateObligationAsync(new("Licence", null, null, ObligationFrequency.OneOff, new(2027, 5, 1)), Ct));
+        Assert.Equal(new DateOnly(2027, 6, 1), Ok(await Service.UpdateObligationAsync(once.Id, new("Licence", "County", null, ObligationFrequency.OneOff, new(2027, 6, 1)), Ct)).NextDueDate);
+        Ok(await Service.CompleteObligationAsync(once.Id, new(new(2027, 4, 9), null, null), Ct));
+        Assert.Equal("legal.obligation_done", (await Service.UpdateObligationAsync(once.Id, new("Licence", null, null, ObligationFrequency.OneOff, new(2027, 6, 1)), Ct)).Error.Code);
+    }
+
+    [Fact]
+    public async Task Reminders_and_fees_show_only_the_records_the_user_may_see()
+    {
+        var contract = Ok(await Service.CreateContractAsync(Lease() with { EndDate = new(2027, 3, 31) }, Ct)); // ended, renews by itself
+        var legalCase = Ok(await Service.CreateCaseAsync(new("Dispute", null, null, null, null, CaseRole.Defendant, null, null, new(2027, 1, 10)), Ct));
+        Ok(await Service.AddCaseEventAsync(legalCase.Id, new(new(2027, 3, 1), "Mention", new(2027, 4, 20), "Hearing"), Ct));
+        Ok(await Service.CreateFeeAsync(new(legalCase.Id, null, "ACME", "I1", new(2027, 4, 5), "x", 1m, null, null), Ct));
+        Ok(await Service.CreateFeeAsync(new(null, contract.Id, "ACME", "I2", new(2027, 4, 5), "x", 1m, null, null), Ct));
+
+        Assert.Equal(["LC-000001", "CASE-000001"], (await Service.RemindersAsync(null, 30, Ct)).Select(r => r.Number));
+        var noCases = As("clerk", "legal.cases.view");
+        Assert.Contains("record the renewal", Assert.Single(await noCases.RemindersAsync(null, 30, Ct)).Detail, StringComparison.Ordinal);
+        Assert.Equal(contract.Id, Assert.Single(await noCases.ListFeesAsync(null, null, Ct)).ContractId);
+        Assert.Equal(legalCase.Id, Assert.Single(await As("clerk", "legal.contracts.view").ListFeesAsync(null, null, Ct)).CaseId);
     }
 
     [Fact]
@@ -219,11 +260,11 @@ public sealed class LegalTests
         public bool IsRequired(string recordType) => Required;
     }
 
-    private sealed class User(string name) : ICurrentUser
+    private sealed class User(string name, string[] without) : ICurrentUser
     {
         public string? UserName => name;
 
-        public bool HasPermission(string permission) => true;
+        public bool HasPermission(string permission) => !without.Contains(permission);
     }
 
     private sealed class Clock : IClock

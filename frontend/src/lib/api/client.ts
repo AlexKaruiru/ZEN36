@@ -26,7 +26,11 @@ export const setPageUser = (userName: string) => {
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { "content-type": "application/json", "x-zen36-user": openedBy },
+    headers: {
+      // The browser itself names the type of a form with files, with the mark between its parts.
+      ...(init.body instanceof FormData ? {} : { "content-type": "application/json" }),
+      "x-zen36-user": openedBy,
+    },
   });
   if (response.status === 401) {
     const { problem } = await readProblem(response);
@@ -44,6 +48,21 @@ export async function send<T>(method: "POST" | "PUT" | "DELETE", path: string, b
   const response = await call(path, { method, body: JSON.stringify(body) });
   return (response.status === 204 ? undefined : await response.json()) as T; // 204: done, nothing to say
 }
+
+/** Sends files with fields; those without a value are left out. */
+export async function upload<T>(
+  path: string,
+  fields: Record<string, File | string | string[] | null | undefined>,
+) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    for (const one of Array.isArray(value) ? value : [value]) if (one) form.append(name, one);
+  }
+  return (await (await call(path, { method: "POST", body: form })).json()) as T;
+}
+
+/** A file of the backend, to show it. */
+export const getFile = async (path: string) => (await call(path)).blob();
 
 /** Saves a file of the backend on the user's computer. */
 export async function download(path: string, fileName: string): Promise<void> {

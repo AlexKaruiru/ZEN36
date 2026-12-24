@@ -39,11 +39,6 @@ const planned: [
   ["/banking/approvals", "menu.bnk.approvals", "bnk", "bnk.access.approve"],
   ["/banking/gl", "menu.bnk.gl", "bnk", "bnk.gl.import bnk.gl.post"],
   ["/banking/maps", "menu.bnk.maps", "bnk", "bnk.setup.manage"],
-  ["/legal/contracts", "menu.legal.contracts", "legal", "legal.contracts.view"],
-  ["/legal/cases", "menu.legal.cases", "legal", "legal.cases.view"],
-  ["/legal/obligations", "menu.legal.obligations", "legal", "legal.obligations.manage legal.contracts.view"],
-  ["/legal/reminders", "menu.legal.reminders", "legal", "legal.contracts.view"],
-  ["/edms/documents", "menu.edms.documents", "edms", "edms.documents.view"],
   ["/settings", "menu.core.settings", "core", "core.settings.view"],
 ];
 

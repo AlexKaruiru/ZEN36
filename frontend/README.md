@@ -42,6 +42,10 @@ in the right colours. `/design` (development only) shows every component. `skins
 | Choosing from a long list | `Combobox` (type part of the name or code); `Select` for a short one |
 | Choosing a person or a code from a module's "choices" | `PersonSelect`, `ChoiceSelect` (`components/choice-select.tsx`) |
 | Free text that offers what was used before | `SuggestInput` |
+| Files on a record (contract, order, employee...) | `<Attachments record={{ module, recordType, recordId }} />` (`components/documents/attachments.tsx`); shows nothing without Documents. Add its page to `recordPages` (`screens/edms/shared.tsx`) |
+| Choosing or dropping a file | `FileInput` in a `Field`; send it with `upload` (`lib/api/client.ts`) |
+| Showing or downloading a stored file | `FileButtons` (`components/documents/stored-file.tsx`) |
+| Which part of a list to show | `ViewSelect` (`components/view-select.tsx`) |
 | A record that needs a second person | `ApprovalActions` (approve, reject, "someone else must"), `approvalFacts`; for set-up and budgets, which can be corrected, `ChangeApproval` (with send back) and `changeFacts` |
 | An account, tax code, currency | `AccountSelect`, `useTaxCodes`, `useCurrencies` (`components/ledger/pickers`) |
 | A customer or supplier | `PartySelect`, `PartyLink`, `useParties` with `side={receivables}` or `side={payables}` (`components/ledger/trade`) |

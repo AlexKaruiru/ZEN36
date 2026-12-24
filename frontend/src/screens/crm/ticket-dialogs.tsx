@@ -7,7 +7,8 @@ import { PersonSelect } from "@/components/choice-select";
 import { Combobox, Field, Input, Select, SuggestInput, Textarea, toast } from "@/components/ui";
 import { crmApi, type Ticket } from "@/lib/api/crm/crm";
 import { msg } from "@/lib/i18n/msg";
-import { CrmAccountSelect, orNull, refresh, useChoices } from "./shared";
+import { orNull } from "@/lib/text";
+import { CrmAccountSelect, refresh, useChoices } from "./shared";
 
 const priorities: Ticket["priority"][] = ["Low", "Normal", "High", "Urgent"];
 

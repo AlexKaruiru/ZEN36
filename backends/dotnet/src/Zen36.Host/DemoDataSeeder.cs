@@ -56,6 +56,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         await ProjectsAsync(ct);
         await TaxAsync(ct);
         await CustomersAsync(ct);
+        await LegalAsync(ct);
         await SchoolAsync(ct);
         await HospitalAsync(ct);
         return true;
@@ -104,7 +105,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
             await Post(a, "ledger/ar/customers", new { code, name, currencyCode = "KES", receivableAccountCode = "1100", paymentTermsDays = 30, creditLimit = (decimal?)1_000_000m, taxNumber = (string?)null }, ct);
         }
 
-        foreach (var (code, name) in new[] { ("S001", "Office Supplies Ltd"), ("S002", "Kenya Power"), ("S003", "Fresh Drinks Distributors") })
+        foreach (var (code, name) in new[] { ("S001", "Office Supplies Ltd"), ("S002", "Kenya Power"), ("S003", "Fresh Drinks Distributors"), ("S004", "Wanjiku & Partners Advocates") })
         {
             await Post(a, "ledger/ap/suppliers", new { code, name, currencyCode = "KES", payableAccountCode = "2100", paymentTermsDays = 30, taxNumber = (string?)null }, ct);
         }
@@ -303,6 +304,44 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         await Post(s, "crm/activities", new { kind = "Meeting", subject = "Show the booking screens", dueOn = today.AddDays(5), assignedTo = "sales", opportunityId = booking }, ct);
         await Post(m, "crm/activities", new { kind = "Note", subject = "Board decides in January", accountId = clinic }, ct);
         await Post(s, "crm/tickets", new { accountId = hotel, contactId = mary, subject = "Receipt printer offline", description = "At the front desk since this morning.", category = "Hardware", priority = "High", assignedTo = "sales" }, ct);
+    }
+
+    private async Task LegalAsync(CancellationToken ct)
+    {
+        log("Legal and documents: contracts, a case with a lawyer's invoice, obligations, folders");
+        const string l = "legal";
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        async Task<Guid> Id(string path, object body) => (await Post(l, path, body, ct)).GetProperty("id").GetGuid();
+        await Approve($"legal/contracts/{await Id("legal/contracts", new
+        {
+            title = "Office lease, Riverside Plaza", counterparty = "Riverside Properties Ltd", contractType = "Lease", owner = "legal", value = 1_800_000m, currencyCode = "KES",
+            startDate = today.AddMonths(-11), endDate = today.AddMonths(1).AddDays(20), noticeDays = 30, autoRenew = true, renewalTermMonths = 12,
+        })}", ct);
+        await Approve($"legal/contracts/{await Id("legal/contracts", new
+        {
+            title = "Internet and phones", counterparty = "Savanna Networks", contractType = "Service", owner = "legal", value = 240_000m, currencyCode = "KES",
+            startDate = today.AddMonths(-3), endDate = today.AddMonths(21), noticeDays = 60, autoRenew = false,
+        })}", ct);
+        await Post(l, "legal/contracts", new // left waiting for the approver
+        {
+            title = "Security guards", counterparty = "Simba Guards Ltd", contractType = "Service", owner = "legal", value = 960_000m, currencyCode = "KES",
+            startDate = today.AddDays(10), endDate = today.AddDays(10).AddYears(1), noticeDays = 30, autoRenew = false,
+        }, ct);
+
+        var dispute = await Id("legal/cases", new
+        {
+            title = "Unpaid delivery claim", caseType = "Commercial", forum = "Milimani Commercial Court", courtReference = "MCCC/E101/2026", opposingParty = "Coastline Haulage Ltd",
+            ourRole = "Defendant", counsel = "Wanjiku & Partners Advocates", exposure = 650_000m, openedOn = today.AddMonths(-2),
+        });
+        await Post(l, $"legal/cases/{dispute}/events", new { eventDate = today.AddDays(-20), description = "Defence filed", nextActionOn = today.AddDays(12), nextAction = "Mention before the magistrate" }, ct);
+        await Post(l, "legal/fees", new { caseId = dispute, supplierCode = "S004", supplierInvoiceNumber = "WPA-2041", invoiceDate = "2026-12-10", description = "Drafting the defence", amount = 85_000m, taxCode = "V16" }, ct);
+
+        await Post(l, "legal/obligations", new { title = "Business permit", authority = "County government", owner = "legal", frequency = "Annually", firstDueDate = today.AddDays(25) }, ct);
+        await Post(l, "legal/obligations", new { title = "Annual company return", authority = "Registrar of Companies", owner = "legal", frequency = "Annually", firstDueDate = today.AddDays(-4) }, ct);
+
+        var folder = await Id("edms/folders", new { name = "Legal" });
+        await Post(l, "edms/folders", new { name = "Leases", parentId = folder }, ct);
+        await Post(l, "edms/folders", new { name = "Policies" }, ct);
     }
 
     private async Task SchoolAsync(CancellationToken ct)

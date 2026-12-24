@@ -51,6 +51,8 @@ public interface ILegalService
 
     Task<Result<ContractDto>> CreateContractAsync(CreateContractRequest request, CancellationToken cancellationToken);
 
+    Task<Result<ContractDto>> CorrectContractAsync(Guid id, CreateContractRequest request, CancellationToken cancellationToken);
+
     Task<Result<ContractDto>> ApproveContractAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
     Task<Result<ContractDto>> RejectContractAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
@@ -65,6 +67,8 @@ public interface ILegalService
 
     Task<Result<CaseDto>> CreateCaseAsync(CreateCaseRequest request, CancellationToken cancellationToken);
 
+    Task<Result<CaseDto>> UpdateCaseAsync(Guid id, CreateCaseRequest request, CancellationToken cancellationToken);
+
     Task<Result<CaseDto>> AddCaseEventAsync(Guid id, AddCaseEventRequest request, CancellationToken cancellationToken);
 
     Task<Result<CaseDto>> CloseCaseAsync(Guid id, CloseCaseRequest request, CancellationToken cancellationToken);
@@ -72,6 +76,8 @@ public interface ILegalService
     Task<IReadOnlyList<ObligationDto>> ListObligationsAsync(CancellationToken cancellationToken);
 
     Task<Result<ObligationDto>> CreateObligationAsync(CreateObligationRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ObligationDto>> UpdateObligationAsync(Guid id, UpdateObligationRequest request, CancellationToken cancellationToken);
 
     Task<Result<ObligationDto>> CompleteObligationAsync(Guid id, CompleteObligationRequest request, CancellationToken cancellationToken);
 

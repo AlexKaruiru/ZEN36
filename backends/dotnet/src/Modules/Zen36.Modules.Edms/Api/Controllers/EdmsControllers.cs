@@ -42,6 +42,13 @@ public sealed class UploadForm
     public DateOnly? RetainUntil { get; set; }
 
     public string? Comment { get; set; }
+
+    /// <summary>With RecordType and RecordId: attach it to that record at once.</summary>
+    public string? Module { get; set; }
+
+    public string? RecordType { get; set; }
+
+    public string? RecordId { get; set; }
 }
 
 public sealed class VersionForm
@@ -84,7 +91,8 @@ public sealed class DocumentsController(IEdmsService edms) : ApiControllerBase
 
         await using var stream = form.File.OpenReadStream();
         var result = await edms.UploadAsync(
-            new UploadDocumentRequest(form.Title, form.FolderId, form.Category, form.Tags, form.RetainUntil, form.Comment),
+            new UploadDocumentRequest(form.Title, form.FolderId, form.Category, form.Tags, form.RetainUntil, form.Comment,
+                string.IsNullOrWhiteSpace(form.Module) ? null : new LinkRequest(form.Module, form.RecordType ?? string.Empty, form.RecordId ?? string.Empty)),
             new FileUpload(stream, form.File.FileName, form.File.ContentType), cancellationToken);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }

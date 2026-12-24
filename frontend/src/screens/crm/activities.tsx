@@ -5,12 +5,13 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { QueryState } from "@/components/query-state";
 import { Button, PageHeader } from "@/components/ui";
+import { ViewSelect } from "@/components/view-select";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { type Activity, crmApi } from "@/lib/api/crm/crm";
 import { msg } from "@/lib/i18n/msg";
+import { same } from "@/lib/text";
 import { ActivityDialog } from "./activity-dialogs";
 import { ActivityTable } from "./activity-table";
-import { same, ViewSelect } from "./shared";
 
 const views = {
   mine: (a: Activity, me: string) => !a.doneOn && same(a.assignedTo, me),

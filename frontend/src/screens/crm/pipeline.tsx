@@ -9,9 +9,10 @@ import { ScreenLink, useCan, useWorkspace } from "@/components/workspace/workspa
 import { crmApi, type Opportunity, type PipelineRow, type Stage } from "@/lib/api/crm/crm";
 import { formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { same } from "@/lib/text";
 import { EndDialog, MoveDialog } from "./opportunity-dialogs";
 import { CloseDate } from "./opportunity-table";
-import { isOpenDeal, openStages, paths, same, stageText, useOpportunities } from "./shared";
+import { isOpenDeal, openStages, paths, stageText, useOpportunities } from "./shared";
 
 type Doing = { deal: Opportunity; to: Stage };
 

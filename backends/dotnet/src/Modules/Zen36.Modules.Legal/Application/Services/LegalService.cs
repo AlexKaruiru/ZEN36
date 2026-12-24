@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using Zen36.Modules.Ledger.Contracts;
 using Zen36.Modules.Legal.Application.Dtos;
@@ -13,7 +14,6 @@ namespace Zen36.Modules.Legal.Application.Services;
 /// <see cref="IPayablesService"/> (reference = FEE number, found again after a lost save), so finance approves and pays them.
 /// </summary>
 // Not yet: reminder e-mails/notifications, contract templates and clause library, matter budgets, court calendar sync.
-// TODO(auth): legal matters are confidential; list/get need legal.* permissions once roles exist.
 public sealed class LegalService(
     ILegalRepository store,
     IPayablesService payables,
@@ -25,6 +25,10 @@ public sealed class LegalService(
     IOptionsMonitor<LegalOptions> options) : ILegalService
 {
     public const string SourceModule = "legal";
+
+    private bool SeesContracts => currentUser.HasPermission("legal.contracts.view");
+
+    private bool SeesCases => currentUser.HasPermission("legal.cases.view");
 
     private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
 
@@ -50,6 +54,11 @@ public sealed class LegalService(
             await unitOfWork.SaveChangesAsync(ct);
             return created.Value.ToDto(Today);
         }, cancellationToken);
+
+    public Task<Result<ContractDto>> CorrectContractAsync(Guid id, CreateContractRequest r, CancellationToken cancellationToken) =>
+        WithContractAsync(
+            id, c => c.Correct(r.Title, r.Counterparty, r.ContractType, r.Owner, r.Value, r.CurrencyCode, r.StartDate, r.EndDate, r.NoticeDays, r.AutoRenew, r.RenewalTermMonths),
+            cancellationToken);
 
     public Task<Result<ContractDto>> ApproveContractAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         WithContractAsync(id, c => c.Approve(currentUser, request?.Remarks, clock.UtcNow), cancellationToken);
@@ -87,6 +96,9 @@ public sealed class LegalService(
             return created.Value.ToDto(0m);
         }, cancellationToken);
 
+    public Task<Result<CaseDto>> UpdateCaseAsync(Guid id, CreateCaseRequest r, CancellationToken cancellationToken) =>
+        WithCaseAsync(id, c => c.Change(r.Title, r.CaseType, r.Forum, r.CourtReference, r.OpposingParty, r.OurRole, r.Counsel, r.Exposure, r.OpenedOn), cancellationToken);
+
     public Task<Result<CaseDto>> AddCaseEventAsync(Guid id, AddCaseEventRequest r, CancellationToken cancellationToken) =>
         WithCaseAsync(id, c => c.AddEvent(r.EventDate, r.Description, r.NextActionOn, r.NextAction), cancellationToken);
 
@@ -111,7 +123,13 @@ public sealed class LegalService(
             return created.Value.ToDto();
         }, cancellationToken);
 
+    public Task<Result<ObligationDto>> UpdateObligationAsync(Guid id, UpdateObligationRequest r, CancellationToken cancellationToken) =>
+        WithObligationAsync(id, o => o.Change(r.Title, r.Authority, r.Owner, r.Frequency, r.NextDueDate), cancellationToken);
+
     public Task<Result<ObligationDto>> CompleteObligationAsync(Guid id, CompleteObligationRequest r, CancellationToken cancellationToken) =>
+        WithObligationAsync(id, o => o.Complete(r.CompletedOn, r.Note, r.EvidenceReference), cancellationToken);
+
+    private Task<Result<ObligationDto>> WithObligationAsync(Guid id, Func<Obligation, Result> change, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<ObligationDto>(async ct =>
         {
             await unitOfWork.LockAsync<Obligation>([id], ct);
@@ -121,7 +139,7 @@ public sealed class LegalService(
                 return LegalErrors.ObligationNotFound(id);
             }
 
-            var done = obligation.Complete(r.CompletedOn, r.Note, r.EvidenceReference);
+            var done = change(obligation);
             if (done.IsFailure)
             {
                 return done.Error;
@@ -132,7 +150,7 @@ public sealed class LegalService(
         }, cancellationToken);
 
     public async Task<IReadOnlyList<LegalFeeDto>> ListFeesAsync(Guid? caseId, Guid? contractId, CancellationToken cancellationToken) =>
-        (await store.ListFeesAsync(caseId, contractId, cancellationToken)).Select(f => f.ToDto()).ToList();
+        (await store.ListFeesAsync(caseId, contractId, cancellationToken)).Where(f => f.CaseId is null ? SeesContracts : SeesCases).Select(f => f.ToDto()).ToList();
 
     public async Task<Result<LegalFeeDto>> CreateFeeAsync(CreateLegalFeeRequest r, CancellationToken cancellationToken)
     {
@@ -213,11 +231,16 @@ public sealed class LegalService(
         var horizon = today.AddDays(Math.Clamp(days ?? options.CurrentValue.ReminderDays, 0, 366));
         var reminders = new List<ReminderDto>();
 
-        foreach (var c in await store.ListContractsAsync(cancellationToken))
+        // Each kind only for who may see such records.
+        foreach (var c in SeesContracts ? await store.ListContractsAsync(cancellationToken) : [])
         {
-            if (c.StateOn(today) == ContractState.Active && c.NoticeDate is { } notice && notice <= horizon)
+            // One that renews by itself stays until the renewal is recorded.
+            var state = c.StateOn(today);
+            if ((state == ContractState.Active || (state == ContractState.Expired && c.AutoRenew)) && c.NoticeDate is { } notice && notice <= horizon)
             {
-                var detail = c.AutoRenew ? $"Renews automatically on {c.EndDate:yyyy-MM-dd} unless notice is given" : $"Ends {c.EndDate:yyyy-MM-dd}";
+                var end = c.EndDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+                var detail = state == ContractState.Expired ? $"Ended {end} and renews by itself: record the renewal"
+                    : c.AutoRenew ? $"Renews automatically on {end} unless notice is given" : $"Ends {end}";
                 reminders.Add(new ReminderDto(ReminderKind.ContractNotice, c.Id, c.Number, c.Title, notice, notice < today, detail));
             }
         }
@@ -230,7 +253,7 @@ public sealed class LegalService(
             }
         }
 
-        foreach (var c in await store.ListCasesAsync(true, cancellationToken))
+        foreach (var c in SeesCases ? await store.ListCasesAsync(true, cancellationToken) : [])
         {
             if (c.NextAction is { NextActionOn: { } on } next && on <= horizon)
             {

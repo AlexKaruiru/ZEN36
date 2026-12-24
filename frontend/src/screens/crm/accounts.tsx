@@ -4,11 +4,13 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { QueryState } from "@/components/query-state";
 import { Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
+import { ViewSelect } from "@/components/view-select";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import type { CrmAccount } from "@/lib/api/crm/crm";
 import { msg } from "@/lib/i18n/msg";
+import { same } from "@/lib/text";
 import { AccountDialog } from "./account-dialogs";
-import { paths, same, useAccounts, ViewSelect } from "./shared";
+import { paths, useAccounts } from "./shared";
 
 const columns: Column<CrmAccount>[] = [
   { accessorKey: "name", header: msg("ledger.col.name"), meta: { primary: true } },

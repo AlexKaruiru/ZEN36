@@ -23,6 +23,8 @@ public static class LegalErrors
 
     public static Error ContractNotActive(string number) => Error.Rule("legal.contract_not_active", $"Contract {number} is not approved and in force.");
 
+    public static Error ContractDecided(string number) => Error.Rule("legal.contract_decided", $"Contract {number} no longer waits for approval, so its terms cannot be changed.");
+
     public static Error RenewalInvalid(string number) => Error.Rule("legal.renewal_invalid", $"Contract {number}: the new end date must be after the current one.");
 
     public static Error CaseNotFound(Guid id) => Error.NotFound("legal.case_not_found", $"Case {id} was not found.");
@@ -116,6 +118,34 @@ public sealed class LegalContract : ApprovableEntity
         string number, string title, string counterparty, string? contractType, string? owner, decimal? value, string? currency,
         DateOnly start, DateOnly? end, int noticeDays, bool autoRenew, int? renewalTermMonths)
     {
+        var contract = new LegalContract { Number = number };
+        var done = contract.SetTerms(title, counterparty, contractType, owner, value, currency, start, end, noticeDays, autoRenew, renewalTermMonths);
+        return done.IsSuccess ? contract : done.Error;
+    }
+
+    /// <summary>Corrects a contract that still waits for approval; whoever does may then not approve it.</summary>
+    public Result Correct(
+        string title, string counterparty, string? contractType, string? owner, decimal? value, string? currency,
+        DateOnly start, DateOnly? end, int noticeDays, bool autoRenew, int? renewalTermMonths)
+    {
+        if (Status != ApprovalStatus.Pending)
+        {
+            return LegalErrors.ContractDecided(Number);
+        }
+
+        var done = SetTerms(title, counterparty, contractType, owner, value, currency, start, end, noticeDays, autoRenew, renewalTermMonths);
+        if (done.IsSuccess)
+        {
+            MarkEdited();
+        }
+
+        return done;
+    }
+
+    private Result SetTerms(
+        string title, string counterparty, string? contractType, string? owner, decimal? value, string? currency,
+        DateOnly start, DateOnly? end, int noticeDays, bool autoRenew, int? renewalTermMonths)
+    {
         var type = LegalErrors.Clean(contractType, 50, out var typeOk);
         var who = LegalErrors.Clean(owner, 100, out var ownerOk);
         if (!LegalErrors.Required(title, 200) || !LegalErrors.Required(counterparty, 200) || !typeOk || !ownerOk)
@@ -135,11 +165,9 @@ public sealed class LegalContract : ApprovableEntity
             return LegalErrors.ContractTermsInvalid;
         }
 
-        return new LegalContract
-        {
-            Number = number, Title = title.Trim(), Counterparty = counterparty.Trim(), ContractType = type, Owner = who, Value = value, CurrencyCode = cur,
-            StartDate = start, EndDate = end, NoticeDays = noticeDays, AutoRenew = autoRenew, RenewalTermMonths = renewalTermMonths,
-        };
+        (Title, Counterparty, ContractType, Owner, Value, CurrencyCode) = (title.Trim(), counterparty.Trim(), type, who, value, cur);
+        (StartDate, EndDate, NoticeDays, AutoRenew, RenewalTermMonths) = (start, end, noticeDays, autoRenew, renewalTermMonths);
+        return Result.Success();
     }
 
     /// <summary>Extends the end date (to <paramref name="newEnd"/>, or by the renewal term when not given).</summary>
@@ -254,6 +282,19 @@ public sealed class LegalCase : AuditableEntity
         string number, string title, string? caseType, string? forum, string? courtReference, string? opposingParty, CaseRole role, string? counsel,
         decimal? exposure, DateOnly openedOn)
     {
+        var legalCase = new LegalCase { Number = number };
+        var done = legalCase.Change(title, caseType, forum, courtReference, opposingParty, role, counsel, exposure, openedOn);
+        return done.IsSuccess ? legalCase : done.Error;
+    }
+
+    public Result Change(
+        string title, string? caseType, string? forum, string? courtReference, string? opposingParty, CaseRole role, string? counsel, decimal? exposure, DateOnly openedOn)
+    {
+        if (!IsOpen)
+        {
+            return LegalErrors.CaseClosed(Number);
+        }
+
         var type = LegalErrors.Clean(caseType, 50, out var a);
         var where = LegalErrors.Clean(forum, 200, out var b);
         var reference = LegalErrors.Clean(courtReference, 100, out var c);
@@ -269,11 +310,9 @@ public sealed class LegalCase : AuditableEntity
             return LegalErrors.AmountInvalid;
         }
 
-        return new LegalCase
-        {
-            Number = number, Title = title.Trim(), CaseType = type, Forum = where, CourtReference = reference, OpposingParty = opposing, OurRole = role,
-            Counsel = lawyer, Exposure = exposure, OpenedOn = openedOn,
-        };
+        (Title, CaseType, Forum, CourtReference, OpposingParty) = (title.Trim(), type, where, reference, opposing);
+        (OurRole, Counsel, Exposure, OpenedOn) = (role, lawyer, exposure, openedOn);
+        return Result.Success();
     }
 
     /// <summary>Records a hearing, filing or other step; <paramref name="nextActionOn"/> feeds the reminders.</summary>
@@ -382,11 +421,27 @@ public sealed class Obligation : AuditableEntity
 
     public static Result<Obligation> Create(string number, string title, string? authority, string? owner, ObligationFrequency frequency, DateOnly firstDue)
     {
+        var obligation = new Obligation { Number = number, NextDueDate = firstDue };
+        var done = obligation.Change(title, authority, owner, frequency, firstDue);
+        return done.IsSuccess ? obligation : done.Error;
+    }
+
+    public Result Change(string title, string? authority, string? owner, ObligationFrequency frequency, DateOnly nextDue)
+    {
+        if (NextDueDate is null)
+        {
+            return LegalErrors.ObligationDone(Number);
+        }
+
         var who = LegalErrors.Clean(authority, 200, out var a);
         var by = LegalErrors.Clean(owner, 100, out var b);
-        return !LegalErrors.Required(title, 200) || !(a && b)
-            ? LegalErrors.TextInvalid
-            : new Obligation { Number = number, Title = title.Trim(), Authority = who, Owner = by, Frequency = frequency, NextDueDate = firstDue };
+        if (!LegalErrors.Required(title, 200) || !(a && b))
+        {
+            return LegalErrors.TextInvalid;
+        }
+
+        (Title, Authority, Owner, Frequency, NextDueDate) = (title.Trim(), who, by, frequency, nextDue);
+        return Result.Success();
     }
 
     public Result Complete(DateOnly on, string? note, string? evidenceReference)

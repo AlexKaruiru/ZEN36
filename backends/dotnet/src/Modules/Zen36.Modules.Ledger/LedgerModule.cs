@@ -78,6 +78,7 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IReceivablesService>(sp => sp.GetRequiredService<ArInvoiceService>());
         services.AddScoped<IArReceiptService, ArReceiptService>();
         services.AddScoped<ISupplierService, SupplierService>();
+        services.AddScoped<ISupplierList>(sp => (SupplierService)sp.GetRequiredService<ISupplierService>());
         services.AddScoped<ApBillService>();
         services.AddScoped<IApBillService>(sp => sp.GetRequiredService<ApBillService>());
         services.AddScoped<IPayablesService>(sp => sp.GetRequiredService<ApBillService>());

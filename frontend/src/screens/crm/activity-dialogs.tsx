@@ -8,10 +8,10 @@ import { useWorkspace } from "@/components/workspace/workspace";
 import { type About, type Activity, crmApi } from "@/lib/api/crm/crm";
 import { today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { orNull } from "@/lib/text";
 import {
   isOpenDeal,
   isOpenLead,
-  orNull,
   refresh,
   useAccounts,
   useChoices,

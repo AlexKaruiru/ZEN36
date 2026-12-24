@@ -8,9 +8,10 @@ import { useWorkspace } from "@/components/workspace/workspace";
 import { crmApi, type Lead } from "@/lib/api/crm/crm";
 import { parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { orNull } from "@/lib/text";
 import { ReachFields } from "./account-dialogs";
 import { MoneyFields } from "./opportunity-dialogs";
-import { CrmAccountSelect, orNull, refresh, useAccounts, useChoices, useLeads } from "./shared";
+import { CrmAccountSelect, refresh, useAccounts, useChoices, useLeads } from "./shared";
 
 /** Leave `lead` out to add a new one. */
 export function LeadDialog({

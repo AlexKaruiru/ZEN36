@@ -141,6 +141,9 @@ public sealed partial class Document : AuditableEntity
         return Result.Success();
     }
 
+    /// <summary>Null: out of every folder.</summary>
+    public void MoveTo(Folder? folder) => FolderId = folder?.Id;
+
     public Result AddVersion(StoredFile file, string? comment)
     {
         if (ArchivedAt is not null)

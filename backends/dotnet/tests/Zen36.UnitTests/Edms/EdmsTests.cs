@@ -121,6 +121,19 @@ public sealed class EdmsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_document_goes_onto_its_record_with_the_upload_and_moves_between_folders()
+    {
+        var doc = Ok(await Service.UploadAsync(new("Lease", null, null, null, null, null, new("legal", "legal.contract", "c1")), Text("l"), Ct));
+        Assert.Equal(("legal", "c1"), (Assert.Single(doc.Links).Module, doc.Links[0].RecordId));
+        Assert.Equal("edms.link_invalid", (await Service.UploadAsync(new("X", null, null, null, null, null, new("legal", "", "")), Text("x"), Ct)).Error.Code);
+
+        var folder = Ok(await Service.CreateFolderAsync(new("Legal", null), Ct));
+        Assert.Equal(folder.Id, Ok(await Service.UpdateAsync(doc.Id, new("Lease", "Lease", null, folder.Id), Ct)).FolderId);
+        Assert.Equal("edms.folder_not_found", (await Service.UpdateAsync(doc.Id, new("Lease", null, null, Guid.NewGuid()), Ct)).Error.Code);
+        Assert.Null(Ok(await Service.UpdateAsync(doc.Id, new("Lease", null, null), Ct)).FolderId);
+    }
+
+    [Fact]
     public async Task Legal_hold_and_retention_block_archiving_and_retention_only_grows()
     {
         var doc = Ok(await Service.UploadAsync(new("Contract", null, null, null, new(2030, 12, 31), null), Text("c"), Ct));

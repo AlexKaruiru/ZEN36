@@ -32,6 +32,7 @@ public sealed class LegalModule : IModule
         services.AddScoped<ILegalRepository, EfLegalRepository>();
         services.AddScoped<ILegalUnitOfWork, EfLegalUnitOfWork>();
         services.AddScoped<ILegalService, LegalService>();
+        services.AddScoped<LegalChoicesService>();
 
         services.AddValidatorsFromAssemblyContaining<LegalModule>(includeInternalTypes: true);
     }

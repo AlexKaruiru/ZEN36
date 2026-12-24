@@ -5,10 +5,12 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { QueryState } from "@/components/query-state";
 import { Button, PageHeader } from "@/components/ui";
+import { ViewSelect } from "@/components/view-select";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { crmApi, type Ticket } from "@/lib/api/crm/crm";
 import { msg } from "@/lib/i18n/msg";
-import { isOpenTicket, paths, same, ViewSelect } from "./shared";
+import { same } from "@/lib/text";
+import { isOpenTicket, paths } from "./shared";
 import { TicketDialog } from "./ticket-dialogs";
 import { TicketTable } from "./ticket-table";
 

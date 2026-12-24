@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
     <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+    <!-- Contracts only (user names for the forms); core is always on. -->
+    <ProjectReference Include="..\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
     <!-- For Zen36.Modules.Ledger.Contracts only (IPostingService, IChartOfAccounts); architecture tests enforce it. -->
     <ProjectReference Include="..\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
   </ItemGroup>

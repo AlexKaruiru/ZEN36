@@ -31,6 +31,14 @@ export const formatMonth = (value: string) => month.format(asDate(value));
 /** Exchange rates and percentages: as many decimals as they have. */
 const plain = new Intl.NumberFormat("en-KE", { maximumFractionDigits: 8 });
 export const formatNumber = (value: number) => plain.format(value);
+/** 1536 -> "1.5 KB" */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const inKb = bytes / 1024;
+  return inKb < 1024
+    ? `${formatNumber(Math.round(inKb * 10) / 10)} KB`
+    : `${formatNumber(Math.round(inKb / 102.4) / 10)} MB`;
+}
 export const formatDateTime = (value: string) => moment.format(new Date(value));
 
 /** Today where the user is ("2026-12-23"); toISOString alone would still say yesterday in the early morning. */

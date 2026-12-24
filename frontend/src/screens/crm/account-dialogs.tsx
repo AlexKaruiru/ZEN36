@@ -8,7 +8,8 @@ import { Field, Input, SuggestInput, toast } from "@/components/ui";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { type Contact, type CrmAccount, crmApi } from "@/lib/api/crm/crm";
 import { msg } from "@/lib/i18n/msg";
-import { orNull, refresh, useAccounts, useChoices } from "./shared";
+import { orNull } from "@/lib/text";
+import { refresh, useAccounts, useChoices } from "./shared";
 
 /** Leave `account` out to add a new one. */
 export function AccountDialog({

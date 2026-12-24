@@ -37,6 +37,7 @@ pnpm-debug.log*
 next-env.d.ts
 
 # .NET
+App_Data/
 bin/
 obj/
 TestResults/

@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Api;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Legal.Application.Dtos;
 using Zen36.Modules.Legal.Application.Interfaces;
+using Zen36.Modules.Legal.Application.Services;
 using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Legal.Api.Controllers;
@@ -13,6 +14,14 @@ public abstract class LegalControllerBase : ApiControllerBase
     protected ActionResult<T> Respond<T>(Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
 
     protected ActionResult<T> Created<T>(Result<T> result) => result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
+}
+
+[Route("legal/choices")]
+public sealed class LegalChoicesController(LegalChoicesService choices) : LegalControllerBase
+{
+    [RequirePermission("legal.contracts.manage", "legal.cases.manage", "legal.obligations.manage", "legal.fees.create")]
+    [HttpGet]
+    public async Task<ActionResult<LegalChoicesDto>> Get(CancellationToken cancellationToken) => Ok(await choices.GetAsync(cancellationToken));
 }
 
 [Route("legal/contracts")]
@@ -32,6 +41,12 @@ public sealed class ContractsController(ILegalService legal) : LegalControllerBa
     [HttpPost]
     public async Task<ActionResult<ContractDto>> Create(CreateContractRequest request, CancellationToken cancellationToken) =>
         Created(await legal.CreateContractAsync(request, cancellationToken));
+
+    /// <summary>Correct a contract that still waits for approval.</summary>
+    [RequirePermission("legal.contracts.manage")]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ContractDto>> Update(Guid id, CreateContractRequest request, CancellationToken cancellationToken) =>
+        Respond(await legal.CorrectContractAsync(id, request, cancellationToken));
 
     [RequirePermission("legal.contracts.approve")]
 
@@ -77,6 +92,11 @@ public sealed class CasesController(ILegalService legal) : LegalControllerBase
     public async Task<ActionResult<CaseDto>> Create(CreateCaseRequest request, CancellationToken cancellationToken) =>
         Created(await legal.CreateCaseAsync(request, cancellationToken));
 
+    [RequirePermission("legal.cases.manage")]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<CaseDto>> Update(Guid id, CreateCaseRequest request, CancellationToken cancellationToken) =>
+        Respond(await legal.UpdateCaseAsync(id, request, cancellationToken));
+
     /// <summary>Record a hearing, filing or other step; nextActionOn shows in the reminders.</summary>
     [RequirePermission("legal.cases.manage")]
     [HttpPost("{id:guid}/events")]
@@ -93,7 +113,7 @@ public sealed class CasesController(ILegalService legal) : LegalControllerBase
 [Route("legal/obligations")]
 public sealed class ObligationsController(ILegalService legal) : LegalControllerBase
 {
-    [RequirePermission("legal.contracts.view")]
+    [RequirePermission("legal.contracts.view", "legal.obligations.manage")]
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ObligationDto>>> List(CancellationToken cancellationToken) => Ok(await legal.ListObligationsAsync(cancellationToken));
 
@@ -102,6 +122,11 @@ public sealed class ObligationsController(ILegalService legal) : LegalController
     [HttpPost]
     public async Task<ActionResult<ObligationDto>> Create(CreateObligationRequest request, CancellationToken cancellationToken) =>
         Created(await legal.CreateObligationAsync(request, cancellationToken));
+
+    [RequirePermission("legal.obligations.manage")]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ObligationDto>> Update(Guid id, UpdateObligationRequest request, CancellationToken cancellationToken) =>
+        Respond(await legal.UpdateObligationAsync(id, request, cancellationToken));
 
     /// <summary>Mark the current due date done; a recurring obligation moves to its next due date.</summary>
     [RequirePermission("legal.obligations.manage")]
@@ -113,7 +138,8 @@ public sealed class ObligationsController(ILegalService legal) : LegalController
 [Route("legal")]
 public sealed class LegalFeesController(ILegalService legal) : LegalControllerBase
 {
-    [RequirePermission("legal.cases.view")]
+    /// <summary>Fees of cases only for who may see cases, fees of contracts for who may see contracts.</summary>
+    [RequirePermission("legal.cases.view", "legal.contracts.view")]
     [HttpGet("fees")]
     public async Task<ActionResult<IReadOnlyList<LegalFeeDto>>> ListFees([FromQuery] Guid? caseId, [FromQuery] Guid? contractId, CancellationToken cancellationToken) =>
         Ok(await legal.ListFeesAsync(caseId, contractId, cancellationToken));
@@ -125,7 +151,7 @@ public sealed class LegalFeesController(ILegalService legal) : LegalControllerBa
         Created(await legal.CreateFeeAsync(request, cancellationToken));
 
     /// <summary>Contract notice dates, obligation due dates and case next actions up to asOf + days (overdue included).</summary>
-    [RequirePermission("legal.contracts.view")]
+    [RequirePermission("legal.contracts.view", "legal.cases.view", "legal.obligations.manage")]
     [HttpGet("reminders")]
     public async Task<ActionResult<IReadOnlyList<ReminderDto>>> Reminders([FromQuery] DateOnly? asOf, [FromQuery] int? days, CancellationToken cancellationToken) =>
         Ok(await legal.RemindersAsync(asOf, days, cancellationToken));

@@ -12,7 +12,7 @@ namespace Zen36.Modules.Edms.Application.Services;
 /// Documents and their files. The file goes into the content store first (outside the transaction); if the database
 /// save then fails, the stored file is simply unreferenced (content-addressed, so a retry reuses it).
 /// </summary>
-// TODO(auth): document permissions (per folder / per linked record) once roles exist; downloads are not logged yet.
+// TODO(auth): document permissions (per folder / per linked record); downloads are not logged yet.
 public sealed class EdmsService(
     IEdmsRepository store,
     IContentStore content,
@@ -75,6 +75,11 @@ public sealed class EdmsService(
                 return created.Error;
             }
 
+            if (request.Link is { } link && created.Value.Link(link.Module, link.RecordType, link.RecordId) is { IsFailure: true } refused)
+            {
+                return refused.Error;
+            }
+
             store.Add(created.Value);
             await unitOfWork.SaveChangesAsync(ct);
             return created.Value.ToDto();
@@ -92,8 +97,25 @@ public sealed class EdmsService(
         return stored.IsFailure ? stored.Error : await WithLockedAsync(id, d => d.AddVersion(stored.Value, comment), cancellationToken);
     }
 
-    public Task<Result<DocumentDto>> UpdateAsync(Guid id, UpdateDocumentRequest request, CancellationToken cancellationToken) =>
-        WithLockedAsync(id, d => d.ArchivedAt is null ? d.SetMetadata(request.Title, request.Category, request.Tags) : EdmsErrors.Archived(d.Number), cancellationToken);
+    public async Task<Result<DocumentDto>> UpdateAsync(Guid id, UpdateDocumentRequest request, CancellationToken cancellationToken)
+    {
+        Folder? folder = null;
+        if (request.FolderId is { } folderId && (folder = await store.GetFolderAsync(folderId, cancellationToken)) is null)
+        {
+            return EdmsErrors.FolderNotFound(folderId);
+        }
+
+        return await WithLockedAsync(id, d =>
+        {
+            if (d.ArchivedAt is not null)
+            {
+                return EdmsErrors.Archived(d.Number);
+            }
+
+            d.MoveTo(folder);
+            return d.SetMetadata(request.Title, request.Category, request.Tags);
+        }, cancellationToken);
+    }
 
     public Task<Result<DocumentDto>> LinkAsync(Guid id, LinkRequest request, CancellationToken cancellationToken) =>
         WithLockedAsync(id, d => d.Link(request.Module, request.RecordType, request.RecordId), cancellationToken);

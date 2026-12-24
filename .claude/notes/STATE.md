@@ -280,23 +280,23 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Rest of HR scope: org structure, leave, attendance, performance, training, discipline
 
 **EDMS (edms)**
-- [ ] Permissions per folder / per linked record; log downloads (who read what)
+- [x] Screens (2026-12-24): folders, search, upload, versions, view (PDF, pictures, text only: never a type the file claims itself), keep-until, legal hold, archive; `Attachments` for any record; upload attaches at once; a relative `Edms:StoragePath` is under the app's folder (Development: `App_Data/documents`, not in git)
+- [ ] Permissions per folder / per linked record: whoever has `edms.documents.view` also sees files of confidential cases and contracts; log downloads (who read what)
 - [ ] OCR and full-text search (pgvector / AI extraction later per plan §11)
 - [ ] E-signature hooks; check-out / locking; approval workflow for documents
 - [ ] Retention rules by category (auto keep-until) and disposal workflow after retention
 - [ ] Other stores (S3 / Azure Blob), encryption at rest, virus scan on upload, clean-up of unreferenced files
 - [ ] Integrity check job (re-hash stored files against versions)
-- [ ] Rename / move folders and documents
-- [ ] Wire other modules' screens to attachments (proc orders, AP bills, HR employees, FA assets, legal contracts)
+- [ ] Rename or move a folder (documents can be renamed and moved); attach a document that is already there to a record; choosing a folder does not show what is in the folders below it; only the newest 200 found
+- [ ] Wire other modules' screens to attachments (proc orders, AP bills, HR employees, FA assets, CRM): `<Attachments record=…>` plus a line in `screens/edms/shared.tsx` `recordPages`; done for legal contracts, cases and obligations
 
 **Legal (legal)**
-- [ ] Permissions (legal matters are confidential: list/get need legal.* roles); TODO(auth) in LegalService
+- [x] Screens (2026-12-24): contracts, cases, obligations, reminders, lawyers' fees, files on each. API: `PUT` for waiting contracts, open cases and obligations (migration `legal/004`), `GET legal/choices`, `createdBy`; reminders and fees show only the kinds the user may see; a contract that renews by itself stays in the reminders until its renewal is recorded
+- [ ] The reminders' details come in English from the API; a step of a case cannot be corrected
 - [ ] Reminder notifications (e-mail/in-app) and a daily job; today reminders are only a query
-- [ ] Attach documents via `Edms.Contracts.IDocumentAttachments` (contract PDFs, court filings, obligation evidence)
 - [ ] Contract templates / clause library, amendments (value or terms change), obligations per contract (SLAs, deliverables)
 - [ ] Matter budgets vs fees; fees in foreign currency; fees for matters without a case/contract
 - [ ] Case parties/witnesses list, court calendar sync, provisions for litigation (IAS 37 journal) from exposure
-- [ ] Edit contract/case/obligation details after creation (only lifecycle actions today)
 
 **CRM (crm)**
 - [x] Opportunities (2026-12-24): without `crm.opportunities.view_all` a user sees only those they own or entered and those without an owner; also in the pipeline and activities
@@ -474,7 +474,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] HR and payroll screens: a wrong rate cannot be corrected (only a later one added); a waiting run can only be rejected; anyone with `hr.employees.view` sees salaries; one payslip printed at a time; the lists show at most 120 runs; a database seeded before 2026-12-24 has no demo pay items or payroll (added on the office `zen36_dev`)
 - [ ] The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right)
 - [x] CRM screens (2026-12-24): accounts, leads, opportunities, pipeline, activities, tickets
-- [ ] Screens: the 26 planned ones. "Settings" (`/settings`) has no API yet
+- [x] Legal and Documents screens (2026-12-24)
+- [ ] Screens: the 21 planned ones (Education 8, Hospital 8, Banking 4, Settings 1). "Settings" (`/settings`) has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`
@@ -511,7 +512,7 @@ to a staff member is a ticket. Separate from the CRM tickets, which are for cust
 **Cross-cutting**
 - [x] Demo users for Development: `Zen36.Host seed-demo` (9 levels, password 123456; STARTING.md "Test data")
 - [x] Demo business data in `seed-demo` (`DemoDataSeeder`, through the API; STARTING.md table)
-- [ ] Demo data not seeded yet: fee structures, exams, legal contracts, banking maps, purchase/sales orders
+- [ ] Demo data not seeded yet: fee structures, exams, banking maps, purchase/sales orders
 - [ ] Permissions on approve/reject once roles exist (TODO(auth) in services)
 - [ ] Outbox/event bus to replace the idempotent cross-module posting stand-in
 - [x] Integration tests, migrations and triggers on PostgreSQL: every module, 51 tests (2026-12-22, `docs/TEST_LOG.md`)

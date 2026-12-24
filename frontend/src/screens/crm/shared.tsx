@@ -1,7 +1,7 @@
 "use client";
 
 import { type QueryKey, useQuery } from "@tanstack/react-query";
-import { Badge, Combobox, Select, TextLink, type Tone } from "@/components/ui";
+import { Badge, Combobox, TextLink, type Tone } from "@/components/ui";
 import { ScreenLink } from "@/components/workspace/workspace";
 import {
   type Activity,
@@ -28,12 +28,6 @@ export const useAccounts = () => useQuery({ queryKey: ["crm", "accounts"], query
 export const useLeads = () => useQuery({ queryKey: ["crm", "leads"], queryFn: crmApi.leads });
 export const useOpportunities = () =>
   useQuery({ queryKey: ["crm", "opportunities"], queryFn: () => crmApi.opportunities() });
-
-/** Empty text is "not given". */
-export const orNull = (text: string) => text.trim() || null;
-
-/** Is this user name the person signed in? */
-export const same = (a: string | null | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
 
 export const isOpenLead = (lead: Lead) => lead.status === "New" || lead.status === "Qualified";
 export const isOpenDeal = (o: Opportunity) => o.stage !== "Won" && o.stage !== "Lost";
@@ -110,28 +104,5 @@ export function CrmAccountSelect({
       placeholder={data ? placeholder : msg("common.loading")}
       {...props}
     />
-  );
-}
-
-/** Which part of a list to show. */
-export function ViewSelect<V extends string>({
-  views,
-  text,
-  value,
-  onChange,
-}: {
-  views: V[];
-  text: (view: V) => string;
-  value: V;
-  onChange: (view: V) => void;
-}) {
-  return (
-    <Select aria-label={msg("common.show")} value={value} onChange={(e) => onChange(e.target.value as V)}>
-      {views.map((v) => (
-        <option key={v} value={v}>
-          {text(v)}
-        </option>
-      ))}
-    </Select>
   );
 }

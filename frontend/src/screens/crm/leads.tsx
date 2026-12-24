@@ -4,12 +4,14 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { QueryState } from "@/components/query-state";
 import { Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
+import { ViewSelect } from "@/components/view-select";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import type { Lead } from "@/lib/api/crm/crm";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { same } from "@/lib/text";
 import { LeadDialog } from "./lead-dialogs";
-import { isOpenLead, LeadBadge, paths, same, useLeads, ViewSelect } from "./shared";
+import { isOpenLead, LeadBadge, paths, useLeads } from "./shared";
 
 const columns: Column<Lead>[] = [
   { accessorKey: "fullName", header: msg("crm.person"), meta: { primary: true } },
