@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Healthcare.Application;
 using Zen36.Modules.Healthcare.Infrastructure;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Healthcare;
 
@@ -21,10 +22,17 @@ public sealed class HealthcareModule : IModule
         "hms.pharmacy", "hms.wards", "hms.billing", "hms.claims", "hms.reports.view",
     ];
 
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Account("Healthcare:ReceivableAccountCode", "Asset"), Setting.Warehouse("Healthcare:PharmacyWarehouseCode"),
+        Setting.Account("Healthcare:DrugCostAccountCode", "Expense"),
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<HealthcareDbContext>(configuration);
-        services.Configure<HealthcareOptions>(configuration.GetSection(HealthcareOptions.SectionName));
+        services.ConfigureLive<HealthcareOptions>(configuration.GetSection(HealthcareOptions.SectionName));
 
         services.AddScoped<IHospitalRepository, EfHospitalRepository>();
         services.AddScoped<IHospitalUnitOfWork, EfHospitalUnitOfWork>();

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224172501_AddCompanyDetails";
+    public override string LastMigrationId => "20261225035832_AddSettingChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -531,6 +531,100 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_security_events_user_id_at");
 
                 b.ToTable("security_events", "iam");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.SettingChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("key");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("NewValue")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("new_value");
+
+                b.Property<string>("OldValue")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("old_value");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_setting_changes");
+
+                b.HasIndex("Key")
+                    .IsUnique()
+                    .HasDatabaseName("ux_setting_changes_waiting")
+                    .HasFilter("status = 'Pending' AND NOT is_deleted");
+
+                b.HasIndex("Key", "VerifiedAt")
+                    .HasDatabaseName("ix_setting_changes_key_verified_at");
+
+                b.ToTable("setting_changes", "iam");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.UserCredential", b =>

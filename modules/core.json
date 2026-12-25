@@ -6,6 +6,7 @@
   "permissions": [
     "core.settings.view",
     "core.settings.edit",
+    "core.settings.approve",
     "core.users.view",
     "core.users.manage",
     "core.users.approve",

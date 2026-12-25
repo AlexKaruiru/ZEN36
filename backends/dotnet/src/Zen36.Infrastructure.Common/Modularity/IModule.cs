@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Infrastructure.Common.Modularity;
 
@@ -20,6 +21,9 @@ public interface IModule
     /// <summary>Permissions this module checks. Same list as modules/&lt;code&gt;.json (a unit test keeps them equal).
     /// Roles can only grant permissions of switched-on modules, and tokens only carry those.</summary>
     IReadOnlyList<string> Permissions => [];
+
+    /// <summary>What this module lets a client change on the settings screen. Everything else stays in the settings file.</summary>
+    IReadOnlyList<SettingDefinition> Settings => [];
 
     void Register(IServiceCollection services, IConfiguration configuration);
 

@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Education.Application;
 using Zen36.Modules.Education.Infrastructure;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Education;
 
@@ -21,10 +22,16 @@ public sealed class EducationModule : IModule
         "edu.exams.manage", "edu.marks.enter", "edu.exams.publish", "edu.results.view", "edu.reports.view", "edu.duty.manage", "edu.boarding.manage", "edu.timetable.manage", "edu.attendance.take",
     ];
 
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Account("Education:ReceivableAccountCode", "Asset"), Setting.Choice("Education:RankBy", new EducationOptions().RankBy),
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<EducationDbContext>(configuration);
-        services.Configure<EducationOptions>(configuration.GetSection(EducationOptions.SectionName));
+        services.ConfigureLive<EducationOptions>(configuration.GetSection(EducationOptions.SectionName));
 
         services.AddScoped<IEducationRepository, EfEducationRepository>();
         services.AddScoped<IEducationUnitOfWork, EfEducationUnitOfWork>();

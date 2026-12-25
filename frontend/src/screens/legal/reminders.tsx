@@ -43,7 +43,7 @@ const columns: Column<Reminder>[] = [
 
 export default function RemindersScreen() {
   const { open } = useWorkspace();
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState<number>();
   const reminders = useQuery({
     queryKey: ["legal", "reminders", days],
     queryFn: () => legalApi.reminders(days),
@@ -62,9 +62,10 @@ export default function RemindersScreen() {
             toolbar={
               <Select
                 aria-label={msg("common.show")}
-                value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
+                value={days ?? ""}
+                onChange={(e) => setDays(Number(e.target.value) || undefined)}
               >
+                <option value="">{msg("legal.reminders.usual")}</option>
                 {[7, 30, 90, 365].map((d) => (
                   <option key={d} value={d}>
                     {msg("legal.reminders.days", { count: d })}

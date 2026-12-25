@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Tax.Application;
 using Zen36.Modules.Tax.Infrastructure;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Tax;
 
@@ -17,10 +18,16 @@ public sealed class TaxModule : IModule
     /// <summary>Same as modules/tax.json (a unit test keeps them equal).</summary>
     public IReadOnlyList<string> Permissions => ["tax.view", "tax.manage", "tax.returns.prepare", "tax.returns.file", "tax.etims.send"];
 
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Text("Tax:Pin", null, 20),
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<TaxDbContext>(configuration);
-        services.Configure<TaxOptions>(configuration.GetSection(TaxOptions.SectionName));
+        services.ConfigureLive<TaxOptions>(configuration.GetSection(TaxOptions.SectionName));
 
         services.AddScoped<ITaxRepository, EfTaxRepository>();
         services.AddScoped<ITaxUnitOfWork, EfTaxUnitOfWork>();

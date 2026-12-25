@@ -478,7 +478,7 @@ it("opens the record behind a reminder and looks further ahead", async () => {
         kind: "CaseAction",
         id: "x1",
         number: "CASE-1",
-        title: `Within ${q.get("days")}`,
+        title: `Within ${q.get("days") ?? "usual"}`,
         dueDate: "2026-12-01",
         overdue: true,
         detail: "Mention",
@@ -487,7 +487,7 @@ it("opens the record behind a reminder and looks further ahead", async () => {
   });
   show(<RemindersScreen />);
   const user = userEvent.setup();
-  await user.click((await inTable("Reminders")).getByRole("button", { name: "Within 30" }));
+  await user.click((await inTable("Reminders")).getByRole("button", { name: "Within usual" }));
   expect(open).toHaveBeenCalledWith("/legal/cases/x1");
   await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "90");
   await waitFor(async () => expect((await inTable("Reminders")).getByText("Within 90")).toBeVisible());

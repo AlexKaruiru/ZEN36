@@ -17,6 +17,11 @@ public static class ModuleHostExtensions
     {
         var enabled = LicensedModules(builder.Configuration, allModules);
 
+        // Last, so that what the client chose on the settings screen wins over the files. Filled at start by SettingsLoader.
+        var overrides = new SettingOverrides();
+        ((IConfigurationBuilder)builder.Configuration).Add(overrides);
+        builder.Services.AddSingleton(overrides);
+
         foreach (var module in enabled)
         {
             module.Register(builder.Services, builder.Configuration);

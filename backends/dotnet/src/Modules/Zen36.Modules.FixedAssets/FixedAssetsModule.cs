@@ -5,8 +5,10 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.FixedAssets.Application.Interfaces;
 using Zen36.Modules.FixedAssets.Application.Services;
+using Zen36.Modules.FixedAssets.Domain;
 using Zen36.Modules.FixedAssets.Infrastructure;
 using Zen36.Modules.FixedAssets.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.FixedAssets;
 
@@ -23,6 +25,13 @@ public sealed class FixedAssetsModule : IModule
         "fa.categories.edit", "fa.assets.view", "fa.assets.edit", "fa.assets.approve",
         "fa.depreciation.run", "fa.depreciation.approve", "fa.disposals.edit", "fa.disposals.approve",
         "fa.adjustments.edit", "fa.adjustments.approve", "fa.assets.transfer",
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Approval(FixedAsset.RecordType), Setting.Approval(DepreciationRun.RecordType), Setting.Approval(AssetAdjustment.RecordType),
+        Setting.Approval(AssetDisposal.RecordType),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

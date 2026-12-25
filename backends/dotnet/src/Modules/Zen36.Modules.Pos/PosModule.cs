@@ -7,6 +7,7 @@ using Zen36.Modules.Pos.Application.Interfaces;
 using Zen36.Modules.Pos.Application.Services;
 using Zen36.Modules.Pos.Infrastructure;
 using Zen36.Modules.Pos.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Pos;
 
@@ -23,6 +24,13 @@ public sealed class PosModule : IModule
         "pos.setup.manage", "pos.shifts.open", "pos.shifts.close", "pos.sales.create",
         "pos.sales.void", "pos.shifts.view_all", "pos.posting.retry",
         "pos.view",
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Account("Pos:RevenueAccountCode", "Income"), Setting.Account("Pos:CostOfSalesAccountCode", "Expense"),
+        Setting.Account("Pos:CashOverShortAccountCode", "Expense", "Income"),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

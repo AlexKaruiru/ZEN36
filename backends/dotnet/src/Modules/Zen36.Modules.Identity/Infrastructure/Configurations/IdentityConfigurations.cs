@@ -165,3 +165,17 @@ internal sealed class UserOrgScopeConfiguration : IEntityTypeConfiguration<UserO
         b.HasOne<OrgUnit>().WithMany().HasForeignKey(x => x.OrgUnitId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class SettingChangeConfiguration : IEntityTypeConfiguration<SettingChange>
+{
+    public void Configure(EntityTypeBuilder<SettingChange> b)
+    {
+        b.ToTable("setting_changes");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Key).HasMaxLength(SettingChange.MaxKey).IsRequired();
+        b.Property(x => x.OldValue).HasMaxLength(SettingChange.MaxValue);
+        b.Property(x => x.NewValue).HasMaxLength(SettingChange.MaxValue);
+        b.HasIndex(x => new { x.Key, x.VerifiedAt });
+        b.HasIndex(x => x.Key).IsUnique().HasDatabaseName("ux_setting_changes_waiting").HasFilter("status = 'Pending' AND NOT is_deleted");
+    }
+}

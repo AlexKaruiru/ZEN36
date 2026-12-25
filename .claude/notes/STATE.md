@@ -35,7 +35,7 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   `Modules.<licence code>.Required` + `Modules.<code>.Records.<record>` overrides (record types like `fin.tax_code`,
   `fin.posting_rule`). Not required → `ApplyApprovalPolicy` auto-approves by the maker with a remark. Every new
   approvable entity: add `RecordType` const and call `ApplyApprovalPolicy` after create/edit. Tax codes now maker-checker.
-  Later, when the core module has a settings screen, this can move from appsettings to the DB. 79/79 unit here.
+  Since 2026-12-25 each record type can also be switched on the settings screen (over the file).
 - **2026-12-18: Ledger currencies + exchange rates:** one base currency (chosen once, never changes, can't be
   deactivated); rate = base units per 1 foreign, one per currency per day, maker-checker per policy (`fin.exchange_rate`);
   lookup = latest Approved rate on or before the date; `IExchangeRateService.ConvertToBaseAsync` for other modules
@@ -408,7 +408,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 
 **Tax (tax)**
 - [x] Screens (2026-12-24): filing calendar, returns (prepare, file, pay, the invoices behind a VAT return), certificates that can be voided, eTIMS queue, taxes we file with a first month. A draft whose books changed cannot be filed before it is prepared again
-- [ ] Screens: paying a return posts nothing to the ledger (enter a journal or bank payment too); a filed return cannot be corrected, only a warning shows that its month changed; our own PIN and the eTIMS mode are in the settings file, no screen; no print; a database seeded before 2026-12-24 has no demo taxes, and its accountant role lacks the certificates, set-up and eTIMS permissions (both added on the office `zen36_dev`)
+- [ ] Screens: paying a return posts nothing to the ledger (enter a journal or bank payment too); a filed return cannot be corrected, only a warning shows that its month changed; the eTIMS mode is in the settings file, no screen (our own PIN is on the settings screen since 2026-12-25); no print; a database seeded before 2026-12-24 has no demo taxes, and its accountant role lacks the certificates, set-up and eTIMS permissions (both added on the office `zen36_dev`)
 - [ ] Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes; today Off or Simulate only
 - [ ] PAYE/NSSF/SHIF/AHL returns from `hr` payroll through an `Hr.Contracts` lookup (P10 monthly CSV, P9 yearly per employee); today entered by hand
 - [ ] iTax upload files in the exact VAT3/WHT templates (today rpt CSV with the same columns), annual income tax and installment tax, amended returns, penalties and interest
@@ -489,7 +489,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] CRM screens (2026-12-24): accounts, leads, opportunities, pipeline, activities, tickets
 - [x] Legal and Documents screens (2026-12-24)
 - [x] School and Hospital screens (2026-12-24)
-- [ ] Screens: the last planned one, "Settings" (`/settings`); it has no API yet
+- [x] Settings screen (2026-12-25), so every planned screen is built. A module declares what a client may change (`IModule.Settings`, words in `en.json` as `settings.item.<key>`; unit tests check both); everything else stays in the settings file on purpose (secrets, paths, gateway and eTIMS modes, rounding, code prefixes and fee currencies that existing records rely on). Changes are rows in `iam.setting_changes`, maker-checker (`core.setting`, permission `core.settings.approve`), laid over the file by `SettingsLoader` at once and every minute (other copies of the API). New options class: `ConfigureLive` when a class takes `IOptions<T>`; new approvable record: add `Setting.Approval(X.RecordType)` to its module
+- [ ] Settings: .NET only (Java has the permission, not the endpoints); lists (exempt tax codes, allowed file types), licensed modules and menu order stay in the file; no setting per branch; changing the goods-received or fees-owed account does not move what is on the old one; a database seeded before 2026-12-25 has an approver role without `core.settings.approve` (added on the office `zen36_dev`)
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`

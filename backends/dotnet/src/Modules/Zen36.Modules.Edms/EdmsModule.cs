@@ -9,6 +9,7 @@ using Zen36.Modules.Edms.Contracts;
 using Zen36.Modules.Edms.Infrastructure;
 using Zen36.Modules.Edms.Infrastructure.Repositories.Ef;
 using Zen36.Modules.Edms.Infrastructure.Storage;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Edms;
 
@@ -23,6 +24,12 @@ public sealed class EdmsModule : IModule
     public IReadOnlyList<string> Permissions =>
     [
         "edms.documents.view", "edms.documents.upload", "edms.documents.manage", "edms.legal_hold",
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Number("Edms:MaxFileMegabytes", new EdmsOptions().MaxFileMegabytes, 1, 100),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

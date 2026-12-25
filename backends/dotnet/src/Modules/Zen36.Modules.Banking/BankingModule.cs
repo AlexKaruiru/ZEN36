@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Banking.Application;
 using Zen36.Modules.Banking.Infrastructure;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Banking;
 
@@ -18,10 +19,16 @@ public sealed class BankingModule : IModule
     public IReadOnlyList<string> Permissions =>
         ["bnk.setup.manage", "bnk.access.view", "bnk.access.request", "bnk.access.approve", "bnk.gl.import", "bnk.gl.post", "bnk.reports.view"];
 
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Text("Banking:SystemName", new BankingOptions().SystemName, 50), Setting.Text("Banking:DefaultCoreBranch", null, 20),
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<BankingDbContext>(configuration);
-        services.Configure<BankingOptions>(configuration.GetSection(BankingOptions.SectionName));
+        services.ConfigureLive<BankingOptions>(configuration.GetSection(BankingOptions.SectionName));
         services.AddScoped<IBankingRepository, EfBankingRepository>();
         services.AddScoped<IBankingUnitOfWork, EfBankingUnitOfWork>();
         services.AddScoped<ICoreBankingGateway, ConfiguredCoreBankingGateway>();

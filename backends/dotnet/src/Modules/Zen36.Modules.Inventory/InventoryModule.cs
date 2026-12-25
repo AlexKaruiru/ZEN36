@@ -6,8 +6,10 @@ using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Inventory.Application.Interfaces;
 using Zen36.Modules.Inventory.Application.Services;
 using Zen36.Modules.Inventory.Contracts;
+using Zen36.Modules.Inventory.Domain;
 using Zen36.Modules.Inventory.Infrastructure;
 using Zen36.Modules.Inventory.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Inventory;
 
@@ -25,6 +27,12 @@ public sealed class InventoryModule : IModule
         "inv.transfers.edit", "inv.counts.edit", "inv.documents.approve",
     ];
 
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        .. Enum.GetValues<StockDocumentKind>().Select(kind => Setting.Approval(StockDocument.RecordTypeOf(kind))),
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<InventoryDbContext>(configuration);
@@ -37,6 +45,7 @@ public sealed class InventoryModule : IModule
         services.AddScoped<IInvUnitOfWork, EfInvUnitOfWork>();
 
         services.AddScoped<IInventorySetupService, InventorySetupService>();
+        services.AddScoped<ISettingChoices, WarehouseSettingChoices>();
         services.AddScoped<StockService>();
         services.AddScoped<IStockService>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IStockReceiving>(sp => sp.GetRequiredService<StockService>());

@@ -5,8 +5,10 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Legal.Application.Interfaces;
 using Zen36.Modules.Legal.Application.Services;
+using Zen36.Modules.Legal.Domain;
 using Zen36.Modules.Legal.Infrastructure;
 using Zen36.Modules.Legal.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Legal;
 
@@ -22,6 +24,15 @@ public sealed class LegalModule : IModule
     [
         "legal.contracts.view", "legal.contracts.manage", "legal.contracts.approve", "legal.cases.view",
         "legal.cases.manage", "legal.obligations.manage", "legal.fees.create",
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Approval(LegalContract.RecordType),
+        Setting.Account("Legal:FeesExpenseAccountCode", "Expense"),
+        Setting.Currency("Legal:CurrencyCode", new LegalOptions().CurrencyCode),
+        Setting.Number("Legal:ReminderDays", new LegalOptions().ReminderDays, 1, 365),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

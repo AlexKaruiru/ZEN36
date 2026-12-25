@@ -5,8 +5,10 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Procurement.Application.Interfaces;
 using Zen36.Modules.Procurement.Application.Services;
+using Zen36.Modules.Procurement.Domain;
 using Zen36.Modules.Procurement.Infrastructure;
 using Zen36.Modules.Procurement.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Procurement;
 
@@ -22,6 +24,13 @@ public sealed class ProcurementModule : IModule
     [
         "proc.orders.view", "proc.orders.edit", "proc.orders.approve", "proc.receipts.edit",
         "proc.receipts.approve", "proc.invoices.match",
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Approval(PurchaseOrder.RecordType), Setting.Approval(GoodsReceipt.RecordType),
+        Setting.Account("Procurement:GoodsReceivedNotInvoicedAccountCode", "Liability"),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

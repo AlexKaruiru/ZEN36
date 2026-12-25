@@ -5623,6 +5623,88 @@ paths:
               schema: { $ref: "#/components/schemas/CompanyDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/settings:
+    get:
+      tags: [iam]
+      operationId: getSettings
+      summary: What the client may change without touching the settings file, per switched-on module, with what applies and what waits (core.settings.view, .edit or .approve).
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsDto" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [iam]
+      operationId: changeSettings
+      summary: Enters changes, all or none (core.settings.edit). Each waits for a second person unless approval of "core.setting" is switched off. Entering what applies already takes a waiting change back.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeSettingsRequest" }
+      responses:
+        "200":
+          description: The settings after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/settings/changes:
+    get:
+      tags: [iam]
+      operationId: listSettingChanges
+      summary: The last 200 changes, newest first.
+      parameters:
+        - { name: key, in: query, schema: { type: string }, description: "One setting only." }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SettingChangeDto" } }
+  /api/v1/iam/settings/changes/{id}/approve:
+    post:
+      tags: [iam]
+      operationId: approveSettingChange
+      summary: Applies at once, without a restart (core.settings.approve). The maker cannot approve; the value is checked again.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingChangeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/settings/changes/{id}/reject:
+    post:
+      tags: [iam]
+      operationId: rejectSettingChange
+      summary: Nothing changes (core.settings.approve).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingChangeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/iam/org-units/{id}/rename:
     post:
       tags: [iam]
@@ -11630,6 +11712,72 @@ components:
         website: { type: [string, "null"], maxLength: 100 }
         taxPin: { type: [string, "null"], maxLength: 20 }
         logo: { type: [string, "null"], maxLength: 200000, description: "PNG or JPEG as a data URL." }
+    SettingKind:
+      type: string
+      enum: [Flag, Number, Text, Choice, Account, Currency, Warehouse]
+    SettingDto:
+      type: object
+      required: [key, module, kind, isChanged, choices, required]
+      properties:
+        key: { type: string, description: "Its place in the settings file, e.g. Crm:LowResolveHours." }
+        module: { type: string }
+        kind: { $ref: "#/components/schemas/SettingKind" }
+        value: { type: [string, "null"], description: "What applies now; null = not set. Flags are true or false." }
+        fileValue: { type: [string, "null"], description: "What the settings file says, or the standard when it says nothing." }
+        isChanged: { type: boolean, description: "Set here, not by the file." }
+        min: { type: [integer, "null"] }
+        max: { type: [integer, "null"], description: "For Text: the most characters." }
+        choices: { type: array, items: { type: string }, description: "Choice: the values. Account: the account types that fit." }
+        required: { type: boolean }
+        changedBy: { type: [string, "null"] }
+        changedAt: { type: [string, "null"], format: date-time }
+        waiting:
+          oneOf:
+            - { $ref: "#/components/schemas/SettingChangeDto" }
+            - { type: "null" }
+    SettingChangeDto:
+      type: object
+      required: [id, key, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        oldValue: { type: [string, "null"] }
+        newValue: { type: [string, "null"], description: "Null = back to what the settings file says." }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        maker: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        remarks: { type: [string, "null"] }
+    SettingChoice:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        type: { type: [string, "null"], description: "Account type; null for the others." }
+    SettingsDto:
+      type: object
+      required: [settings, needsApproval, accounts, currencies, warehouses]
+      properties:
+        settings: { type: array, items: { $ref: "#/components/schemas/SettingDto" } }
+        needsApproval: { type: boolean, description: "A change by this user waits for a second person." }
+        accounts: { type: array, items: { $ref: "#/components/schemas/SettingChoice" } }
+        currencies: { type: array, items: { $ref: "#/components/schemas/SettingChoice" } }
+        warehouses: { type: array, items: { $ref: "#/components/schemas/SettingChoice" } }
+    ChangeSettingsRequest:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [key]
+            properties:
+              key: { type: string }
+              value: { type: [string, "null"], description: "Null = back to what the settings file says; empty = leave it empty, where that is allowed." }
     RenameOrgUnitRequest:
       type: object
       required: [name]

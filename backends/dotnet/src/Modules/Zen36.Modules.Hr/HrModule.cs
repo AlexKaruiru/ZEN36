@@ -5,8 +5,10 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Hr.Application.Interfaces;
 using Zen36.Modules.Hr.Application.Services;
+using Zen36.Modules.Hr.Domain;
 using Zen36.Modules.Hr.Infrastructure;
 using Zen36.Modules.Hr.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Hr;
 
@@ -22,6 +24,13 @@ public sealed class HrModule : IModule
     [
         "hr.employees.view", "hr.employees.edit", "hr.pay_items.edit", "hr.payroll.view",
         "hr.payroll.run", "hr.payroll.approve",
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Approval(PayrollRun.RecordType),
+        Setting.Account("Hr:SalariesExpenseAccountCode", "Expense"), Setting.Account("Hr:NetPayAccountCode", "Liability"),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

@@ -6,10 +6,12 @@ using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Identity.Application.Interfaces;
 using Zen36.Modules.Identity.Application.Services;
+using Zen36.Modules.Identity.Domain;
 using Zen36.Modules.Identity.Infrastructure;
 using Zen36.Modules.Identity.Infrastructure.Repositories.Ef;
 using Zen36.Modules.Identity.Infrastructure.Security;
 using Zen36.SharedKernel.Auditing;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Identity;
 
@@ -28,8 +30,22 @@ public sealed class IdentityModule : IModule
     /// <summary>Same as modules/core.json.</summary>
     public IReadOnlyList<string> Permissions =>
     [
-        "core.settings.view", "core.settings.edit", "core.users.view", "core.users.manage", "core.users.approve", "core.roles.view", "core.roles.manage",
+        "core.settings.view", "core.settings.edit", "core.settings.approve", "core.users.view", "core.users.manage", "core.users.approve", "core.roles.view", "core.roles.manage",
         "core.roles.approve", "core.security.view", AuditPermissions.BypassOwnerDelete, "core.org.view", "core.org.manage",
+    ];
+
+    private static readonly IamOptions Standard = new();
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Number("Iam:MaxFailedLogins", Standard.MaxFailedLogins, 1, 20), Setting.Number("Iam:PasswordMinLength", Standard.PasswordMinLength, 8, 64),
+        Setting.Flag("Iam:PasswordRequireLetter", Standard.PasswordRequireLetter), Setting.Flag("Iam:PasswordRequireDigit", Standard.PasswordRequireDigit),
+        Setting.Flag("Iam:PasswordRequireUppercase", Standard.PasswordRequireUppercase), Setting.Flag("Iam:PasswordRequireLowercase", Standard.PasswordRequireLowercase),
+        Setting.Flag("Iam:PasswordRequireSymbol", Standard.PasswordRequireSymbol), Setting.Number("Iam:PasswordHistory", Standard.PasswordHistory, 0, 24),
+        Setting.Number("Iam:PasswordExpiryDays", Standard.PasswordExpiryDays, 0, 730), Setting.Number("Iam:IdleTimeoutMinutes", Standard.IdleTimeoutMinutes, 0, 1440),
+        Setting.Number("Iam:SessionMaxHours", Standard.SessionMaxHours, 0, 168),
+        Setting.Approval(AppUser.RecordType), Setting.Approval(Role.RecordType), Setting.Approval(SettingChange.RecordType),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -50,6 +66,11 @@ public sealed class IdentityModule : IModule
         services.AddScoped<Contracts.IUserDirectory, UserDirectory>();
         services.AddScoped<OrganisationService>();
         services.AddScoped<Contracts.IOrganisation>(sp => sp.GetRequiredService<OrganisationService>());
+
+        services.AddScoped<ISettingStore, EfSettingStore>();
+        services.AddScoped<SettingsService>();
+        services.AddSingleton<SettingsLoader>();
+        services.AddHostedService(sp => sp.GetRequiredService<SettingsLoader>());
 
         services.AddValidatorsFromAssemblyContaining<IdentityModule>(includeInternalTypes: true);
     }

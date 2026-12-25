@@ -26,6 +26,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<UserOrgScope> UserOrgScopes => Set<UserOrgScope>();
 
+    public DbSet<SettingChange> SettingChanges => Set<SettingChange>();
+
     protected override string Schema => SchemaName;
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>

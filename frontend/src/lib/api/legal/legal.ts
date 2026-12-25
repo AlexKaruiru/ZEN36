@@ -56,5 +56,6 @@ export const legalApi = {
   fees: (target: FeeTarget) => get<LegalFee[]>(`${fees}${query({ ...target })}`),
   addFee: (request: Schemas["CreateLegalFeeRequest"]) => send<LegalFee>("POST", fees, request),
   /** Up to so many days ahead, late ones included. */
-  reminders: (days: number) => get<Reminder[]>(`${root}/reminders${query({ days })}`),
+  /** Without days: as far ahead as the settings say. */
+  reminders: (days?: number) => get<Reminder[]>(`${root}/reminders${query({ days })}`),
 };

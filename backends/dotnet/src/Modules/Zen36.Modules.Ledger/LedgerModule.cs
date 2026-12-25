@@ -6,8 +6,10 @@ using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Ledger.Application.Interfaces;
 using Zen36.Modules.Ledger.Application.Services;
 using Zen36.Modules.Ledger.Contracts;
+using Zen36.Modules.Ledger.Domain;
 using Zen36.Modules.Ledger.Infrastructure;
 using Zen36.Modules.Ledger.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Ledger;
 
@@ -25,6 +27,18 @@ public sealed class LedgerModule : IModule
         "fin.ar.view", "fin.ar.edit", "fin.ar.approve", "fin.ap.view", "fin.ap.edit",
         "fin.ap.approve", "fin.bank.view", "fin.bank.edit", "fin.bank.approve", "fin.budgets.view",
         "fin.budgets.edit", "fin.budgets.approve", "fin.setup.edit", "fin.setup.approve", "fin.periods.close",
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        .. new[]
+        {
+            Budget.RecordType, BankEntry.RecordType, ExchangeRate.RecordType, TaxCode.RecordType, PostingRule.RecordType, ArInvoice.RecordType, ArReceipt.RecordType,
+            ApBill.RecordType, ApPayment.RecordType,
+        }.Select(Setting.Approval),
+        Setting.Account("Ledger:RealizedFxAccountCode", "Income", "Expense"),
+        Setting.Account("Ledger:RetainedEarningsAccountCode", "Equity"),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -60,6 +74,8 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IAccountService>(sp => sp.GetRequiredService<AccountService>());
         services.AddScoped<IChartOfAccounts>(sp => sp.GetRequiredService<AccountService>());
         services.AddScoped<IAccountList>(sp => sp.GetRequiredService<AccountService>());
+        services.AddScoped<ISettingChoices, AccountSettingChoices>();
+        services.AddScoped<ISettingChoices, CurrencySettingChoices>();
         services.AddScoped<IFiscalPeriodService, FiscalPeriodService>();
         services.AddScoped<IPostingRuleService, PostingRuleService>();
         services.AddScoped<TaxCodeService>();

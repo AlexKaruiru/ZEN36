@@ -5,8 +5,10 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Sales.Application.Interfaces;
 using Zen36.Modules.Sales.Application.Services;
+using Zen36.Modules.Sales.Domain;
 using Zen36.Modules.Sales.Infrastructure;
 using Zen36.Modules.Sales.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Sales;
 
@@ -22,6 +24,13 @@ public sealed class SalesModule : IModule
     [
         "sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit",
         "sales.deliveries.approve", "sales.invoices.create",
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<SettingDefinition> Settings =>
+    [
+        Setting.Approval(SalesOrder.RecordType), Setting.Approval(Delivery.RecordType),
+        Setting.Account("Sales:CostOfSalesAccountCode", "Expense"),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

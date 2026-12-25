@@ -12,7 +12,7 @@ const planned: [
   /** Permissions, any one of them; "" when signing in is enough. */
   needs: string,
   section?: Screen["section"],
-][] = [["/settings", "menu.core.settings", "core", "core.settings.view"]];
+][] = [];
 
 const component = lazy(() => import("@/screens/planned"));
 
