@@ -22,5 +22,7 @@ export function DocumentBadges({ document: d }: { document: StoredDocument }) {
 export const recordPages = {
   "legal.contract": { path: "/legal/contracts", text: "legal.contract.one" },
   "legal.case": { path: "/legal/cases", text: "legal.case.one" },
+  "edu.student": { path: "/school/students", text: "school.student" },
+  "hms.patient": { path: "/hospital/patients", text: "hospital.patient" },
   "legal.obligation": { path: "/legal/obligations", text: "legal.obligation.one" },
 } as const;

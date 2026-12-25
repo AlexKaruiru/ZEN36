@@ -63,7 +63,12 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
             ("store", "/api/v1/inv/accounts", "/api/v1/ledger/accounts"), // names to choose from, not the ledger
             ("cashier", "/api/v1/pos/tills", "/api/v1/ledger/accounts"),
             ("teacher", "/api/v1/edu/students", "/api/v1/hr/employees"),
+            ("school", "/api/v1/edu/choices", "/api/v1/hr/employees"),
             ("doctor", "/api/v1/hms/patients?q=a", "/api/v1/ledger/accounts"),
+            ("reception", "/api/v1/hms/choices", "/api/v1/hms/orders/worklist?department=Laboratory"),
+            ("nurse", "/api/v1/hms/wards/patients", "/api/v1/hms/visits/billed?from=2026-01-01&to=2026-01-02"),
+            ("labtech", "/api/v1/hms/orders/worklist?department=Laboratory", "/api/v1/hms/wards/patients"),
+            ("pharmacist", "/api/v1/hms/orders/worklist?department=Pharmacy", "/api/v1/hms/wards/patients"),
             ("viewer", "/api/v1/ledger/accounts", "/api/v1/iam/security-events"),
         };
         foreach (var (user, allowed, refused) in checks)
@@ -89,7 +94,10 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
         var assets = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/fa/assets", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
         Assert.Equal(["Approved", "Pending"], assets.EnumerateArray().Select(x => x.GetProperty("status").GetString()));
         Assert.Equal(HttpStatusCode.OK, (await (await SignIn("teacher")).GetAsync("/api/v1/edu/students", Ct)).StatusCode);
+        var opener = await (await SignIn("teacher")).GetFromJsonAsync<System.Text.Json.JsonElement>("/api/v1/edu/exams/OPEN-T3", Ct);
+        Assert.Equal((6, 6), (opener.GetProperty("sheets").GetArrayLength(), opener.GetProperty("sheets").EnumerateArray().Count(x => x.GetProperty("entered").GetInt32() == 3)));
         Assert.Equal(HttpStatusCode.OK, (await (await SignIn("doctor")).GetAsync("/api/v1/hms/patients?q=Grace", Ct)).StatusCode);
+        Assert.Equal("FBC", (await (await SignIn("labtech")).GetFromJsonAsync<System.Text.Json.JsonElement>("/api/v1/hms/orders/worklist?department=Laboratory", Ct))[0].GetProperty("serviceCode").GetString());
 
         var billing = JsonDocument.Parse(await (await accountant.GetAsync("/api/v1/prj/billing", Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
         Assert.Equal([300_000m, 77_250m], billing.EnumerateArray().Select(b => b.GetProperty("unbilled").GetDecimal())); // a milestone; 14.5 h + 2 h + hosting

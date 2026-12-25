@@ -29,6 +29,7 @@ public sealed class EducationModule : IModule
         services.AddScoped<IEducationRepository, EfEducationRepository>();
         services.AddScoped<IEducationUnitOfWork, EfEducationUnitOfWork>();
         services.AddScoped<ISchoolService, SchoolService>();
+        services.AddScoped<SchoolDeskService>();
         services.AddScoped<IBoardingService, BoardingService>();
         services.AddScoped<ITimetableService, TimetableService>();
         services.AddScoped<IFeeAccountService, FeeAccountService>();

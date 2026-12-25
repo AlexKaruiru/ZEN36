@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Zen36.Modules.Healthcare.Domain;
 using Zen36.SharedKernel;
+using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Modules.Healthcare.Application;
 
@@ -8,6 +9,10 @@ public interface IHospitalRepository
 {
     Task<List<T>> ListAsync<T>(Expression<Func<T, bool>>? where, CancellationToken cancellationToken)
         where T : Entity;
+
+    /// <summary>The latest created first.</summary>
+    Task<List<T>> NewestAsync<T>(Expression<Func<T, bool>>? where, int take, CancellationToken cancellationToken)
+        where T : AuditableEntity;
 
     void Add<T>(T entity)
         where T : Entity;
@@ -31,7 +36,7 @@ public sealed record PayerDto(string Code, string Name, PayerKind Kind, decimal 
 
 public sealed record CreateServiceRequest(string Code, string Name, Department Department, string IncomeAccountCode, decimal Price, string? ItemCode = null);
 
-public sealed record UpdateServiceRequest(string Name, decimal Price, bool IsActive);
+public sealed record UpdateServiceRequest(string Name, decimal Price, bool IsActive, string? IncomeAccountCode = null);
 
 public sealed record SetPayerPriceRequest(string PayerCode, decimal? Price, bool Excluded = false);
 
@@ -44,15 +49,15 @@ public sealed record CreateWardRequest(string Code, string Name, string? Gender,
 public sealed record WardDto(string Code, string Name, string? Gender, int BedCount, int Occupied, int Free, string BedServiceCode, string? Branch);
 
 // Patients and appointments
-public sealed record RegisterPatientRequest(string PatientNo, string FirstName, string LastName, string Gender, DateOnly? DateOfBirth = null, string? NationalId = null,
+public sealed record RegisterPatientRequest(string? PatientNo, string FirstName, string LastName, string Gender, DateOnly? DateOfBirth = null, string? NationalId = null,
     string? Phone = null, string? NextOfKinName = null, string? NextOfKinPhone = null);
 
 public sealed record SetCoverRequest(string PayerCode, string MemberNo, DateOnly? ValidTo = null);
 
 public sealed record CoverDto(string PayerCode, string MemberNo, DateOnly? ValidTo);
 
-public sealed record PatientDto(string PatientNo, string Name, string Gender, DateOnly? DateOfBirth, string? NationalId, string? Phone, string? NextOfKinName, string? NextOfKinPhone,
-    string CustomerCode, PatientStatus Status, IReadOnlyList<CoverDto> Covers, string? OpenVisitNo);
+public sealed record PatientDto(string PatientNo, string FirstName, string LastName, string Name, string Gender, DateOnly? DateOfBirth, string? NationalId, string? Phone, string? NextOfKinName, string? NextOfKinPhone,
+    string CustomerCode, PatientStatus Status, DateOnly? DiedOn, IReadOnlyList<CoverDto> Covers, string? OpenVisitNo);
 
 public sealed record BookAppointmentRequest(string PatientNo, string Clinician, DateTimeOffset StartsAt, int Minutes, string? Reason = null, string? Branch = null);
 
@@ -90,12 +95,12 @@ public sealed record AdmitRequest(string WardCode, string? BedNo = null);
 public sealed record VisitDto(string VisitNo, string PatientNo, string PatientName, VisitType Type, VisitStage Stage, string PayerCode, string? MemberNo, string? PreAuthNo, string? Branch,
     DateTimeOffset StartedAt, string? WardCode, string? BedNo, DateTimeOffset? AdmittedAt, DateTimeOffset? DischargedAt, DateTimeOffset? ClosedAt,
     IReadOnlyList<VitalsDto> Vitals, IReadOnlyList<NoteDto> Notes, IReadOnlyList<DiagnosisDto> Diagnoses, IReadOnlyList<OrderDto> Orders, IReadOnlyList<ChargeDto> Charges,
-    decimal Total, decimal PayerTotal, decimal PatientTotal);
+    decimal Total, decimal PayerTotal, decimal PatientTotal, int PendingOrders);
 
-public sealed record QueueEntryDto(string VisitNo, string PatientNo, string PatientName, VisitStage Stage, string PayerCode, DateTimeOffset StartedAt, int PendingOrders);
+public sealed record QueueEntryDto(string VisitNo, string PatientNo, string PatientName, string Gender, VisitStage Stage, string PayerCode, DateTimeOffset StartedAt, int PendingOrders, bool InBed);
 
 public sealed record WorklistEntryDto(Guid OrderId, string VisitNo, string PatientNo, string PatientName, string ServiceCode, string ServiceName, decimal Quantity, string? Instructions,
-    OrderStatus Status, DateTimeOffset OrderedAt);
+    OrderStatus Status, DateTimeOffset OrderedAt, string? Result, bool? Abnormal, string? ResultBy);
 
 // Billing and claims
 public sealed record VisitInvoiceDto(BillParty Party, string PayerCode, string InvoiceNumber, decimal Amount, DateOnly BilledOn, ClaimStatus ClaimStatus, string? ClaimBatch);

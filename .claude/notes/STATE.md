@@ -360,6 +360,12 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Background jobs with progress for big reports (today every run is synchronous); BI dashboards (Superset) with signed embed tokens
 
 **Healthcare (hms)**
+- [x] Screens (2026-12-24, `src/screens/hospital`): patients (own page with covers, visits, files), appointments by day, queue and vital signs, visit (notes, diagnoses, orders, charges; summary on paper), laboratory and imaging (a second person confirms), pharmacy with stock, wards and beds, billing and claims, set-up. API: `hms/choices`, corrections of payers, services (income account too), wards and patients, automatic patient numbers (P0001), visit history, in bed now, billed visits; a visit shows only what the user's permissions allow (notes only to `hms.clinical`), and a read-only user can no longer move a visit
+- [ ] Screens: changing the payer of an open visit; moving an appointment (cancel it and book again); what was finished today in the laboratory and pharmacy; changing a service's department or item and a ward's gender; people are shown by user name in notes, vital signs and results; the PDF of a claim list has no totals per payer
+- [ ] An appointment's day is the UTC day: one before 03:00 in Kenya shows on the day before
+- [ ] Services are charged when they are ordered, medicines when dispensed: an order that is never done stays on the bill unless it is cancelled (the screens say so before discharge and billing)
+- [ ] A visit is closed when it is billed, before its invoices are approved in receivables; if they are rejected the visit cannot be billed again
+- [ ] A database seeded before 2026-12-24 lacks the users `reception`, `nurse`, `labtech`, `pharmacist` (`seed-demo` adds them)
 - [ ] `PUT visits/{no}/pre-auth` takes the number as `?number=` and silently ignores a JSON body; take a body like the other writes
 - [ ] Nursing: medication administration record (MAR), nursing notes and care plans, fluid charts; doctor's ward rounds
 - [ ] Theatre (bookings, procedures, anaesthesia notes), maternity (antenatal, delivery, newborn), dental, optical, physiotherapy
@@ -412,6 +418,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Other countries (Uganda EFRIS, Tanzania VFD...) as swap-in gateways and obligation sets
 
 **Education (edu)**
+- [x] Screens (2026-12-24): set-up, students (admit, move, leave, move everyone up, fees, extras, files), class register and summary, exams with mark sheets, combined results, merit list, report card, fees (per grade range, copy, bill, bursaries), duty rosters, boarding with exeats, timetable (made, moved, published, cover). API: `GET edu/choices`, changing terms/grades/classes/subjects/exams, lists of rosters, timetables, fee structures and billed students, one exam with its mark sheets, removing what was never used (migration `edu/010`)
+- [ ] Screens, left out: report cards one at a time (no whole class), marks pasted from a spreadsheet, exeats that are over (only who is out now), renaming a dormitory, removing a teacher from a subject (only another one) or a grading scale, a teacher's own week needs `edu.students.view`, a lesson outside the plan by another teacher; moving everyone up can be done at any time of the year (the dialog says who graduates)
 - [ ] Duty roster: read teachers' leave from `hr` (today away dates are passed in), weekend/boarding duty slots, duty types (gate, dining, games) with their own counts
 - [ ] Boarding: a boarder becoming a day scholar after billing is not credited (do it in AR; top-ups only add); dormitory masters/matrons, room inspections, sick bay
 - [ ] Timetable: rooms/labs (room clashes), double periods, period times and breaks, a teacher's preferred/free periods as soft rules, editing requirements and unavailability after creation (today: new timetable), departments as their own list (today free text on subjects), cover from `hr` leave automatically
@@ -480,7 +488,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right)
 - [x] CRM screens (2026-12-24): accounts, leads, opportunities, pipeline, activities, tickets
 - [x] Legal and Documents screens (2026-12-24)
-- [ ] Screens: the 17 planned ones (Education 8, Hospital 8, Settings 1). "Settings" (`/settings`) has no API yet
+- [x] School and Hospital screens (2026-12-24)
+- [ ] Screens: the last planned one, "Settings" (`/settings`); it has no API yet
 - [ ] Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent
 - [ ] Users and roles: correct a user's name or email and a role's name (no endpoint), `changedBy` in Java
 - [x] Maker-checker gap closed (2026-12-23, .NET and Java): `maker` column on all 22 approvable tables, set when a record is added or edited (`MarkEdited`), not by other changes. Approval is refused to the maker and to whoever last changed the record; `changedBy` in the API is the maker, also once decided. New approvable table: add `maker`

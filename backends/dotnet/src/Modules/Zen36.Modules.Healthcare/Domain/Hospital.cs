@@ -70,7 +70,18 @@ public sealed class Payer : AuditableEntity
         return new Payer { Code = c, Name = name!.Trim(), Kind = kind, CoPayPercent = coPayPercent, RequiresPreAuth = requiresPreAuth };
     }
 
-    public void SetActive(bool active) => IsActive = active;
+    /// <summary>Bills already raised keep the share they were charged with.</summary>
+    public Result Update(string? name, decimal coPayPercent, bool requiresPreAuth, bool isActive)
+    {
+        if (!HmsErrors.Text(name, 200) || coPayPercent is < 0 or > 100 || decimal.Round(coPayPercent, 2) != coPayPercent
+            || Kind == PayerKind.Cash && (coPayPercent != 0 || requiresPreAuth || !isActive))
+        {
+            return HmsErrors.Invalid("Payer: a name and a co-pay 0-100% (cash: no co-pay or pre-authorisation, and always in use).");
+        }
+
+        (Name, CoPayPercent, RequiresPreAuth, IsActive) = (name!.Trim(), coPayPercent, requiresPreAuth, isActive);
+        return Result.Success();
+    }
 }
 
 public enum Department
@@ -122,14 +133,15 @@ public sealed class MedicalService : AuditableEntity
         };
     }
 
-    public Result Update(string? name, decimal price, bool isActive)
+    /// <summary>What was charged already stays on the account it was charged to. No account given: it stays as it is.</summary>
+    public Result Update(string? name, decimal price, bool isActive, string? incomeAccountCode)
     {
-        if (!HmsErrors.Text(name, 200) || !HmsErrors.Money(price))
+        if (!HmsErrors.Text(name, 200) || !HmsErrors.Money(price) || incomeAccountCode?.Trim().Length > 20)
         {
             return HmsErrors.Invalid("Service: a name and a price (2 decimals).");
         }
 
-        (Name, Price, IsActive) = (name!.Trim(), price, isActive);
+        (Name, Price, IsActive, IncomeAccountCode) = (name!.Trim(), price, isActive, HmsErrors.Opt(incomeAccountCode) ?? IncomeAccountCode);
         return Result.Success();
     }
 
@@ -191,6 +203,23 @@ public sealed class Ward : AuditableEntity
 
         return new Ward { Code = c, Name = name!.Trim(), Gender = g, BedCount = bedCount, BedServiceCode = bedServiceCode, Branch = HmsErrors.Opt(branch) };
     }
+
+    /// <param name="highestTaken">Number of the highest bed somebody lies in; the ward keeps at least that many.</param>
+    public Result Update(string? name, int bedCount, string bedServiceCode, int highestTaken)
+    {
+        if (!HmsErrors.Text(name, 100) || bedCount is < 1 or > 500)
+        {
+            return HmsErrors.Invalid("Ward: a name and 1-500 beds.");
+        }
+
+        if (bedCount < highestTaken)
+        {
+            return HmsErrors.Rule("bed_in_use", $"Somebody is in bed {highestTaken} of ward {Code}: move them first.");
+        }
+
+        (Name, BedCount, BedServiceCode) = (name!.Trim(), bedCount, bedServiceCode);
+        return Result.Success();
+    }
 }
 
 public enum PatientStatus
@@ -249,6 +278,21 @@ public sealed class Patient : AuditableEntity
             PatientNo = no, FirstName = firstName!.Trim(), LastName = lastName!.Trim(), Gender = g, DateOfBirth = dateOfBirth, NationalId = HmsErrors.Opt(nationalId),
             Phone = HmsErrors.Opt(phone), NextOfKinName = HmsErrors.Opt(nextOfKinName), NextOfKinPhone = HmsErrors.Opt(nextOfKinPhone), CustomerCode = customerPrefix + no,
         };
+    }
+
+    /// <summary>Corrects the details; the number and the AR customer stay.</summary>
+    public Result Update(string? firstName, string? lastName, string? gender, DateOnly? dateOfBirth, string? nationalId, string? phone, string? nextOfKinName, string? nextOfKinPhone)
+    {
+        var checkedDetails = Register(PatientNo, firstName, lastName, gender, dateOfBirth, nationalId, phone, nextOfKinName, nextOfKinPhone, string.Empty);
+        if (checkedDetails.IsFailure)
+        {
+            return checkedDetails.Error;
+        }
+
+        var p = checkedDetails.Value;
+        (FirstName, LastName, Gender, DateOfBirth, NationalId, Phone, NextOfKinName, NextOfKinPhone) =
+            (p.FirstName, p.LastName, p.Gender, p.DateOfBirth, p.NationalId, p.Phone, p.NextOfKinName, p.NextOfKinPhone);
+        return Result.Success();
     }
 
     public Result SetCover(string payerCode, string? memberNo, DateOnly? validTo)

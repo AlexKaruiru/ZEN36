@@ -167,7 +167,11 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
     leaving.current = true;
   }, []);
 
+  // Also in a ref: a screen that saves and then closes itself must not be judged by the list of before the save.
+  const unsavedNow = useRef(new Set<string>());
   const setUnsaved = useCallback((tab: string, value: boolean) => {
+    if (value) unsavedNow.current.add(tab);
+    else unsavedNow.current.delete(tab);
     setUnsavedTabs((all) => {
       if (all.has(tab) === value) return all;
       const next = new Set(all);
@@ -185,6 +189,7 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
   const closeNow = (paths: string[]) => {
     const next = closeTabs(state.tabs, paths, active ?? homePath);
     setAsking([]);
+    for (const p of paths) unsavedNow.current.delete(p);
     // Next.js changes the address in a transition: do the same here, so the closed screen and the next one swap at once.
     startTransition(() => {
       setState((s) => ({ ...s, tabs: next.tabs }));
@@ -192,7 +197,8 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
     });
     if (active !== null && next.active !== active) window.history.replaceState(null, "", next.active);
   };
-  const close = (paths: string[]) => (paths.some((p) => unsaved.has(p)) ? setAsking(paths) : closeNow(paths));
+  const close = (paths: string[]) =>
+    paths.some((p) => unsavedNow.current.has(p)) ? setAsking(paths) : closeNow(paths);
 
   const report = useMemo(() => ({ setUnsaved, setTitle }), [setUnsaved, setTitle]);
   const access = useMemo(

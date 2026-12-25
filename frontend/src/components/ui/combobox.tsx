@@ -27,6 +27,8 @@ interface ComboboxProps {
   "aria-label"?: string;
   disabled?: boolean;
   className?: string;
+  /** For lists the server searches (thousands of patients): told what is typed; `options` are then its answer. */
+  onSearch?: (typed: string) => void;
 }
 
 /** Pick one from a list too long for a <Select>: type part of the name or code. Shows the first 100 that match. */
@@ -37,26 +39,34 @@ export function Combobox({
   placeholder,
   disabled,
   className,
+  onSearch,
   ...props
 }: ComboboxProps) {
   const { required, ...field } = useFieldControl() ?? {};
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const form = useRef<HTMLInputElement>(null);
-  const chosen = options.find((o) => o.value === value);
+  const [picked, setPicked] = useState<Option>(); // may be missing from the server's next answer
+  const chosen = options.find((o) => o.value === value) ?? (picked?.value === value ? picked : undefined);
+  const type = (next: string) => {
+    setTyped(next);
+    onSearch?.(next.trim());
+  };
 
   const textOf = (o: Option) => `${o.label} ${o.hint ?? ""}`;
-  const found = typed
-    ? options
-        .map((o) => ({ o, score: finds(textOf(o), typed) }))
-        .filter((x) => x.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map((x) => x.o)
-    : options;
+  const found =
+    typed && !onSearch
+      ? options
+          .map((o) => ({ o, score: finds(textOf(o), typed) }))
+          .filter((x) => x.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .map((x) => x.o)
+      : options;
 
   const choose = (next: string) => {
     setOpen(false);
     if (next === value) return;
+    setPicked(options.find((o) => o.value === next));
     onChange(next);
     form.current?.dispatchEvent(new Event("input", { bubbles: true })); // the tab learns that its form has changed
   };
@@ -67,7 +77,7 @@ export function Combobox({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        setTyped("");
+        type("");
       }}
     >
       <div className={cn("relative min-w-0", className)}>
@@ -112,7 +122,7 @@ export function Combobox({
               <Command.Input
                 autoFocus
                 value={typed}
-                onValueChange={setTyped}
+                onValueChange={type}
                 placeholder={msg("common.search")}
                 className="h-10 w-full bg-transparent text-base outline-none placeholder:text-muted sm:text-sm"
               />

@@ -97,7 +97,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
             NpgsqlConnection.ClearAllPools();
             await using var admin = new NpgsqlConnection(_localServer);
             await admin.OpenAsync();
-            await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_localDatabase}\" WITH (FORCE)", admin);
+            await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_localDatabase}\" WITH (FORCE)", admin) { CommandTimeout = 180 }; // slow when other suites run beside it
             await drop.ExecuteNonQueryAsync();
         }
     }

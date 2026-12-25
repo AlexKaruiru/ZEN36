@@ -8,6 +8,7 @@
   "menus": [
     { "id": "edu.setup", "label": "menu.edu.setup", "route": "/school/setup" },
     { "id": "edu.students", "label": "menu.edu.students", "route": "/school/students" },
+    { "id": "edu.attendance", "label": "menu.edu.attendance", "route": "/school/attendance" },
     { "id": "edu.fees", "label": "menu.edu.fees", "route": "/school/fees" },
     { "id": "edu.exams", "label": "menu.edu.exams", "route": "/school/exams" },
     { "id": "edu.results", "label": "menu.edu.results", "route": "/school/results" },

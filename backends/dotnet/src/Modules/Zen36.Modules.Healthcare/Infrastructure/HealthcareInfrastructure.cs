@@ -4,6 +4,7 @@ using Npgsql;
 using Zen36.Modules.Healthcare.Application;
 using Zen36.Modules.Healthcare.Domain;
 using Zen36.SharedKernel;
+using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Modules.Healthcare.Infrastructure;
 
@@ -14,6 +15,13 @@ internal sealed class EfHospitalRepository(HealthcareDbContext db) : IHospitalRe
     {
         IQueryable<T> query = db.Set<T>();
         return await (where is null ? query : query.Where(where)).ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<T>> NewestAsync<T>(System.Linq.Expressions.Expression<Func<T, bool>>? where, int take, CancellationToken cancellationToken)
+        where T : AuditableEntity
+    {
+        IQueryable<T> query = db.Set<T>();
+        return await (where is null ? query : query.Where(where)).OrderByDescending(x => x.CreatedAt).Take(take).ToListAsync(cancellationToken);
     }
 
     public void Add<T>(T entity)

@@ -111,8 +111,13 @@ to change it), with no forced change and no expiry. It refuses to run outside De
 | banking | BANK_OPERATIONS | core banking access, daily GL totals and mapping except approvals |
 | store | STOREKEEPER | inventory (no approvals), goods receipts, deliveries |
 | cashier | CASHIER | POS: open/close shift, sell |
+| school | SCHOOL_ADMIN | everything in the school, no ledger |
 | teacher | TEACHER | students view, marks, attendance, results |
 | doctor | DOCTOR | patients, appointments, triage, clinical notes |
+| reception | HOSPITAL_FRONT_DESK | patients, appointments, billing |
+| nurse | NURSE | patients, vital signs, wards |
+| labtech | LAB_TECHNICIAN | laboratory and imaging results; `approver` confirms them |
+| pharmacist | PHARMACIST | dispensing |
 | viewer | VIEWER | every business view; no users or security |
 
 Maker-checker: let one user create and another approve, e.g. `accountant` creates an invoice and `approver` approves it.
@@ -141,8 +146,8 @@ applies. It is skipped when account 1010 already exists. Account codes match `ap
 | Legal and documents | contracts Riverside Plaza lease, internet and phones, security guards (waiting); case Unpaid delivery claim with a lawyer's invoice from S004; two obligations; folders. The office `zen36_dev` has the lease (with a file), the case and the obligations, entered by hand |
 | Banking | roles for the jobs of E001-E003, ledger accounts for core accounts 10001, 10050 and 40001; core banking users for E001 and E003; totals of 21 Dec 2026 (posted) and 22 Dec 2026 (account 20100 missing) |
 | Projects | WEB (hours and costs, C001): approved time, one entry waiting, hosting cost, 77,250.00 to bill; FITOUT (fixed price 900,000.00, C002): deposit milestone reached |
-| School | term 2026-T3, grade G7, streams 7E/7W, subjects MAT/ENG/SCI, students A001-A006; `teacher` is class teacher of 7E and teaches MAT there |
-| Hospital | payers CASH and INS1 (10% co-pay), services CONS/FBC/AMOX/BED, ward GEN (6 beds), patients P001 (insured) and P002 |
+| School | term 2026-T3, grade G7, streams 7E/7W, subjects MAT/ENG/SCI, students A001-A006; `teacher` is class teacher of 7E and teaches MAT in both; opener exam with marks (not published), fees with boarding and transport (not billed), a bursary, one boarder, a published timetable |
+| Hospital | payers CASH, INS1 (10% co-pay) and SHA (pre-authorisation), services CONS/FBC/AMOX/BED/XRAY/DRESS, ward GEN (6 beds), patients P001 (insured) and P002, each with an open visit; a blood count waits in the laboratory |
 
 To start again from nothing: drop and recreate `zen36_dev`, then run `seed-demo` again.
 

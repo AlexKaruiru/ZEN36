@@ -12,31 +12,7 @@ const planned: [
   /** Permissions, any one of them; "" when signing in is enough. */
   needs: string,
   section?: Screen["section"],
-][] = [
-  ["/school/setup", "menu.edu.setup", "edu", "edu.setup.manage", "section.set_up"],
-  ["/school/students", "menu.edu.students", "edu", "edu.students.view", "section.learning"],
-  ["/school/fees", "menu.edu.fees", "edu", "edu.fees.manage edu.fees.bill", "section.money_and_care"],
-  ["/school/exams", "menu.edu.exams", "edu", "edu.exams.manage edu.marks.enter", "section.learning"],
-  ["/school/results", "menu.edu.results", "edu", "edu.results.view", "section.learning"],
-  ["/school/duty", "menu.edu.duty", "edu", "edu.duty.manage", "section.money_and_care"],
-  ["/school/boarding", "menu.edu.boarding", "edu", "edu.boarding.manage", "section.money_and_care"],
-  [
-    "/school/timetable",
-    "menu.edu.timetable",
-    "edu",
-    "edu.timetable.manage edu.students.view",
-    "section.learning",
-  ],
-  ["/hospital/patients", "menu.hms.patients", "hms", "hms.patients.view", "section.patients"],
-  ["/hospital/appointments", "menu.hms.appointments", "hms", "hms.appointments", "section.patients"],
-  ["/hospital/queue", "menu.hms.queue", "hms", "hms.triage hms.clinical", "section.patients"],
-  ["/hospital/lab", "menu.hms.lab", "hms", "hms.lab hms.clinical", "section.services"],
-  ["/hospital/pharmacy", "menu.hms.pharmacy", "hms", "hms.pharmacy", "section.services"],
-  ["/hospital/wards", "menu.hms.wards", "hms", "hms.wards", "section.patients"],
-  ["/hospital/billing", "menu.hms.billing", "hms", "hms.billing", "section.services"],
-  ["/hospital/setup", "menu.hms.setup", "hms", "hms.setup.manage", "section.set_up"],
-  ["/settings", "menu.core.settings", "core", "core.settings.view"],
-];
+][] = [["/settings", "menu.core.settings", "core", "core.settings.view"]];
 
 const component = lazy(() => import("@/screens/planned"));
 

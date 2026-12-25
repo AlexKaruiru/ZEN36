@@ -641,5 +641,5 @@ public sealed class SchoolService(
     private static ScaleDto ToDto(GradingScale s) => new(s.Code, s.Name, [.. s.Bands.OrderByDescending(b => b.Min).Select(b => new GradeBandInput(b.Min, b.Grade, b.Points, b.Remark))]);
 
     private static FeeStructureDto ToDto(FeeStructure f, Term t, Grade g) =>
-        new(t.Code, g.Code, f.Billed, f.Total, [.. f.Lines.Select(l => new FeeLineInput(l.Description, l.IncomeAccountCode, l.Amount, l.BoardersOnly, l.Optional))]);
+        new(t.Code, g.Code, f.Billed, f.Total, [.. f.Lines.OrderBy(l => l.Optional).ThenBy(l => l.BoardersOnly).ThenByDescending(l => l.Amount).ThenBy(l => l.Description).Select(l => new FeeLineInput(l.Description, l.IncomeAccountCode, l.Amount, l.BoardersOnly, l.Optional))]);
 }

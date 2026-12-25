@@ -3,9 +3,11 @@ using Microsoft.Extensions.Options;
 using Zen36.Modules.Healthcare;
 using Zen36.Modules.Healthcare.Application;
 using Zen36.Modules.Healthcare.Domain;
+using Zen36.Modules.Identity.Contracts;
 using Zen36.Modules.Inventory.Contracts;
 using Zen36.Modules.Ledger.Contracts;
 using Zen36.SharedKernel;
+using Zen36.SharedKernel.Auditing;
 using Zen36.SharedKernel.Reporting;
 
 namespace Zen36.UnitTests.Healthcare;
@@ -31,6 +33,8 @@ public sealed class HealthcareTests
     private CareService Care => new(store, store, user, clock, stock, Options.Create(options));
 
     private HospitalBillingService Billing => new(store, store, user, clock, ledger, ledger, Options.Create(options));
+
+    private HospitalDeskService Desk => new(store, user, clock, new Lists(), new Lists(), new Lists(), new Lists(), Options.Create(options));
 
     private static T Ok<T>(Result<T> result)
     {
@@ -151,7 +155,7 @@ public sealed class HealthcareTests
         Ok(await Care.BookAsync(new("P004", "Dr Achieng", at.AddMinutes(30), 30), Ct));
         Assert.Equal("hms.invalid", (await Care.BookAsync(new("P004", "Dr Achieng", at.AddDays(-2), 30), Ct)).Error.Code);
         Assert.Equal(2, (await Care.AppointmentsAsync(new(2027, 3, 11), "dr achieng", Ct)).Count);
-        var arrived = Ok(await Care.ArriveAsync(booked.Id, Ct));
+        var arrived = Ok(await Care.ArriveAsync(booked.Id, null, Ct));
         Assert.Equal(AppointmentStatus.Arrived, arrived.Status);
         Assert.Equal("CASH", Ok(await Care.GetVisitAsync(arrived.VisitNo!, Ct)).PayerCode); // cash payer made on first use
 
@@ -178,6 +182,79 @@ public sealed class HealthcareTests
         Assert.Equal(new object?[] { "MW", "Male ward", 2, 1, 1, 50.0m }, census.Rows.Single(r => (string)r[0]! == "MW"));
     }
 
+    [Fact]
+    public async Task Medical_record_only_for_clinicians_whichever_call_returns_the_visit()
+    {
+        await SetUpAsync();
+        var patient = Ok(await Care.RegisterPatientAsync(new(null, "Otieno", "Ouma", "M", NationalId: "A1"), Ct));
+        var no = Ok(await Care.OpenVisitAsync(new(patient.PatientNo), Ct)).VisitNo;
+        Ok(await Care.TakeVitalsAsync(no, new(Pulse: 80), Ct));
+        Ok(await Care.AddNoteAsync(no, new(NoteKind.Complaint, "Private"), Ct));
+        Ok(await Care.AddDiagnosisAsync(no, new("B54", "Malaria"), Ct));
+        Ok(await Care.OrderAsync(no, new("FBC"), Ct));
+
+        user.Permissions = ["hms.patients.view"];
+        var seen = Ok(await Care.MoveAsync(no, VisitStage.Triage, Ct)); // moving gave the whole record before
+        Assert.Equal((0, 0, 0, 0, 0, 0m, 1), (seen.Vitals.Count, seen.Notes.Count, seen.Diagnoses.Count, seen.Orders.Count, seen.Charges.Count, seen.Total, seen.PendingOrders));
+        Assert.Null(Ok(await Desk.VisitsOfAsync(patient.PatientNo, Ct)).Single().Diagnosis);
+        var choices = await Desk.ChoicesAsync(Ct);
+        Assert.Equal((0, 0, 0, 0), (choices.Users.Count, choices.Branches.Count, choices.IncomeAccounts.Count, choices.Items.Count));
+
+        user.Permissions = ["hms.billing"];
+        seen = Ok(await Care.GetVisitAsync(no, Ct));
+        Assert.Equal((0, 0, 1, 800m), (seen.Vitals.Count, seen.Orders.Count, seen.Charges.Count, seen.Total));
+        user.Permissions = ["hms.triage"];
+        seen = Ok(await Care.GetVisitAsync(no, Ct));
+        Assert.Equal((1, 0, 0), (seen.Vitals.Count, seen.Notes.Count, seen.Charges.Count));
+        user.Permissions = null;
+        Assert.Equal("B54 Malaria", Ok(await Desk.VisitsOfAsync(patient.PatientNo, Ct)).Single().Diagnosis);
+    }
+
+    [Fact]
+    public async Task Patients_get_a_number_and_corrections_and_nobody_twice()
+    {
+        await SetUpAsync();
+        Assert.Equal("P0001", Ok(await Care.RegisterPatientAsync(new(" ", "Ann", "Mora", "F", NationalId: "123a"), Ct)).PatientNo);
+        Assert.Equal("P0002", Ok(await Care.RegisterPatientAsync(new(null, "Ben", "Okoth", "M"), Ct)).PatientNo);
+        Assert.Equal("hms.exists", (await Care.RegisterPatientAsync(new(null, "Anne", "Mora", "F", NationalId: "123A"), Ct)).Error.Code);
+        Assert.Equal("hms.exists", (await Care.UpdatePatientAsync("P0002", new("Ben", "Okoth", "M", NationalId: "123A"), Ct)).Error.Code);
+        Assert.Equal("hms.invalid", (await Care.UpdatePatientAsync("P0001", new("", "Mora", "F"), Ct)).Error.Code);
+        var changed = Ok(await Care.UpdatePatientAsync("P0001", new("Anna", "Mora", "F", NationalId: "123A", Phone: "0722"), Ct));
+        Assert.Equal(("Anna Mora", "0722", "PP0001"), (changed.Name, changed.Phone, changed.CustomerCode));
+        Assert.Equal(["P0002", "P0001"], (await Care.SearchPatientsAsync("", Ct)).Select(p => p.PatientNo)); // nothing typed: the latest first
+        Assert.Equal("P0001", Assert.Single(await Care.SearchPatientsAsync("0722", Ct)).PatientNo);
+    }
+
+    [Fact]
+    public async Task Payers_and_wards_change_and_the_desk_sees_beds_and_billed_visits()
+    {
+        await SetUpAsync();
+        Ok(await Care.RegisterPatientAsync(new("P1", "Ann", "Mora", "F"), Ct));
+        Ok(await Care.SetCoverAsync("P1", new("INS", "M-1"), Ct));
+        var booked = Ok(await Care.BookAsync(new("P1", "drmwangi", clock.Now.AddHours(1), 30), Ct));
+        var visit = Ok(await Care.ArriveAsync(booked.Id, "INS", Ct)).VisitNo!;
+        Assert.Equal("INS", Ok(await Care.GetVisitAsync(visit, Ct)).PayerCode);
+
+        Assert.Equal("hms.invalid", (await Setup.UpdatePayerAsync("INS", new("Jubilee", 101, false, true), Ct)).Error.Code);
+        Assert.False(Ok(await Setup.UpdatePayerAsync("ins", new("Jubilee", 20, true, false), Ct)).IsActive);
+        Assert.Equal("hms.not_found", (await Care.SetCoverAsync("P1", new("INS", "M-2"), Ct)).Error.Code); // not in use any more
+
+        Ok(await Care.AdmitAsync(visit, new("FW", "7"), Ct));
+        Assert.Equal("hms.bed_in_use", (await Setup.UpdateWardAsync("FW", new("Female ward", 6, "BED"), Ct)).Error.Code);
+        Assert.Equal("hms.not_found", (await Setup.UpdateWardAsync("FW", new("Female ward", 8, "CONS"), Ct)).Error.Code);
+        Assert.Equal((8, 1, 7), Ok(await Setup.UpdateWardAsync("FW", new("Women", 8, "BED"), Ct)) is var w ? (w.BedCount, w.Occupied, w.Free) : default);
+        var inBed = Assert.Single(await Desk.InpatientsAsync(Ct));
+        Assert.Equal(("P1", "Women", "7", 1), (inBed.PatientNo, inBed.WardName, inBed.BedNo, inBed.Nights));
+
+        Ok(await Care.DischargeAsync(visit, Ct));
+        Ok(await Care.SetPreAuthAsync(visit, "PA-1", Ct));
+        Ok(await Billing.BillAsync(visit, Ct));
+        Assert.Empty(await Desk.InpatientsAsync(Ct));
+        var billed = Assert.Single(await Desk.BilledAsync(((IClock)clock).Today, ((IClock)clock).Today, Ct));
+        Assert.Equal((3_000m, 600m, 2_400m), (billed.Total, billed.PatientAmount, billed.PayerAmount));
+        Assert.Empty(await Desk.BilledAsync(((IClock)clock).Today.AddDays(1), ((IClock)clock).Today.AddDays(2), Ct));
+    }
+
     private static ReportArgs Args(params (string Key, object Value)[] values) => new(values.ToDictionary(v => v.Key, v => (object?)v.Value));
 
     private sealed class Store : IHospitalRepository, IHospitalUnitOfWork
@@ -190,6 +267,9 @@ public sealed class HealthcareTests
             var test = where?.Compile() ?? (_ => true);
             return Task.FromResult(rows.OfType<T>().Where(test).ToList());
         }
+
+        public Task<List<T>> NewestAsync<T>(Expression<Func<T, bool>>? where, int take, CancellationToken cancellationToken)
+            where T : AuditableEntity => Task.FromResult(rows.OfType<T>().Where(where?.Compile() ?? (_ => true)).Reverse().Take(take).ToList());
 
         public void Add<T>(T entity)
             where T : Entity => rows.Add(entity);
@@ -242,13 +322,32 @@ public sealed class HealthcareTests
         }
     }
 
+    private sealed class Lists : IUserDirectory, IOrganisation, IAccountList, IStockOnHand
+    {
+        Task<IReadOnlyList<UserNameInfo>> IUserDirectory.ListActiveAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<UserNameInfo>>([new("drmwangi", "Dr Mwangi")]);
+
+        Task<IReadOnlyList<LedgerAccountInfo>> IAccountList.ListActiveAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<LedgerAccountInfo>>([]);
+
+        public Task<OrgUnitInfo?> FindAsync(string code, CancellationToken cancellationToken) => Task.FromResult<OrgUnitInfo?>(null);
+
+        public Task<IReadOnlyList<OrgUnitInfo>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<OrgUnitInfo>>([]);
+
+        public Task<IReadOnlyList<string>> WithDescendantsAsync(string code, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([code]);
+
+        public Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StockOnHandInfo>>([new("PCM500", "Paracetamol", "tab", 100)]);
+    }
+
     private sealed class User : ICurrentUser
     {
         public string Name { get; set; } = string.Empty;
 
         public string? UserName => Name;
 
-        public bool HasPermission(string permission) => true;
+        /// <summary>Null: everything.</summary>
+        public HashSet<string>? Permissions { get; set; }
+
+        public bool HasPermission(string permission) => Permissions?.Contains(permission) ?? true;
     }
 
     private sealed class Clock : IClock

@@ -30,8 +30,13 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
         ("BANK_OPERATIONS", "Bank operations officer", "banking", ["bnk.", "-.approve"]),
         ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve"]),
         ("CASHIER", "Cashier", "cashier", ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create"]),
+        ("SCHOOL_ADMIN", "School administrator", "school", ["edu."]),
         ("TEACHER", "Teacher", "teacher", ["edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view"]),
         ("DOCTOR", "Doctor", "doctor", ["hms.patients.view", "hms.appointments", "hms.triage", "hms.clinical"]),
+        ("HOSPITAL_FRONT_DESK", "Hospital front desk", "reception", ["hms.patients.", "hms.appointments", "hms.billing", "hms.claims"]),
+        ("NURSE", "Nurse", "nurse", ["hms.patients.view", "hms.triage", "hms.wards"]),
+        ("LAB_TECHNICIAN", "Laboratory technician", "labtech", ["hms.patients.view", "hms.lab"]), // somebody else confirms the results
+        ("PHARMACIST", "Pharmacist", "pharmacist", ["hms.patients.view", "hms.pharmacy"]),
         ("VIEWER", "Read only", "viewer", [".view", "pos.shifts.view_all", "crm.opportunities.view_all", "-core."]), // business data only, not users or security
     ];
 

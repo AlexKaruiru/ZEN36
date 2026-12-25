@@ -39,7 +39,7 @@ in the right colours. `/design` (development only) shows every component. `skins
 | A button only some may use | `useCan("fin.journals.reverse")` |
 | Loading / failed / data | `QueryState`; an error as text: `toProblem` + `ProblemMessage` |
 | A form on a page | `useSubmit` (busy, refused), `CardFooter` for its buttons, `AmountInput` read with `parseAmount` |
-| Choosing from a long list | `Combobox` (type part of the name or code); `Select` for a short one |
+| Choosing from a long list | `Combobox` (type part of the name or code; `onSearch` when the server searches, e.g. patients); `Select` for a short one |
 | Choosing a person or a code from a module's "choices" | `PersonSelect`, `ChoiceSelect` (`components/choice-select.tsx`) |
 | Free text that offers what was used before | `SuggestInput` |
 | Files on a record (contract, order, employee...) | `<Attachments record={{ module, recordType, recordId }} />` (`components/documents/attachments.tsx`); shows nothing without Documents. Add its page to `recordPages` (`screens/edms/shared.tsx`) |
@@ -59,6 +59,10 @@ in the right colours. `/design` (development only) shows every component. `skins
 | Part of an order: received, delivered or invoiced now | `OrderEntry` (`components/orders/order-entry.tsx`) |
 | Closing or cancelling an order | `EndOrder` (`components/orders/end-order.tsx`) |
 | A set-up record that is switched off instead of deleted | `ActiveBadge`, `SetActiveDialog` (`components/active-status.tsx`) |
+| A short list of set-up records with a dialog to add or change, and removing | `SetupList` (`components/setup-list.tsx`) |
+| Something to fill in beside every name (marks, a register) | `EntryTable` (`components/entry-table.tsx`) |
+| One of a few choices, all in view | `Segmented` (`components/ui`) |
+| A week with lessons, shifts or bookings | `WeekGrid` (`components/week-grid.tsx`) |
 | A quantity with − and + | `QuantityInput` (`components/ui`) |
 | A month and year | `MonthInput` (`components/ui`), gives the first day of the month |
 | Choosing a ledger account from any list of accounts | `AccountCodeSelect` (`components/ledger/account-select.tsx`) |

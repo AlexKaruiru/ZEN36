@@ -160,6 +160,57 @@ public sealed class EducationApiTests(PostgresApiFixture fixture) : IClassFixtur
         }, Ct)).IsSuccessStatusCode);
         Assert.True(await SqlRefused("UPDATE edu.marks SET score = 99"));
 
+        // ---- Lists and corrections for the screens; only what was never used can be removed.
+        const string edu = "/api/v1/edu";
+        Assert.True((await Expect(await m.GetAsync($"{edu}/choices", Ct), HttpStatusCode.OK)).GetProperty("incomeAccounts").GetArrayLength() >= 3);
+        Assert.Equal(3, (await Expect(await m.GetAsync($"{edu}/fees/billed?term=2026-T3", Ct), HttpStatusCode.OK)).GetArrayLength());
+        Assert.Equal(1, (await Expect(await m.GetAsync($"{edu}/fees/structures/list?term=2026-T3", Ct), HttpStatusCode.OK)).GetArrayLength());
+        var sheets = (await Expect(await m.GetAsync($"{edu}/exams/MID1", Ct), HttpStatusCode.OK)).GetProperty("sheets");
+        Assert.Equal(4, sheets.GetArrayLength());
+        var sheet = await Expect(await m.GetAsync($"{edu}/exams/MID1/marks?stream=7E&subject=MAT", Ct), HttpStatusCode.OK);
+        Assert.Equal([90m, 55m], sheet.GetProperty("students").EnumerateArray().Select(s => s.GetProperty("score").GetDecimal()));
+        await Expect(await m.PutAsJsonAsync($"{edu}/terms/2026-T3", new { name = "Third term", startDate = "2026-09-01", endDate = "2026-12-31" }, Ct), HttpStatusCode.OK);
+        await Expect(await m.PutAsJsonAsync($"{edu}/grades/G7", new { name = "Grade seven", level = 7, isActive = true }, Ct), HttpStatusCode.OK);
+        await Expect(await m.PutAsJsonAsync($"{edu}/streams/7E", new { name = "East", campus = (string?)null, isActive = true }, Ct), HttpStatusCode.OK);
+        await Expect(await m.PutAsJsonAsync($"{edu}/subjects/ENG", new { name = "English", department = "Languages", isActive = true }, Ct), HttpStatusCode.OK);
+        await Expect(await m.PostAsJsonAsync($"{edu}/exams", new { code = "CAT9", name = "Cat", termCode = "2026-T3", satOn = "2026-11-21", outOf = 30m, scaleCode = "STD" }, Ct), Saved);
+        await Expect(await m.PostAsJsonAsync($"{edu}/combinations", new
+        {
+            code = "TERM3", name = "Term 3", year = 2026, termCode = "2026-T3", scaleCode = "STD", parts = new[] { new { examCode = "MID1", weight = 70m }, new { examCode = "CAT9", weight = 30m } },
+        }, Ct), Saved);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await m.DeleteAsync($"{edu}/exams/CAT9", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await m.DeleteAsync($"{edu}/exams/MID1", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await m.DeleteAsync($"{edu}/combinations/TERM3", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await m.DeleteAsync($"{edu}/exams/CAT9", Ct)).StatusCode);
+        Assert.True(await SqlRefused("DELETE FROM edu.exams WHERE code = 'MID1'"));
+
+        await Expect(await m.PostAsJsonAsync($"{edu}/teachers", new { year = 2026, streamCode = "7E", subjectCode = "MAT", staffNo = "T1", teacherName = "Mary", userName = (string?)null }, Ct), Saved);
+        foreach (var code in new[] { "TT1", "TT2" })
+        {
+            await Expect(await m.PostAsJsonAsync($"{edu}/timetables", new
+            {
+                code, name = code, termCode = "2026-T3", daysPerWeek = 5, periodsPerDay = 6, maxSubjectPerDay = 1, teacherMaxPerDay = 6,
+                requirements = new[] { new { streamCode = "7E", subjectCode = "MAT", lessonsPerWeek = 5 } }, unavailable = new[] { new { staffNo = "T1", day = 1, period = 1 } },
+            }, Ct), Saved);
+        }
+
+        await Expect(await m.PostAsync($"{edu}/timetables/TT2/publish", null, Ct), HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await m.DeleteAsync($"{edu}/timetables/TT2", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await m.DeleteAsync($"{edu}/timetables/TT1", Ct)).StatusCode);
+        Assert.Equal(5, (await Expect(await m.GetAsync($"{edu}/timetables", Ct), HttpStatusCode.OK)).EnumerateArray().Single().GetProperty("lessons").GetInt32());
+        Assert.True(await SqlRefused("DELETE FROM edu.timetable_requirements"));
+        Assert.True(await SqlRefused("DELETE FROM edu.timetables"));
+
+        await Expect(await m.PostAsJsonAsync($"{edu}/terms", new { code = "2099-T1", year = 2099, number = 1, name = "Far", startDate = "2099-01-05", endDate = "2099-04-03" }, Ct), Saved);
+        foreach (var (code, term) in new[] { ("D3", "2026-T3"), ("DFAR", "2099-T1") })
+        {
+            await Expect(await m.PostAsJsonAsync($"{edu}/duty-rosters", new { code, name = code, termCode = term, teachersPerSlot = 1, slotLength = "Week", teachers = new[] { new { staffNo = "T1", name = "Mary" } } }, Ct), Saved);
+        }
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await m.DeleteAsync($"{edu}/duty-rosters/D3", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await m.DeleteAsync($"{edu}/duty-rosters/DFAR", Ct)).StatusCode);
+        Assert.Equal(1, (await Expect(await m.GetAsync($"{edu}/duty-rosters", Ct), HttpStatusCode.OK)).GetArrayLength());
+
         // ---- Attendance.
         await Expect(await m.PostAsJsonAsync("/api/v1/edu/attendance", new
         {

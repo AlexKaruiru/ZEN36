@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- hms: hospital pack (patients, visits, clinical orders, lab, pharmacy via inventory, wards, billing and claims via AR). Uses Ledger.Contracts and Inventory.Contracts only. -->
+  <!-- hms: hospital pack (patients, visits, clinical orders, lab, pharmacy via inventory, wards, billing and claims via AR). Uses Ledger.Contracts, Inventory.Contracts and Identity.Contracts only. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
     <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+    <!-- For Zen36.Modules.Identity.Contracts only (names of users and branches to choose from). -->
+    <ProjectReference Include="..\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
     <!-- Ledger.Contracts (AR) and Inventory.Contracts (dispensing) only; architecture tests enforce it. -->
     <ProjectReference Include="..\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
     <ProjectReference Include="..\Zen36.Modules.Inventory\Zen36.Modules.Inventory.csproj" />

@@ -35,7 +35,7 @@ vi.mock("next/navigation", () => {
 
 /** A form whose save is refused the first time. */
 function FormScreen({ name }: { name: string }) {
-  const { setUnsaved, setTitle } = useScreenTab();
+  const { setUnsaved, setTitle, close } = useScreenTab();
   const [saves, setSaves] = useState(0);
   return (
     <form
@@ -47,6 +47,15 @@ function FormScreen({ name }: { name: string }) {
     >
       <input aria-label={name} />
       <button type="submit">Save</button>
+      <button
+        type="button"
+        onClick={() => {
+          setUnsaved(false);
+          close();
+        }}
+      >
+        Save and close
+      </button>
       <button type="button" onClick={() => setTitle("Journal 6")}>
         Name it
       </button>
@@ -131,6 +140,16 @@ it("asks before closing unsaved work; only a save that succeeded clears the mark
   await user.click(screen.getByRole("button", { name: "Close Chart of accounts" }));
   await waitFor(() => expect(screen.queryByLabelText("/a")).toBeNull());
   expect(window.location.pathname).toBe("/");
+});
+
+it("does not ask when a screen saves and closes itself in one go", async () => {
+  const user = userEvent.setup();
+  show("/a");
+  await user.type(await screen.findByLabelText("/a"), "x");
+  await tab(/Chart of accounts, not saved/);
+  await user.click(screen.getByRole("button", { name: "Save and close" }));
+  await waitFor(() => expect(screen.queryByLabelText("/a")).toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("shows no screen of a module that is not licensed", async () => {

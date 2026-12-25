@@ -57,6 +57,23 @@ public sealed class HospitalSetupService(IHospitalRepository store, IHospitalUni
         return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? Dto(created.Value) : HmsErrors.Exists("Payer", created.Value.Code);
     }
 
+    public async Task<Result<PayerDto>> UpdatePayerAsync(string code, UpdatePayerRequest r, CancellationToken cancellationToken)
+    {
+        if (await PayerAsync(code, cancellationToken) is not { } payer)
+        {
+            return HmsErrors.NotFound("Payer", code);
+        }
+
+        var updated = payer.Update(r.Name, r.CoPayPercent, r.RequiresPreAuth, r.IsActive);
+        if (updated.IsFailure)
+        {
+            return updated.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Dto(payer);
+    }
+
     public async Task<IReadOnlyList<PayerDto>> ListPayersAsync(CancellationToken cancellationToken) =>
         [.. (await Store.ListAsync<Payer>(null, cancellationToken)).OrderBy(p => p.Code).Select(Dto)];
 
@@ -79,7 +96,7 @@ public sealed class HospitalSetupService(IHospitalRepository store, IHospitalUni
             return HmsErrors.NotFound("Service", code);
         }
 
-        var updated = service.Update(request.Name, request.Price, request.IsActive);
+        var updated = service.Update(request.Name, request.Price, request.IsActive, request.IncomeAccountCode);
         if (updated.IsFailure)
         {
             return updated.Error;
@@ -136,6 +153,29 @@ public sealed class HospitalSetupService(IHospitalRepository store, IHospitalUni
             created.Value.BedCount, bed.Code, created.Value.Branch) : HmsErrors.Exists("Ward", created.Value.Code);
     }
 
+    public async Task<Result<WardDto>> UpdateWardAsync(string code, UpdateWardRequest r, CancellationToken cancellationToken)
+    {
+        if (await One<Ward>(w => w.Code == Norm(code), cancellationToken) is not { } ward || !User.CanSeeOrgUnit(ward.Branch))
+        {
+            return HmsErrors.NotFound("Ward", code);
+        }
+
+        if (await ServiceAsync(r.BedServiceCode, cancellationToken) is not { Department: Department.Ward } bed)
+        {
+            return HmsErrors.NotFound("Ward (bed charge) service", r.BedServiceCode);
+        }
+
+        var taken = (await Store.ListAsync<Visit>(v => v.WardId == ward.Id && v.AdmittedAt != null && v.DischargedAt == null, cancellationToken)).Select(v => v.BedNo).ToList();
+        var updated = ward.Update(r.Name, r.BedCount, bed.Code, taken.Select(b => int.TryParse(b, out var n) ? n : 0).DefaultIfEmpty().Max());
+        if (updated.IsFailure)
+        {
+            return updated.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new WardDto(ward.Code, ward.Name, ward.Gender, ward.BedCount, taken.Count, ward.BedCount - taken.Count, ward.BedServiceCode, ward.Branch);
+    }
+
     public async Task<IReadOnlyList<WardDto>> ListWardsAsync(CancellationToken cancellationToken)
     {
         var occupied = (await Store.ListAsync<Visit>(v => v.AdmittedAt != null && v.DischargedAt == null, cancellationToken)).GroupBy(v => v.WardId).ToDictionary(g => g.Key!.Value, g => g.Count());
@@ -159,7 +199,13 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
             return HmsErrors.Invalid("Date of birth cannot be in the future.");
         }
 
-        var created = Patient.Register(request.PatientNo, request.FirstName, request.LastName, request.Gender, request.DateOfBirth, request.NationalId, request.Phone,
+        if (await SameIdAsync(null, request.NationalId, cancellationToken) is { } same)
+        {
+            return HmsErrors.Exists("A patient with this ID", $"{request.NationalId!.Trim()} ({same.PatientNo})");
+        }
+
+        var number = HmsErrors.Opt(request.PatientNo) ?? await NextPatientNoAsync(cancellationToken);
+        var created = Patient.Register(number, request.FirstName, request.LastName, request.Gender, request.DateOfBirth, request.NationalId, request.Phone,
             request.NextOfKinName, request.NextOfKinPhone, options.Value.PatientPrefix);
         if (created.IsFailure)
         {
@@ -173,24 +219,55 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
     public async Task<Result<PatientDto>> GetPatientAsync(string patientNo, CancellationToken cancellationToken) =>
         await PatientAsync(patientNo, cancellationToken) is { } p ? await DtoAsync(p, cancellationToken) : HmsErrors.NotFound("Patient", patientNo);
 
-    /// <summary>By patient number, name, phone or national ID (up to 50).</summary>
+    public async Task<Result<PatientDto>> UpdatePatientAsync(string patientNo, UpdatePatientRequest r, CancellationToken cancellationToken)
+    {
+        if (await PatientAsync(patientNo, cancellationToken) is not { } patient)
+        {
+            return HmsErrors.NotFound("Patient", patientNo);
+        }
+
+        if (r.DateOfBirth > clock.Today)
+        {
+            return HmsErrors.Invalid("Date of birth cannot be in the future.");
+        }
+
+        if (await SameIdAsync(patient.PatientNo, r.NationalId, cancellationToken) is { } same)
+        {
+            return HmsErrors.Exists("A patient with this ID", $"{r.NationalId!.Trim()} ({same.PatientNo})");
+        }
+
+        var updated = patient.Update(r.FirstName, r.LastName, r.Gender, r.DateOfBirth, r.NationalId, r.Phone, r.NextOfKinName, r.NextOfKinPhone);
+        if (updated.IsFailure)
+        {
+            return updated.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await DtoAsync(patient, cancellationToken);
+    }
+
+    private async Task<Patient?> SameIdAsync(string? exceptPatientNo, string? nationalId, CancellationToken ct) =>
+        HmsErrors.Opt(nationalId)?.ToUpperInvariant() is { } id ? await One<Patient>(p => p.NationalId != null && p.NationalId.ToUpper() == id && p.PatientNo != exceptPatientNo, ct) : null;
+
+    /// <summary>P0001, P0002, ... after the latest number of that kind.</summary>
+    private async Task<string> NextPatientNoAsync(CancellationToken ct)
+    {
+        var last = (await Store.ListAsync<Patient>(p => p.PatientNo.StartsWith("P"), ct))
+            .Select(p => int.TryParse(p.PatientNo.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0).DefaultIfEmpty().Max();
+        return $"P{last + 1:0000}";
+    }
+
+    /// <summary>By patient number, name, phone or national ID; nothing typed: the latest registered (up to 50).</summary>
     public async Task<IReadOnlyList<PatientDto>> SearchPatientsAsync(string text, CancellationToken cancellationToken)
     {
         var t = (text ?? string.Empty).Trim().ToUpperInvariant();
-        if (t.Length < 2)
-        {
-            return [];
-        }
-
-        var found = (await Store.ListAsync<Patient>(null, cancellationToken)).Where(p => p.PatientNo.Contains(t) || p.FullName.ToUpperInvariant().Contains(t)
-            || p.Phone?.Contains(t) == true || p.NationalId?.ToUpperInvariant() == t).OrderBy(p => p.PatientNo).Take(50).ToList();
-        var result = new List<PatientDto>();
-        foreach (var p in found)
-        {
-            result.Add(await DtoAsync(p, cancellationToken));
-        }
-
-        return result;
+        var found = t.Length == 0
+            ? await Store.NewestAsync<Patient>(null, 50, cancellationToken)
+            : [.. (await Store.NewestAsync<Patient>(p => p.PatientNo.Contains(t) || (p.FirstName + " " + p.LastName).ToUpper().Contains(t)
+                || (p.Phone != null && p.Phone.Contains(t)) || (p.NationalId != null && p.NationalId.ToUpper() == t), 50, cancellationToken)).OrderBy(p => p.PatientNo)];
+        var ids = found.Select(p => p.Id).ToList();
+        var open = (await Store.ListAsync<Visit>(v => ids.Contains(v.PatientId) && v.ClosedAt == null, cancellationToken)).ToDictionary(v => v.PatientId, v => v.VisitNo);
+        return [.. found.Select(p => Dto(p, open.GetValueOrDefault(p.Id)))];
     }
 
     public async Task<Result<PatientDto>> SetCoverAsync(string patientNo, SetCoverRequest request, CancellationToken cancellationToken)
@@ -252,8 +329,8 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
         return [.. list.OrderBy(a => a.StartsAt).Select(a => Dto(a, patients[a.PatientId]))];
     }
 
-    /// <summary>The patient arrived: opens their visit (or uses the one already open).</summary>
-    public async Task<Result<AppointmentDto>> ArriveAsync(Guid id, CancellationToken cancellationToken)
+    /// <summary>The patient arrived: opens their visit (or uses the one already open), paid by the payer given or cash.</summary>
+    public async Task<Result<AppointmentDto>> ArriveAsync(Guid id, string? payerCode, CancellationToken cancellationToken)
     {
         if (await One<Appointment>(a => a.Id == id, cancellationToken) is not { Status: AppointmentStatus.Booked } appointment)
         {
@@ -264,7 +341,7 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
         var visitNo = (await One<Visit>(v => v.PatientId == patient.Id && v.ClosedAt == null, cancellationToken))?.VisitNo;
         if (visitNo is null)
         {
-            var opened = await OpenVisitAsync(new(patient.PatientNo, null, appointment.Branch), cancellationToken);
+            var opened = await OpenVisitAsync(new(patient.PatientNo, payerCode, appointment.Branch), cancellationToken);
             if (opened.IsFailure)
             {
                 return opened.Error;
@@ -352,7 +429,8 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
         var pending = (await Store.ListAsync<ClinicalOrder>(o => visitIds.Contains(o.VisitId) && (o.Status == OrderStatus.Ordered || o.Status == OrderStatus.Resulted), cancellationToken))
             .GroupBy(o => o.VisitId).ToDictionary(g => g.Key, g => g.Count());
         return [.. visits.OrderBy(v => v.StartedAt)
-            .Select(v => new QueueEntryDto(v.VisitNo, patients[v.PatientId].PatientNo, patients[v.PatientId].FullName, v.Stage, v.PayerCode, v.StartedAt, pending.GetValueOrDefault(v.Id)))];
+            .Select(v => new QueueEntryDto(v.VisitNo, patients[v.PatientId].PatientNo, patients[v.PatientId].FullName,
+                patients[v.PatientId].Gender, v.Stage, v.PayerCode, v.StartedAt, pending.GetValueOrDefault(v.Id), v.InBed))];
     }
 
     public Task<Result<VisitDto>> MoveAsync(string visitNo, VisitStage stage, CancellationToken cancellationToken) =>
@@ -492,7 +570,7 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
         {
             var v = visits[o.VisitId];
             return new WorklistEntryDto(o.Id, v.VisitNo, patients[v.PatientId].PatientNo, patients[v.PatientId].FullName, services[o.ServiceId].Code, services[o.ServiceId].Name,
-                o.Quantity, o.Instructions, o.Status, o.OrderedAt);
+                o.Quantity, o.Instructions, o.Status, o.OrderedAt, o.Result, o.Abnormal, o.ResultBy);
         })];
     }
 
@@ -608,25 +686,33 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
         return await DtoAsync(patient, cancellationToken);
     }
 
+    /// <summary>
+    /// The visit as far as the user may see it: notes, diagnoses and orders are for clinicians, vitals for triage too, charges for
+    /// clinicians and billing. For everybody else those parts are empty, whichever call returned the visit.
+    /// </summary>
     internal async Task<VisitDto> VisitDtoAsync(Visit v, CancellationToken ct)
     {
+        var clinical = User.HasPermission("hms.clinical");
+        var triage = clinical || User.HasPermission("hms.triage");
+        var money = clinical || User.HasPermission("hms.billing");
         var patient = (await One<Patient>(p => p.Id == v.PatientId, ct))!;
         var ward = v.WardId is { } wid ? await One<Ward>(w => w.Id == wid, ct) : null;
         var orders = await Store.ListAsync<ClinicalOrder>(o => o.VisitId == v.Id, ct);
         var serviceIds = orders.Select(o => o.ServiceId).Distinct().ToList();
         var services = (await Store.ListAsync<MedicalService>(s => serviceIds.Contains(s.Id), ct)).ToDictionary(s => s.Id);
-        var charges = (await Store.ListAsync<Charge>(c => c.VisitId == v.Id, ct)).OrderBy(c => c.ChargedOn).ThenBy(c => c.CreatedAt).ToList();
+        var pending = orders.Count(o => o.Status is OrderStatus.Ordered or OrderStatus.Resulted);
+        var charges = !money ? [] : (await Store.ListAsync<Charge>(c => c.VisitId == v.Id, ct)).OrderBy(c => c.ChargedOn).ThenBy(c => c.CreatedAt).ToList();
         return new VisitDto(v.VisitNo, patient.PatientNo, patient.FullName, v.Type, v.Stage, v.PayerCode, v.MemberNo, v.PreAuthNo, v.Branch, v.StartedAt, ward?.Code, v.BedNo,
             v.AdmittedAt, v.DischargedAt, v.ClosedAt,
-            [.. (await Store.ListAsync<Vitals>(x => x.VisitId == v.Id, ct)).OrderBy(x => x.TakenAt).Select(x => new VitalsDto(x.TakenAt, x.TakenBy, x.TemperatureC, x.Pulse, x.Systolic,
+            [.. (triage ? await Store.ListAsync<Vitals>(x => x.VisitId == v.Id, ct) : []).OrderBy(x => x.TakenAt).Select(x => new VitalsDto(x.TakenAt, x.TakenBy, x.TemperatureC, x.Pulse, x.Systolic,
                 x.Diastolic, x.RespiratoryRate, x.SpO2, x.WeightKg, x.HeightCm,
                 x is { WeightKg: { } w, HeightCm: { } h } ? decimal.Round(w / (h / 100 * (h / 100)), 1, MidpointRounding.AwayFromZero) : null))],
-            [.. (await Store.ListAsync<ClinicalNote>(n => n.VisitId == v.Id, ct)).OrderBy(n => n.WrittenAt).Select(n => new NoteDto(n.Kind, n.Text, n.WrittenBy, n.WrittenAt))],
-            [.. (await Store.ListAsync<Diagnosis>(d => d.VisitId == v.Id, ct)).OrderByDescending(d => d.IsPrimary).ThenBy(d => d.Icd10Code)
+            [.. (clinical ? await Store.ListAsync<ClinicalNote>(n => n.VisitId == v.Id, ct) : []).OrderBy(n => n.WrittenAt).Select(n => new NoteDto(n.Kind, n.Text, n.WrittenBy, n.WrittenAt))],
+            [.. (clinical ? await Store.ListAsync<Diagnosis>(d => d.VisitId == v.Id, ct) : []).OrderByDescending(d => d.IsPrimary).ThenBy(d => d.Icd10Code)
                 .Select(d => new DiagnosisDto(d.Icd10Code, d.Description, d.IsPrimary, d.DiagnosedBy))],
-            [.. orders.OrderBy(o => o.OrderedAt).Select(o => Dto(o, services[o.ServiceId]))],
+            [.. orders.Where(_ => clinical).OrderBy(o => o.OrderedAt).Select(o => Dto(o, services[o.ServiceId]))],
             [.. charges.Select(c => new ChargeDto(c.Description, c.Department, c.Quantity, c.UnitPrice, c.Amount, c.PayerShare, c.PatientShare, c.ChargedOn))],
-            charges.Sum(c => c.Amount), charges.Sum(c => c.PayerShare), charges.Sum(c => c.PatientShare));
+            charges.Sum(c => c.Amount), charges.Sum(c => c.PayerShare), charges.Sum(c => c.PatientShare), pending);
     }
 
     private async Task ChargeAsync(Visit visit, MedicalService service, Guid? orderId, decimal quantity, CancellationToken ct)
@@ -705,10 +791,11 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
         return Dto(order, (await One<MedicalService>(s => s.Id == order.ServiceId, ct))!);
     }
 
-    private async Task<PatientDto> DtoAsync(Patient p, CancellationToken ct) =>
-        new(p.PatientNo, p.FullName, p.Gender, p.DateOfBirth, p.NationalId, p.Phone, p.NextOfKinName, p.NextOfKinPhone, p.CustomerCode, p.Status,
-            [.. p.Covers.OrderBy(c => c.PayerCode).Select(c => new CoverDto(c.PayerCode, c.MemberNo, c.ValidTo))],
-            (await One<Visit>(v => v.PatientId == p.Id && v.ClosedAt == null, ct))?.VisitNo);
+    private async Task<PatientDto> DtoAsync(Patient p, CancellationToken ct) => Dto(p, (await One<Visit>(v => v.PatientId == p.Id && v.ClosedAt == null, ct))?.VisitNo);
+
+    private static PatientDto Dto(Patient p, string? openVisitNo) =>
+        new(p.PatientNo, p.FirstName, p.LastName, p.FullName, p.Gender, p.DateOfBirth, p.NationalId, p.Phone, p.NextOfKinName, p.NextOfKinPhone, p.CustomerCode, p.Status, p.DiedOn,
+            [.. p.Covers.OrderBy(c => c.PayerCode).Select(c => new CoverDto(c.PayerCode, c.MemberNo, c.ValidTo))], openVisitNo);
 
     private static AppointmentDto Dto(Appointment a, Patient p) =>
         new(a.Id, p.PatientNo, p.FullName, a.Clinician, a.StartsAt, a.Minutes, a.Reason, a.Branch, a.Status, a.VisitNo);

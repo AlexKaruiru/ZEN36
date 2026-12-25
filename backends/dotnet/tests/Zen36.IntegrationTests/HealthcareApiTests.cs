@@ -90,6 +90,12 @@ public sealed class HealthcareApiTests(PostgresApiFixture fixture) : IClassFixtu
         await Expect(await c.PostAsJsonAsync("/api/v1/hms/services", new { code = "FBC", name = "Full blood count", department = "Laboratory", incomeAccountCode = "4610", price = 800m, itemCode = (string?)null }, Ct), Saved);
         await Expect(await c.PostAsJsonAsync("/api/v1/hms/services", new { code = "AMOX", name = "Amoxicillin", department = "Pharmacy", incomeAccountCode = "4620", price = 50m, itemCode = (string?)"AMOX" }, Ct), Saved);
         await Expect(await c.PostAsJsonAsync("/api/v1/hms/services", new { code = "BED", name = "General ward bed", department = "Ward", incomeAccountCode = "4630", price = 3_000m, itemCode = (string?)null }, Ct), Saved);
+        var moved = await c.PutAsJsonAsync("/api/v1/hms/services/FBC", new { name = "Full blood count", price = 800m, isActive = true, incomeAccountCode = "4600" }, Ct);
+        Assert.Equal("4600", (await moved.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct)).GetProperty("incomeAccountCode").GetString());
+        moved = await c.PutAsJsonAsync("/api/v1/hms/services/FBC", new { name = "Full blood count", price = 800m, isActive = true, incomeAccountCode = "4610" }, Ct);
+        await Expect(moved, Saved);
+        moved = await c.PutAsJsonAsync("/api/v1/hms/services/FBC", new { name = "Full blood count", price = 800m, isActive = true }, Ct);
+        Assert.Equal("4610", (await moved.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct)).GetProperty("incomeAccountCode").GetString());
         await Expect(await c.PutAsJsonAsync("/api/v1/hms/services/CONS/payer-price", new { payerCode = "INS1", price = (decimal?)1_200m, excluded = false }, Ct), Saved);
         await Expect(await c.PostAsJsonAsync("/api/v1/hms/wards", new { code = "W1", name = "General ward", gender = (string?)null, bedCount = 1, bedServiceCode = "BED", branch = (string?)null }, Ct), Saved);
 
@@ -110,6 +116,19 @@ public sealed class HealthcareApiTests(PostgresApiFixture fixture) : IClassFixtu
             patientNo = "P001", clinician = "dr.mwangi", startsAt = "2026-12-30T09:00:00+03:00", minutes = 20, reason = (string?)"Fever", branch = (string?)null,
         }, Ct), Saved);
         await Expect(await c.PostAsync($"/api/v1/hms/appointments/{appointment.GetProperty("id").GetGuid()}/cancel", null, Ct), HttpStatusCode.OK);
+
+        // What the screens need: choices, corrections, a number by itself, search in the database.
+        var choices = await Expect(await c.GetAsync("/api/v1/hms/choices", Ct), HttpStatusCode.OK);
+        Assert.True(choices.GetProperty("billingReady").GetBoolean() && choices.GetProperty("pharmacyReady").GetBoolean(), choices.GetRawText());
+        Assert.Equal(100m, choices.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("code").GetString() == "AMOX").GetProperty("quantity").GetDecimal());
+        Assert.Equal(4, choices.GetProperty("incomeAccounts").GetArrayLength());
+        Assert.Equal("Afya", (await Expect(await c.PutAsJsonAsync("/api/v1/hms/payers/INS1", new { name = "Afya", coPayPercent = 10m, requiresPreAuth = true, isActive = true }, Ct), HttpStatusCode.OK)).GetProperty("name").GetString());
+        Assert.Equal(1, (await Expect(await c.PutAsJsonAsync("/api/v1/hms/wards/W1", new { name = "Ward one", bedCount = 1, bedServiceCode = "BED" }, Ct), HttpStatusCode.OK)).GetProperty("free").GetInt32());
+        Assert.Equal("P0003", (await Expect(await c.PostAsJsonAsync("/api/v1/hms/patients", new { firstName = "Ruth", lastName = "Naliaka", gender = "F" }, Ct), Saved)).GetProperty("patientNo").GetString());
+        await Expect(await c.PostAsJsonAsync("/api/v1/hms/patients", new { firstName = "Grace", lastName = "Atieno", gender = "F", nationalId = "12345678" }, Ct), HttpStatusCode.Conflict);
+        await Expect(await c.PutAsJsonAsync("/api/v1/hms/patients/P0003", new { firstName = "Ruth", lastName = "Naliaka", gender = "F", phone = "+254733000000" }, Ct), HttpStatusCode.OK);
+        Assert.Equal(1, (await Expect(await c.GetAsync("/api/v1/hms/patients?q=ruth%20nal", Ct), HttpStatusCode.OK)).GetArrayLength());
+        Assert.Equal("P0003", (await Expect(await c.GetAsync("/api/v1/hms/patients", Ct), HttpStatusCode.OK))[0].GetProperty("patientNo").GetString()); // the latest first
 
         // ---- The visit.
         var visit = await Expect(await c.PostAsJsonAsync("/api/v1/hms/visits", new { patientNo = "P001", payerCode = (string?)"INS1", branch = (string?)null, preAuthNo = (string?)null }, Ct), Saved);
@@ -136,6 +155,7 @@ public sealed class HealthcareApiTests(PostgresApiFixture fixture) : IClassFixtu
 
         // ---- Admit for a night; the one bed is then taken.
         await Expect(await c.PostAsJsonAsync($"/api/v1/hms/visits/{no}/admit", new { wardCode = "W1", bedNo = (string?)"1" }, Ct), Saved);
+        Assert.Equal("1", (await Expect(await c.GetAsync("/api/v1/hms/wards/patients", Ct), HttpStatusCode.OK))[0].GetProperty("bedNo").GetString());
         var other = await Expect(await c.PostAsJsonAsync("/api/v1/hms/visits", new { patientNo = "P002", payerCode = (string?)null, branch = (string?)null, preAuthNo = (string?)null }, Ct), Saved);
         Assert.False((await c.PostAsJsonAsync($"/api/v1/hms/visits/{other.GetProperty("visitNo").GetString()}/admit", new { wardCode = "W1", bedNo = (string?)null }, Ct))
             .IsSuccessStatusCode);
@@ -152,6 +172,10 @@ public sealed class HealthcareApiTests(PostgresApiFixture fixture) : IClassFixtu
             (bill.GetProperty("total").GetDecimal(), bill.GetProperty("payerTotal").GetDecimal(), bill.GetProperty("patientTotal").GetDecimal()));
         Assert.Equal(2, bill.GetProperty("invoices").GetArrayLength());
         Assert.False((await c.PostAsJsonAsync($"/api/v1/hms/visits/{no}/notes", new { kind = "Progress", text = "After billing" }, Ct)).IsSuccessStatusCode); // closed
+
+        var billed = await Expect(await c.GetAsync($"/api/v1/hms/visits/billed?from={DateTime.UtcNow.AddDays(-1):yyyy-MM-dd}&to={DateTime.UtcNow:yyyy-MM-dd}", Ct), HttpStatusCode.OK);
+        Assert.Equal(total, billed[0].GetProperty("total").GetDecimal());
+        Assert.StartsWith("J02.9", (await Expect(await c.GetAsync("/api/v1/hms/patients/P001/visits", Ct), HttpStatusCode.OK))[0].GetProperty("diagnosis").GetString());
 
         var claims = await Expect(await c.GetAsync("/api/v1/hms/claims?payer=INS1&from=2026-12-01&to=2026-12-31", Ct), HttpStatusCode.OK);
         var claim = claims.EnumerateArray().Single();

@@ -400,6 +400,56 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
                 dateOfBirth = (string?)"2014-03-01", guardianName = "Parent", guardianPhone = "+254700000000", guardianEmail = (string?)null,
             }, ct);
         }
+
+        const string s = "school";
+        (string Stream, string? Subject, string No, string Name)[] teachers =
+        [
+            ("7W", null, "T101", "Mary Wanjiku"), ("7W", "MAT", "E004", "David Kiprono"), ("7E", "ENG", "T101", "Mary Wanjiku"),
+            ("7W", "ENG", "T101", "Mary Wanjiku"), ("7E", "SCI", "T102", "John Kariuki"), ("7W", "SCI", "T102", "John Kariuki"),
+        ];
+        foreach (var (stream, subject, no, name) in teachers)
+        {
+            await Post(s, "edu/teachers", new { year = 2026, streamCode = stream, subjectCode = subject, staffNo = no, teacherName = name, userName = no == "E004" ? "teacher" : null }, ct);
+        }
+
+        await Post(s, "edu/grading-scales", new
+        {
+            code = "STD", name = "Standard", bands = new[]
+            {
+                new { min = 80, grade = "A", points = 12, remark = "Excellent" }, new { min = 65, grade = "B", points = 9, remark = "Good" },
+                new { min = 50, grade = "C", points = 6, remark = "Fair" }, new { min = 35, grade = "D", points = 3, remark = "Below average" }, new { min = 0, grade = "E", points = 1, remark = "Needs help" },
+            },
+        }, ct);
+        await Post(s, "edu/boarding/dormitories", new { code = "ELGON", name = "Elgon", gender = (string?)"F", capacity = 20, campus = (string?)null }, ct);
+        await Post(s, "edu/boarding/allocations", new { admissionNo = "A001", termCode = "2026-T3", dormitoryCode = "ELGON", bedNo = (string?)"1" }, ct);
+        await Put(s, "edu/fees/structures", new
+        {
+            termCode = "2026-T3", gradeCode = "G7", lines = new[]
+            {
+                new { description = "Tuition", incomeAccountCode = "4800", amount = 18_000m, boardersOnly = false, optional = false },
+                new { description = "Boarding", incomeAccountCode = "4800", amount = 14_000m, boardersOnly = true, optional = false },
+                new { description = "Transport", incomeAccountCode = "4800", amount = 6_500m, boardersOnly = false, optional = true },
+            },
+        }, ct);
+        await Put(s, "edu/fees/options", new { termCode = "2026-T3", admissionNo = "A002", items = new[] { "Transport" } }, ct);
+        await Post(s, "edu/fees/bursaries", new { termCode = "2026-T3", admissionNo = "A005", name = "County bursary", percent = 50m, amount = (decimal?)null }, ct);
+
+        // The opener has every mark but is not published; the teacher can still correct Mathematics.
+        await Post(s, "edu/exams", new { code = "OPEN-T3", name = "Opener exam", termCode = "2026-T3", satOn = "2026-09-18", outOf = 50m, scaleCode = "STD" }, ct);
+        foreach (var (subject, add) in new[] { ("MAT", 0), ("ENG", 4), ("SCI", -3) })
+        {
+            await Post(s, "edu/exams/OPEN-T3/marks", new { subjectCode = subject, streamCode = "7E", marks = new[] { Mark("A001", 41 + add), Mark("A002", 29 + add), Mark("A003", 35 + add) } }, ct);
+            await Post(s, "edu/exams/OPEN-T3/marks", new { subjectCode = subject, streamCode = "7W", marks = new[] { Mark("A004", 33 + add), Mark("A005", 24 + add), Mark("A006", 44 + add) } }, ct);
+        }
+
+        await Post(s, "edu/timetables", new
+        {
+            code = "TT-2026-T3", name = "Term 3 timetable", termCode = "2026-T3", daysPerWeek = 5, periodsPerDay = 6, maxSubjectPerDay = 2, teacherMaxPerDay = 6,
+            requirements = new[] { "7E", "7W" }.SelectMany(st => new[] { "MAT", "ENG", "SCI" }.Select(sub => new { streamCode = st, subjectCode = sub, lessonsPerWeek = 5 })).ToArray(),
+        }, ct);
+        await Post(s, "edu/timetables/TT-2026-T3/publish", new { }, ct);
+
+        static object Mark(string admissionNo, int score) => new { admissionNo, score };
     }
 
     private async Task HospitalAsync(CancellationToken ct)
@@ -408,9 +458,11 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
         const string a = "admin";
         await Post(a, "hms/payers", new { code = "CASH", name = "Cash patients", kind = "Cash", coPayPercent = 0m, requiresPreAuth = false }, ct);
         await Post(a, "hms/payers", new { code = "INS1", name = "Afya Insurance", kind = "Insurer", coPayPercent = 10m, requiresPreAuth = false }, ct);
+        await Post(a, "hms/payers", new { code = "SHA", name = "Social Health Authority", kind = "Scheme", coPayPercent = 0m, requiresPreAuth = true }, ct);
         (string Code, string Name, string Department, string Income, decimal Price, string? Item)[] services =
         [
             ("CONS", "Consultation", "Consultation", "4600", 1_000m, null), ("FBC", "Full blood count", "Laboratory", "4610", 800m, null),
+            ("XRAY", "Chest X-ray", "Imaging", "4610", 2_500m, null), ("DRESS", "Wound dressing", "Procedure", "4600", 600m, null),
             ("AMOX", "Amoxicillin", "Pharmacy", "4620", 50m, "AMOX"), ("BED", "General ward bed", "Ward", "4630", 3_000m, null),
         ];
         foreach (var (code, name, department, income, price, item) in services)
@@ -430,5 +482,15 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
             phone = (string?)null, nextOfKinName = (string?)null, nextOfKinPhone = (string?)null,
         }, ct);
         await Put(a, "hms/patients/P001/cover", new { payerCode = "INS1", memberNo = "AFYA-7788", validTo = (string?)"2027-12-31" }, ct);
+
+        // One patient waits for the doctor, the other has a blood count to be done in the laboratory.
+        const string doctor = "doctor";
+        var insured = await Post(a, "hms/visits", new { patientNo = "P001", payerCode = "INS1" }, ct);
+        await Post(doctor, $"hms/visits/{insured.GetProperty("visitNo").GetString()}/vitals", new { temperatureC = 37.2m, pulse = 78, systolic = 122, diastolic = 80, weightKg = 64m, heightCm = 165m }, ct);
+        var cash = $"hms/visits/{(await Post(a, "hms/visits", new { patientNo = "P002" }, ct)).GetProperty("visitNo").GetString()}";
+        await Post(doctor, $"{cash}/vitals", new { temperatureC = 38.6m, pulse = 96, systolic = 130, diastolic = 84 }, ct);
+        await Post(doctor, $"{cash}/notes", new { kind = "Complaint", text = "Fever and headache for three days." }, ct);
+        await Post(doctor, $"{cash}/orders", new { serviceCode = "CONS" }, ct);
+        await Post(doctor, $"{cash}/orders", new { serviceCode = "FBC", instructions = "Fasting not needed" }, ct);
     }
 }

@@ -26,6 +26,8 @@ public static class EduErrors
     public static Error StructureBilled(string term, string grade) =>
         Error.Rule("edu.structure_billed", $"Fees for {grade} in {term} are already billed: the structure cannot change.");
 
+    public static Error InUse(string why) => Error.Rule("edu.in_use", $"{why}, so it cannot be removed.");
+
     internal static Result Code(string? value, int max, string what, out string normalized)
     {
         normalized = (value ?? string.Empty).Trim().ToUpperInvariant();
@@ -69,6 +71,17 @@ public sealed class Term : AuditableEntity
 
         return new Term { Code = c, Year = year, Number = number, Name = name.Trim(), StartDate = start, EndDate = end };
     }
+
+    public Result Change(string? name, DateOnly start, DateOnly end)
+    {
+        if (end < start || EduErrors.Text(name, 100, "Term name").IsFailure)
+        {
+            return EduErrors.Invalid("Term: a name and an end date on or after the start.");
+        }
+
+        (Name, StartDate, EndDate) = (name!.Trim(), start, end);
+        return Result.Success();
+    }
 }
 
 /// <summary>A class level, e.g. Grade 6. Level orders grades and drives promotion (level + 1).</summary>
@@ -96,7 +109,16 @@ public sealed class Grade : AuditableEntity
             : new Grade { Code = c, Name = name.Trim(), Level = level };
     }
 
-    public void SetActive(bool active) => IsActive = active;
+    public Result Change(string? name, int level, bool active)
+    {
+        if (level is < 0 or > 30 || EduErrors.Text(name, 100, "Grade name").IsFailure)
+        {
+            return EduErrors.Invalid("Grade: a name and a level 0-30.");
+        }
+
+        (Name, Level, IsActive) = (name!.Trim(), level, active);
+        return Result.Success();
+    }
 }
 
 /// <summary>A stream of a grade (Grade 6 East, Grade 6 West). Campus is an org unit code when Iam:Branches is on.</summary>
@@ -129,7 +151,16 @@ public sealed class ClassStream : AuditableEntity
         return new ClassStream { Code = c, GradeId = gradeId, Name = name.Trim(), Campus = string.IsNullOrWhiteSpace(campus) ? null : campus.Trim().ToUpperInvariant() };
     }
 
-    public void SetActive(bool active) => IsActive = active;
+    public Result Change(string? name, string? campus, bool active)
+    {
+        if (EduErrors.Text(name, 50, "Stream name") is { IsFailure: true } bad)
+        {
+            return bad;
+        }
+
+        (Name, Campus, IsActive) = (name!.Trim(), string.IsNullOrWhiteSpace(campus) ? null : campus.Trim().ToUpperInvariant(), active);
+        return Result.Success();
+    }
 }
 
 public sealed class Subject : AuditableEntity
@@ -160,7 +191,16 @@ public sealed class Subject : AuditableEntity
         return new Subject { Code = c, Name = name.Trim(), Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim() };
     }
 
-    public void SetActive(bool active) => IsActive = active;
+    public Result Change(string? name, string? department, bool active)
+    {
+        if (EduErrors.Text(name, 100, "Subject name").IsFailure || department?.Trim().Length > 50)
+        {
+            return EduErrors.Invalid("Subject: a name up to 100 characters, department up to 50.");
+        }
+
+        (Name, Department, IsActive) = (name!.Trim(), string.IsNullOrWhiteSpace(department) ? null : department.Trim(), active);
+        return Result.Success();
+    }
 }
 
 /// <summary>
@@ -399,6 +439,22 @@ public sealed class Exam : AuditableEntity
         }
 
         return new Exam { Code = c, Name = name.Trim(), TermId = term.Id, Year = term.Year, SatOn = satOn, OutOf = outOf, ScaleCode = scaleCode.Trim().ToUpperInvariant() };
+    }
+
+    public Result Change(string? name, Term term, DateOnly satOn, string scaleCode)
+    {
+        if (IsPublished)
+        {
+            return EduErrors.ExamNotOpen(Code);
+        }
+
+        if (EduErrors.Text(name, 100, "Exam name").IsFailure || satOn < term.StartDate || satOn > term.EndDate)
+        {
+            return EduErrors.Invalid("Exam: a name and a date inside the term.");
+        }
+
+        (Name, SatOn, ScaleCode) = (name!.Trim(), satOn, scaleCode.Trim().ToUpperInvariant());
+        return Result.Success();
     }
 
     public Result Publish(string by, DateTimeOffset at)

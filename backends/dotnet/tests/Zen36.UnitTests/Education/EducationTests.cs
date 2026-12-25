@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Zen36.Modules.Education;
 using Zen36.Modules.Education.Application;
 using Zen36.Modules.Education.Domain;
+using Zen36.Modules.Identity.Contracts;
 using Zen36.Modules.Ledger.Contracts;
 using Zen36.SharedKernel;
 using Zen36.SharedKernel.Reporting;
@@ -33,6 +34,8 @@ public sealed class EducationTests
     private FeeAccountService Accounts => new(store, store, user);
 
     private AttendanceService Attendance => new(store, store, user, new Clock());
+
+    private SchoolDeskService Desk => new(store, store, new Names(), new Names(), new Names(), user, new Clock(), Options.Create(options));
 
     private static T Ok<T>(Result<T> result)
     {
@@ -302,8 +305,8 @@ public sealed class EducationTests
         Ok(await School.CreateTermAsync(new("2027-T2", 2027, 2, "Term 2 2027", new(2027, 5, 3), new(2027, 8, 6)), Ct));
         var copied = Ok(await School.CopyFeeStructuresAsync(new("2027-T1", "2027-T2", 10), Ct));
         Assert.Equal(2, copied.Count);
-        Assert.Equal([27_500m, 8_800m, 11_000m, 22_000m], copied[0].Lines.Select(l => l.Amount));
-        Assert.True(copied[0].Lines[1].Optional);
+        Assert.Equal([27_500m, 22_000m, 11_000m, 8_800m], copied[0].Lines.Select(l => l.Amount));
+        Assert.True(copied[0].Lines[3].Optional);
         Assert.Empty(Ok(await School.CopyFeeStructuresAsync(new("2027-T1", "2027-T2", null), Ct))); // already there
     }
 
@@ -449,6 +452,93 @@ public sealed class EducationTests
     }
 
     [Fact]
+    public async Task Set_up_is_corrected_but_an_exam_stays_inside_its_term()
+    {
+        await SetUpAsync();
+        Assert.Equal("edu.invalid", (await Desk.ChangeTermAsync("2027-t1", new("Term 1", new(2027, 3, 1), new(2027, 4, 4)), Ct)).Error.Code);
+        Assert.Equal(new DateOnly(2027, 4, 9), Ok(await Desk.ChangeTermAsync("2027-t1", new("Term 1", new(2027, 1, 6), new(2027, 4, 9)), Ct)).EndDate);
+
+        Assert.Equal("edu.exists", (await Desk.ChangeStreamAsync("G6E", new("West", null, true), Ct)).Error.Code);
+        Assert.False(Ok(await Desk.ChangeStreamAsync("G6E", new("Eastern", null, false), Ct)).IsActive);
+        Assert.Equal(2, Ok(await Desk.ChangeGradeAsync("G6", new("Class 6", 6, true), Ct)).Streams.Count);
+        Assert.Equal("Sciences", Ok(await Desk.ChangeSubjectAsync("MATH", new("Maths", "Sciences", true), Ct)).Department);
+
+        Assert.Equal("edu.invalid", (await Desk.ChangeExamAsync("CAT1", new("Cat", new(2027, 6, 1), "STD"), Ct)).Error.Code);
+        Assert.Equal("Opener", Ok(await Desk.ChangeExamAsync("CAT1", new("Opener", new(2027, 1, 20), "std"), Ct)).Name);
+        Ok(await Exams.PublishAsync("CAT1", Ct));
+        Assert.Equal("edu.exam_not_open", (await Desk.ChangeExamAsync("CAT1", new("Late", new(2027, 1, 20), "STD"), Ct)).Error.Code);
+    }
+
+    [Fact]
+    public async Task Mark_sheets_count_what_is_entered_and_open_for_their_teacher_only()
+    {
+        await SetUpAsync();
+        Ok(await School.CreateSubjectAsync(new("ART", "Art"), Ct));
+        Ok(await Exams.CreateExamAsync(new("CAT3", "Cat 3", "2027-T1", new(2027, 2, 10), 50, "STD"), Ct));
+        Ok(await Exams.EnterMarksAsync("CAT3", new("MATH", "G6E", [new("A1", 40)]), Ct));
+        Ok(await Exams.EnterMarksAsync("CAT3", new("ART", "G6W", [new("B1", 30)]), Ct)); // nobody teaches it: listed because it has marks
+
+        user.Permissions.Clear();
+        user.Permissions.Add("edu.marks.enter");
+        user.Name = "mary";
+        var sheets = Ok(await Desk.ExamAsync("cat3", Ct)).Sheets;
+        Assert.Equal([("G6E", "ENG", 0, 2, false), ("G6E", "MATH", 1, 2, true), ("G6W", "ART", 1, 2, true), ("G6W", "ENG", 0, 2, true), ("G6W", "MATH", 0, 2, true)],
+            sheets.Select(s => (s.StreamCode, s.SubjectCode, s.Entered, s.Students, s.CanEnter)));
+        var sheet = Ok(await Desk.MarkSheetAsync("CAT3", "g6e", "math", Ct));
+        Assert.Equal([("A1", 40m), ("A2", null)], sheet.Students.Select(s => (s.AdmissionNo, s.Score)));
+        Assert.Equal("edu.not_your_class", (await Desk.MarkSheetAsync("CAT3", "G6E", "ENG", Ct)).Error.Code);
+    }
+
+    [Fact]
+    public async Task Only_what_was_never_used_can_be_removed()
+    {
+        await SetUpAsync();
+        user.Permissions.Add(TimetableService.ManageTimetables);
+        foreach (var code in new[] { "CAT2", "WRONG" })
+        {
+            Ok(await Exams.CreateExamAsync(new(code, code, "2027-T1", new(2027, 2, 10), 50, "STD"), Ct));
+        }
+
+        Ok(await Exams.CreateCombinationAsync(new("T1", "Term 1", 2027, "2027-T1", "STD", [new("CAT1", 50), new("CAT2", 50)]), Ct));
+        Assert.Equal("edu.in_use", (await Desk.RemoveExamAsync("CAT1", Ct)).Error.Code);
+        Assert.True((await Desk.RemoveExamAsync("WRONG", Ct)).IsSuccess);
+        Assert.True((await Desk.RemoveCombinationAsync("T1", Ct)).IsSuccess);
+        Assert.Equal(["CAT1", "CAT2", "END1"], (await Exams.ListExamsAsync(2027, Ct)).Select(e => e.Code).Order());
+
+        // Today is 10 January: the first roster has started, the second has not.
+        Ok(await Boarding.CreateRosterAsync(new("DUTY1", "Now", "2027-T1", null, null, 1, DutySlotLength.Week, [new("T1", "Mary")], null), Ct));
+        Ok(await Boarding.CreateRosterAsync(new("DUTY2", "Later", "2027-T1", new(2027, 2, 1), null, 1, DutySlotLength.Week, [new("T1", "Mary")], null), Ct));
+        Assert.Equal("edu.in_use", (await Desk.RemoveRosterAsync("DUTY1", Ct)).Error.Code);
+        Assert.True((await Desk.RemoveRosterAsync("DUTY2", Ct)).IsSuccess);
+        Assert.Equal("DUTY1", Assert.Single(await Desk.RostersAsync(Ct)).Code);
+
+        Ok(await School.AssignTeacherAsync(new(2027, "G6E", "MATH", "T1", "Mary", "mary"), Ct));
+        Ok(await Timetables.CreateAsync(new("TT1", "Draft", "2027-T1", 5, 6, 2, 6, [new("G6E", "MATH", 5)], null), Ct));
+        Ok(await Timetables.CreateAsync(new("TT2", "Final", "2027-T1", 5, 6, 2, 6, [new("G6E", "MATH", 5)], null), Ct));
+        Ok(await Timetables.PublishAsync("TT2", Ct));
+        Assert.Equal("edu.in_use", (await Desk.RemoveTimetableAsync("TT2", Ct)).Error.Code);
+        user.Permissions.Remove(TimetableService.ManageTimetables);
+        Assert.Equal(("TT2", 5, 5), Assert.Single((await Desk.TimetablesAsync(Ct)).Select(t => (t.Code, t.Lessons, t.Required)))); // no drafts
+        Assert.True((await Desk.RemoveTimetableAsync("TT1", Ct)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Choices_only_for_what_the_user_sets_up()
+    {
+        user.Permissions.Clear();
+        var none = await Desk.ChoicesAsync(Ct);
+        Assert.True(none.FeesReady);
+        Assert.Empty(none.Users);
+        Assert.Empty(none.Campuses);
+        Assert.Empty(none.IncomeAccounts);
+        user.Permissions.UnionWith(["edu.setup.manage", "edu.fees.manage"]);
+        options.ReceivableAccountCode = "";
+        var all = await Desk.ChoicesAsync(Ct);
+        Assert.False(all.FeesReady);
+        Assert.Equal(("mary", "NRB", "4800"), (Assert.Single(all.Users).Code, Assert.Single(all.Campuses).Code, Assert.Single(all.IncomeAccounts).Code));
+    }
+
+    [Fact]
     public void Combine_weights_parts_and_skips_missed_ones()
     {
         var (s1, math, cat, end) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
@@ -509,6 +599,22 @@ public sealed class EducationTests
             Task.FromResult(Invoices.FirstOrDefault(i => i.CustomerCode == customerCode && i.Reference == reference) is { } i
                 ? new ExistingArInvoice(Guid.NewGuid(), "INV-OLD", i.Lines.Sum(l => l.Quantity * l.UnitPrice), false)
                 : null);
+    }
+
+    private sealed class Names : IUserDirectory, IOrganisation, IAccountList
+    {
+        private static readonly OrgUnitInfo[] units = [new("NRB", "Nairobi", "Branch", null, true), new("OPS", "Operations", "Department", "NRB", true)];
+
+        Task<IReadOnlyList<UserNameInfo>> IUserDirectory.ListActiveAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<UserNameInfo>>([new("mary", "Mary Teacher")]);
+
+        Task<IReadOnlyList<LedgerAccountInfo>> IAccountList.ListActiveAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LedgerAccountInfo>>([new("4800", "School fees", "Income", true), new("1100", "Receivables", "Asset", true)]);
+
+        public Task<IReadOnlyList<OrgUnitInfo>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<OrgUnitInfo>>(units);
+
+        public Task<OrgUnitInfo?> FindAsync(string code, CancellationToken cancellationToken) => Task.FromResult(units.FirstOrDefault(u => u.Code == code));
+
+        public Task<IReadOnlyList<string>> WithDescendantsAsync(string code, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([code]);
     }
 
     private sealed class User : ICurrentUser

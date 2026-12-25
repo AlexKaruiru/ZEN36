@@ -17,8 +17,26 @@ public abstract class HmsControllerBase : ApiControllerBase
 
 /// <summary>Payers (cash, insurers, schemes, corporates), the price list with payer rates, and wards.</summary>
 [Route("hms")]
-public sealed class HospitalSetupController(HospitalSetupService setup) : HmsControllerBase
+public sealed class HospitalSetupController(HospitalSetupService setup, HospitalDeskService desk) : HmsControllerBase
 {
+    /// <summary>Lists to choose from, for people who may not open the screens they come from. Each only for who needs it.</summary>
+    [HttpGet("choices")]
+    [RequirePermission("hms.patients.view")]
+    public async Task<ActionResult<HospitalChoicesDto>> Choices(CancellationToken ct) => Ok(await desk.ChoicesAsync(ct));
+
+    [HttpPut("payers/{code}")]
+    [RequirePermission("hms.setup.manage")]
+    public async Task<ActionResult<PayerDto>> UpdatePayer(string code, UpdatePayerRequest request, CancellationToken ct) => Respond(await setup.UpdatePayerAsync(code, request, ct));
+
+    [HttpPut("wards/{code}")]
+    [RequirePermission("hms.setup.manage")]
+    public async Task<ActionResult<WardDto>> UpdateWard(string code, UpdateWardRequest request, CancellationToken ct) => Respond(await setup.UpdateWardAsync(code, request, ct));
+
+    /// <summary>Who is in which bed now.</summary>
+    [HttpGet("wards/patients")]
+    [RequirePermission("hms.wards", "hms.clinical")]
+    public async Task<ActionResult<IReadOnlyList<InpatientDto>>> Inpatients(CancellationToken ct) => Ok(await desk.InpatientsAsync(ct));
+
     [HttpGet("payers")]
     [RequirePermission("hms.patients.view")]
     public async Task<ActionResult<IReadOnlyList<PayerDto>>> Payers(CancellationToken ct) => Ok(await setup.ListPayersAsync(ct));
@@ -54,11 +72,11 @@ public sealed class HospitalSetupController(HospitalSetupService setup) : HmsCon
 }
 
 [Route("hms/patients")]
-public sealed class PatientsController(CareService care) : HmsControllerBase
+public sealed class PatientsController(CareService care, HospitalDeskService desk) : HmsControllerBase
 {
     [HttpGet]
     [RequirePermission("hms.patients.view")]
-    public async Task<ActionResult<IReadOnlyList<PatientDto>>> Search([FromQuery] string q, CancellationToken ct) => Ok(await care.SearchPatientsAsync(q, ct));
+    public async Task<ActionResult<IReadOnlyList<PatientDto>>> Search([FromQuery] string? q, CancellationToken ct) => Ok(await care.SearchPatientsAsync(q ?? string.Empty, ct));
 
     [HttpPost]
     [RequirePermission("hms.patients.manage")]
@@ -67,6 +85,15 @@ public sealed class PatientsController(CareService care) : HmsControllerBase
     [HttpGet("{patientNo}")]
     [RequirePermission("hms.patients.view")]
     public async Task<ActionResult<PatientDto>> Get(string patientNo, CancellationToken ct) => Respond(await care.GetPatientAsync(patientNo, ct));
+
+    [HttpPut("{patientNo}")]
+    [RequirePermission("hms.patients.manage")]
+    public async Task<ActionResult<PatientDto>> Update(string patientNo, UpdatePatientRequest request, CancellationToken ct) => Respond(await care.UpdatePatientAsync(patientNo, request, ct));
+
+    /// <summary>Every visit, the latest first; the diagnosis only for clinicians.</summary>
+    [HttpGet("{patientNo}/visits")]
+    [RequirePermission("hms.patients.view")]
+    public async Task<ActionResult<IReadOnlyList<PatientVisitDto>>> Visits(string patientNo, CancellationToken ct) => Respond(await desk.VisitsOfAsync(patientNo, ct));
 
     [HttpPut("{patientNo}/cover")]
     [RequirePermission("hms.patients.manage")]
@@ -92,7 +119,7 @@ public sealed class AppointmentsController(CareService care) : HmsControllerBase
     /// <summary>The patient arrived: opens (or joins) their visit.</summary>
     [HttpPost("{id:guid}/arrive")]
     [RequirePermission("hms.patients.manage")]
-    public async Task<ActionResult<AppointmentDto>> Arrive(Guid id, CancellationToken ct) => Respond(await care.ArriveAsync(id, ct));
+    public async Task<ActionResult<AppointmentDto>> Arrive(Guid id, [FromQuery] string? payer, CancellationToken ct) => Respond(await care.ArriveAsync(id, payer, ct));
 
     [HttpPost("{id:guid}/cancel")]
     [RequirePermission("hms.appointments")]
@@ -101,7 +128,7 @@ public sealed class AppointmentsController(CareService care) : HmsControllerBase
 
 /// <summary>Visits: the queue, triage, clinical record, orders, admission and billing.</summary>
 [Route("hms/visits")]
-public sealed class VisitsController(CareService care, HospitalBillingService billing) : HmsControllerBase
+public sealed class VisitsController(CareService care, HospitalBillingService billing, HospitalDeskService desk) : HmsControllerBase
 {
     [HttpPost]
     [RequirePermission("hms.patients.manage")]
@@ -111,13 +138,18 @@ public sealed class VisitsController(CareService care, HospitalBillingService bi
     [RequirePermission("hms.patients.view")]
     public async Task<ActionResult<IReadOnlyList<QueueEntryDto>>> Queue([FromQuery] VisitStage? stage, CancellationToken ct) => Ok(await care.QueueAsync(stage, ct));
 
-    /// <summary>The whole clinical record of the visit.</summary>
+    /// <summary>Visits billed (closed) from..to.</summary>
+    [HttpGet("billed")]
+    [RequirePermission("hms.billing")]
+    public async Task<ActionResult<IReadOnlyList<BilledVisitDto>>> Billed([FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) => Ok(await desk.BilledAsync(from, to, ct));
+
+    /// <summary>The visit; the medical record in it only for clinicians, charges also for billing.</summary>
     [HttpGet("{visitNo}")]
-    [RequirePermission("hms.clinical")]
+    [RequirePermission("hms.patients.view")]
     public async Task<ActionResult<VisitDto>> Get(string visitNo, CancellationToken ct) => Respond(await care.GetVisitAsync(visitNo, ct));
 
     [HttpPost("{visitNo}/stage")]
-    [RequirePermission("hms.patients.view")]
+    [RequirePermission("hms.patients.manage", "hms.triage", "hms.clinical", "hms.lab", "hms.pharmacy", "hms.wards", "hms.billing")]
     public async Task<ActionResult<VisitDto>> Move(string visitNo, [FromQuery] VisitStage stage, CancellationToken ct) => Respond(await care.MoveAsync(visitNo, stage, ct));
 
     [HttpPut("{visitNo}/pre-auth")]
@@ -163,7 +195,7 @@ public sealed class VisitsController(CareService care, HospitalBillingService bi
 public sealed class OrdersController(CareService care) : HmsControllerBase
 {
     [HttpGet("worklist")]
-    [RequirePermission("hms.patients.view")]
+    [RequirePermission("hms.lab", "hms.lab.verify", "hms.pharmacy", "hms.clinical")]
     public async Task<ActionResult<IReadOnlyList<WorklistEntryDto>>> Worklist([FromQuery] Department department, CancellationToken ct) => Ok(await care.WorklistAsync(department, ct));
 
     [HttpPost("{id:guid}/result")]

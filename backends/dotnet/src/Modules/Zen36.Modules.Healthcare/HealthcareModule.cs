@@ -31,6 +31,7 @@ public sealed class HealthcareModule : IModule
         services.AddScoped<HospitalSetupService>();
         services.AddScoped<CareService>();
         services.AddScoped<HospitalBillingService>();
+        services.AddScoped<HospitalDeskService>();
         services.AddScoped<Zen36.SharedKernel.Reporting.IReportSource, HospitalReportSource>();
     }
 

@@ -19,10 +19,15 @@ const demoAccounts: DemoAccount[] = [
   { userName: "sales", label: msg("demo.sales") },
   { userName: "legal", label: msg("demo.legal") },
   { userName: "banking", label: msg("demo.banking") },
+  { userName: "school", label: msg("demo.school") },
   { userName: "store", label: msg("demo.store") },
   { userName: "cashier", label: msg("demo.cashier") },
   { userName: "teacher", label: msg("demo.teacher") },
   { userName: "doctor", label: msg("demo.doctor") },
+  { userName: "reception", label: msg("demo.reception") },
+  { userName: "nurse", label: msg("demo.nurse") },
+  { userName: "labtech", label: msg("demo.labtech") },
+  { userName: "pharmacist", label: msg("demo.pharmacist") },
   { userName: "viewer", label: msg("demo.viewer") },
 ];
 
