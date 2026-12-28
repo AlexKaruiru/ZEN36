@@ -33,6 +33,7 @@ function CompanyForm({ company, onClose }: { company: Company; onClose: () => vo
     email: company.email ?? "",
     website: company.website ?? "",
     taxPin: company.taxPin ?? "",
+    paymentDetails: company.paymentDetails ?? "",
     logo: company.logo ?? null,
   });
   const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }));
@@ -74,6 +75,14 @@ function CompanyForm({ company, onClose }: { company: Company; onClose: () => vo
           />
         </Field>
       ))}
+      <Field label={msg("org.paymentDetails")} hint={msg("org.paymentDetailsHint")}>
+        <Textarea
+          rows={3}
+          maxLength={500}
+          value={form.paymentDetails}
+          onChange={(e) => set({ paymentDetails: e.target.value })}
+        />
+      </Field>
     </ActionDialog>
   );
 }

@@ -26,6 +26,8 @@ export interface Doc {
   /** Below the tables, on the right. */
   sums?: { label: string; value: number; strong?: boolean }[];
   notes?: (string | null | undefined)[];
+  /** Bank account or paybill of the company below the sums: on what a customer still has to pay. */
+  toPay?: boolean;
   /** Printed across every page: "NOT APPROVED". */
   mark?: string | null;
   /** Lines to sign on paper: "Received by". */
@@ -41,6 +43,7 @@ export interface Letterhead {
   email?: string | null;
   website?: string | null;
   taxPin?: string | null;
+  paymentDetails?: string | null;
   /** A data URL. */
   logo?: string | null;
 }

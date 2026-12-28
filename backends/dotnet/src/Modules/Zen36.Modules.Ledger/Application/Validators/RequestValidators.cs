@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using FluentValidation.Results;
 using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.SharedKernel;
@@ -138,6 +138,7 @@ public sealed class CreateCustomerRequestValidator : AbstractValidator<CreateCus
         RuleFor(x => x.PaymentTermsDays).InclusiveBetween(0, 365);
         RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0m);
         RuleFor(x => x.TaxNumber).MaximumLength(30);
+        RuleFor(x => x.Email).MaximumLength(200).Matches(@"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$").When(x => !string.IsNullOrWhiteSpace(x.Email)).WithMessage("The e-mail address is not complete.");
     }
 }
 
@@ -149,6 +150,7 @@ public sealed class UpdateCustomerRequestValidator : AbstractValidator<UpdateCus
         RuleFor(x => x.PaymentTermsDays).InclusiveBetween(0, 365);
         RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0m);
         RuleFor(x => x.TaxNumber).MaximumLength(30);
+        RuleFor(x => x.Email).MaximumLength(200).Matches(@"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$").When(x => !string.IsNullOrWhiteSpace(x.Email)).WithMessage("The e-mail address is not complete.");
     }
 }
 
@@ -192,6 +194,7 @@ public sealed class CreateSupplierRequestValidator : AbstractValidator<CreateSup
         RuleFor(x => x.PayableAccountCode).NotEmpty().MaximumLength(20);
         RuleFor(x => x.PaymentTermsDays).InclusiveBetween(0, 365);
         RuleFor(x => x.TaxNumber).MaximumLength(30);
+        RuleFor(x => x.Email).MaximumLength(200).Matches(@"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$").When(x => !string.IsNullOrWhiteSpace(x.Email)).WithMessage("The e-mail address is not complete.");
     }
 }
 
@@ -202,6 +205,7 @@ public sealed class UpdateSupplierRequestValidator : AbstractValidator<UpdateSup
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.PaymentTermsDays).InclusiveBetween(0, 365);
         RuleFor(x => x.TaxNumber).MaximumLength(30);
+        RuleFor(x => x.Email).MaximumLength(200).Matches(@"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$").When(x => !string.IsNullOrWhiteSpace(x.Email)).WithMessage("The e-mail address is not complete.");
     }
 }
 

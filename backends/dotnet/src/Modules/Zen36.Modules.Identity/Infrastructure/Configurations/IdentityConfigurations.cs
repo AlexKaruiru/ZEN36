@@ -149,6 +149,7 @@ internal sealed class CompanyDetailsConfiguration : IEntityTypeConfiguration<Com
         b.Property(x => x.Email).HasMaxLength(100);
         b.Property(x => x.Website).HasMaxLength(100);
         b.Property(x => x.TaxPin).HasMaxLength(20);
+        b.Property(x => x.PaymentDetails).HasMaxLength(500);
         b.Property(x => x.Logo).HasMaxLength(CompanyDetails.MaxLogo);
         b.HasOne<OrgUnit>().WithOne().HasForeignKey<CompanyDetails>(x => x.Id).OnDelete(DeleteBehavior.Restrict);
     }
@@ -177,5 +178,25 @@ internal sealed class SettingChangeConfiguration : IEntityTypeConfiguration<Sett
         b.Property(x => x.NewValue).HasMaxLength(SettingChange.MaxValue);
         b.HasIndex(x => new { x.Key, x.VerifiedAt });
         b.HasIndex(x => x.Key).IsUnique().HasDatabaseName("ux_setting_changes_waiting").HasFilter("status = 'Pending' AND NOT is_deleted");
+    }
+}
+
+internal sealed class MailMessageConfiguration : IEntityTypeConfiguration<MailMessage>
+{
+    public void Configure(EntityTypeBuilder<MailMessage> b)
+    {
+        b.ToTable("mail_messages");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.To).HasColumnName("recipients").HasMaxLength(MailMessage.MaxTo).IsRequired();
+        b.Property(x => x.ReplyTo).HasMaxLength(200);
+        b.Property(x => x.Subject).HasMaxLength(MailMessage.MaxSubject).IsRequired();
+        b.Property(x => x.Body).HasMaxLength(MailMessage.MaxBody).IsRequired();
+        b.Property(x => x.Reference).HasMaxLength(MailMessage.MaxReference);
+        b.Property(x => x.FileName).HasMaxLength(MailMessage.MaxFileName).IsRequired();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.LastError).HasMaxLength(MailMessage.MaxError);
+        b.HasIndex(x => x.CreatedAt);
+        b.HasIndex(x => x.Reference);
+        b.HasIndex(x => x.NextAttemptAt).HasDatabaseName("ix_mail_messages_waiting").HasFilter("status = 'Queued'");
     }
 }

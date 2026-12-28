@@ -114,16 +114,19 @@ public sealed class CompanyDetails : AuditableEntity
 
     public string? TaxPin { get; private set; }
 
+    /// <summary>Bank account or paybill, printed on invoices and statements.</summary>
+    public string? PaymentDetails { get; private set; }
+
     public string? Logo { get; private set; }
 
     /// <summary>Replaces everything; empty = not printed.</summary>
-    public Result Change(string? address, string? phone, string? email, string? website, string? taxPin, string? logo)
+    public Result Change(string? address, string? phone, string? email, string? website, string? taxPin, string? logo, string? paymentDetails = null)
     {
         var pin = Clean(taxPin)?.ToUpperInvariant();
-        var (a, p, e, w, l) = (Clean(address), Clean(phone), Clean(email), Clean(website), Clean(logo));
-        if (a?.Length > 300 || p?.Length > 50 || e?.Length > 100 || w?.Length > 100)
+        var (a, p, e, w, pay, l) = (Clean(address), Clean(phone), Clean(email), Clean(website), Clean(paymentDetails), Clean(logo));
+        if (a?.Length > 300 || p?.Length > 50 || e?.Length > 100 || w?.Length > 100 || pay?.Length > 500)
         {
-            return OrganisationErrors.CompanyInvalid("Address up to 300 characters, phone 50, e-mail and website 100.");
+            return OrganisationErrors.CompanyInvalid("Address up to 300 characters, phone 50, e-mail and website 100, how to pay 500.");
         }
 
         if (e is not null && (e.Contains(' ') || e.IndexOf('@') is <= 0 || e.EndsWith('@')))
@@ -141,7 +144,7 @@ public sealed class CompanyDetails : AuditableEntity
             return OrganisationErrors.CompanyInvalid("The logo must be a PNG or JPEG picture of at most 150 KB.");
         }
 
-        (Address, Phone, Email, Website, TaxPin, Logo) = (a, p, e, w, pin, l);
+        (Address, Phone, Email, Website, TaxPin, PaymentDetails, Logo) = (a, p, e, w, pin, pay, l);
         return Result.Success();
     }
 

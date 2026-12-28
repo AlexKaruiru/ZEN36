@@ -28,6 +28,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<SettingChange> SettingChanges => Set<SettingChange>();
 
+    public DbSet<MailMessage> MailMessages => Set<MailMessage>();
+
     protected override string Schema => SchemaName;
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>

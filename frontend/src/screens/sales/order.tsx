@@ -1,15 +1,17 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
-import { PartyLink, receivables } from "@/components/ledger/trade";
+import { PartyLink, partyEmail, receivables } from "@/components/ledger/trade";
 import { EndOrder } from "@/components/orders/end-order";
 import { QueryState } from "@/components/query-state";
 import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader, Section } from "@/components/ui";
 import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { type SalesOrder, sellingApi } from "@/lib/api/sales/selling";
+import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { orderPaper } from "./papers";
@@ -59,6 +61,7 @@ function OrderPage({ order }: { order: SalesOrder }) {
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(order.number), [setTitle, order.number]);
   const { open } = useWorkspace();
+  const queries = useQueryClient();
   const { data: deliveries = [] } = useQuery({
     queryKey: ["sales", "deliveries", { orderId: order.id }],
     queryFn: () => sellingApi.deliveries(order.id),
@@ -84,6 +87,12 @@ function OrderPage({ order }: { order: SalesOrder }) {
         actions={
           <>
             <PreviewButton of={() => orderPaper(order)} />
+            <EmailButton
+              of={() => orderPaper(order)}
+              to={() => partyEmail(queries, receivables, order.customerCode)}
+              name={order.customerName}
+              mark={markOf(order)}
+            />
             <ApprovalActions
               name={order.number}
               record={order}

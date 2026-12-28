@@ -80,3 +80,13 @@ it("runs a statement's balance over what is posted only, invoice before receipt 
   ]);
   expect(paper.sums?.[0]?.value).toBe(16.32);
 });
+
+it("says how to pay only on what a customer still has to pay", () => {
+  const of = (side: typeof receivables, change: object) =>
+    documentPaper(side, { ...invoice, status: "Approved", outstanding: 100, ...change } as TradeDocument)
+      .toPay;
+  expect(of(receivables, {})).toBe(true);
+  expect(of(receivables, { outstanding: 0 })).toBe(false);
+  expect(of(receivables, { status: "Pending" })).toBe(false);
+  expect(of(payables, {})).toBe(false);
+});

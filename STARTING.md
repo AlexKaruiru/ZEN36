@@ -151,6 +151,16 @@ applies. It is skipped when account 1010 already exists. Account codes match `ap
 
 To start again from nothing: drop and recreate `zen36_dev`, then run `seed-demo` again.
 
+## Sending e-mail
+
+In Development nothing is sent: each message is written as an `.eml` file to `src/Zen36.Host/App_Data/mail` (opens in Outlook or Thunderbird). For a real mail server, in the git-ignored `appsettings.Development.local.json` (or the environment, `Mail__Password`):
+
+```json
+"Mail": { "PickupFolder": "", "Host": "smtp.example.com", "Port": 587, "User": "erp@example.com", "Password": "...", "From": "erp@example.com" }
+```
+
+Port 587 with STARTTLS; port 465 does not work. Restart the API afterwards. Without `Host` or `From` the screens say that mail is not set up.
+
 ## Upgrading versions (keep it a one-file change)
 
 Everything that names a version lives in **one place**, so an upgrade is a few lines plus a build:

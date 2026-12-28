@@ -11,6 +11,7 @@ public sealed record SupplierDto(
     string PayableAccountCode,
     int PaymentTermsDays,
     string? TaxNumber,
+    string? Email,
     bool IsActive);
 
 public sealed record CreateSupplierRequest(
@@ -19,9 +20,10 @@ public sealed record CreateSupplierRequest(
     string CurrencyCode,
     string PayableAccountCode,
     int PaymentTermsDays,
-    string? TaxNumber);
+    string? TaxNumber,
+    string? Email = null);
 
-public sealed record UpdateSupplierRequest(string Name, int PaymentTermsDays, string? TaxNumber);
+public sealed record UpdateSupplierRequest(string Name, int PaymentTermsDays, string? TaxNumber, string? Email = null);
 
 public sealed record BillLineRequest(string Description, string ExpenseAccountCode, decimal Quantity, decimal UnitPrice, string? TaxCode);
 

@@ -3,12 +3,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
+import { partyEmail, receivables } from "@/components/ledger/trade";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
 import { useScreenTab } from "@/components/workspace/workspace";
 import { type Delivery, sellingApi } from "@/lib/api/sales/selling";
+import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { deliveryPaper } from "./papers";
@@ -43,13 +46,12 @@ function DeliveryPage({ delivery }: { delivery: Delivery }) {
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(delivery.number), [setTitle, delivery.number]);
   const queries = useQueryClient();
-  const asPaper = async () => {
-    const order = await queries.ensureQueryData({
+  const theOrder = () =>
+    queries.ensureQueryData({
       queryKey: ["sales", "order", delivery.orderId],
       queryFn: () => sellingApi.order(delivery.orderId),
     });
-    return deliveryPaper(delivery, order.customerName);
-  };
+  const asPaper = async () => deliveryPaper(delivery, (await theOrder()).customerName);
   return (
     <>
       <PageHeader
@@ -63,6 +65,11 @@ function DeliveryPage({ delivery }: { delivery: Delivery }) {
         actions={
           <>
             <PreviewButton of={asPaper} />
+            <EmailButton
+              of={asPaper}
+              to={async () => partyEmail(queries, receivables, (await theOrder()).customerCode)}
+              mark={markOf(delivery)}
+            />
             <ApprovalActions
               name={delivery.number}
               record={delivery}

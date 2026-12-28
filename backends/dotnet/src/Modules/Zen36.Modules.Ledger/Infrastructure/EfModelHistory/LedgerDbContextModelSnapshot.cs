@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223182318_AddMaker";
+    public override string LastMigrationId => "20261228045217_AddPartyEmail";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1413,6 +1413,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(3)")
                     .HasColumnName("currency_code");
 
+                b.Property<string>("Email")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("email");
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
@@ -1922,6 +1927,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(3)
                     .HasColumnType("character varying(3)")
                     .HasColumnName("currency_code");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("email");
 
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")

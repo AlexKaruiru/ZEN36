@@ -15,7 +15,7 @@ export type Party = Omit<Schemas["SupplierDto"], "payableAccountCode"> & {
   /** Customers only; null = no limit. */
   creditLimit: number | null;
 };
-export type PartyDetails = Pick<Party, "name" | "paymentTermsDays" | "creditLimit" | "taxNumber">;
+export type PartyDetails = Pick<Party, "name" | "paymentTermsDays" | "creditLimit" | "taxNumber" | "email">;
 export type NewParty = PartyDetails & Pick<Party, "code" | "currencyCode" | "accountCode">;
 
 /** An invoice to a customer or a bill from a supplier. */

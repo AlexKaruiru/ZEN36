@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
 import { JournalLink } from "@/components/ledger/links";
 import { useAccounts } from "@/components/ledger/pickers";
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui";
 import { useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import type { Settlement } from "@/lib/api/ledger/trade";
+import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { settlementPaper } from "./papers";
@@ -47,6 +49,12 @@ function SettlementPage({ side, settlement }: { side: Side; settlement: Settleme
   const queries = useQueryClient();
   const byId = new Map(documents.map((i) => [i.id, i]));
   const bank = accounts.find((a) => a.code === settlement.bankAccountCode);
+
+  const party = parties.find((p) => p.code === settlement.partyCode);
+  const asPaper = async () => {
+    const all = await queries.ensureQueryData(ofParty); // it names what was paid
+    return settlementPaper(side, settlement, new Map(all.map((d) => [d.id, d])), party);
+  };
 
   const columns: Column<Settlement["allocations"][number]>[] = [
     {
@@ -79,17 +87,15 @@ function SettlementPage({ side, settlement }: { side: Side; settlement: Settleme
         }
         actions={
           <>
-            <PreviewButton
-              of={async () => {
-                const all = await queries.ensureQueryData(ofParty); // it names what was paid
-                return settlementPaper(
-                  side,
-                  settlement,
-                  new Map(all.map((d) => [d.id, d])),
-                  parties.find((p) => p.code === settlement.partyCode),
-                );
-              }}
-            />
+            <PreviewButton of={asPaper} />
+            {side.key === "ar" && (
+              <EmailButton
+                of={asPaper}
+                to={async () => party?.email}
+                name={party?.name}
+                mark={markOf(settlement)}
+              />
+            )}
             <ApprovalActions
               name={settlement.number}
               record={settlement}

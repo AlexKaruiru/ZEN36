@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
 import { useAccounts } from "@/components/ledger/pickers";
 import { type Side, useParties } from "@/components/ledger/trade";
@@ -93,6 +94,14 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
                 of={() => statementPaper(side, party, all.documents, all.settlements)}
               />
             )}
+            {all && side.key === "ar" && (
+              <EmailButton
+                of={() => statementPaper(side, party, all.documents, all.settlements)}
+                to={async () => party.email}
+                name={name}
+                mark={null}
+              />
+            )}
             {canEdit && (
               <>
                 <Button variant="secondary" onClick={() => setDialog("active")}>
@@ -123,6 +132,7 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
                 },
                 { label: msg("party.terms"), value: msg("party.days", { days: party.paymentTermsDays }) },
                 { label: msg("party.taxNumber"), value: party.taxNumber },
+                { label: msg("org.email"), value: party.email },
                 {
                   label: msg(`${side.key}.controlAccount`),
                   value: `${party.accountCode} ${account?.name ?? ""}`,

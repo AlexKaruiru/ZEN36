@@ -16,7 +16,9 @@
     "core.security.view",
     "core.records.delete_any",
     "core.org.view",
-    "core.org.manage"
+    "core.org.manage",
+    "core.mail.send",
+    "core.mail.view"
   ],
   "menus": [
     { "id": "core.org", "label": "menu.core.org", "route": "/settings/organisation" },
@@ -34,6 +36,11 @@
       "id": "core.security",
       "label": "menu.core.security",
       "route": "/settings/security-events"
+    },
+    {
+      "id": "core.mail",
+      "label": "menu.core.mail",
+      "route": "/settings/mail"
     },
     {
       "id": "core.settings",

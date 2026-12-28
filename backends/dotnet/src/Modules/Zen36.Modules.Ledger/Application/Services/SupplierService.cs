@@ -32,7 +32,7 @@ public sealed class SupplierService(
             return validation.ToError();
         }
 
-        var created = Supplier.Create(request.Code, request.Name, request.CurrencyCode, request.PayableAccountCode, request.PaymentTermsDays, request.TaxNumber);
+        var created = Supplier.Create(request.Code, request.Name, request.CurrencyCode, request.PayableAccountCode, request.PaymentTermsDays, request.TaxNumber, request.Email);
         if (created.IsFailure)
         {
             return created.Error;
@@ -83,7 +83,7 @@ public sealed class SupplierService(
             return validation.ToError();
         }
 
-        return await ChangeAsync(code, c => c.Update(request.Name, request.PaymentTermsDays, request.TaxNumber), cancellationToken);
+        return await ChangeAsync(code, c => c.Update(request.Name, request.PaymentTermsDays, request.TaxNumber, request.Email), cancellationToken);
     }
 
     public Task<Result<SupplierDto>> ActivateAsync(string code, CancellationToken cancellationToken) =>

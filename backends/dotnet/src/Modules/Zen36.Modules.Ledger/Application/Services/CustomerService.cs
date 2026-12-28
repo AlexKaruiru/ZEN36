@@ -43,7 +43,7 @@ public sealed class CustomerService(
             return validation.ToError();
         }
 
-        var created = Customer.Create(request.Code, request.Name, request.CurrencyCode, request.ReceivableAccountCode, request.PaymentTermsDays, request.CreditLimit, request.TaxNumber);
+        var created = Customer.Create(request.Code, request.Name, request.CurrencyCode, request.ReceivableAccountCode, request.PaymentTermsDays, request.CreditLimit, request.TaxNumber, request.Email);
         if (created.IsFailure)
         {
             return created.Error;
@@ -94,7 +94,7 @@ public sealed class CustomerService(
             return validation.ToError();
         }
 
-        return await ChangeAsync(code, c => c.Update(request.Name, request.PaymentTermsDays, request.CreditLimit, request.TaxNumber), cancellationToken);
+        return await ChangeAsync(code, c => c.Update(request.Name, request.PaymentTermsDays, request.CreditLimit, request.TaxNumber, request.Email), cancellationToken);
     }
 
     public Task<Result<CustomerDto>> ActivateAsync(string code, CancellationToken cancellationToken) =>

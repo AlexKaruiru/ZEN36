@@ -76,6 +76,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
             b.UseSetting("Banking:DefaultCoreBranch", "001");
             b.UseSetting("Banking:Gateway:Mode", "Simulate");
             b.UseSetting("Edms:StoragePath", FilesPath);
+            b.UseSetting("Mail:PickupFolder", Path.Combine(FilesPath, "mail"));
 
         });
     }

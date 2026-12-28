@@ -18,6 +18,7 @@ export function documentPaper(side: Side, d: TradeDocument, party?: Party): Doc 
     title: msg(bill ? "file.bill" : "ar.document"),
     number: d.number,
     mark: markOf(d),
+    toPay: !bill && d.status === "Approved" && d.outstanding > 0,
     facts: [
       ...partyFacts(side, d.partyCode, party),
       { label: msg("doc.partyNumber"), value: d.partyNumber },
@@ -145,6 +146,7 @@ export function statementPaper(
   });
   return {
     title: msg("file.statement"),
+    toPay: side.key === "ar" && cents > 0,
     fileName: `${msg("file.statement")} ${party.code} ${today()}`,
     facts: [
       ...partyFacts(side, party.code, party),

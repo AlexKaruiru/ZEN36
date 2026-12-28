@@ -127,6 +127,7 @@ it("adds a customer in the base currency; a refusal keeps what was typed", async
     paymentTermsDays: 30,
     creditLimit: null,
     taxNumber: null,
+    email: null,
   });
   refuse = false;
   await user.click(within(dialog).getByRole("button", { name: "Save customer" }));
@@ -278,6 +279,7 @@ it("adds a supplier on a liability account, without a credit limit", async () =>
     payableAccountCode: "2100",
     paymentTermsDays: 30,
     taxNumber: null,
+    email: null,
   });
 });
 

@@ -39,7 +39,7 @@ public static class LedgerMappings
     public static BookLineDto ToDto(this BookLine b) => new(b.JournalLineId, b.JournalNumber, b.EntryDate, b.Description, b.Amount, b.Matched);
 
     public static CustomerDto ToDto(this Customer c) =>
-        new(c.Id, c.Code, c.Name, c.CurrencyCode, c.ReceivableAccountCode, c.PaymentTermsDays, c.CreditLimit, c.TaxNumber, c.IsActive);
+        new(c.Id, c.Code, c.Name, c.CurrencyCode, c.ReceivableAccountCode, c.PaymentTermsDays, c.CreditLimit, c.TaxNumber, c.Email, c.IsActive);
 
     public static InvoiceDto ToDto(this ArInvoice i) => new(
         i.Id, i.Number, i.CustomerCode, i.InvoiceDate, i.DueDate, i.CurrencyCode, i.Reference, i.Description,
@@ -53,7 +53,7 @@ public static class LedgerMappings
         r.Allocations.Select(a => new AllocationDto(a.ArInvoiceId, a.Amount)).ToList());
 
     public static SupplierDto ToDto(this Supplier c) =>
-        new(c.Id, c.Code, c.Name, c.CurrencyCode, c.PayableAccountCode, c.PaymentTermsDays, c.TaxNumber, c.IsActive);
+        new(c.Id, c.Code, c.Name, c.CurrencyCode, c.PayableAccountCode, c.PaymentTermsDays, c.TaxNumber, c.Email, c.IsActive);
 
     public static BillDto ToDto(this ApBill i) => new(
         i.Id, i.Number, i.SupplierInvoiceNumber, i.SupplierCode, i.BillDate, i.DueDate, i.CurrencyCode, i.Reference, i.Description,

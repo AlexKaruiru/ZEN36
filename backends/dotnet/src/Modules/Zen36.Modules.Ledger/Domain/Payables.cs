@@ -26,10 +26,13 @@ public sealed class Supplier : AuditableEntity
 
     public string? TaxNumber { get; private set; }
 
+    /// <summary>Where papers are sent.</summary>
+    public string? Email { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public static Result<Supplier> Create(
-        string code, string name, string currencyCode, string payableAccountCode, int paymentTermsDays, string? taxNumber)
+        string code, string name, string currencyCode, string payableAccountCode, int paymentTermsDays, string? taxNumber, string? email = null)
     {
         var normalized = (code ?? string.Empty).Trim().ToUpperInvariant();
         if (normalized.Length == 0 || normalized.Length > CodeMaxLength)
@@ -49,11 +52,11 @@ public sealed class Supplier : AuditableEntity
             PayableAccountCode = payableAccountCode.Trim(),
             IsActive = true,
         };
-        var details = supplier.Update(name, paymentTermsDays, taxNumber);
+        var details = supplier.Update(name, paymentTermsDays, taxNumber, email);
         return details.IsFailure ? details.Error : supplier;
     }
 
-    public Result Update(string name, int paymentTermsDays, string? taxNumber)
+    public Result Update(string name, int paymentTermsDays, string? taxNumber, string? email = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -68,6 +71,7 @@ public sealed class Supplier : AuditableEntity
         Name = name.Trim();
         PaymentTermsDays = paymentTermsDays;
         TaxNumber = string.IsNullOrWhiteSpace(taxNumber) ? null : taxNumber.Trim();
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
         return Result.Success();
     }
 

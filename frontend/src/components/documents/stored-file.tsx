@@ -119,7 +119,8 @@ function FileContent({ id, version, type }: { id: string; version: DocumentVersi
   );
 }
 
-function BlobView({ blob, type, name }: { blob: Blob; type: string; name: string }) {
+/** A picture or a PDF that is in memory. */
+export function BlobView({ blob, type, name }: { blob: Blob; type: string; name: string }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     const made = URL.createObjectURL(blob);

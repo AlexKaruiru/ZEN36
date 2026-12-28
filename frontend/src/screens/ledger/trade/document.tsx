@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
 import { Totals } from "@/components/ledger/document-lines";
 import { JournalLink } from "@/components/ledger/links";
@@ -12,6 +13,7 @@ import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
 import { useScreenTab } from "@/components/workspace/workspace";
 import type { TradeDocument } from "@/lib/api/ledger/trade";
+import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { documentPaper } from "./papers";
@@ -31,6 +33,7 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
   useEffect(() => setTitle(document.number), [setTitle, document.number]);
   const { data: accounts = [] } = useAccounts();
   const { data: parties = [] } = useParties(side);
+  const party = parties.find((p) => p.code === document.partyCode);
   const accountNames = new Map(accounts.map((a) => [a.code, a.name]));
 
   const columns: Column<TradeDocument["lines"][number]>[] = [
@@ -74,15 +77,15 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
         description={document.description}
         actions={
           <>
-            <PreviewButton
-              of={() =>
-                documentPaper(
-                  side,
-                  document,
-                  parties.find((p) => p.code === document.partyCode),
-                )
-              }
-            />
+            <PreviewButton of={() => documentPaper(side, document, party)} />
+            {side.key === "ar" && (
+              <EmailButton
+                of={() => documentPaper(side, document, party)}
+                to={async () => party?.email}
+                name={party?.name}
+                mark={markOf(document)}
+              />
+            )}
             <ApprovalActions
               name={document.number}
               record={document}

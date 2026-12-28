@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { Combobox, TextLink } from "@/components/ui";
 import { ScreenLink } from "@/components/workspace/workspace";
 import { payablesApi, receivablesApi, type TradeApi } from "@/lib/api/ledger/trade";
@@ -67,9 +67,20 @@ export const payables: Side = {
   hasPartyNumber: true,
 };
 
+const partiesOf = (side: Side) => ({
+  queryKey: ["ledger", side.key, "parties"],
+  queryFn: side.api.parties,
+});
+
 /** The customers or suppliers: loaded once, reloaded when a screen changes them. */
-export const useParties = (side: Side) =>
-  useQuery({ queryKey: ["ledger", side.key, "parties"], queryFn: side.api.parties });
+export const useParties = (side: Side) => useQuery(partiesOf(side));
+
+/** Where to send papers. Null when none is kept, or the user may not see the customers: then it is typed. */
+export const partyEmail = (queries: QueryClient, side: Side, code: string) =>
+  queries.ensureQueryData(partiesOf(side)).then(
+    (all) => all.find((p) => p.code === code)?.email ?? null,
+    () => null,
+  );
 
 /** `value` is the customer's or supplier's code. */
 export function PartySelect({ side, placeholder, includeInactive, ...props }: PickerProps & { side: Side }) {

@@ -182,6 +182,7 @@ it("keeps what documents print about the company", async () => {
   expect(sent(`PUT ${I}/company`)).toEqual({
     address: "12 Moi Avenue",
     phone: "",
+    paymentDetails: "",
     email: "",
     website: "",
     taxPin: "P051234567A",

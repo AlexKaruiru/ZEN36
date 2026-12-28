@@ -189,6 +189,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         b.Property(x => x.ReceivableAccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.CreditLimit).HasPrecision(19, 4);
         b.Property(x => x.TaxNumber).HasMaxLength(30);
+        b.Property(x => x.Email).HasMaxLength(200);
         b.HasIndex(x => x.Code).IsUnique();
         b.HasOne<Currency>().WithMany().HasForeignKey(x => x.CurrencyCode).HasPrincipalKey(c => c.Code).OnDelete(DeleteBehavior.Restrict);
     }
@@ -292,6 +293,7 @@ internal sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
         b.Property(x => x.PayableAccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.TaxNumber).HasMaxLength(30);
+        b.Property(x => x.Email).HasMaxLength(200);
         b.HasIndex(x => x.Code).IsUnique();
         b.HasOne<Currency>().WithMany().HasForeignKey(x => x.CurrencyCode).HasPrincipalKey(c => c.Code).OnDelete(DeleteBehavior.Restrict);
     }

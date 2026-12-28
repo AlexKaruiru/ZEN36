@@ -171,6 +171,18 @@ export function pdfDefinition(doc: Doc, now = new Date().toISOString()): TDocume
             } as Content,
           ]
         : []),
+      ...(doc.toPay && printing.company.paymentDetails
+        ? [
+            {
+              unbreakable: true,
+              margin: [0, 12, 0, 0],
+              stack: [
+                { text: msg("file.howToPay"), bold: true, margin: [0, 0, 0, 2] },
+                { text: printing.company.paymentDetails },
+              ],
+            } as Content,
+          ]
+        : []),
       ...notes.map((n) => ({ text: n, color: muted, margin: [0, 8, 0, 0] }) as Content),
       ...(doc.sign?.length
         ? [

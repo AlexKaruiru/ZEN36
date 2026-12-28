@@ -12,6 +12,7 @@ public sealed record CustomerDto(
     int PaymentTermsDays,
     decimal? CreditLimit,
     string? TaxNumber,
+    string? Email,
     bool IsActive);
 
 public sealed record CreateCustomerRequest(
@@ -21,9 +22,10 @@ public sealed record CreateCustomerRequest(
     string ReceivableAccountCode,
     int PaymentTermsDays,
     decimal? CreditLimit,
-    string? TaxNumber);
+    string? TaxNumber,
+    string? Email = null);
 
-public sealed record UpdateCustomerRequest(string Name, int PaymentTermsDays, decimal? CreditLimit, string? TaxNumber);
+public sealed record UpdateCustomerRequest(string Name, int PaymentTermsDays, decimal? CreditLimit, string? TaxNumber, string? Email = null);
 
 public sealed record InvoiceLineRequest(string Description, string IncomeAccountCode, decimal Quantity, decimal UnitPrice, string? TaxCode);
 

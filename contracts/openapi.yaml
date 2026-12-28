@@ -5652,6 +5652,75 @@ paths:
               schema: { $ref: "#/components/schemas/SettingsDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/mail:
+    get:
+      tags: [iam]
+      operationId: listMail
+      summary: Papers sent by e-mail, newest first, without the files. Without core.mail.view only what the user sent (core.mail.send).
+      parameters:
+        - { name: reference, in: query, schema: { type: string }, description: "One document, e.g. INV-000012." }
+        - { name: take, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MailDto" } }
+    post:
+      tags: [iam]
+      operationId: sendMail
+      summary: Queues one e-mail with one PDF (core.mail.send). It leaves within seconds and is tried again when the mail server is away; answers go to the user's own address.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/SendMailForm" }
+      responses:
+        "201":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/mail/setup:
+    get:
+      tags: [iam]
+      operationId: getMailSetup
+      summary: Whether the server can send mail (settings file, section Mail).
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailSetupDto" }
+  /api/v1/iam/mail/{id}/file:
+    get:
+      tags: [iam]
+      operationId: getMailFile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The PDF as it was sent.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/mail/{id}/retry:
+    post:
+      tags: [iam]
+      operationId: retryMail
+      summary: Sends a failed message again (core.mail.send).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/iam/settings/changes:
     get:
       tags: [iam]
@@ -9187,7 +9256,7 @@ components:
         baseAmount: { type: number }
     CustomerDto:
       type: object
-      required: [id, code, name, currencyCode, receivableAccountCode, paymentTermsDays, creditLimit, taxNumber, isActive]
+      required: [id, code, name, currencyCode, receivableAccountCode, paymentTermsDays, creditLimit, taxNumber, email, isActive]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -9197,6 +9266,7 @@ components:
         paymentTermsDays: { type: integer }
         creditLimit: { type: [number, "null"] }
         taxNumber: { type: [string, "null"] }
+        email: { type: [string, "null"], description: "Where papers are sent." }
         isActive: { type: boolean }
     CreateCustomerRequest:
       type: object
@@ -9209,6 +9279,7 @@ components:
         paymentTermsDays: { type: integer, minimum: 0, maximum: 365 }
         creditLimit: { type: [number, "null"], minimum: 0, description: "Null: no limit. In the customer's currency." }
         taxNumber: { type: [string, "null"], maxLength: 30 }
+        email: { type: [string, "null"], maxLength: 200 }
     UpdateCustomerRequest:
       type: object
       required: [name, paymentTermsDays]
@@ -9217,6 +9288,7 @@ components:
         paymentTermsDays: { type: integer, minimum: 0, maximum: 365 }
         creditLimit: { type: [number, "null"], minimum: 0 }
         taxNumber: { type: [string, "null"], maxLength: 30 }
+        email: { type: [string, "null"], maxLength: 200 }
     InvoiceLineRequest:
       type: object
       required: [description, incomeAccountCode, quantity, unitPrice]
@@ -9334,7 +9406,7 @@ components:
         total: { type: number }
     SupplierDto:
       type: object
-      required: [id, code, name, currencyCode, payableAccountCode, paymentTermsDays, taxNumber, isActive]
+      required: [id, code, name, currencyCode, payableAccountCode, paymentTermsDays, taxNumber, email, isActive]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -9343,6 +9415,7 @@ components:
         payableAccountCode: { type: string }
         paymentTermsDays: { type: integer }
         taxNumber: { type: [string, "null"] }
+        email: { type: [string, "null"], description: "Where papers are sent." }
         isActive: { type: boolean }
     CreateSupplierRequest:
       type: object
@@ -9354,6 +9427,7 @@ components:
         payableAccountCode: { type: string, maxLength: 20, description: "A Liability account." }
         paymentTermsDays: { type: integer, minimum: 0, maximum: 365 }
         taxNumber: { type: [string, "null"], maxLength: 30 }
+        email: { type: [string, "null"], maxLength: 200 }
     UpdateSupplierRequest:
       type: object
       required: [name, paymentTermsDays]
@@ -9361,6 +9435,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         paymentTermsDays: { type: integer, minimum: 0, maximum: 365 }
         taxNumber: { type: [string, "null"], maxLength: 30 }
+        email: { type: [string, "null"], maxLength: 200 }
     BillLineRequest:
       type: object
       required: [description, expenseAccountCode, quantity, unitPrice]
@@ -11702,6 +11777,7 @@ components:
         email: { type: [string, "null"] }
         website: { type: [string, "null"] }
         taxPin: { type: [string, "null"] }
+        paymentDetails: { type: [string, "null"], description: "Bank account or paybill, printed on invoices and statements." }
         logo: { type: [string, "null"], description: "PNG or JPEG as a data URL." }
     SetCompanyRequest:
       type: object
@@ -11711,7 +11787,44 @@ components:
         email: { type: [string, "null"], maxLength: 100 }
         website: { type: [string, "null"], maxLength: 100 }
         taxPin: { type: [string, "null"], maxLength: 20 }
+        paymentDetails: { type: [string, "null"], maxLength: 500 }
         logo: { type: [string, "null"], maxLength: 200000, description: "PNG or JPEG as a data URL." }
+    MailStatus:
+      type: string
+      enum: [Queued, Sent, Failed]
+      description: "Sent: the mail server took it."
+    MailDto:
+      type: object
+      required: [id, to, subject, body, reference, fileName, status, attempts, lastError, createdBy, createdAt, sentAt]
+      properties:
+        id: { type: string, format: uuid }
+        to: { type: string, description: "Addresses separated by a comma." }
+        subject: { type: string }
+        body: { type: string }
+        reference: { type: [string, "null"] }
+        fileName: { type: string }
+        status: { $ref: "#/components/schemas/MailStatus" }
+        attempts: { type: integer }
+        lastError: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        sentAt: { type: [string, "null"], format: date-time }
+    SendMailForm:
+      type: object
+      required: [to, subject, body, file]
+      properties:
+        to: { type: string, maxLength: 1000, description: "1 to 10 addresses, separated by a comma or semicolon." }
+        subject: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 5000 }
+        reference: { type: string, maxLength: 100 }
+        file: { type: string, format: binary, description: "A PDF of up to 5 MB." }
+    MailSetupDto:
+      type: object
+      required: [ready, toFolder, from]
+      properties:
+        ready: { type: boolean }
+        toFolder: { type: boolean, description: "A test installation: messages are written to a folder and nobody receives them." }
+        from: { type: [string, "null"] }
     SettingKind:
       type: string
       enum: [Flag, Number, Text, Choice, Account, Currency, Warehouse]

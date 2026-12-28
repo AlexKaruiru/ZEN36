@@ -29,10 +29,13 @@ public sealed class Customer : AuditableEntity
 
     public string? TaxNumber { get; private set; }
 
+    /// <summary>Where papers are sent.</summary>
+    public string? Email { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public static Result<Customer> Create(
-        string code, string name, string currencyCode, string receivableAccountCode, int paymentTermsDays, decimal? creditLimit, string? taxNumber)
+        string code, string name, string currencyCode, string receivableAccountCode, int paymentTermsDays, decimal? creditLimit, string? taxNumber, string? email = null)
     {
         var normalized = (code ?? string.Empty).Trim().ToUpperInvariant();
         if (normalized.Length == 0 || normalized.Length > CodeMaxLength)
@@ -52,11 +55,11 @@ public sealed class Customer : AuditableEntity
             ReceivableAccountCode = receivableAccountCode.Trim(),
             IsActive = true,
         };
-        var details = customer.Update(name, paymentTermsDays, creditLimit, taxNumber);
+        var details = customer.Update(name, paymentTermsDays, creditLimit, taxNumber, email);
         return details.IsFailure ? details.Error : customer;
     }
 
-    public Result Update(string name, int paymentTermsDays, decimal? creditLimit, string? taxNumber)
+    public Result Update(string name, int paymentTermsDays, decimal? creditLimit, string? taxNumber, string? email = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -72,6 +75,7 @@ public sealed class Customer : AuditableEntity
         PaymentTermsDays = paymentTermsDays;
         CreditLimit = creditLimit;
         TaxNumber = string.IsNullOrWhiteSpace(taxNumber) ? null : taxNumber.Trim();
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
         return Result.Success();
     }
 

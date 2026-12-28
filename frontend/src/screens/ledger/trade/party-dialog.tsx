@@ -29,6 +29,7 @@ export function PartyDialog({ side, party, onClose, onSaved }: PartyDialogProps)
     paymentTermsDays: String(party?.paymentTermsDays ?? 30),
     creditLimit: party?.creditLimit?.toString() ?? "",
     taxNumber: party?.taxNumber ?? "",
+    email: party?.email ?? "",
   });
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const save = () => {
@@ -37,6 +38,7 @@ export function PartyDialog({ side, party, onClose, onSaved }: PartyDialogProps)
       paymentTermsDays: Number(form.paymentTermsDays),
       creditLimit: form.creditLimit.trim() ? parseAmount(form.creditLimit) : null,
       taxNumber: form.taxNumber.trim() || null,
+      email: form.email.trim() || null,
     };
     if (party) return side.api.updateParty(party.code, details);
     return side.api.createParty({
@@ -117,6 +119,14 @@ export function PartyDialog({ side, party, onClose, onSaved }: PartyDialogProps)
       </div>
       <Field label={msg("party.taxNumber")}>
         <Input value={form.taxNumber} maxLength={30} onChange={(e) => set({ taxNumber: e.target.value })} />
+      </Field>
+      <Field label={msg("org.email")} hint={msg("party.emailHint")}>
+        <Input
+          type="email"
+          value={form.email}
+          maxLength={200}
+          onChange={(e) => set({ email: e.target.value })}
+        />
       </Field>
     </ActionDialog>
   );

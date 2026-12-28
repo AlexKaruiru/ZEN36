@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Infrastructure.Common.Security;
@@ -8,6 +9,7 @@ using Zen36.Modules.Identity.Application.Interfaces;
 using Zen36.Modules.Identity.Application.Services;
 using Zen36.Modules.Identity.Domain;
 using Zen36.Modules.Identity.Infrastructure;
+using Zen36.Modules.Identity.Infrastructure.Mail;
 using Zen36.Modules.Identity.Infrastructure.Repositories.Ef;
 using Zen36.Modules.Identity.Infrastructure.Security;
 using Zen36.SharedKernel.Auditing;
@@ -32,6 +34,7 @@ public sealed class IdentityModule : IModule
     [
         "core.settings.view", "core.settings.edit", "core.settings.approve", "core.users.view", "core.users.manage", "core.users.approve", "core.roles.view", "core.roles.manage",
         "core.roles.approve", "core.security.view", AuditPermissions.BypassOwnerDelete, "core.org.view", "core.org.manage",
+        "core.mail.send", MailService.SeeAll,
     ];
 
     private static readonly IamOptions Standard = new();
@@ -71,6 +74,15 @@ public sealed class IdentityModule : IModule
         services.AddScoped<SettingsService>();
         services.AddSingleton<SettingsLoader>();
         services.AddHostedService(sp => sp.GetRequiredService<SettingsLoader>());
+
+        services.Configure<MailOptions>(configuration.GetSection(MailOptions.SectionName));
+        // A relative path is under the application's folder, wherever it was started from.
+        services.AddOptions<MailOptions>().PostConfigure<IHostEnvironment>((o, host) =>
+            o.PickupFolder = o.ToFolder ? Path.GetFullPath(o.PickupFolder, host.ContentRootPath) : string.Empty);
+        services.AddScoped<IMailStore, EfMailStore>();
+        services.AddSingleton<IMailTransport, SmtpMailTransport>();
+        services.AddScoped<MailService>();
+        services.AddHostedService<MailWorker>();
 
         services.AddValidatorsFromAssemblyContaining<IdentityModule>(includeInternalTypes: true);
     }
