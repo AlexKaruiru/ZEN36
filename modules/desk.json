@@ -1,0 +1,13 @@
+{
+  "code": "desk",
+  "name": "Staff tickets",
+  "alwaysOn": false,
+  "dependsOn": ["core"],
+  "dbSchema": "desk",
+  "permissions": ["desk.tickets.use", "desk.tickets.manage_all", "desk.performance.view", "desk.setup.manage"],
+  "menus": [
+    { "id": "desk.tickets", "label": "menu.desk.tickets", "route": "/desk/tickets" },
+    { "id": "desk.performance", "label": "menu.desk.performance", "route": "/desk/performance" },
+    { "id": "desk.setup", "label": "menu.desk.setup", "route": "/desk/setup" }
+  ]
+}

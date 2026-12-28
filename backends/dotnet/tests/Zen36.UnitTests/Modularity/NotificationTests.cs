@@ -61,6 +61,7 @@ public sealed class NotificationTests
         var records = Modules.SelectMany(m => m.Settings).Select(s => s.Key.Split(':')).Where(k => k is ["Approvals", "Modules", _, "Records", _]).Select(k => $"{k[2]}.{k[4]}").ToList();
         Assert.Equal(records.Order(StringComparer.Ordinal), NotificationText.Records.Keys.Order(StringComparer.Ordinal));
         Assert.Equal([], records.Select(r => "notification.record." + r).Concat(NotificationText.Reminders.Keys.Select(r => "notification.reminder." + r))
+            .Concat(NotificationText.Tickets.Keys.Select(k => "notification." + k))
             .Where(k => !words.RootElement.TryGetProperty(k, out _)));
     }
 
@@ -72,6 +73,7 @@ public sealed class NotificationTests
             new("ann", "k", NotificationCategory.Approvals, kind, record, "INV-1", "/x", now) { Actor = "bob", Remarks = remarks, Due = due, Name = due is null ? null : "VAT" };
         Assert.Equal("Invoice INV-1 from bob waits for your approval", NotificationText.Of(New("waiting", "fin.ar_invoice")));
         Assert.Equal("Invoice INV-1 is rejected by bob: wrong price", NotificationText.Of(New("rejected", "fin.ar_invoice", "wrong price")));
+        Assert.Equal("Ticket INV-1 is late: ", NotificationText.Of(New("ticket.escalated", null)));
         Assert.Equal("Tax return INV-1 VAT, due 20 Jan 2027", NotificationText.Of(New("tax.return", null, null, new(2027, 1, 20))));
     }
 

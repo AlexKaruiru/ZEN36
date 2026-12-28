@@ -59,7 +59,13 @@ const rows = [
     path: "/tax/calendar",
   }),
 ];
-const prefs = { approvals: "App", decisions: "App", reminders: "Off", mailTo: "ann@example.com" };
+const prefs = {
+  approvals: "App",
+  decisions: "App",
+  reminders: "Off",
+  tickets: "App",
+  mailTo: "ann@example.com",
+};
 
 it("counts on the bell, opens what it is about and marks it read", async () => {
   const user = userEvent.setup();
@@ -113,6 +119,7 @@ it("lists them, marks all as read and keeps the choice", async () => {
       approvals: "AppAndMail",
       decisions: "App",
       reminders: "Off",
+      tickets: "App",
     }),
   );
 });

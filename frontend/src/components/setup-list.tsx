@@ -17,7 +17,8 @@ export function SetupList<T>({
   addLabel = msg("common.add"),
   empty,
   form,
-  add = form && ((onClose) => form(undefined, onClose)),
+  canAdd = true,
+  add = form && canAdd ? (onClose) => form(undefined, onClose) : undefined,
   remove,
   toolbar,
   readOnly,
@@ -32,6 +33,8 @@ export function SetupList<T>({
   empty: string;
   /** The dialog; nothing given: a new one. Leave out when a record cannot be changed. */
   form?: (row: T | undefined, onClose: () => void) => ReactNode;
+  /** False: a fixed list, its rows can only be changed. */
+  canAdd?: boolean;
   /** The dialog for a new one where `form` is left out. */
   add?: (onClose: () => void) => ReactNode;
   remove?: { effect: string; action: (row: T) => Promise<unknown>; refresh: QueryKey[] };

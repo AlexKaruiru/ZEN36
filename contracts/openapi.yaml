@@ -31,6 +31,7 @@ tags:
   - name: hms
   - name: prj
   - name: bnk
+  - name: desk
 paths:
   /health:
     get:
@@ -9173,6 +9174,348 @@ paths:
               schema: { $ref: "#/components/schemas/GlBatchDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/choices:
+    get:
+      tags: [desk]
+      operationId: listDeskChoices
+      summary: "What the ticket forms offer: people, categories in use, severities."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskChoicesDto" }
+  /api/v1/desk/tickets:
+    get:
+      tags: [desk]
+      operationId: listStaffTickets
+      summary: "Tickets the user made, has, had or stands behind; all with desk.tickets.manage_all. Newest first, at most 1000."
+      parameters:
+        - { name: withClosed, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StaffTicketSummaryDto" } }
+    post:
+      tags: [desk]
+      operationId: createStaffTicket
+      summary: "Number ST-nnnnnn. The deadlines come from the severity and count working hours only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffTicketRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTicketDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/tickets/{id}:
+    get:
+      tags: [desk]
+      operationId: getStaffTicket
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTicketDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [desk]
+      operationId: editStaffTicket
+      summary: "By whoever made it, while it is open. Another severity gives new deadlines, counted from the start. assignedTo is ignored."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffTicketRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTicketDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [desk]
+      operationId: deleteStaffTicket
+      summary: "By whoever made it, while it is open. It is hidden everywhere; its history stays in the database."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Done.
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/tickets/{id}/assign:
+    post:
+      tags: [desk]
+      operationId: assignStaffTicket
+      summary: "Give it, or pass it on, to someone else."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssignStaffTicketRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTicketDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/tickets/{id}/move:
+    post:
+      tags: [desk]
+      operationId: moveStaffTicket
+      summary: "To one of the stages in its moves: starts, solves, opens again or closes it, by what the stage means. A solved one closes by itself after Desk:AutoCloseDays."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoveStaffTicketRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTicketDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/tickets/{id}/comments:
+    post:
+      tags: [desk]
+      operationId: commentStaffTicket
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffTicketTextRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTicketCommentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/tickets/{id}/files:
+    post:
+      tags: [desk]
+      operationId: addStaffTicketFile
+      summary: "Document, picture or video, at most Desk:MaxFileMegabytes; programs and scripts are refused."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/StaffTicketFileForm" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTicketFileDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/tickets/{id}/files/{fileId}:
+    get:
+      tags: [desk]
+      operationId: getStaffTicketFile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [desk]
+      operationId: removeStaffTicketFile
+      summary: "By whoever added it."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Done.
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/categories:
+    get:
+      tags: [desk]
+      operationId: listDeskCategories
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DeskCategoryDto" } }
+    post:
+      tags: [desk]
+      operationId: addDeskCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskCategoryRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskCategoryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/categories/{id}:
+    put:
+      tags: [desk]
+      operationId: changeDeskCategory
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskCategoryRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskCategoryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/stages:
+    get:
+      tags: [desk]
+      operationId: listDeskStages
+      summary: "The steps tickets go through here, in order; those out of use too."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TicketStageDto" } }
+    put:
+      tags: [desk]
+      operationId: setDeskStages
+      summary: "All stages in the order wanted. None can be left out, only taken out of use; new, in progress, solved and closed each need one in use."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { $ref: "#/components/schemas/TicketStageRequest" } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TicketStageDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/severities/{severity}:
+    put:
+      tags: [desk]
+      operationId: changeDeskSeverity
+      summary: "Holds for tickets made afterwards."
+      parameters:
+        - { name: severity, in: path, required: true, schema: { $ref: "#/components/schemas/StaffTicketSeverity" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SeverityLevelRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SeverityLevelDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/working-hours:
+    get:
+      tags: [desk]
+      operationId: getDeskWorkingHours
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkingHoursDto" }
+    put:
+      tags: [desk]
+      operationId: setDeskWorkingHours
+      summary: "The whole week and all closed days. Holds for tickets made afterwards."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkingHoursRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkingHoursDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/desk/performance:
+    get:
+      tags: [desk]
+      operationId: rankStaffPerformance
+      summary: "Tickets solved between two days, per person, best first."
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StaffPerformanceDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -12082,7 +12425,7 @@ components:
         onlyTo: { type: [string, "null"], description: "A trial: only these addresses receive anything; the rest goes to the folder." }
     NotificationCategory:
       type: string
-      enum: [Approvals, Decisions, Reminders]
+      enum: [Approvals, Decisions, Reminders, Tickets]
     NotificationDelivery:
       type: string
       enum: [Off, App, AppAndMail]
@@ -12114,19 +12457,21 @@ components:
         ids: { type: [array, "null"], items: { type: string, format: uuid }, description: "Null: all." }
     NotificationPreferencesDto:
       type: object
-      required: [approvals, decisions, reminders, mailTo]
+      required: [approvals, decisions, reminders, tickets, mailTo]
       properties:
         approvals: { $ref: "#/components/schemas/NotificationDelivery" }
         decisions: { $ref: "#/components/schemas/NotificationDelivery" }
         reminders: { $ref: "#/components/schemas/NotificationDelivery" }
+        tickets: { $ref: "#/components/schemas/NotificationDelivery" }
         mailTo: { type: [string, "null"], description: "The user's address; null when there is none or the server cannot send mail." }
     NotificationPreferencesRequest:
       type: object
-      required: [approvals, decisions, reminders]
+      required: [approvals, decisions, reminders, tickets]
       properties:
         approvals: { $ref: "#/components/schemas/NotificationDelivery" }
         decisions: { $ref: "#/components/schemas/NotificationDelivery" }
         reminders: { $ref: "#/components/schemas/NotificationDelivery" }
+        tickets: { $ref: "#/components/schemas/NotificationDelivery" }
     SettingKind:
       type: string
       enum: [Flag, Number, Text, Choice, Account, Currency, Warehouse]
@@ -14217,3 +14562,247 @@ components:
         journalId: { type: [string, "null"], format: uuid }
         postedBy: { type: [string, "null"] }
         lines: { type: array, items: { $ref: "#/components/schemas/GlLineDto" } }
+    StaffTicketSeverity:
+      type: string
+      enum: [Low, Normal, High, Critical]
+    StaffTicketStatus:
+      type: string
+      enum: [Open, InProgress, Resolved, Closed, Testing]
+    TicketStageKind:
+      type: string
+      enum: [New, Assigned, InProgress, Reopened, Solved, Testing, Closed]
+      description: "What a stage means, whatever it is called: deadlines, news and figures go by this."
+    TicketStageDto:
+      type: object
+      required: [id, name, kind, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/TicketStageKind" }
+        isActive: { type: boolean }
+    TicketStageRequest:
+      type: object
+      required: [name, kind, isActive]
+      properties:
+        id: { type: [string, "null"], format: uuid, description: "None: a new one." }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/TicketStageKind" }
+        isActive: { type: boolean }
+    MoveStaffTicketRequest:
+      type: object
+      required: [stageId]
+      properties:
+        stageId: { type: string, format: uuid }
+        text: { type: [string, "null"], description: "What was done when this solves it, what is still wrong when it opens it again; otherwise a note, if any." }
+    StaffTicketMoveDto:
+      type: object
+      required: [stageId, name, kind]
+      properties:
+        stageId: { type: string, format: uuid }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/TicketStageKind" }
+    StaffTicketEventKind:
+      type: string
+      enum: [Created, Edited, Assigned, Started, Commented, FileAdded, FileRemoved, AnswerLate, Escalated, Resolved, Reopened, Closed, Deleted, Moved]
+    WeekDay:
+      type: string
+      enum: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
+    DeskPersonDto:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    DeskCategoryDto:
+      type: object
+      required: [id, name, escalateTo, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        escalateTo: { type: string }
+        isActive: { type: boolean }
+    SeverityLevelDto:
+      type: object
+      required: [severity, meaning, answerHours, resolveHours]
+      properties:
+        severity: { $ref: "#/components/schemas/StaffTicketSeverity" }
+        meaning: { type: string }
+        answerHours: { type: integer }
+        resolveHours: { type: integer }
+    DeskChoicesDto:
+      type: object
+      required: [people, categories, severities, maxFileMegabytes]
+      properties:
+        people: { type: array, items: { $ref: "#/components/schemas/DeskPersonDto" } }
+        categories: { type: array, items: { $ref: "#/components/schemas/DeskCategoryDto" } }
+        severities: { type: array, items: { $ref: "#/components/schemas/SeverityLevelDto" } }
+        maxFileMegabytes: { type: integer }
+    DeskCategoryRequest:
+      type: object
+      required: [name, escalateTo, isActive]
+      properties:
+        name: { type: string }
+        escalateTo: { type: string }
+        isActive: { type: boolean }
+    SeverityLevelRequest:
+      type: object
+      required: [meaning, answerHours, resolveHours]
+      properties:
+        meaning: { type: string }
+        answerHours: { type: integer }
+        resolveHours: { type: integer }
+    WorkingDayDto:
+      type: object
+      required: [day, from, to]
+      properties:
+        day: { $ref: "#/components/schemas/WeekDay" }
+        from: { type: [string, "null"], format: time }
+        to: { type: [string, "null"], format: time }
+    ClosedDayDto:
+      type: object
+      required: [date, name]
+      properties:
+        date: { type: string, format: date }
+        name: { type: string }
+    WorkingHoursDto:
+      type: object
+      required: [timeZone, days, closedDays]
+      properties:
+        timeZone: { type: string, description: "The clock the hours are in, e.g. UTC+03:00." }
+        days: { type: array, items: { $ref: "#/components/schemas/WorkingDayDto" } }
+        closedDays: { type: array, items: { $ref: "#/components/schemas/ClosedDayDto" } }
+    WorkingHoursRequest:
+      type: object
+      required: [days, closedDays]
+      properties:
+        days: { type: array, items: { $ref: "#/components/schemas/WorkingDayDto" } }
+        closedDays: { type: array, items: { $ref: "#/components/schemas/ClosedDayDto" } }
+    StaffTicketRequest:
+      type: object
+      required: [title, categoryId, severity]
+      properties:
+        title: { type: string }
+        description: { type: [string, "null"] }
+        categoryId: { type: string, format: uuid }
+        severity: { $ref: "#/components/schemas/StaffTicketSeverity" }
+        assignedTo: { type: [string, "null"] }
+    AssignStaffTicketRequest:
+      type: object
+      required: [assignedTo]
+      properties:
+        assignedTo: { type: string }
+        note: { type: [string, "null"] }
+    StaffTicketTextRequest:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+    StaffTicketFileForm:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+        commentId: { type: string, format: uuid }
+    StaffTicketSummaryDto:
+      type: object
+      required: [id, number, title, category, severity, status, stage, createdBy, assignedTo, openedAt, answerBy, dueAt, answeredAt, resolvedAt, late, escalated]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        title: { type: string }
+        category: { type: string }
+        severity: { $ref: "#/components/schemas/StaffTicketSeverity" }
+        status: { $ref: "#/components/schemas/StaffTicketStatus" }
+        stage: { type: string }
+        createdBy: { type: string }
+        assignedTo: { type: [string, "null"] }
+        openedAt: { type: string, format: date-time }
+        answerBy: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        answeredAt: { type: [string, "null"], format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+        late: { type: boolean }
+        escalated: { type: boolean }
+    StaffTicketEventDto:
+      type: object
+      required: [id, kind, by, at, from, to, note]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/StaffTicketEventKind" }
+        by: { type: string }
+        at: { type: string, format: date-time }
+        from: { type: [string, "null"] }
+        to: { type: [string, "null"] }
+        note: { type: [string, "null"] }
+    StaffTicketCommentDto:
+      type: object
+      required: [id, body, writtenBy, writtenAt]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        writtenBy: { type: string }
+        writtenAt: { type: string, format: date-time }
+    StaffTicketFileDto:
+      type: object
+      required: [id, commentId, fileName, sizeBytes, addedBy, addedAt, canRemove]
+      properties:
+        id: { type: string, format: uuid }
+        commentId: { type: [string, "null"], format: uuid }
+        fileName: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        addedBy: { type: string }
+        addedAt: { type: string, format: date-time }
+        canRemove: { type: boolean }
+    StaffTicketRightsDto:
+      type: object
+      required: [edit, assign, delete]
+      properties:
+        edit: { type: boolean }
+        assign: { type: boolean }
+        delete: { type: boolean }
+    StaffTicketDto:
+      type: object
+      required: [id, number, title, description, categoryId, category, escalateTo, severity, status, stage, createdBy, assignedTo, openedAt, answerBy, dueAt, answeredAt, resolvedAt, resolvedBy, resolution, late, escalated, comments, files, events, can, moves]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        title: { type: string }
+        description: { type: [string, "null"] }
+        categoryId: { type: string, format: uuid }
+        category: { type: string }
+        escalateTo: { type: string }
+        severity: { $ref: "#/components/schemas/StaffTicketSeverity" }
+        status: { $ref: "#/components/schemas/StaffTicketStatus" }
+        stage: { type: string }
+        createdBy: { type: string }
+        assignedTo: { type: [string, "null"] }
+        openedAt: { type: string, format: date-time }
+        answerBy: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        answeredAt: { type: [string, "null"], format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+        resolvedBy: { type: [string, "null"] }
+        resolution: { type: [string, "null"] }
+        late: { type: boolean }
+        escalated: { type: boolean }
+        comments: { type: array, items: { $ref: "#/components/schemas/StaffTicketCommentDto" } }
+        files: { type: array, items: { $ref: "#/components/schemas/StaffTicketFileDto" } }
+        events: { type: array, items: { $ref: "#/components/schemas/StaffTicketEventDto" } }
+        can: { $ref: "#/components/schemas/StaffTicketRightsDto" }
+        moves: { type: array, items: { $ref: "#/components/schemas/StaffTicketMoveDto" } }
+    StaffPerformanceDto:
+      type: object
+      required: [rank, person, name, solved, onTime, late, onTimePercent, answerHours, solveHours, reopened, openNow, lateNow]
+      properties:
+        rank: { type: [integer, "null"] }
+        person: { type: string }
+        name: { type: string }
+        solved: { type: integer }
+        onTime: { type: integer }
+        late: { type: integer }
+        onTimePercent: { type: [number, "null"] }
+        answerHours: { type: [number, "null"] }
+        solveHours: { type: [number, "null"] }
+        reopened: { type: integer }
+        openNow: { type: integer }
+        lateNow: { type: integer }

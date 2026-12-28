@@ -133,7 +133,12 @@ export default function NotificationsScreen() {
   );
 }
 
-const fields = { Approvals: "approvals", Decisions: "decisions", Reminders: "reminders" } as const;
+const fields = {
+  Approvals: "approvals",
+  Decisions: "decisions",
+  Reminders: "reminders",
+  Tickets: "tickets",
+} as const;
 
 function PreferencesDialog({ now, onClose }: { now: NotificationPreferences; onClose: () => void }) {
   const { mailTo, ...saved } = now;

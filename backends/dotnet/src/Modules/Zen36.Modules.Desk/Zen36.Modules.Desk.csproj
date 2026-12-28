@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- desk: tickets between staff (severity, working-hours deadlines, escalation, files, performance). Uses Identity.Contracts only. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+    <!-- Contracts only (the people to choose from); core is always on. -->
+    <ProjectReference Include="..\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)db/postgres/migrations/desk/*.sql" LogicalName="migrations/desk/%(Filename)%(Extension)" Link="Migrations/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

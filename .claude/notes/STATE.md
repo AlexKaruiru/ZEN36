@@ -339,7 +339,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
   - [ ] Approvals outside `ApprovableEntity`: project time and banking access requests
   - [ ] Branches: someone limited to one branch hears of every record they have the permission for
   - [ ] Users of an outside sign-in provider (only users in `iam.users` with roles are told)
-  - [ ] Finished or failed scheduled reports; staff tickets when that module is there
+  - [ ] Finished or failed scheduled reports
   - [ ] Mail text in other languages; the closed days of a client (reminders use the plain day)
 - [ ] Change a user's e-mail address or name (found 2026-12-28: there is no way at all after the user is created)
 - [ ] Real mail server: Gmail refused the app password given on 2026-12-28 (535 BadCredentials); a new one goes into `appsettings.Development.local.json` (Mail:Password), then restart the API and "Send again" under Settings > Sent email. When a server closes the connection during sign-in the reason shown is only "connection was closed"
@@ -524,17 +524,22 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] `prj`: built 2026-12-22 (v1; gaps under "Projects (prj)")
 - [x] Banking pack: built 2026-12-22 (v1; gaps under "Banking (bnk)")
 
-**TODO module: staff tickets (asked by the user 2026-12-24; not started).** A small Jira-like system inside the ERP: a task given
-to a staff member is a ticket. Separate from the CRM tickets, which are for customers; reuse their ideas (due time, comments).
-- [ ] Ticket: number, title, description, severity, status, who created it, who it is assigned to; assigned to any staff member
-- [ ] Settings per severity: response time (SLA) and escalation time; what each severity means
-- [ ] SLA clock: due time from the severity, late marking, escalation when the time passes
-- [ ] The assignee can pass it on to someone else, found by searching the staff
-- [ ] Activity on the ticket: created by, assigned and reassigned, status changes, each with who and when
-- [ ] Comments, with or without files; files on the ticket itself: documents, images, videos
-- [ ] The owner of a ticket, and of an attachment, can edit or delete it
-- [ ] Supervisors: rank staff and see reports for performance reviews (tickets per person, on time or late, time to respond and resolve)
-- [ ] To decide before building: who escalation goes to (supervisor from HR or a named person), working hours or round the clock, whether a deleted ticket stays in the activity history, file size limit for videos, whether tagging people on a ticket is separate from assigning
+**Staff tickets (`desk`, asked by the user 2026-12-24, built 2026-12-28).** Tasks between colleagues; tickets of customers stay in the CRM.
+Decided by the user: a late ticket goes to a person named per category; time limits count working hours only. Chosen by us: a
+deleted ticket disappears but its history stays in the database (only open tickets can be deleted); files up to 50 MB (setting);
+a solved ticket closes by itself after 7 days (setting); whoever made, has, had or stands behind a ticket sees it, all with
+`desk.tickets.manage_all`.
+- [x] Ticket with number, severity, status, owner, assignee; settings per severity; working hours and closed days; late marking and escalation; passing on; activity; comments and files (pictures and videos shown in place); edit and delete by the owner; notifications; ranking per person and the report `desk.performance`
+- [x] Stages per client (asked by the user 2026-12-28; `desk/003`): own names, order, more or fewer of them, on Ticket set-up. Each has a fixed meaning (new, assigned, in progress, reopened, solved, testing, closed); deadlines, news and ranking go by the meaning, never by the name. Testing stops the time but does not close by itself; a failed test goes back to who solved it and counts as reopened
+- [ ] Stages: a forced order (only the next stage allowed), who may move to which stage, other stages per category, time spent per stage in the ranking, a notice for moves between stages, choosing the tester in the same step (today: Pass on)
+- [ ] Following a ticket (tagging people) without being assigned
+- [ ] "Waiting for someone else": a stage can be named so, but the clock runs on while the assignee waits
+- [ ] Comments cannot be edited or deleted; no search in descriptions and comments
+- [ ] The list stops at the newest 1000 tickets (page it on the server like journals)
+- [ ] Assigning to a team or department; a ticket made from another module's record
+- [ ] Working hours per branch; countries with summer time (`Desk:UtcOffset` is fixed)
+- [ ] Files are not in Documents (`edms`) and are not scanned for viruses; those of deleted tickets are kept
+- [ ] The same roles in an existing database do not get `desk.*` by themselves: give it to them on the Roles screen
 
 **Cross-cutting**
 - [x] Demo users for Development: `Zen36.Host seed-demo` (9 levels, password 123456; STARTING.md "Test data")

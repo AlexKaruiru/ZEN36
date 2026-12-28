@@ -22,6 +22,7 @@ public sealed partial class NotificationDispatcher(
     PermissionResolver permissions,
     IApprovalChanges changes,
     IEnumerable<IReminderSource> reminders,
+    IEnumerable<INoticeSource> happenings,
     IMailStore mailStore,
     IOptionsMonitor<MailOptions> mail,
     IOptionsMonitor<NotificationOptions> options,
@@ -50,8 +51,20 @@ public sealed partial class NotificationDispatcher(
             return;
         }
 
-        var changed = await changes.SinceAsync(cursor.ReadUpTo - Overlap, cancellationToken);
+        var since = cursor.ReadUpTo - Overlap;
+        var changed = await changes.SinceAsync(since, cancellationToken);
+        var news = await NewsAsync(since, cancellationToken);
         cursor.ReadUpTo = now;
+        var people = changed.Count + news.Count > 0 ? await PeopleAsync(cancellationToken) : [];
+        await AddNewAsync(
+            from n in news
+            from p in people
+            where p.UserName == n.User && p.Permissions.Contains(n.Permission)
+            select new Notification(p.UserName, n.Key, NotificationCategory.Tickets, n.Kind, null, n.Number, n.Path, now)
+            {
+                Name = n.Name, Actor = n.Actor, Remarks = n.Remarks, ByMail = p.Wish(NotificationCategory.Tickets) == NotificationDelivery.AppAndMail,
+            },
+            people, cancellationToken);
         if (changed.Count > 0)
         {
             var stillWaiting = changed.Where(c => c.Record?.Status == ApprovalStatus.Pending).ToDictionary(c => c.RecordKey, WaitingKey);
@@ -63,11 +76,28 @@ public sealed partial class NotificationDispatcher(
                 }
             }
 
-            var people = await PeopleAsync(cancellationToken);
             await AddNewAsync(changed.Where(c => c.Record is not null).SelectMany(c => About(c, people, now)), cancellationToken);
         }
 
         await unitOfWork.TrySaveChangesAsync(cancellationToken); // false: another copy of the API told it
+    }
+
+    private async Task<List<Notice>> NewsAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var news = new List<Notice>();
+        foreach (var source in happenings)
+        {
+            try
+            {
+                news.AddRange(await source.SinceAsync(since, cancellationToken));
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                LogSource(source.GetType().Name, e.GetBaseException().Message); // within the overlap it is read again
+            }
+        }
+
+        return news;
     }
 
     public async Task TellRemindersAsync(CancellationToken cancellationToken)
@@ -235,7 +265,7 @@ public sealed partial class NotificationDispatcher(
         return body + (shown < list.Count ? string.Create(CultureInfo.InvariantCulture, $"\n- and {list.Count - shown} more") : string.Empty) + end;
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The reminders of {Source} could not be read. {Reason}")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "What {Source} has to tell could not be read. {Reason}")]
     private partial void LogSource(string source, string reason);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No notification mail for {User}: {Reason}")]
@@ -262,9 +292,20 @@ public static class NotificationText
         ["crm.activity"] = "Activity", ["crm.ticket"] = "Customer ticket", ["prj.milestone"] = "Milestone of",
     };
 
+    public static readonly IReadOnlyDictionary<string, string> Tickets = new Dictionary<string, string>
+    {
+        ["ticket.assigned"] = "is yours now", ["ticket.unassigned"] = "is new and nobody has it", ["ticket.comment"] = "has a new comment", ["ticket.answer_late"] = "waits too long for an answer",
+        ["ticket.escalated"] = "is late", ["ticket.resolved"] = "is solved", ["ticket.reopened"] = "is open again",
+    };
+
     public static string Of(Notification n)
     {
         var record = $"{Records.GetValueOrDefault(n.RecordType ?? string.Empty, "Record")} {n.Number}";
+        if (Tickets.TryGetValue(n.Kind, out var what))
+        {
+            return $"Ticket {n.Number} {what}: {n.Name}";
+        }
+
         var why = string.IsNullOrWhiteSpace(n.Remarks) ? string.Empty : $": {n.Remarks}";
         return n.Kind switch
         {

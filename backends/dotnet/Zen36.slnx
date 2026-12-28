@@ -20,6 +20,7 @@
     <Project Path="src/Modules/Zen36.Modules.Education/Zen36.Modules.Education.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Tax/Zen36.Modules.Tax.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Healthcare/Zen36.Modules.Healthcare.csproj" />
+    <Project Path="src/Modules/Zen36.Modules.Desk/Zen36.Modules.Desk.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Projects/Zen36.Modules.Projects.csproj" />
     <Project Path="src/Modules/Zen36.Modules.Banking/Zen36.Modules.Banking.csproj" />
   </Folder>

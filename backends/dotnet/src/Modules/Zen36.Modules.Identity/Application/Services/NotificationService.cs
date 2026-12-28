@@ -14,9 +14,9 @@ public sealed record NotificationCountDto(int Unread);
 public sealed record MarkReadRequest(IReadOnlyList<Guid>? Ids = null);
 
 /// <summary>MailTo null: the user has no address, or the server cannot send mail.</summary>
-public sealed record NotificationPreferencesDto(NotificationDelivery Approvals, NotificationDelivery Decisions, NotificationDelivery Reminders, string? MailTo);
+public sealed record NotificationPreferencesDto(NotificationDelivery Approvals, NotificationDelivery Decisions, NotificationDelivery Reminders, NotificationDelivery Tickets, string? MailTo);
 
-public sealed record NotificationPreferencesRequest(NotificationDelivery Approvals, NotificationDelivery Decisions, NotificationDelivery Reminders);
+public sealed record NotificationPreferencesRequest(NotificationDelivery Approvals, NotificationDelivery Decisions, NotificationDelivery Reminders, NotificationDelivery Tickets);
 
 /// <summary>The signed-in user's own notifications.</summary>
 public sealed class NotificationService(
@@ -41,12 +41,12 @@ public sealed class NotificationService(
         var mine = (await store.PreferencesAsync(User, cancellationToken)).ToDictionary(p => p.Category, p => p.Delivery);
         NotificationDelivery Of(NotificationCategory c) => mine.GetValueOrDefault(c, NotificationDelivery.App);
         var address = mail.Setup().Ready ? (await identity.FindUserAsync(User, cancellationToken))?.Email : null;
-        return new(Of(NotificationCategory.Approvals), Of(NotificationCategory.Decisions), Of(NotificationCategory.Reminders), string.IsNullOrWhiteSpace(address) ? null : address);
+        return new(Of(NotificationCategory.Approvals), Of(NotificationCategory.Decisions), Of(NotificationCategory.Reminders), Of(NotificationCategory.Tickets), string.IsNullOrWhiteSpace(address) ? null : address);
     }
 
     public async Task<Result<NotificationPreferencesDto>> SetPreferencesAsync(NotificationPreferencesRequest r, CancellationToken cancellationToken)
     {
-        var wanted = new[] { (NotificationCategory.Approvals, r.Approvals), (NotificationCategory.Decisions, r.Decisions), (NotificationCategory.Reminders, r.Reminders) };
+        var wanted = new[] { (NotificationCategory.Approvals, r.Approvals), (NotificationCategory.Decisions, r.Decisions), (NotificationCategory.Reminders, r.Reminders), (NotificationCategory.Tickets, r.Tickets) };
         if (wanted.Any(w => !Enum.IsDefined(w.Item2)))
         {
             return Error.Validation("iam.notification_delivery", "Choose Off, App or AppAndMail.");

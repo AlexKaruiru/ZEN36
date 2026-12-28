@@ -60,8 +60,8 @@ public sealed class NotificationApiTests(PostgresApiFixture fixture) : IClassFix
 
         // By e-mail too, for one of them.
         Assert.Equal("App", (await Expect(await checker.GetAsync("/api/v1/iam/notifications/preferences", Ct))).GetProperty("approvals").GetString());
-        await Expect(await checker.PutAsJsonAsync("/api/v1/iam/notifications/preferences", new { approvals = "Often", decisions = "App", reminders = "Off" }, Ct), HttpStatusCode.BadRequest);
-        var wish = await Expect(await checker.PutAsJsonAsync("/api/v1/iam/notifications/preferences", new { approvals = "AppAndMail", decisions = "App", reminders = "Off" }, Ct));
+        await Expect(await checker.PutAsJsonAsync("/api/v1/iam/notifications/preferences", new { approvals = "Often", decisions = "App", reminders = "Off", tickets = "App" }, Ct), HttpStatusCode.BadRequest);
+        var wish = await Expect(await checker.PutAsJsonAsync("/api/v1/iam/notifications/preferences", new { approvals = "AppAndMail", decisions = "App", reminders = "Off", tickets = "App" }, Ct));
         Assert.Equal(("AppAndMail", "approver@demo.zen36.test"), (wish.GetProperty("approvals").GetString(), wish.GetProperty("mailTo").GetString()));
 
         foreach (var code in new[] { "V16", "V8" })

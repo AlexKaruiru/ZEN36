@@ -13,6 +13,9 @@ public enum NotificationCategory
 
     /// <summary>A date is near or past.</summary>
     Reminders = 3,
+
+    /// <summary>Something happened on a ticket of theirs.</summary>
+    Tickets = 4,
 }
 
 public enum NotificationDelivery

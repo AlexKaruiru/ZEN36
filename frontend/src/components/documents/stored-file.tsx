@@ -24,20 +24,46 @@ const shownAs: Record<string, string> = {
   csv: "text/plain",
   md: "text/plain",
   log: "text/plain",
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/mp4", // what phones record; browsers go by the content
+  webm: "video/webm",
 };
 export const typeToShow = (fileName: string): string | undefined =>
   shownAs[fileName.split(".").pop()?.toLowerCase() ?? ""];
 
 const textLimit = 200_000;
 
-/** View (when the browser can) and download, for one version of a document. */
-export function FileButtons({ id, version }: { id: string; version: DocumentVersion }) {
+/** View and download, for one version of a document. */
+export const FileButtons = ({ id, version }: { id: string; version: DocumentVersion }) => (
+  <FileActions
+    name={version.fileName}
+    fileKey={[id, version.versionNo]}
+    load={() => documentsApi.file(id, version.versionNo)}
+    download={() => documentsApi.download(id, version)}
+  />
+);
+
+interface StoredFile {
+  name: string;
+  /** Names the content: the same key, the same bytes for ever. */
+  fileKey: unknown[];
+  load: () => Promise<Blob>;
+}
+
+/** View (when the browser can) and download, for a file any module keeps. */
+export function FileActions({
+  name,
+  fileKey,
+  load,
+  download,
+}: StoredFile & { download: () => Promise<void> }) {
   const [shown, setShown] = useState(false);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
     try {
-      await documentsApi.download(id, version);
+      await download();
     } catch (error) {
       const { detail, title } = toProblem(error);
       toast.error(detail ?? title ?? "");
@@ -45,14 +71,14 @@ export function FileButtons({ id, version }: { id: string; version: DocumentVers
       setSaving(false);
     }
   };
-  const type = typeToShow(version.fileName);
+  const type = typeToShow(name);
   return (
     <span className="flex justify-end gap-1">
       {type && (
         <Button
           variant="ghost"
           size="sm"
-          aria-label={msg("edms.viewOne", { name: version.fileName })}
+          aria-label={msg("edms.viewOne", { name })}
           onClick={() => setShown(true)}
         >
           <Eye aria-hidden />
@@ -63,7 +89,7 @@ export function FileButtons({ id, version }: { id: string; version: DocumentVers
         variant="ghost"
         size="sm"
         loading={saving}
-        aria-label={msg("edms.downloadOne", { name: version.fileName })}
+        aria-label={msg("edms.downloadOne", { name })}
         onClick={save}
       >
         <Download aria-hidden />
@@ -73,7 +99,7 @@ export function FileButtons({ id, version }: { id: string; version: DocumentVers
         <Dialog
           open
           onOpenChange={(open) => !open && setShown(false)}
-          title={version.fileName}
+          title={name}
           className="sm:max-w-5xl"
           footer={
             <Button variant="secondary" loading={saving} onClick={save}>
@@ -82,18 +108,18 @@ export function FileButtons({ id, version }: { id: string; version: DocumentVers
             </Button>
           }
         >
-          <FileContent id={id} version={version} type={type} />
+          <FileContent name={name} fileKey={fileKey} load={load} type={type} />
         </Dialog>
       )}
     </span>
   );
 }
 
-function FileContent({ id, version, type }: { id: string; version: DocumentVersion; type: string }) {
+function FileContent({ name, fileKey, load, type }: StoredFile & { type: string }) {
   const file = useQuery({
-    queryKey: ["edms-file", id, version.versionNo], // a version never changes
+    queryKey: ["stored-file", ...fileKey],
     queryFn: async () => {
-      const blob = await documentsApi.file(id, version.versionNo);
+      const blob = await load();
       return type === "text/plain" ? await blob.text() : new Blob([blob], { type });
     },
     staleTime: Number.POSITIVE_INFINITY,
@@ -112,14 +138,14 @@ function FileContent({ id, version, type }: { id: string; version: DocumentVersi
             )}
           </>
         ) : (
-          <BlobView blob={content} type={type} name={version.fileName} />
+          <BlobView blob={content} type={type} name={name} />
         )
       }
     </QueryState>
   );
 }
 
-/** A picture or a PDF that is in memory. */
+/** A picture, a video or a PDF that is in memory. */
 export function BlobView({ blob, type, name }: { blob: Blob; type: string; name: string }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -128,6 +154,12 @@ export function BlobView({ blob, type, name }: { blob: Blob; type: string; name:
     return () => URL.revokeObjectURL(made);
   }, [blob]);
   if (!url) return null;
+  if (type.startsWith("video/")) {
+    return (
+      // biome-ignore lint/a11y/useMediaCaption: someone's own recording has none
+      <video src={url} aria-label={name} controls className="mx-auto max-h-[56dvh] max-w-full rounded" />
+    );
+  }
   return type.startsWith("image/") ? (
     // biome-ignore lint/performance/noImgElement: a file in memory, nothing to fetch or optimise
     <img src={url} alt={name} className="mx-auto max-h-[56dvh] max-w-full rounded bg-white object-contain" />

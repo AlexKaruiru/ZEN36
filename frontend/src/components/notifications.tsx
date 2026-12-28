@@ -15,7 +15,10 @@ export const notificationsKey = ["iam", "notifications"];
 const decisions = ["waiting", "approved", "rejected", "returned"];
 
 /** What happened, in one line. The backend sends only what it is about. */
-export function noticeText({ kind, recordType, number, name }: Notification): string {
+export function noticeText({ category, kind, recordType, number, name }: Notification): string {
+  if (category === "Tickets") {
+    return [msg(`notification.${kind}` as MessageId, { number }), name].filter(Boolean).join(": ");
+  }
   if (decisions.includes(kind)) {
     const record = msg(`notification.record.${recordType}` as MessageId);
     return msg(`notification.${kind}` as MessageId, { record, number });
