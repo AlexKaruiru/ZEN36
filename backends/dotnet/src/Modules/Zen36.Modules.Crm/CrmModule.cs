@@ -43,6 +43,7 @@ public sealed class CrmModule : IModule
         services.AddScoped<ICrmRepository, EfCrmRepository>();
         services.AddScoped<ICrmUnitOfWork, EfCrmUnitOfWork>();
         services.AddScoped<ICrmService, CrmService>();
+        services.AddScoped<Zen36.SharedKernel.Notifications.IReminderSource, CrmReminders>();
 
         services.AddValidatorsFromAssemblyContaining<CrmModule>(includeInternalTypes: true);
     }

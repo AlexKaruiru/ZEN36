@@ -105,6 +105,10 @@ public sealed class LegalContract : ApprovableEntity
     /// <summary>Last day notice can be given; null with no end date.</summary>
     public DateOnly? NoticeDate => EndDate?.AddDays(-NoticeDays);
 
+    /// <summary>Still to be decided on: one that renews by itself stays until the renewal is recorded.</summary>
+    public bool NeedsNotice(DateOnly today) =>
+        NoticeDate is not null && StateOn(today) is var state && (state == ContractState.Active || (state == ContractState.Expired && AutoRenew));
+
     public ContractState StateOn(DateOnly today) => Status switch
     {
         ApprovalStatus.Pending => ContractState.PendingApproval,

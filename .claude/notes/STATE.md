@@ -204,6 +204,8 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 - **Next step:** on a full dev PC run the `STARTING.md` runbook and fill in `docs/TEST_LOG.md`.
 - **Open questions:** plan.md §14 (UI kit, hosting; auth now decided in code: own identity + optional external OIDC, plan.md not updated). Must every posting date sit in an Open period?
 
+**Notifications (2026-12-28).** `iam/012`; endpoints `iam/notifications` (own data, being signed in is enough). Every 10 s: changes, then mail; every hour: dates. The bell stops asking after 5 minutes without input, else no session would ever end for idleness. `Mail:OnlyTo` (trial): only those addresses get real mail, everything else goes to `Mail:PickupFolder`; on the office PC it is set to the user's own address. Tests blank the mail settings of the PC.
+
 ## Pending (not done)
 Features left out of each module's v1, kept here until built. Tick and move to "Now" when done.
 
@@ -256,7 +258,6 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Budget commitments from open orders (ties to Budgets pending item)
 - [ ] GRNI rounding: receipt and bill round per line separately, may leave cents in GRNI on split invoices
 - [ ] Licence check: `proc` needs `inv` enabled (manifest says so; host does not enforce dependencies yet)
-- [ ] Edit a pending order (v1: reject and create again)
 
 **Sales (sales)**
 - [ ] Quotes (and convert quote → order)
@@ -266,7 +267,6 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Invoice service lines without a delivery; invoice before delivery (pro-forma / deposits)
 - [ ] Reserve stock on approved orders (v1: stock is only checked on delivery)
 - [ ] Licence check: `sales` needs `inv` enabled (same gap as proc)
-- [ ] Edit a pending order (v1: reject and create again)
 
 **HR and payroll (hr)**
 - [ ] Country rule packs (seed pay items + rate versions per country); which country first is an open decision (plan §14)
@@ -293,7 +293,6 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 **Legal (legal)**
 - [x] Screens (2026-12-24): contracts, cases, obligations, reminders, lawyers' fees, files on each. API: `PUT` for waiting contracts, open cases and obligations (migration `legal/004`), `GET legal/choices`, `createdBy`; reminders and fees show only the kinds the user may see; a contract that renews by itself stays in the reminders until its renewal is recorded
 - [ ] The reminders' details come in English from the API; a step of a case cannot be corrected
-- [ ] Reminder notifications (e-mail/in-app) and a daily job; today reminders are only a query
 - [ ] Contract templates / clause library, amendments (value or terms change), obligations per contract (SLAs, deliverables)
 - [ ] Matter budgets vs fees; fees in foreign currency; fees for matters without a case/contract
 - [ ] Case parties/witnesses list, court calendar sync, provisions for litigation (IAS 37 journal) from exposure
@@ -308,7 +307,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Won opportunity -> Sales quotation/order; create the AR customer from an account (today `customerCode` is typed in, not checked)
 - [ ] Case-insensitive unique index on account name in SQL (service checks case-insensitively; the index is case-sensitive)
 - [ ] Campaigns (plan.md §6), lead scoring and auto-assignment rules, web-to-lead form, duplicate lead detection
-- [ ] E-mail/calendar sync, activity reminders/notifications, ticket SLA breach alerts and escalation, business-hours SLA clock
+- [ ] E-mail/calendar sync, ticket escalation (a late ticket is told once to whoever has it), business-hours SLA clock
 - [ ] Customer portal for tickets; ticket attachments via `Edms.Contracts.IDocumentAttachments`
 - [ ] Edit account/contact/lead/opportunity details after creation (only lifecycle actions today); merge duplicate accounts
 - [ ] Pipeline in a base currency (FX), forecast by expected close month, win/loss reports
@@ -334,8 +333,16 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Supervision per role per module is all-or-nothing per module; per record type (e.g. only journals) if a client asks
 - [ ] (only School, Hospital and Projects filter today; change the text `scope.hint` in the frontend with each module) Branch fields + filtering in modules: add a branch code (checked via `IOrganisation`) to journals, invoices, stock, staff, tills, etc., and filter lists with `ICurrentUser.CanSeeOrgUnit`; reports pass scope to data providers
 - [ ] External (OIDC) mode: org scope claims are not added yet (scoped users would see every unit), add them in the claims transformation
-- [ ] Staff-first onboarding (user idea 2026-12-21): HR creates the employee; on approval core creates the user (role from job/department, branch scope from the employee's branch) and sends a one-time activation link (hashed token, expiry, single use) to set the password; also used for "forgot password". Needs: `Identity.Contracts.IUserProvisioning` called by hr on approval (idempotent per employee), `POST iam/auth/activate`, and a notifications/e-mail service (not built). Admin-created users stay for clients who don't use HR
-- [ ] Notifications service (e-mail/SMS/in-app) in core (the mail queue is there since 2026-12-28, for one PDF sent by a person): needed by onboarding links, report delivery, reminders
+- [ ] Staff-first onboarding (user idea 2026-12-21): HR creates the employee; on approval core creates the user (role from job/department, branch scope from the employee's branch) and sends a one-time activation link (hashed token, expiry, single use) to set the password; also used for "forgot password". Needs: `Identity.Contracts.IUserProvisioning` called by hr on approval (idempotent per employee), `POST iam/auth/activate` and an e-mail with the link (`MailMessage.CreateNotice`). Admin-created users stay for clients who don't use HR
+- [ ] Notifications (built 2026-12-28: bell, list, own choice, bundled e-mail; `NotificationDispatcher` reads the modules' audit logs, a module lists its `ApprovalNotices` and may register an `IReminderSource`). Left out:
+  - [ ] SMS (needs a provider), push to a phone
+  - [ ] Approvals outside `ApprovableEntity`: project time and banking access requests
+  - [ ] Branches: someone limited to one branch hears of every record they have the permission for
+  - [ ] Users of an outside sign-in provider (only users in `iam.users` with roles are told)
+  - [ ] Finished or failed scheduled reports; staff tickets when that module is there
+  - [ ] Mail text in other languages; the closed days of a client (reminders use the plain day)
+- [ ] Change a user's e-mail address or name (found 2026-12-28: there is no way at all after the user is created)
+- [ ] Real mail server: Gmail refused the app password given on 2026-12-28 (535 BadCredentials); a new one goes into `appsettings.Development.local.json` (Mail:Password), then restart the API and "Send again" under Settings > Sent email. When a server closes the connection during sign-in the reason shown is only "connection was closed"
 - [ ] SCIM provisioning, cache External-mode permissions
 - [ ] Signed licence file for `EnabledModules` (today plain config)
 - [ ] Check on PostgreSQL: approval of a role change deletes old rows before flipping is_proposed (unique index)
@@ -415,7 +422,7 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes; today Off or Simulate only
 - [ ] PAYE/NSSF/SHIF/AHL returns from `hr` payroll through an `Hr.Contracts` lookup (P10 monthly CSV, P9 yearly per employee); today entered by hand
 - [ ] iTax upload files in the exact VAT3/WHT templates (today rpt CSV with the same columns), annual income tax and installment tax, amended returns, penalties and interest
-- [ ] Due dates moved for weekends/public holidays (today the plain day), reminders through notifications
+- [ ] Due dates moved for weekends/public holidays (today the plain day)
 - [ ] Withholding deducted automatically on AP payments (rates per supplier/service) and posted to a WHT payable account; WHT received matched to AR receipts
 - [ ] Input VAT time limit (claim within 6 months), excluding purchases without PIN, multi-company / branch PINs
 - [ ] Other countries (Uganda EFRIS, Tanzania VFD...) as swap-in gateways and obligation sets

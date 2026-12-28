@@ -192,11 +192,60 @@ internal sealed class MailMessageConfiguration : IEntityTypeConfiguration<MailMe
         b.Property(x => x.Subject).HasMaxLength(MailMessage.MaxSubject).IsRequired();
         b.Property(x => x.Body).HasMaxLength(MailMessage.MaxBody).IsRequired();
         b.Property(x => x.Reference).HasMaxLength(MailMessage.MaxReference);
-        b.Property(x => x.FileName).HasMaxLength(MailMessage.MaxFileName).IsRequired();
+        b.Property(x => x.FileName).HasMaxLength(MailMessage.MaxFileName);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.LastError).HasMaxLength(MailMessage.MaxError);
         b.HasIndex(x => x.CreatedAt);
         b.HasIndex(x => x.Reference);
         b.HasIndex(x => x.NextAttemptAt).HasDatabaseName("ix_mail_messages_waiting").HasFilter("status = 'Queued'");
+    }
+}
+
+internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> b)
+    {
+        b.ToTable("notifications");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.UserName).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Key).HasMaxLength(Notification.MaxKey).IsRequired();
+        b.Property(x => x.RecordKey).HasMaxLength(100);
+        b.Property(x => x.Category).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Kind).HasMaxLength(40).IsRequired();
+        b.Property(x => x.RecordType).HasMaxLength(50);
+        b.Property(x => x.Number).HasMaxLength(Notification.MaxText).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(Notification.MaxText);
+        b.Property(x => x.Actor).HasMaxLength(100);
+        b.Property(x => x.Remarks).HasMaxLength(Notification.MaxRemarks);
+        b.Property(x => x.Path).HasMaxLength(500).IsRequired();
+        b.HasIndex(x => new { x.Key, x.UserName }).IsUnique();
+        b.HasIndex(x => new { x.UserName, x.CreatedAt });
+        b.HasIndex(x => x.UserName).HasDatabaseName("ix_notifications_unread").HasFilter("read_at IS NULL AND closed_at IS NULL");
+        b.HasIndex(x => x.RecordKey).HasDatabaseName("ix_notifications_waiting").HasFilter("kind = 'waiting' AND closed_at IS NULL");
+        b.HasIndex(x => new { x.UserName, x.MailedAt }).HasFilter("by_mail");
+        b.HasIndex(x => x.CreatedAt);
+    }
+}
+
+internal sealed class NotificationPreferenceConfiguration : IEntityTypeConfiguration<NotificationPreference>
+{
+    public void Configure(EntityTypeBuilder<NotificationPreference> b)
+    {
+        b.ToTable("notification_preferences");
+        b.HasKey(x => new { x.UserName, x.Category });
+        b.Property(x => x.UserName).HasMaxLength(100);
+        b.Property(x => x.Category).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Delivery).HasConversion<string>().HasMaxLength(20);
+    }
+}
+
+internal sealed class NotificationCursorConfiguration : IEntityTypeConfiguration<NotificationCursor>
+{
+    public void Configure(EntityTypeBuilder<NotificationCursor> b)
+    {
+        b.ToTable("notification_cursor");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
     }
 }

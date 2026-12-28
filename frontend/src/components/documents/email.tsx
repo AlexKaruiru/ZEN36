@@ -106,6 +106,7 @@ function EmailDialog({ doc, to, setup, name, onClose }: Made & { name?: string; 
     >
       {!setup.ready && <Alert tone="danger">{msg("mail.notSetUp")}</Alert>}
       {setup.toFolder && <Alert>{msg("mail.testMode")}</Alert>}
+      {setup.onlyTo && <Alert>{msg("mail.onlyTo", { to: setup.onlyTo })}</Alert>}
       {last && (
         <Alert>
           {msg(`mail.before.${last.status}`, {

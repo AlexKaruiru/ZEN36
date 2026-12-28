@@ -7,8 +7,9 @@ using Zen36.Modules.Ledger.Application.Interfaces;
 using Zen36.Modules.Ledger.Application.Services;
 using Zen36.Modules.Ledger.Contracts;
 using Zen36.Modules.Ledger.Domain;
-using Zen36.Modules.Ledger.Infrastructure;
 using Zen36.Modules.Ledger.Infrastructure.Repositories.Ef;
+using Zen36.Modules.Ledger.Infrastructure;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Ledger;
@@ -39,6 +40,20 @@ public sealed class LedgerModule : IModule
         }.Select(Setting.Approval),
         Setting.Account("Ledger:RealizedFxAccountCode", "Income", "Expense"),
         Setting.Account("Ledger:RetainedEarningsAccountCode", "Equity"),
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
+    [
+        ApprovalNotice.For<ArInvoice>("fin.ar.approve", "/ledger/receivables/invoices/:id", ArInvoice.RecordType, r => r.Number),
+        ApprovalNotice.For<ArReceipt>("fin.ar.approve", "/ledger/receivables/receipts/:id", ArReceipt.RecordType, r => r.Number),
+        ApprovalNotice.For<ApBill>("fin.ap.approve", "/ledger/payables/bills/:id", ApBill.RecordType, r => r.Number),
+        ApprovalNotice.For<ApPayment>("fin.ap.approve", "/ledger/payables/payments/:id", ApPayment.RecordType, r => r.Number),
+        ApprovalNotice.For<BankEntry>("fin.bank.approve", "/ledger/bank/entries/:id", BankEntry.RecordType, r => r.Number),
+        ApprovalNotice.For<Budget>("fin.budgets.approve", "/ledger/budgets/:code", Budget.RecordType, b => b.Code, b => b.Code),
+        ApprovalNotice.For<ExchangeRate>("fin.setup.approve", "/ledger/setup/currencies", ExchangeRate.RecordType, r => $"{r.CurrencyCode} {r.RateDate:yyyy-MM-dd}"),
+        ApprovalNotice.For<TaxCode>("fin.setup.approve", "/ledger/setup/tax-codes/:code", TaxCode.RecordType, c => c.Code, c => c.Code),
+        ApprovalNotice.For<PostingRule>("fin.setup.approve", "/ledger/setup/posting-rules/:code", PostingRule.RecordType, r => r.Code, r => r.Code),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

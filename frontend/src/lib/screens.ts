@@ -6,6 +6,7 @@ import {
   Banknote,
   BarChart3,
   BedDouble,
+  Bell,
   BellRing,
   BookOpenText,
   Boxes,
@@ -1901,6 +1902,13 @@ const built: Screen[] = [
     find: "find.core.settings",
     needs: ["core.settings.view", "core.settings.edit", "core.settings.approve"],
     component: lazy(() => import("@/screens/settings/settings")),
+  },
+  {
+    path: "/notifications",
+    title: "notifications.title",
+    icon: Bell,
+    find: "notifications.find",
+    component: lazy(() => import("@/screens/settings/notifications")),
   },
   {
     path: "/settings/appearance",

@@ -6,8 +6,9 @@ using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.FixedAssets.Application.Interfaces;
 using Zen36.Modules.FixedAssets.Application.Services;
 using Zen36.Modules.FixedAssets.Domain;
-using Zen36.Modules.FixedAssets.Infrastructure;
 using Zen36.Modules.FixedAssets.Infrastructure.Repositories.Ef;
+using Zen36.Modules.FixedAssets.Infrastructure;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.FixedAssets;
@@ -32,6 +33,15 @@ public sealed class FixedAssetsModule : IModule
     [
         Setting.Approval(FixedAsset.RecordType), Setting.Approval(DepreciationRun.RecordType), Setting.Approval(AssetAdjustment.RecordType),
         Setting.Approval(AssetDisposal.RecordType),
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
+    [
+        ApprovalNotice.For<FixedAsset>("fa.assets.approve", "/fa/assets/:id", FixedAsset.RecordType, r => r.Number),
+        ApprovalNotice.For<DepreciationRun>("fa.depreciation.approve", "/fa/depreciation-runs/:id", DepreciationRun.RecordType, r => r.Number),
+        ApprovalNotice.For<AssetAdjustment>("fa.adjustments.approve", "/fa/adjustments/:id", AssetAdjustment.RecordType, r => r.Number),
+        ApprovalNotice.For<AssetDisposal>("fa.disposals.approve", "/fa/disposals/:id", AssetDisposal.RecordType, r => r.Number),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

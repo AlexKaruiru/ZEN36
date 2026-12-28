@@ -28,6 +28,7 @@ public sealed class ProjectsModule : IModule
         services.AddScoped<ProjectChoicesService>();
         services.AddScoped<IProjectCosting>(sp => sp.GetRequiredService<ProjectService>());
         services.AddScoped<Zen36.SharedKernel.Reporting.IReportSource, ProjectReportSource>();
+        services.AddScoped<Zen36.SharedKernel.Notifications.IReminderSource, ProjectReminders>();
     }
 
     /// <summary>Runs db/postgres/migrations/prj/*.sql (embedded in this assembly by the csproj).</summary>

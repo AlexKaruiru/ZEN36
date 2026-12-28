@@ -45,7 +45,7 @@ const columns: Column<Mail>[] = [
   },
 ];
 
-/** Every paper that was sent, so that a failed one is seen and can go out again. */
+/** Every message that was sent, so that a failed one is seen and can go out again. */
 export default function MailScreen() {
   const [shown, setShown] = useState<Mail | null>(null);
   const list = useQuery({
@@ -131,7 +131,15 @@ function MailDialog({ mail, onClose }: { mail: Mail; onClose: () => void }) {
               label: msg("mail.body"),
               content: <p className="whitespace-pre-wrap break-words">{mail.body}</p>,
             },
-            { id: "file", label: mail.fileName, content: <SentFile mail={mail} /> },
+            ...(mail.fileName
+              ? [
+                  {
+                    id: "file",
+                    label: mail.fileName,
+                    content: <SentFile id={mail.id} name={mail.fileName} />,
+                  },
+                ]
+              : []),
           ]}
         />
       </div>
@@ -139,17 +147,13 @@ function MailDialog({ mail, onClose }: { mail: Mail; onClose: () => void }) {
   );
 }
 
-function SentFile({ mail }: { mail: Mail }) {
+function SentFile({ id, name }: { id: string; name: string }) {
   const type = "application/pdf";
   const file = useQuery({
-    queryKey: ["mail-file", mail.id], // never changes
-    queryFn: async () => new Blob([await mailApi.file(mail.id)], { type }),
+    queryKey: ["mail-file", id], // never changes
+    queryFn: async () => new Blob([await mailApi.file(id)], { type }),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
   });
-  return (
-    <QueryState query={file}>
-      {(blob) => <BlobView blob={blob} type={type} name={mail.fileName} />}
-    </QueryState>
-  );
+  return <QueryState query={file}>{(blob) => <BlobView blob={blob} type={type} name={name} />}</QueryState>;
 }

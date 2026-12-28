@@ -6,8 +6,9 @@ using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Sales.Application.Interfaces;
 using Zen36.Modules.Sales.Application.Services;
 using Zen36.Modules.Sales.Domain;
-using Zen36.Modules.Sales.Infrastructure;
 using Zen36.Modules.Sales.Infrastructure.Repositories.Ef;
+using Zen36.Modules.Sales.Infrastructure;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Sales;
@@ -31,6 +32,13 @@ public sealed class SalesModule : IModule
     [
         Setting.Approval(SalesOrder.RecordType), Setting.Approval(Delivery.RecordType),
         Setting.Account("Sales:CostOfSalesAccountCode", "Expense"),
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
+    [
+        ApprovalNotice.For<SalesOrder>("sales.orders.approve", "/sales/sales-orders/:id", SalesOrder.RecordType, r => r.Number),
+        ApprovalNotice.For<Delivery>("sales.deliveries.approve", "/sales/deliveries/:id", Delivery.RecordType, r => r.Number),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

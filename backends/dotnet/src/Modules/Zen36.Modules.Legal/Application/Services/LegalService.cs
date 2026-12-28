@@ -13,7 +13,7 @@ namespace Zen36.Modules.Legal.Application.Services;
 /// Contracts register, cases, compliance obligations and legal fees. Fees become AP bills through
 /// <see cref="IPayablesService"/> (reference = FEE number, found again after a lost save), so finance approves and pays them.
 /// </summary>
-// Not yet: reminder e-mails/notifications, contract templates and clause library, matter budgets, court calendar sync.
+// Not yet: contract templates and clause library, matter budgets, court calendar sync.
 public sealed class LegalService(
     ILegalRepository store,
     IPayablesService payables,
@@ -234,12 +234,10 @@ public sealed class LegalService(
         // Each kind only for who may see such records.
         foreach (var c in SeesContracts ? await store.ListContractsAsync(cancellationToken) : [])
         {
-            // One that renews by itself stays until the renewal is recorded.
-            var state = c.StateOn(today);
-            if ((state == ContractState.Active || (state == ContractState.Expired && c.AutoRenew)) && c.NoticeDate is { } notice && notice <= horizon)
+            if (c.NeedsNotice(today) && c.NoticeDate is { } notice && notice <= horizon)
             {
                 var end = c.EndDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
-                var detail = state == ContractState.Expired ? $"Ended {end} and renews by itself: record the renewal"
+                var detail = c.StateOn(today) == ContractState.Expired ? $"Ended {end} and renews by itself: record the renewal"
                     : c.AutoRenew ? $"Renews automatically on {end} unless notice is given" : $"Ends {end}";
                 reminders.Add(new ReminderDto(ReminderKind.ContractNotice, c.Id, c.Number, c.Title, notice, notice < today, detail));
             }

@@ -2,6 +2,7 @@
 
 import { Toaster as Sonner } from "sonner";
 import { useAppearance } from "@/components/appearance-provider";
+import { msg } from "@/lib/i18n/msg";
 
 export { toast } from "sonner";
 
@@ -13,6 +14,7 @@ export function Toaster() {
       theme={mode}
       position="bottom-right"
       closeButton
+      containerAriaLabel={msg("toast.region")}
       style={
         {
           "--normal-bg": "var(--raised)",

@@ -28,12 +28,21 @@ internal sealed class SmtpMailTransport(IOptionsMonitor<MailOptions> options) : 
             mail.ReplyToList.Add(new MailAddress(replyTo));
         }
 
-        var attachment = new Attachment(new MemoryStream(message.File), message.FileName, "application/pdf");
-        attachment.ContentDisposition!.FileName = message.FileName; // some mail programs only look here
-        mail.Attachments.Add(attachment);
-        using var client = new SmtpClient();
-        if (o.ToFolder)
+        if (message.File is { } file)
         {
+            var attachment = new Attachment(new MemoryStream(file), message.FileName, "application/pdf");
+            attachment.ContentDisposition!.FileName = message.FileName; // some mail programs only look here
+            mail.Attachments.Add(attachment);
+        }
+
+        using var client = new SmtpClient();
+        if (o.KeepsBack(message.To.Split(", ")))
+        {
+            if (!o.HasFolder)
+            {
+                throw new MailRefusedException("This installation only sends to the addresses in Mail:OnlyTo.", new InvalidOperationException("Mail:PickupFolder is empty."));
+            }
+
             Directory.CreateDirectory(o.PickupFolder);
             (client.DeliveryMethod, client.PickupDirectoryLocation) = (SmtpDeliveryMethod.SpecifiedPickupDirectory, o.PickupFolder);
         }

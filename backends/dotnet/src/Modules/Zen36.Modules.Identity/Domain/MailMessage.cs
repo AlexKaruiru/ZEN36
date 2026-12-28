@@ -23,7 +23,7 @@ public enum MailStatus
 }
 
 /// <summary>
-/// One e-mail with a PDF, kept as it was sent. It is sent in the background and tried again when the mail server is away.
+/// One e-mail, kept as it was sent: a paper as PDF, or a notice of the system without one. It is sent in the background and tried again when the mail server is away.
 /// "Sent" means that the mail server took it, not that anybody read it.
 /// </summary>
 public sealed class MailMessage : AuditableEntity
@@ -53,9 +53,9 @@ public sealed class MailMessage : AuditableEntity
     /// <summary>The number of the document it is about, to find what was sent for it.</summary>
     public string? Reference { get; private set; }
 
-    public string FileName { get; private set; } = string.Empty;
+    public string? FileName { get; private set; }
 
-    public byte[] File { get; private set; } = [];
+    public byte[]? File { get; private set; }
 
     public MailStatus Status { get; private set; }
 
@@ -105,6 +105,10 @@ public sealed class MailMessage : AuditableEntity
             ReplyTo = replyTo is not null && IsAddress(replyTo) ? replyTo : null, Status = MailStatus.Queued, NextAttemptAt = now,
         };
     }
+
+    /// <summary>From the system itself, to one person.</summary>
+    public static Result<MailMessage> CreateNotice(string to, string subject, string body, DateTimeOffset now) =>
+        IsAddress(to) ? new MailMessage { To = to, Subject = subject, Body = body, Status = MailStatus.Queued, NextAttemptAt = now } : MailErrors.Invalid($"'{to}' is not an e-mail address.");
 
     public void MarkSent(DateTimeOffset now) => (Status, SentAt, LastError) = (MailStatus.Sent, now, null);
 

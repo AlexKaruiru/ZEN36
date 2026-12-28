@@ -20,12 +20,26 @@ public sealed class MailOptions
     /// <summary>The address the mail comes from; the name beside it is the company's.</summary>
     public string From { get; set; } = string.Empty;
 
-    /// <summary>When set, nothing leaves the machine: each message is written here as an .eml file.</summary>
+    /// <summary>When set, nothing leaves the machine (but see <see cref="OnlyTo"/>): each message is written here as an .eml file.</summary>
     public string PickupFolder { get; set; } = string.Empty;
 
     public int MaxAttempts { get; set; } = 5;
 
-    public bool ToFolder => !string.IsNullOrWhiteSpace(PickupFolder);
+    /// <summary>
+    /// For trials with a real server: only these addresses (separated by commas) get mail; the rest goes to <see cref="PickupFolder"/>,
+    /// so made-up customers are never written to. Empty: everybody.
+    /// </summary>
+    public string OnlyTo { get; set; } = string.Empty;
+
+    public bool HasFolder => !string.IsNullOrWhiteSpace(PickupFolder);
+
+    /// <summary>Nothing leaves the machine.</summary>
+    public bool ToFolder => HasFolder && string.IsNullOrWhiteSpace(OnlyTo);
+
+    /// <summary>Whether this message must not leave the machine: one address outside the list is enough.</summary>
+    public bool KeepsBack(IEnumerable<string> recipients) =>
+        ToFolder || (!string.IsNullOrWhiteSpace(OnlyTo)
+            && recipients.Except(OnlyTo.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase).Any());
 
     public bool IsReady => !string.IsNullOrWhiteSpace(From) && (ToFolder || !string.IsNullOrWhiteSpace(Host));
 }

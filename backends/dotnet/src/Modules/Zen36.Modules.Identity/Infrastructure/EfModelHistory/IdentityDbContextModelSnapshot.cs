@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228045200_AddMail";
+    public override string LastMigrationId => "20261228061053_AddNotifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -229,12 +229,10 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("created_by");
 
                 b.Property<byte[]>("File")
-                    .IsRequired()
                     .HasColumnType("bytea")
                     .HasColumnName("file");
 
                 b.Property<string>("FileName")
-                    .IsRequired()
                     .HasMaxLength(150)
                     .HasColumnType("character varying(150)")
                     .HasColumnName("file_name");
@@ -303,6 +301,165 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_mail_messages_reference");
 
                 b.ToTable("mail_messages", "iam");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.Notification", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Actor")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("actor");
+
+                b.Property<bool>("ByMail")
+                    .HasColumnType("boolean")
+                    .HasColumnName("by_mail");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("category");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateOnly?>("Due")
+                    .HasColumnType("date")
+                    .HasColumnName("due");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("key");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("MailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("mailed_at");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("number");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("path");
+
+                b.Property<DateTimeOffset?>("ReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("read_at");
+
+                b.Property<string>("RecordKey")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("record_key");
+
+                b.Property<string>("RecordType")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("record_type");
+
+                b.Property<string>("Remarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("remarks");
+
+                b.Property<string>("UserName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_name");
+
+                b.HasKey("Id")
+                    .HasName("pk_notifications");
+
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("ix_notifications_created_at");
+
+                b.HasIndex("RecordKey")
+                    .HasDatabaseName("ix_notifications_waiting")
+                    .HasFilter("kind = 'waiting' AND closed_at IS NULL");
+
+                b.HasIndex("UserName")
+                    .HasDatabaseName("ix_notifications_unread")
+                    .HasFilter("read_at IS NULL AND closed_at IS NULL");
+
+                b.HasIndex("Key", "UserName")
+                    .IsUnique()
+                    .HasDatabaseName("ix_notifications_key_user_name");
+
+                b.HasIndex("UserName", "CreatedAt")
+                    .HasDatabaseName("ix_notifications_user_name_created_at");
+
+                b.HasIndex("UserName", "MailedAt")
+                    .HasDatabaseName("ix_notifications_user_name_mailed_at")
+                    .HasFilter("by_mail");
+
+                b.ToTable("notifications", "iam");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.NotificationCursor", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ReadUpTo")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("read_up_to");
+
+                b.HasKey("Id")
+                    .HasName("pk_notification_cursor");
+
+                b.ToTable("notification_cursor", "iam");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.NotificationPreference", b =>
+            {
+                b.Property<string>("UserName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_name");
+
+                b.Property<string>("Category")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("category");
+
+                b.Property<string>("Delivery")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("delivery");
+
+                b.HasKey("UserName", "Category")
+                    .HasName("pk_notification_preferences");
+
+                b.ToTable("notification_preferences", "iam");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.OrgUnit", b =>

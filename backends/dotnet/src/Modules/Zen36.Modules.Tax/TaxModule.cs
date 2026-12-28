@@ -35,6 +35,7 @@ public sealed class TaxModule : IModule
         services.AddScoped<ITaxComplianceService, TaxComplianceService>();
         services.AddScoped<IEtimsService, EtimsService>();
         services.AddScoped<Zen36.SharedKernel.Reporting.IReportSource, TaxReportSource>();
+        services.AddScoped<Zen36.SharedKernel.Notifications.IReminderSource, TaxReminders>();
     }
 
     /// <summary>Runs db/postgres/migrations/tax/*.sql (embedded in this assembly by the csproj).</summary>

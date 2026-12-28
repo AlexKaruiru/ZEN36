@@ -6,8 +6,9 @@ using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Hr.Application.Interfaces;
 using Zen36.Modules.Hr.Application.Services;
 using Zen36.Modules.Hr.Domain;
-using Zen36.Modules.Hr.Infrastructure;
 using Zen36.Modules.Hr.Infrastructure.Repositories.Ef;
+using Zen36.Modules.Hr.Infrastructure;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Hr;
@@ -31,6 +32,12 @@ public sealed class HrModule : IModule
     [
         Setting.Approval(PayrollRun.RecordType),
         Setting.Account("Hr:SalariesExpenseAccountCode", "Expense"), Setting.Account("Hr:NetPayAccountCode", "Liability"),
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
+    [
+        ApprovalNotice.For<PayrollRun>("hr.payroll.approve", "/hr/payroll-runs/:id", PayrollRun.RecordType, r => r.Number),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

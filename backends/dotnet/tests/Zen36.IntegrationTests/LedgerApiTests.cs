@@ -77,7 +77,11 @@ public sealed class PostgresApiFixture : IAsyncLifetime
             b.UseSetting("Banking:Gateway:Mode", "Simulate");
             b.UseSetting("Edms:StoragePath", FilesPath);
             b.UseSetting("Mail:PickupFolder", Path.Combine(FilesPath, "mail"));
-
+            // Never the real mail account of this PC (appsettings.Development.local.json).
+            b.UseSetting("Mail:OnlyTo", string.Empty);
+            b.UseSetting("Mail:Host", string.Empty);
+            b.UseSetting("Mail:User", string.Empty);
+            b.UseSetting("Mail:Password", string.Empty);
         });
     }
 

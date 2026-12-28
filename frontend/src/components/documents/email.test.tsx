@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 const url = "/api/v1/iam/mail";
-const setup = { ready: true, toFolder: false, from: "erp@zen.co.ke" };
+const setup = { ready: true, toFolder: false, from: "erp@zen.co.ke", onlyTo: null as string | null };
 const mail = {
   id: "m1",
   to: "pay@lakeside.co.ke",

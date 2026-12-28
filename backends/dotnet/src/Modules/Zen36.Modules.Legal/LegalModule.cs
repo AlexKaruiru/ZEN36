@@ -6,8 +6,9 @@ using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Legal.Application.Interfaces;
 using Zen36.Modules.Legal.Application.Services;
 using Zen36.Modules.Legal.Domain;
-using Zen36.Modules.Legal.Infrastructure;
 using Zen36.Modules.Legal.Infrastructure.Repositories.Ef;
+using Zen36.Modules.Legal.Infrastructure;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Legal;
@@ -35,6 +36,12 @@ public sealed class LegalModule : IModule
         Setting.Number("Legal:ReminderDays", new LegalOptions().ReminderDays, 1, 365),
     ];
 
+    /// <inheritdoc />
+    public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
+    [
+        ApprovalNotice.For<LegalContract>("legal.contracts.approve", "/legal/contracts/:id", LegalContract.RecordType, r => r.Number),
+    ];
+
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<LegalDbContext>(configuration);
@@ -44,6 +51,7 @@ public sealed class LegalModule : IModule
         services.AddScoped<ILegalUnitOfWork, EfLegalUnitOfWork>();
         services.AddScoped<ILegalService, LegalService>();
         services.AddScoped<LegalChoicesService>();
+        services.AddScoped<Zen36.SharedKernel.Notifications.IReminderSource, LegalReminders>();
 
         services.AddValidatorsFromAssemblyContaining<LegalModule>(includeInternalTypes: true);
     }

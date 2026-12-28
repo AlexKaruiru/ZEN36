@@ -7,8 +7,9 @@ using Zen36.Modules.Inventory.Application.Interfaces;
 using Zen36.Modules.Inventory.Application.Services;
 using Zen36.Modules.Inventory.Contracts;
 using Zen36.Modules.Inventory.Domain;
-using Zen36.Modules.Inventory.Infrastructure;
 using Zen36.Modules.Inventory.Infrastructure.Repositories.Ef;
+using Zen36.Modules.Inventory.Infrastructure;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Inventory;
@@ -31,6 +32,12 @@ public sealed class InventoryModule : IModule
     public IReadOnlyList<SettingDefinition> Settings =>
     [
         .. Enum.GetValues<StockDocumentKind>().Select(kind => Setting.Approval(StockDocument.RecordTypeOf(kind))),
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
+    [
+        ApprovalNotice.For<StockDocument>("inv.documents.approve", "/inv/stock-documents/:id", d => d.RecordType, d => d.Number),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

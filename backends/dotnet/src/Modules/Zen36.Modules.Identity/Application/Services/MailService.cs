@@ -6,11 +6,11 @@ using Zen36.SharedKernel;
 namespace Zen36.Modules.Identity.Application.Services;
 
 public sealed record MailDto(
-    Guid Id, string To, string Subject, string Body, string? Reference, string FileName, MailStatus Status, int Attempts, string? LastError,
+    Guid Id, string To, string Subject, string Body, string? Reference, string? FileName, MailStatus Status, int Attempts, string? LastError,
     string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset? SentAt);
 
-/// <summary>ToFolder: a test installation that writes messages to a folder; nobody receives them.</summary>
-public sealed record MailSetupDto(bool Ready, bool ToFolder, string? From);
+/// <summary>ToFolder: a test installation that writes messages to a folder; nobody receives them. OnlyTo: only these addresses do.</summary>
+public sealed record MailSetupDto(bool Ready, bool ToFolder, string? From, string? OnlyTo);
 
 /// <summary>Papers sent by e-mail. The PDF comes from the browser, which made the preview; it is kept with the message.</summary>
 public sealed class MailService(
@@ -20,7 +20,8 @@ public sealed class MailService(
 
     private static readonly TimeSpan Reserved = TimeSpan.FromMinutes(5);
 
-    public MailSetupDto Setup() => new(options.CurrentValue.IsReady, options.CurrentValue.ToFolder, options.CurrentValue.IsReady ? options.CurrentValue.From : null);
+    public MailSetupDto Setup() => new(options.CurrentValue.IsReady, options.CurrentValue.ToFolder, options.CurrentValue.IsReady ? options.CurrentValue.From : null,
+        string.IsNullOrWhiteSpace(options.CurrentValue.OnlyTo) ? null : options.CurrentValue.OnlyTo);
 
     public async Task<Result<MailDto>> SendAsync(string? to, string? subject, string? body, string? reference, string? fileName, byte[] file, CancellationToken cancellationToken)
     {

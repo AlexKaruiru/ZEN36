@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Infrastructure.Common.Modularity;
@@ -24,6 +25,9 @@ public interface IModule
 
     /// <summary>What this module lets a client change on the settings screen. Everything else stays in the settings file.</summary>
     IReadOnlyList<SettingDefinition> Settings => [];
+
+    /// <summary>This module's records with approval, so that people hear when one waits for them or is decided.</summary>
+    IReadOnlyList<ApprovalNotice> ApprovalNotices => [];
 
     void Register(IServiceCollection services, IConfiguration configuration);
 

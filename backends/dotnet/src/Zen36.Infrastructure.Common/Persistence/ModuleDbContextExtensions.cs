@@ -2,7 +2,9 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zen36.Infrastructure.Common.Auditing;
+using Zen36.Infrastructure.Common.Notifications;
 
 namespace Zen36.Infrastructure.Common.Persistence;
 
@@ -22,6 +24,8 @@ public static class ModuleDbContextExtensions
         services.AddScoped<AuditSaveChangesInterceptor>();
         services.AddDbContext<TContext>((sp, options) =>
             Configure(options, connectionString).AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>()));
+        services.AddScoped<ModuleDbContext>(sp => sp.GetRequiredService<TContext>()); // for what reads every module, see ApprovalChanges
+        services.TryAddScoped<IApprovalChanges, ApprovalChanges>();
         return services;
     }
 

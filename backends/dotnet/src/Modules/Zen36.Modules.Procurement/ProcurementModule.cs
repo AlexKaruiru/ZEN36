@@ -6,8 +6,9 @@ using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Procurement.Application.Interfaces;
 using Zen36.Modules.Procurement.Application.Services;
 using Zen36.Modules.Procurement.Domain;
-using Zen36.Modules.Procurement.Infrastructure;
 using Zen36.Modules.Procurement.Infrastructure.Repositories.Ef;
+using Zen36.Modules.Procurement.Infrastructure;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Procurement;
@@ -31,6 +32,13 @@ public sealed class ProcurementModule : IModule
     [
         Setting.Approval(PurchaseOrder.RecordType), Setting.Approval(GoodsReceipt.RecordType),
         Setting.Account("Procurement:GoodsReceivedNotInvoicedAccountCode", "Liability"),
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
+    [
+        ApprovalNotice.For<PurchaseOrder>("proc.orders.approve", "/proc/purchase-orders/:id", PurchaseOrder.RecordType, r => r.Number),
+        ApprovalNotice.For<GoodsReceipt>("proc.receipts.approve", "/proc/goods-receipts/:id", GoodsReceipt.RecordType, r => r.Number),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

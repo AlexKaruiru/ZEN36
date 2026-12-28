@@ -53,7 +53,12 @@ public sealed class MailController(MailService mail) : IdentityControllerBase
     public async Task<IActionResult> Download(Guid id, CancellationToken cancellationToken)
     {
         var found = await mail.GetAsync(id, cancellationToken);
-        return found.IsSuccess ? File(found.Value.File, "application/pdf", found.Value.FileName) : ToProblem(found.Error);
+        return found switch
+        {
+            { IsSuccess: false } => ToProblem(found.Error),
+            { Value.File: { } file } => File(file, "application/pdf", found.Value.FileName),
+            _ => ToProblem(MailErrors.NotFound(id)), // a notice has none
+        };
     }
 
     [RequirePermission("core.mail.send")]

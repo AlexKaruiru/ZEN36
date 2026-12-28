@@ -8,11 +8,13 @@ using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Identity.Application.Interfaces;
 using Zen36.Modules.Identity.Application.Services;
 using Zen36.Modules.Identity.Domain;
-using Zen36.Modules.Identity.Infrastructure;
 using Zen36.Modules.Identity.Infrastructure.Mail;
+using Zen36.Modules.Identity.Infrastructure.Notifications;
 using Zen36.Modules.Identity.Infrastructure.Repositories.Ef;
 using Zen36.Modules.Identity.Infrastructure.Security;
+using Zen36.Modules.Identity.Infrastructure;
 using Zen36.SharedKernel.Auditing;
+using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Identity;
@@ -48,7 +50,16 @@ public sealed class IdentityModule : IModule
         Setting.Flag("Iam:PasswordRequireSymbol", Standard.PasswordRequireSymbol), Setting.Number("Iam:PasswordHistory", Standard.PasswordHistory, 0, 24),
         Setting.Number("Iam:PasswordExpiryDays", Standard.PasswordExpiryDays, 0, 730), Setting.Number("Iam:IdleTimeoutMinutes", Standard.IdleTimeoutMinutes, 0, 1440),
         Setting.Number("Iam:SessionMaxHours", Standard.SessionMaxHours, 0, 168),
+        Setting.Number("Notifications:MailEveryMinutes", new NotificationOptions().MailEveryMinutes, 1, 1440), Setting.Number("Notifications:KeepDays", new NotificationOptions().KeepDays, 7, 3650),
         Setting.Approval(AppUser.RecordType), Setting.Approval(Role.RecordType), Setting.Approval(SettingChange.RecordType),
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
+    [
+        ApprovalNotice.For<AppUser>("core.users.approve", "/settings/users/:id", AppUser.RecordType, u => u.UserName),
+        ApprovalNotice.For<Role>("core.roles.approve", "/settings/roles/:id", Role.RecordType, r => r.Code),
+        ApprovalNotice.For<SettingChange>("core.settings.approve", "/settings", SettingChange.RecordType, c => c.Key),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -78,11 +89,17 @@ public sealed class IdentityModule : IModule
         services.Configure<MailOptions>(configuration.GetSection(MailOptions.SectionName));
         // A relative path is under the application's folder, wherever it was started from.
         services.AddOptions<MailOptions>().PostConfigure<IHostEnvironment>((o, host) =>
-            o.PickupFolder = o.ToFolder ? Path.GetFullPath(o.PickupFolder, host.ContentRootPath) : string.Empty);
+            o.PickupFolder = o.HasFolder ? Path.GetFullPath(o.PickupFolder, host.ContentRootPath) : string.Empty);
         services.AddScoped<IMailStore, EfMailStore>();
         services.AddSingleton<IMailTransport, SmtpMailTransport>();
         services.AddScoped<MailService>();
         services.AddHostedService<MailWorker>();
+
+        services.ConfigureLive<NotificationOptions>(configuration.GetSection(NotificationOptions.SectionName));
+        services.AddScoped<INotificationStore, EfNotificationStore>();
+        services.AddScoped<NotificationService>();
+        services.AddScoped<NotificationDispatcher>();
+        services.AddHostedService<NotificationWorker>();
 
         services.AddValidatorsFromAssemblyContaining<IdentityModule>(includeInternalTypes: true);
     }
