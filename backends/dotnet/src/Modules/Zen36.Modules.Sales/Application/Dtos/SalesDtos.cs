@@ -3,7 +3,8 @@ using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Modules.Sales.Application.Dtos;
 
-public sealed record ApprovalDecisionRequest(string? Remarks);
+/// <param name="ChangedAt">Of the record as the checker saw it; refused when it was corrected since. Null: not checked.</param>
+public sealed record ApprovalDecisionRequest(string? Remarks, DateTimeOffset? ChangedAt = null);
 
 /// <summary>Every line has an income account; a stock line also has an item code.</summary>
 public sealed record OrderLineRequest(string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
@@ -17,7 +18,7 @@ public sealed record SalesOrderLineDto(
 public sealed record SalesOrderDto(
     Guid Id, string Number, string CustomerCode, string CustomerName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
     string? Reference, string? Notes, OrderState State, decimal NetTotal, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
-    string CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<SalesOrderLineDto> Lines);
+    string CreatedBy, DateTimeOffset CreatedAt, string? ChangedBy, DateTimeOffset ChangedAt, IReadOnlyList<SalesOrderLineDto> Lines);
 
 public sealed record DeliveryLineRequest(int LineNo, decimal Quantity);
 
@@ -44,7 +45,7 @@ internal static class SalesMappings
 {
     public static SalesOrderDto ToDto(this SalesOrder o) => new(
         o.Id, o.Number, o.CustomerCode, o.CustomerName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.State, o.NetTotal,
-        o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt,
+        o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt, o.Maker, o.ChangedAt,
         o.Lines.OrderBy(l => l.LineNo).Select(l => new SalesOrderLineDto(
             l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Delivered, l.Invoiced)).ToList());
 

@@ -68,6 +68,10 @@ export const splitTarget = (value: string) => ({
   accountCode: value.startsWith("account:") ? value.slice(8) : null,
 });
 
+/** The other way round, from a saved line. */
+export const targetOf = (itemCode: string | null, accountCode: string | null) =>
+  itemCode ? `item:${itemCode}` : `account:${accountCode ?? ""}`;
+
 /** One list with the stock items first, then the accounts for what is not kept in stock. */
 export function ItemOrAccountSelect({
   accountType,

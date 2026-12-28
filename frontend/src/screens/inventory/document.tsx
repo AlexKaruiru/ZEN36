@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { CorrectButton } from "@/components/documents/correct";
 import { PreviewButton } from "@/components/documents/preview";
 import { useItems, useStockAccounts, useWarehouseNames } from "@/components/inventory/pickers";
 import { JournalLink } from "@/components/ledger/links";
@@ -16,7 +17,7 @@ import type { Doc } from "@/lib/documents/document";
 import { tableOf } from "@/lib/documents/from-columns";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { documentValue, lineValue, refresh } from "./shared";
+import { documentValue, kinds, lineValue, paths, refresh } from "./shared";
 
 type Line = StockDocument["lines"][number];
 
@@ -113,13 +114,18 @@ function DocumentPage({ document }: { document: StockDocument }) {
         actions={
           <>
             <PreviewButton of={asPaper} />
+            <CorrectButton
+              record={document}
+              permission={kinds[kind].permission}
+              path={`${paths.documents}/${document.id}`}
+            />
             <ApprovalActions
               name={document.number}
               record={document}
               permission="inv.documents.approve"
               effect={msg(`stock.approve.${kind}`)}
-              approve={(remarks) => stockApi.decideDocument(document.id, "approve", remarks)}
-              reject={(remarks) => stockApi.decideDocument(document.id, "reject", remarks)}
+              approve={(remarks) => stockApi.decideDocument(document, "approve", remarks)}
+              reject={(remarks) => stockApi.decideDocument(document, "reject", remarks)}
               refresh={refresh}
             />
             <PostAgain

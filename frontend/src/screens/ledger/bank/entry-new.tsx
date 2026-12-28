@@ -1,36 +1,50 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useDocumentForm } from "@/components/documents/correct";
 import { ProblemMessage } from "@/components/problem-message";
-import { Button, Card, CardBody, CardFooter, PageHeader, toast } from "@/components/ui";
+import { QueryState } from "@/components/query-state";
+import { Button, Card, CardBody, CardFooter } from "@/components/ui";
 import { useSubmit } from "@/components/use-submit";
-import { useScreenTab, useWorkspace } from "@/components/workspace/workspace";
-import { bankApi } from "@/lib/api/ledger/bank";
+import { useScreenTab } from "@/components/workspace/workspace";
+import { type BankEntry, bankApi } from "@/lib/api/ledger/bank";
 import { msg } from "@/lib/i18n/msg";
-import { blankEntry, EntryFields, entryRequest } from "./entry-form";
+import { blankEntry, EntryFields, entryDraft, entryRequest } from "./entry-form";
 
 export default function NewBankEntryScreen() {
-  const [draft, setDraft] = useState(blankEntry);
+  return <EntryForm />;
+}
+
+export function CorrectBankEntryScreen() {
+  const id = useScreenTab().params.id ?? "";
+  const entry = useQuery({ queryKey: ["ledger", "bank", "entry", id], queryFn: () => bankApi.entry(id) });
+  return <QueryState query={entry}>{(e) => <EntryForm correcting={e} />}</QueryState>;
+}
+
+function EntryForm({ correcting }: { correcting?: BankEntry }) {
+  const [draft, setDraft] = useState(() => (correcting ? entryDraft(correcting) : blankEntry()));
   const { busy, problem, run } = useSubmit();
+  const form = useDocumentForm(correcting);
   const { setUnsaved } = useScreenTab();
-  const { open } = useWorkspace();
-  const queries = useQueryClient();
 
   const save = run(async () => {
-    const saved = await bankApi.createEntry(entryRequest(draft));
-    const done = saved.status === "Pending" ? "doc.sentForApproval" : "doc.saved";
-    toast.success(msg(done, { number: saved.number }));
+    const request = entryRequest(draft);
+    const saved = await (correcting
+      ? bankApi.correctEntry(correcting.id, request)
+      : bankApi.createEntry(request));
     setDraft(blankEntry());
-    setUnsaved(false);
-    queries.invalidateQueries({ queryKey: ["ledger"] });
-    queries.setQueryData(["ledger", "bank", "entry", saved.id], saved); // its tab shows it at once
-    open(`/ledger/bank/entries/${saved.id}`);
+    form.done(saved, {
+      path: `/ledger/bank/entries/${saved.id}`,
+      queryKey: ["ledger", "bank", "entry", saved.id],
+      refresh: [["ledger"]],
+      said: msg("doc.saved", { number: saved.number }),
+    });
   });
 
   return (
     <>
-      <PageHeader title={msg("bank.newEntry")} description={msg("bank.newEntry.intro")} />
+      {form.header(msg("bank.newEntry"), msg("bank.newEntry.intro"))}
       <Card className="max-w-4xl">
         <form onSubmit={save}>
           <CardBody className="space-y-6">
@@ -45,7 +59,7 @@ export default function NewBankEntryScreen() {
           </CardBody>
           <CardFooter>
             <Button type="submit" loading={busy}>
-              {msg("bank.saveEntry")}
+              {form.submitLabel(msg("bank.saveEntry"))}
             </Button>
           </CardFooter>
         </form>

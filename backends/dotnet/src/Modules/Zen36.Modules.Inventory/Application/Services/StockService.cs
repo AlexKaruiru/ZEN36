@@ -44,7 +44,13 @@ public sealed class StockService(
     public async Task<Result<StockDocumentDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await stock.GetDocumentAsync(id, false, cancellationToken) is { } d ? d.ToDto() : InvErrors.DocumentNotFound(id);
 
-    public async Task<Result<StockDocumentDto>> CreateAsync(CreateStockDocumentRequest request, CancellationToken cancellationToken)
+    public Task<Result<StockDocumentDto>> CreateAsync(CreateStockDocumentRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(null, request, cancellationToken);
+
+    public Task<Result<StockDocumentDto>> CorrectAsync(Guid id, CreateStockDocumentRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(id, request, cancellationToken); // the kind stays, so the permission of the request's kind is the document's
+
+    private async Task<Result<StockDocumentDto>> SaveAsync(Guid? correctId, CreateStockDocumentRequest request, CancellationToken cancellationToken)
     {
         var needed = request.Kind switch
         {
@@ -58,7 +64,7 @@ public sealed class StockService(
             return Error.Forbidden("auth.permission_required", $"You need the permission {needed}.");
         }
 
-        var created = await CreateCoreAsync(request, null, cancellationToken);
+        var created = await CreateCoreAsync(request, null, cancellationToken, correctId);
         return created.IsFailure ? created.Error : created.Value.ToDto();
     }
 
@@ -120,7 +126,8 @@ public sealed class StockService(
     public async Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken) =>
         await warehouses.GetAsync(Normalize(code), false, cancellationToken) is { } w ? new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive) : null;
 
-    private async Task<Result<StockDocument>> CreateCoreAsync(CreateStockDocumentRequest request, StockSource? source, CancellationToken cancellationToken)
+    private async Task<Result<StockDocument>> CreateCoreAsync(
+        CreateStockDocumentRequest request, StockSource? source, CancellationToken cancellationToken, Guid? correctId = null)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -174,8 +181,19 @@ public sealed class StockService(
 
         return await unitOfWork.InTransactionAsync<StockDocument>(async ct =>
         {
+            StockDocument? existing = null;
+            if (correctId is { } id)
+            {
+                await unitOfWork.LockAsync<StockDocument>([id], ct);
+                existing = await stock.GetDocumentAsync(id, true, ct);
+                if (existing is null)
+                {
+                    return InvErrors.DocumentNotFound(id);
+                }
+            }
+
             var prefix = StockDocument.Prefix(request.Kind);
-            var number = $"{prefix}-{await unitOfWork.NextNumberAsync(prefix, ct):D6}";
+            var number = existing?.Number ?? $"{prefix}-{await unitOfWork.NextNumberAsync(prefix, ct):D6}";
             var created = StockDocument.Create(
                 number, request.Kind, request.Date, warehouse, toWarehouse, request.ContraAccountCode, request.Reference, request.Notes, lines);
             if (created.IsFailure)
@@ -183,7 +201,18 @@ public sealed class StockService(
                 return created.Error;
             }
 
-            var document = created.Value;
+            var document = existing ?? created.Value;
+            if (existing is not null)
+            {
+                var corrected = existing.Correct(created.Value);
+                if (corrected.IsFailure)
+                {
+                    return corrected.Error;
+                }
+
+                await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: lines change only while it waits
+            }
+
             if (source is null)
             {
                 document.ApplyApprovalPolicy(approvals, document.RecordType, currentUser, clock.UtcNow);
@@ -195,7 +224,11 @@ public sealed class StockService(
                 document.AutoApprove(source.ApprovedBy, $"Approved in {source.SourceModule} ({source.Reference}).", clock.UtcNow);
             }
 
-            stock.Add(document);
+            if (existing is null)
+            {
+                stock.Add(document);
+            }
+
             if (source is not null && !await unitOfWork.TrySaveChangesAsync(ct))
             {
                 return InvErrors.SourceRace(source.SourceKey); // the same source document is being received right now
@@ -210,14 +243,14 @@ public sealed class StockService(
     public Task<Result<StockDocumentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         WithLockedAsync(id, async (document, ct) =>
         {
-            var approved = document.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            var approved = document.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             return approved.IsFailure ? approved : await PostIfApprovedAsync(document, ct);
         }, cancellationToken);
 
     public Task<Result<StockDocumentDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         WithLockedAsync(id, async (document, ct) =>
         {
-            var rejected = document.Reject(currentUser, request?.Remarks, clock.UtcNow);
+            var rejected = document.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             if (rejected.IsSuccess)
             {
                 await unitOfWork.SaveChangesAsync(ct);

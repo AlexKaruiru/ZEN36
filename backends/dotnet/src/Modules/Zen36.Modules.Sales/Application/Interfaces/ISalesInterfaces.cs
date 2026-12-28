@@ -50,6 +50,8 @@ public interface ISellingService
 
     Task<Result<SalesOrderDto>> CreateOrderAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken);
 
+    Task<Result<SalesOrderDto>> CorrectOrderAsync(Guid id, CreateSalesOrderRequest request, CancellationToken cancellationToken);
+
     Task<Result<SalesOrderDto>> ApproveOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
     Task<Result<SalesOrderDto>> RejectOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);

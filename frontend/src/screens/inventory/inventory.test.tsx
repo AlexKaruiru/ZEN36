@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fakeBackend, pick, show } from "@/test/harness";
 import StockDocumentScreen from "./document";
-import { CountStock, IssueStock, MoveStock, ReceiveStock } from "./document-new";
+import { CorrectStockScreen, CountStock, IssueStock, MoveStock, ReceiveStock } from "./document-new";
 import StockDocumentsScreen from "./documents";
 import ItemScreen from "./item";
 import ItemsScreen from "./items";
@@ -15,7 +15,7 @@ let permissions: string[] = [];
 let params: Record<string, string> = {};
 vi.mock("@/components/workspace/workspace", () => ({
   useWorkspace: () => ({ open, userName: "ann", access: { permissions: new Set(permissions) } }),
-  useScreenTab: () => ({ params, setTitle: () => {}, setUnsaved: () => {} }),
+  useScreenTab: () => ({ params, setTitle: () => {}, setUnsaved: () => {}, close: () => {} }),
   useCan: (p: string) => permissions.includes(p),
   ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
 }));
@@ -266,4 +266,32 @@ it("adds an item; its page shows the stock card, and its accounts stay while the
   expect(await screen.findByText("40 ream")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Edit" }));
   expect(await screen.findByText(/accounts cannot change while/)).toBeVisible();
+});
+
+it("corrects a count that waits, with the permission for counts", async () => {
+  const user = userEvent.setup();
+  params = { id: "d1" };
+  permissions = ["inv.receipts.edit"];
+  const path = "/api/v1/inv/stock-documents/d1";
+  answers({ ...lists, [`GET ${path}`]: document, [`PUT ${path}`]: document });
+  const other = show(<StockDocumentScreen />);
+  await screen.findByRole("heading", { name: /SC-000001/ });
+  expect(screen.queryByRole("button", { name: "Correct" })).toBeNull();
+  other.unmount();
+  permissions = ["inv.counts.edit"];
+  const page = show(<StockDocumentScreen />);
+  await user.click(await screen.findByRole("button", { name: "Correct" }));
+  expect(open).toHaveBeenLastCalledWith("/inv/stock-documents/d1/correct");
+  page.unmount();
+  show(<CorrectStockScreen />);
+  const counted = await screen.findByDisplayValue("38");
+  await user.clear(counted);
+  await user.type(counted, "39");
+  await user.click(screen.getByRole("button", { name: "Save correction" }));
+  await waitFor(() => expect(open).toHaveBeenLastCalledWith("/inv/stock-documents/d1"));
+  expect(sent(`PUT ${path}`)).toMatchObject({
+    kind: "Count",
+    warehouseCode: "MAIN",
+    lines: [{ itemCode: "PAPER", quantity: 39 }],
+  });
 });

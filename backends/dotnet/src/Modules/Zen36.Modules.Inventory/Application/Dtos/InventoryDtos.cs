@@ -3,7 +3,8 @@ using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Modules.Inventory.Application.Dtos;
 
-public sealed record ApprovalDecisionRequest(string? Remarks);
+/// <param name="ChangedAt">Of the record as the checker saw it; refused when it was corrected since. Null: not checked.</param>
+public sealed record ApprovalDecisionRequest(string? Remarks, DateTimeOffset? ChangedAt = null);
 
 /// <param name="Type">Asset, Liability, Equity, Income or Expense.</param>
 public sealed record StockAccountDto(string Code, string Name, string Type);
@@ -36,7 +37,7 @@ public sealed record StockDocumentDto(
     Guid Id, string Number, StockDocumentKind Kind, DateOnly Date, string WarehouseCode, string? ToWarehouseCode, string? ContraAccountCode,
     string? Reference, string? Notes, decimal? TotalValue, ApprovalStatus Status, Guid? JournalId, DateTimeOffset? PostedAt, string? PostingError,
     string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
-    string CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<StockDocumentLineDto> Lines);
+    string CreatedBy, DateTimeOffset CreatedAt, string? ChangedBy, DateTimeOffset ChangedAt, IReadOnlyList<StockDocumentLineDto> Lines);
 
 public sealed record StockBalanceDto(
     string ItemCode, string ItemName, string Unit, string WarehouseCode, decimal Quantity, decimal Value, decimal AverageCost, DateOnly? LastMoveDate);
@@ -55,6 +56,6 @@ internal static class InvMappings
 
     public static StockDocumentDto ToDto(this StockDocument d) => new(
         d.Id, d.Number, d.Kind, d.Date, d.WarehouseCode, d.ToWarehouseCode, d.ContraAccountCode, d.Reference, d.Notes, d.TotalValue,
-        d.Status, d.JournalId, d.PostedAt, d.PostingError, d.VerifiedBy, d.VerifiedAt, d.VerifierRemarks, d.CreatedBy, d.CreatedAt,
+        d.Status, d.JournalId, d.PostedAt, d.PostingError, d.VerifiedBy, d.VerifiedAt, d.VerifierRemarks, d.CreatedBy, d.CreatedAt, d.Maker, d.ChangedAt,
         d.Lines.Select(l => new StockDocumentLineDto(l.ItemId, l.ItemCode, l.Quantity, l.UnitCost, l.QuantityChange, l.Value)).ToList());
 }

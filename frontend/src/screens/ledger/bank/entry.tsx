@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { CorrectButton } from "@/components/documents/correct";
 import { PreviewButton } from "@/components/documents/preview";
 import { BankLink, useBankAccounts } from "@/components/ledger/bank";
 import { JournalLink } from "@/components/ledger/links";
@@ -67,13 +68,18 @@ function BankEntryPage({ entry }: { entry: BankEntry }) {
         actions={
           <>
             <PreviewButton of={asPaper} />
+            <CorrectButton
+              record={entry}
+              permission="fin.bank.edit"
+              path={`/ledger/bank/entries/${entry.id}`}
+            />
             <ApprovalActions
               name={entry.number}
               record={entry}
               permission="fin.bank.approve"
               effect={msg("bank.approveEffect")}
-              approve={(remarks) => bankApi.decideEntry(entry.id, "approve", remarks)}
-              reject={(remarks) => bankApi.decideEntry(entry.id, "reject", remarks)}
+              approve={(remarks) => bankApi.decideEntry(entry, "approve", remarks)}
+              reject={(remarks) => bankApi.decideEntry(entry, "reject", remarks)}
               refresh={[["ledger"]]}
             />
           </>

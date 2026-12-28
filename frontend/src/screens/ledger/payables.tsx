@@ -3,12 +3,12 @@
 import { payables } from "@/components/ledger/trade";
 import { AgingScreen } from "./trade/aging";
 import { DocumentScreen } from "./trade/document";
-import { NewDocumentScreen } from "./trade/document-new";
+import { CorrectDocumentScreen, NewDocumentScreen } from "./trade/document-new";
 import { DocumentsScreen } from "./trade/documents";
 import { PartiesScreen } from "./trade/parties";
 import { PartyScreen } from "./trade/party";
 import { SettlementScreen } from "./trade/settlement";
-import { NewSettlementScreen } from "./trade/settlement-new";
+import { CorrectSettlementScreen, NewSettlementScreen } from "./trade/settlement-new";
 import { SettlementsScreen } from "./trade/settlements";
 
 export const Bills = () => <DocumentsScreen side={payables} />;
@@ -20,3 +20,5 @@ export const Payment = () => <SettlementScreen side={payables} />;
 export const Suppliers = () => <PartiesScreen side={payables} />;
 export const Supplier = () => <PartyScreen side={payables} />;
 export const Aging = () => <AgingScreen side={payables} />;
+export const CorrectBill = () => <CorrectDocumentScreen side={payables} />;
+export const CorrectPayment = () => <CorrectSettlementScreen side={payables} />;

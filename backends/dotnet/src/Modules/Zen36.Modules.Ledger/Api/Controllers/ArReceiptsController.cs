@@ -30,6 +30,12 @@ public sealed class ArReceiptsController(IArReceiptService receipts) : ApiContro
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
+    /// <summary>Corrects a receipt that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it.</summary>
+    [RequirePermission("fin.ar.edit")]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ReceiptDto>> Correct(Guid id, CreateReceiptRequest request, CancellationToken cancellationToken) =>
+        Respond(await receipts.CorrectAsync(id, request, cancellationToken));
+
     [RequirePermission("fin.ar.approve")]
 
     [HttpPost("{id:guid}/approve")]

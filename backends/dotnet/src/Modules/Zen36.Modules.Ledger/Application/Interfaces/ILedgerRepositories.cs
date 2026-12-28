@@ -76,6 +76,10 @@ public interface ILedgerUnitOfWork
     /// i.e. someone else saved a clashing row at the same moment.</summary>
     Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 
+    /// <summary>Holds the record until the transaction ends, so it is not approved while it is being corrected. Call before reading it.</summary>
+    Task LockAsync<TEntity>(Guid id, CancellationToken cancellationToken)
+        where TEntity : SharedKernel.Entity;
+
     /// <summary>Runs the work in one database transaction; commits only if the result is a success.</summary>
     Task<SharedKernel.Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<SharedKernel.Result<T>>> work, CancellationToken cancellationToken);
 }
@@ -142,7 +146,7 @@ public interface IArInvoiceRepository
     Task<IReadOnlyList<ArInvoice>> LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     /// <summary>What the customer owes or will owe: unpaid posted invoices plus pending ones.</summary>
-    Task<decimal> ExposureAsync(Guid customerId, CancellationToken cancellationToken);
+    Task<decimal> ExposureAsync(Guid customerId, Guid? exceptInvoiceId, CancellationToken cancellationToken);
 
     /// <summary>Includes rejected invoices (reads past any query filter).</summary>
     Task<ArInvoice?> FindByReferenceAsync(Guid customerId, string reference, CancellationToken cancellationToken);
@@ -187,7 +191,7 @@ public interface IApBillRepository
     /// <summary>Row-locks the bills (FOR UPDATE) so two payments can't over-settle one. Call inside InTransactionAsync.</summary>
     Task<IReadOnlyList<ApBill>> LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
-    Task<bool> SupplierInvoiceExistsAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken);
+    Task<bool> SupplierInvoiceExistsAsync(Guid supplierId, string supplierInvoiceNumber, Guid? exceptBillId, CancellationToken cancellationToken);
 
     Task<ApBill?> FindBySupplierInvoiceAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken);
 

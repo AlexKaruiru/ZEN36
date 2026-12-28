@@ -46,7 +46,14 @@ public sealed class SellingService(
     public async Task<Result<SalesOrderDto>> GetOrderAsync(Guid id, CancellationToken cancellationToken) =>
         await store.GetOrderAsync(id, false, cancellationToken) is { } o ? o.ToDto() : SalesErrors.OrderNotFound(id);
 
-    public async Task<Result<SalesOrderDto>> CreateOrderAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken)
+    public Task<Result<SalesOrderDto>> CreateOrderAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken) =>
+        SaveOrderAsync(null, request, cancellationToken);
+
+    public Task<Result<SalesOrderDto>> CorrectOrderAsync(Guid id, CreateSalesOrderRequest request, CancellationToken cancellationToken) =>
+        SaveOrderAsync(id, request, cancellationToken);
+
+    /// <summary>A new order, or one that waits for approval corrected (<paramref name="correctId"/>): the same checks.</summary>
+    private async Task<Result<SalesOrderDto>> SaveOrderAsync(Guid? correctId, CreateSalesOrderRequest request, CancellationToken cancellationToken)
     {
         var validation = await orderValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -73,7 +80,18 @@ public sealed class SellingService(
 
         return await unitOfWork.InTransactionAsync<SalesOrderDto>(async ct =>
         {
-            var number = $"SO-{await unitOfWork.NextNumberAsync("SO", ct):D6}";
+            SalesOrder? existing = null;
+            if (correctId is { } id)
+            {
+                await unitOfWork.LockAsync<SalesOrder>([id], ct);
+                existing = await store.GetOrderAsync(id, true, ct);
+                if (existing is null)
+                {
+                    return SalesErrors.OrderNotFound(id);
+                }
+            }
+
+            var number = existing?.Number ?? $"SO-{await unitOfWork.NextNumberAsync("SO", ct):D6}";
             var created = SalesOrder.Create(
                 number, customer.Code, customer.Name, customer.CurrencyCode, request.OrderDate, request.ExpectedDate, request.WarehouseCode,
                 request.Reference, request.Notes,
@@ -84,19 +102,33 @@ public sealed class SellingService(
                 return created.Error;
             }
 
-            var order = created.Value;
+            var order = existing ?? created.Value;
+            if (existing is null)
+            {
+                store.Add(order);
+            }
+            else
+            {
+                var corrected = existing.Correct(created.Value);
+                if (corrected.IsFailure)
+                {
+                    return corrected.Error;
+                }
+
+                await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: lines change only while it waits
+            }
+
             order.ApplyApprovalPolicy(approvals, SalesOrder.RecordType, currentUser, clock.UtcNow);
-            store.Add(order);
             await unitOfWork.SaveChangesAsync(ct);
             return order.ToDto();
         }, cancellationToken);
     }
 
     public Task<Result<SalesOrderDto>> ApproveOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
-        WithOrderAsync(id, o => o.Approve(currentUser, request?.Remarks, clock.UtcNow), cancellationToken);
+        WithOrderAsync(id, o => o.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt), cancellationToken);
 
     public Task<Result<SalesOrderDto>> RejectOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
-        WithOrderAsync(id, o => o.Reject(currentUser, request?.Remarks, clock.UtcNow), cancellationToken);
+        WithOrderAsync(id, o => o.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt), cancellationToken);
 
     public Task<Result<SalesOrderDto>> CloseOrderAsync(Guid id, CancellationToken cancellationToken) => WithOrderAsync(id, o => o.Close(), cancellationToken);
 
@@ -149,14 +181,14 @@ public sealed class SellingService(
     public Task<Result<DeliveryDto>> ApproveDeliveryAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         WithDeliveryAsync(id, async (delivery, order, ct) =>
         {
-            var approved = delivery.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            var approved = delivery.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             return approved.IsFailure ? approved : await PostDeliveryIfApprovedAsync(delivery, order, ct);
         }, cancellationToken);
 
     public Task<Result<DeliveryDto>> RejectDeliveryAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         WithDeliveryAsync(id, async (delivery, _, ct) =>
         {
-            var rejected = delivery.Reject(currentUser, request?.Remarks, clock.UtcNow);
+            var rejected = delivery.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             if (rejected.IsSuccess)
             {
                 await unitOfWork.SaveChangesAsync(ct);

@@ -30,6 +30,12 @@ public sealed class ApPaymentsController(IApPaymentService payments) : ApiContro
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
+    /// <summary>Corrects a payment that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it.</summary>
+    [RequirePermission("fin.ap.edit")]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<PaymentDto>> Correct(Guid id, CreatePaymentRequest request, CancellationToken cancellationToken) =>
+        Respond(await payments.CorrectAsync(id, request, cancellationToken));
+
     [RequirePermission("fin.ap.approve")]
 
     [HttpPost("{id:guid}/approve")]

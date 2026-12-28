@@ -175,6 +175,39 @@ public sealed class StockDocument : ApprovableEntity
         return document;
     }
 
+    /// <summary>Takes over everything but the number and the kind from a freshly checked copy, while this one still waits for approval.</summary>
+    public Result Correct(StockDocument copy)
+    {
+        var allowed = EnsureCanCorrect();
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        if (copy.Kind != Kind)
+        {
+            return InvErrors.KindFixed(Number);
+        }
+
+        Date = copy.Date;
+        WarehouseId = copy.WarehouseId;
+        WarehouseCode = copy.WarehouseCode;
+        ToWarehouseId = copy.ToWarehouseId;
+        ToWarehouseCode = copy.ToWarehouseCode;
+        ContraAccountCode = copy.ContraAccountCode;
+        Reference = copy.Reference;
+        Notes = copy.Notes;
+        _lines.Clear();
+        foreach (var line in copy._lines)
+        {
+            line.MoveTo(Id);
+            _lines.Add(line);
+        }
+
+        MarkEdited();
+        return Result.Success();
+    }
+
     public void SetSource(string sourceKey) => SourceKey = sourceKey;
 
     internal void MarkPosted(Guid? journalId, decimal totalValue, DateTimeOffset now)
@@ -201,6 +234,8 @@ public sealed class StockDocumentLine : Entity
         Quantity = quantity;
         UnitCost = unitCost;
     }
+
+    internal void MoveTo(Guid documentId) => DocumentId = documentId;
 
     public Guid DocumentId { get; private set; }
 

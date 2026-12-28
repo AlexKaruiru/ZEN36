@@ -112,6 +112,35 @@ public sealed class PurchaseOrder : ApprovableEntity
         return order;
     }
 
+    /// <summary>Takes over everything but the number from a freshly checked copy, while this one still waits for approval.</summary>
+    public Result Correct(PurchaseOrder copy)
+    {
+        var allowed = EnsureCanCorrect();
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        SupplierCode = copy.SupplierCode;
+        SupplierName = copy.SupplierName;
+        CurrencyCode = copy.CurrencyCode;
+        OrderDate = copy.OrderDate;
+        ExpectedDate = copy.ExpectedDate;
+        WarehouseCode = copy.WarehouseCode;
+        Reference = copy.Reference;
+        Notes = copy.Notes;
+        NetTotal = copy.NetTotal;
+        _lines.Clear();
+        foreach (var line in copy._lines)
+        {
+            line.MoveTo(Id);
+            _lines.Add(line);
+        }
+
+        MarkEdited();
+        return Result.Success();
+    }
+
     public Result<PurchaseOrderLine> Line(int lineNo) =>
         _lines.FirstOrDefault(l => l.LineNo == lineNo) is { } line ? line : ProcErrors.OrderLineNotFound(Number, lineNo);
 
@@ -270,6 +299,8 @@ public sealed class PurchaseOrderLine : Entity
     public decimal ToReceive => Quantity - Received;
 
     public decimal ToInvoice => Received - Invoiced;
+
+    internal void MoveTo(Guid orderId) => OrderId = orderId;
 
     internal static Result<PurchaseOrderLine> Create(Guid orderId, int lineNo, OrderLineInput input, int decimals)
     {

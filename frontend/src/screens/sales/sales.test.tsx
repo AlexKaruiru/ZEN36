@@ -9,15 +9,16 @@ import DeliveryScreen from "./delivery";
 import NewDeliveryScreen from "./delivery-new";
 import NewSalesInvoiceScreen from "./invoice-new";
 import OrderScreen from "./order";
-import NewOrderScreen from "./order-new";
+import NewOrderScreen, { CorrectOrderScreen } from "./order-new";
 import { canDeliver, canInvoice, orderProgress } from "./shared";
 
 const open = vi.fn();
+const close = vi.fn();
 let permissions: string[] = [];
 let params: Record<string, string> = {};
 vi.mock("@/components/workspace/workspace", () => ({
   useWorkspace: () => ({ open, userName: "ann" }),
-  useScreenTab: () => ({ params, setTitle: () => {}, setUnsaved: () => {} }),
+  useScreenTab: () => ({ params, setTitle: () => {}, setUnsaved: () => {}, close }),
   useCan: (p: string) => permissions.includes(p),
   ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
 }));
@@ -54,6 +55,8 @@ const order: SalesOrder = {
   verifierRemarks: null,
   createdBy: "ann",
   createdAt: "2026-12-01T08:00:00Z",
+  changedBy: "ann",
+  changedAt: "2026-12-01T08:00:00Z",
   lines: [line],
 };
 const delivery = {
@@ -241,4 +244,28 @@ it("invoices what was delivered, with the total", async () => {
   await user.click(screen.getByRole("button", { name: "Make the invoice" }));
   await waitFor(() => expect(open).toHaveBeenCalledWith("/sales/sales-invoices/v1"));
   expect(sent("POST /api/v1/sales/sales-invoices").lines).toEqual([{ lineNo: 1, quantity: 50 }]);
+});
+
+it("keeps the income account of each item when an order is corrected", async () => {
+  const user = userEvent.setup();
+  params = { id: "o1" };
+  const waiting = {
+    ...order,
+    status: "Pending",
+    lines: [
+      { ...line, incomeAccountCode: "4000" },
+      { ...line, lineNo: 2, itemCode: "WATER", description: "Water", incomeAccountCode: "4100" },
+    ],
+  };
+  const path = "/api/v1/sales/sales-orders/o1";
+  answers({ ...lists, [`GET ${path}`]: waiting, [`PUT ${path}`]: waiting });
+  show(<CorrectOrderScreen />);
+  await user.click(await screen.findByRole("button", { name: "Save correction" }));
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect(sent(`PUT ${path}`)).toMatchObject({
+    lines: [
+      { itemCode: "SODA", incomeAccountCode: "4000" },
+      { itemCode: "WATER", incomeAccountCode: "4100" },
+    ],
+  });
 });

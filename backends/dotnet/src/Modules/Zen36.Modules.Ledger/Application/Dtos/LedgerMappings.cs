@@ -31,7 +31,7 @@ public static class LedgerMappings
 
     public static BankEntryDto ToDto(this BankEntry e) => new(
         e.Id, e.Number, e.BankAccountCode, e.Kind, e.EntryDate, e.Amount, e.CounterAccountCode, e.ToBankAccountCode,
-        e.Description, e.Reference, e.JournalId, e.Status, e.VerifiedBy, e.VerifiedAt, e.VerifierRemarks, e.CreatedBy, e.CreatedAt);
+        e.Description, e.Reference, e.JournalId, e.Status, e.VerifiedBy, e.VerifiedAt, e.VerifierRemarks, e.CreatedBy, e.CreatedAt, e.Maker, e.ChangedAt);
 
     public static StatementLineDto ToDto(this BankStatementLine l) =>
         new(l.Id, l.LineDate, l.Description, l.Reference, l.Amount, l.MatchedJournalLineId);
@@ -44,12 +44,12 @@ public static class LedgerMappings
     public static InvoiceDto ToDto(this ArInvoice i) => new(
         i.Id, i.Number, i.CustomerCode, i.InvoiceDate, i.DueDate, i.CurrencyCode, i.Reference, i.Description,
         i.NetTotal, i.TaxTotal, i.GrossTotal, i.AmountPaid, i.Outstanding, i.ExchangeRate, i.RateDate, i.JournalId,
-        i.Status, i.VerifiedBy, i.VerifiedAt, i.VerifierRemarks, i.CreatedBy, i.CreatedAt,
+        i.Status, i.VerifiedBy, i.VerifiedAt, i.VerifierRemarks, i.CreatedBy, i.CreatedAt, i.Maker, i.ChangedAt, i.SourceModule,
         i.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineDto(l.LineNo, l.Description, l.IncomeAccountCode, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Tax)).ToList());
 
     public static ReceiptDto ToDto(this ArReceipt r) => new(
         r.Id, r.Number, r.CustomerCode, r.ReceiptDate, r.CurrencyCode, r.Amount, r.Unallocated, r.BankAccountCode, r.Reference,
-        r.ExchangeRate, r.RateDate, r.JournalId, r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt,
+        r.ExchangeRate, r.RateDate, r.JournalId, r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt, r.Maker, r.ChangedAt,
         r.Allocations.Select(a => new AllocationDto(a.ArInvoiceId, a.Amount)).ToList());
 
     public static SupplierDto ToDto(this Supplier c) =>
@@ -58,12 +58,12 @@ public static class LedgerMappings
     public static BillDto ToDto(this ApBill i) => new(
         i.Id, i.Number, i.SupplierInvoiceNumber, i.SupplierCode, i.BillDate, i.DueDate, i.CurrencyCode, i.Reference, i.Description,
         i.NetTotal, i.TaxTotal, i.GrossTotal, i.AmountPaid, i.Outstanding, i.ExchangeRate, i.RateDate, i.JournalId,
-        i.Status, i.VerifiedBy, i.VerifiedAt, i.VerifierRemarks, i.CreatedBy, i.CreatedAt,
+        i.Status, i.VerifiedBy, i.VerifiedAt, i.VerifierRemarks, i.CreatedBy, i.CreatedAt, i.Maker, i.ChangedAt, i.SourceModule,
         i.Lines.OrderBy(l => l.LineNo).Select(l => new BillLineDto(l.LineNo, l.Description, l.ExpenseAccountCode, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Tax)).ToList());
 
     public static PaymentDto ToDto(this ApPayment r) => new(
         r.Id, r.Number, r.SupplierCode, r.PaymentDate, r.CurrencyCode, r.Amount, r.Unallocated, r.BankAccountCode, r.Reference,
-        r.ExchangeRate, r.RateDate, r.JournalId, r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt,
+        r.ExchangeRate, r.RateDate, r.JournalId, r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt, r.Maker, r.ChangedAt,
         r.Allocations.Select(a => new PaymentAllocationDto(a.ApBillId, a.Amount)).ToList());
 
     public static CurrencyDto ToDto(this Currency c) => new(c.Id, c.Code, c.Name, c.DecimalPlaces, c.IsBase, c.IsActive);

@@ -3,7 +3,7 @@
 import { BankSelect } from "@/components/ledger/bank";
 import { AccountSelect } from "@/components/ledger/pickers";
 import { AmountInput, Field, Input, Select } from "@/components/ui";
-import type { BankEntryKind, bankApi } from "@/lib/api/ledger/bank";
+import type { BankEntry, BankEntryKind, bankApi } from "@/lib/api/ledger/bank";
 import { parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
@@ -28,6 +28,18 @@ export const blankEntry = (): EntryDraft => ({
   amount: "",
   description: "",
   reference: "",
+});
+
+/** A saved one, to be corrected. */
+export const entryDraft = (e: BankEntry): EntryDraft => ({
+  kind: e.kind,
+  bankAccountCode: e.bankAccountCode,
+  toBankAccountCode: e.toBankAccountCode ?? "",
+  counterAccountCode: e.toBankAccountCode ? "" : e.counterAccountCode,
+  entryDate: e.entryDate,
+  amount: String(e.amount),
+  description: e.description,
+  reference: e.reference ?? "",
 });
 
 export const entryRequest = (d: EntryDraft): Parameters<typeof bankApi.createEntry>[0] => ({

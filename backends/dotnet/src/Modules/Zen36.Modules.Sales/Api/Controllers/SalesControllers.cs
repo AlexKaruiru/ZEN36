@@ -31,6 +31,12 @@ public sealed class SalesOrdersController(ISellingService purchasing) : ApiContr
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
+    /// <summary>Corrects an order that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it.</summary>
+    [RequirePermission("sales.orders.edit")]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<SalesOrderDto>> Correct(Guid id, CreateSalesOrderRequest request, CancellationToken cancellationToken) =>
+        Respond(await purchasing.CorrectOrderAsync(id, request, cancellationToken));
+
     [RequirePermission("sales.orders.approve")]
 
     [HttpPost("{id:guid}/approve")]

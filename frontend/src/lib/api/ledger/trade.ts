@@ -1,5 +1,6 @@
 import { get, query, send } from "../client";
 import type { components } from "../schema";
+import type { Seen } from "../types";
 
 /**
  * Receivables and payables are each other's mirror image in the backend: customers, invoices and receipts on one side,
@@ -91,16 +92,24 @@ function tradeApi<P, D, S, A>(s: Shapes<P, D, S, A>) {
     document: async (id: string) => s.toDocument(await get<D>(`${documents}/${id}`)),
     createDocument: async (document: NewDocument) =>
       s.toDocument(await send<D>("POST", documents, s.newDocument(document))),
-    decideDocument: async (id: string, decision: "approve" | "reject", remarks: string | null) =>
-      s.toDocument(await send<D>("POST", `${documents}/${id}/${decision}`, { remarks })),
+    /** While it waits for approval, and only what was entered here (`sourceModule` is null). */
+    correctDocument: async (id: string, document: NewDocument) =>
+      s.toDocument(await send<D>("PUT", `${documents}/${id}`, s.newDocument(document))),
+    decideDocument: async ({ id, changedAt }: Seen, decision: "approve" | "reject", remarks: string | null) =>
+      s.toDocument(await send<D>("POST", `${documents}/${id}/${decision}`, { remarks, changedAt })),
 
     settlements: async (party?: string) =>
       (await get<S[]>(settlements + query({ [s.party]: party }))).map(s.toSettlement),
     settlement: async (id: string) => s.toSettlement(await get<S>(`${settlements}/${id}`)),
     createSettlement: async (settlement: NewSettlement) =>
       s.toSettlement(await send<S>("POST", settlements, s.newSettlement(settlement))),
-    decideSettlement: async (id: string, decision: "approve" | "reject", remarks: string | null) =>
-      s.toSettlement(await send<S>("POST", `${settlements}/${id}/${decision}`, { remarks })),
+    correctSettlement: async (id: string, settlement: NewSettlement) =>
+      s.toSettlement(await send<S>("PUT", `${settlements}/${id}`, s.newSettlement(settlement))),
+    decideSettlement: async (
+      { id, changedAt }: Seen,
+      decision: "approve" | "reject",
+      remarks: string | null,
+    ) => s.toSettlement(await send<S>("POST", `${settlements}/${id}/${decision}`, { remarks, changedAt })),
 
     aging: async (asOf: string) =>
       (await get<A[]>(`/v1/ledger/${s.base}/aging${query({ asOf })}`)).map(s.toAging),

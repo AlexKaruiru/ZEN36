@@ -50,6 +50,8 @@ public interface IPurchasingService
 
     Task<Result<PurchaseOrderDto>> CreateOrderAsync(CreatePurchaseOrderRequest request, CancellationToken cancellationToken);
 
+    Task<Result<PurchaseOrderDto>> CorrectOrderAsync(Guid id, CreatePurchaseOrderRequest request, CancellationToken cancellationToken);
+
     Task<Result<PurchaseOrderDto>> ApproveOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
     Task<Result<PurchaseOrderDto>> RejectOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);

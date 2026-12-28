@@ -849,6 +849,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/InvoiceDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctArInvoice
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it. One that another module made (sourceModule) is not corrected here.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateInvoiceRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/ar/invoices/{id}/approve:
     post:
       tags: [ledger]
@@ -935,6 +956,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ReceiptDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctArReceipt
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateReceiptRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/ar/receipts/{id}/approve:
     post:
       tags: [ledger]
@@ -1120,6 +1162,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BillDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctApBill
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it. One that another module made (sourceModule) is not corrected here.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateBillRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/ap/bills/{id}/approve:
     post:
       tags: [ledger]
@@ -1206,6 +1269,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PaymentDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctApPayment
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePaymentRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/ap/payments/{id}/approve:
     post:
       tags: [ledger]
@@ -1451,6 +1535,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BankEntryDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctBankEntry
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateBankEntryRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankEntryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/bank/entries/{id}/approve:
     post:
       tags: [ledger]
@@ -2538,6 +2643,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/StockDocumentDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [inventory]
+      operationId: correctStockDocument
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it. The kind stays.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateStockDocumentRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockDocumentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/inv/stock-documents/{id}/approve:
     post:
       tags: [inventory]
@@ -2676,6 +2802,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PurchaseOrderDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [procurement]
+      operationId: correctPurchaseOrder
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePurchaseOrderRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/proc/purchase-orders/{id}/approve:
     post:
       tags: [procurement]
@@ -2937,6 +3084,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SalesOrderDto" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [sales]
+      operationId: correctSalesOrder
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSalesOrderRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesOrderDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/sales/sales-orders/{id}/approve:
     post:
       tags: [sales]
@@ -9037,6 +9205,7 @@ components:
       type: object
       properties:
         remarks: { type: [string, "null"], maxLength: 500 }
+        changedAt: { type: [string, "null"], format: date-time, description: "The changedAt of the record as the checker saw it. Refused (409, audit.changed_since_seen) when it was corrected since. Leave it out to skip this check." }
     PostingRuleDto:
       type: object
       required: [id, code, description, status, lines, changedBy]
@@ -9321,7 +9490,7 @@ components:
         tax: { type: number }
     InvoiceDto:
       type: object
-      required: [id, number, customerCode, invoiceDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
+      required: [id, number, customerCode, invoiceDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, sourceModule, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [INV-000001] }
@@ -9345,6 +9514,9 @@ components:
         verifierRemarks: { type: [string, "null"] }
         createdBy: { type: string, description: The maker; someone else must approve. }
         createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
+        sourceModule: { type: [string, "null"], description: "The module that made it, from a record there (sales, proc, edu...). Null when entered here." }
         lines: { type: array, items: { $ref: "#/components/schemas/InvoiceLineDto" } }
     AllocationRequest:
       type: object
@@ -9370,7 +9542,7 @@ components:
         amount: { type: number }
     ReceiptDto:
       type: object
-      required: [id, number, customerCode, receiptDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, allocations]
+      required: [id, number, customerCode, receiptDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, allocations]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [RCT-000001] }
@@ -9390,6 +9562,8 @@ components:
         verifierRemarks: { type: [string, "null"] }
         createdBy: { type: string, description: The maker; someone else must approve. }
         createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
         allocations: { type: array, items: { $ref: "#/components/schemas/AllocationDto" } }
     AgingRowDto:
       type: object
@@ -9469,7 +9643,7 @@ components:
         tax: { type: number }
     BillDto:
       type: object
-      required: [id, number, supplierInvoiceNumber, supplierCode, billDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
+      required: [id, number, supplierInvoiceNumber, supplierCode, billDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, sourceModule, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [BILL-000001] }
@@ -9494,6 +9668,9 @@ components:
         verifierRemarks: { type: [string, "null"] }
         createdBy: { type: string, description: The maker; someone else must approve. }
         createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
+        sourceModule: { type: [string, "null"], description: "The module that made it, from a record there (sales, proc, edu...). Null when entered here." }
         lines: { type: array, items: { $ref: "#/components/schemas/BillLineDto" } }
     PaymentAllocationRequest:
       type: object
@@ -9519,7 +9696,7 @@ components:
         amount: { type: number }
     PaymentDto:
       type: object
-      required: [id, number, supplierCode, paymentDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, allocations]
+      required: [id, number, supplierCode, paymentDate, currencyCode, amount, unallocated, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, allocations]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [PAY-000001] }
@@ -9539,6 +9716,8 @@ components:
         verifierRemarks: { type: [string, "null"] }
         createdBy: { type: string, description: The maker; someone else must approve. }
         createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
         allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationDto" } }
     ApAgingRowDto:
       type: object
@@ -9586,7 +9765,7 @@ components:
       enum: [Receipt, Payment, Transfer]
     BankEntryDto:
       type: object
-      required: [id, number, bankAccountCode, kind, entryDate, amount, counterAccountCode, toBankAccountCode, description, reference, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt]
+      required: [id, number, bankAccountCode, kind, entryDate, amount, counterAccountCode, toBankAccountCode, description, reference, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [BNK-000001] }
@@ -9605,6 +9784,8 @@ components:
         verifierRemarks: { type: [string, "null"] }
         createdBy: { type: string, description: The maker; someone else must approve. }
         createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
     CreateBankEntryRequest:
       type: object
       required: [bankAccountCode, kind, entryDate, amount, description]
@@ -10133,7 +10314,7 @@ components:
         value: { type: [number, "null"], description: "Value moved; set when posted." }
     StockDocumentDto:
       type: object
-      required: [id, number, kind, date, warehouseCode, toWarehouseCode, contraAccountCode, reference, notes, totalValue, status, journalId, postedAt, postingError, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
+      required: [id, number, kind, date, warehouseCode, toWarehouseCode, contraAccountCode, reference, notes, totalValue, status, journalId, postedAt, postingError, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [SR-000001] }
@@ -10154,6 +10335,8 @@ components:
         verifierRemarks: { type: [string, "null"] }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
         lines: { type: array, items: { $ref: "#/components/schemas/StockDocumentLineDto" } }
     StockBalanceDto:
       type: object
@@ -10230,7 +10413,7 @@ components:
         invoiced: { type: number }
     PurchaseOrderDto:
       type: object
-      required: [id, number, supplierCode, supplierName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
+      required: [id, number, supplierCode, supplierName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [PO-000001] }
@@ -10250,6 +10433,8 @@ components:
         verifierRemarks: { type: [string, "null"] }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
         lines: { type: array, items: { $ref: "#/components/schemas/PurchaseOrderLineDto" } }
     ReceiptLineRequest:
       type: object
@@ -10372,7 +10557,7 @@ components:
         invoiced: { type: number }
     SalesOrderDto:
       type: object
-      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
+      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [SO-000001] }
@@ -10392,6 +10577,8 @@ components:
         verifierRemarks: { type: [string, "null"] }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
         lines: { type: array, items: { $ref: "#/components/schemas/SalesOrderLineDto" } }
     DeliveryLineRequest:
       type: object

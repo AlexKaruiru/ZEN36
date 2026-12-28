@@ -46,7 +46,14 @@ public sealed class PurchasingService(
     public async Task<Result<PurchaseOrderDto>> GetOrderAsync(Guid id, CancellationToken cancellationToken) =>
         await store.GetOrderAsync(id, false, cancellationToken) is { } o ? o.ToDto() : ProcErrors.OrderNotFound(id);
 
-    public async Task<Result<PurchaseOrderDto>> CreateOrderAsync(CreatePurchaseOrderRequest request, CancellationToken cancellationToken)
+    public Task<Result<PurchaseOrderDto>> CreateOrderAsync(CreatePurchaseOrderRequest request, CancellationToken cancellationToken) =>
+        SaveOrderAsync(null, request, cancellationToken);
+
+    public Task<Result<PurchaseOrderDto>> CorrectOrderAsync(Guid id, CreatePurchaseOrderRequest request, CancellationToken cancellationToken) =>
+        SaveOrderAsync(id, request, cancellationToken);
+
+    /// <summary>A new order, or one that waits for approval corrected (<paramref name="correctId"/>): the same checks.</summary>
+    private async Task<Result<PurchaseOrderDto>> SaveOrderAsync(Guid? correctId, CreatePurchaseOrderRequest request, CancellationToken cancellationToken)
     {
         var validation = await orderValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -73,7 +80,18 @@ public sealed class PurchasingService(
 
         return await unitOfWork.InTransactionAsync<PurchaseOrderDto>(async ct =>
         {
-            var number = $"PO-{await unitOfWork.NextNumberAsync("PO", ct):D6}";
+            PurchaseOrder? existing = null;
+            if (correctId is { } id)
+            {
+                await unitOfWork.LockAsync<PurchaseOrder>([id], ct);
+                existing = await store.GetOrderAsync(id, true, ct);
+                if (existing is null)
+                {
+                    return ProcErrors.OrderNotFound(id);
+                }
+            }
+
+            var number = existing?.Number ?? $"PO-{await unitOfWork.NextNumberAsync("PO", ct):D6}";
             var created = PurchaseOrder.Create(
                 number, supplier.Code, supplier.Name, supplier.CurrencyCode, request.OrderDate, request.ExpectedDate, request.WarehouseCode,
                 request.Reference, request.Notes,
@@ -84,19 +102,33 @@ public sealed class PurchasingService(
                 return created.Error;
             }
 
-            var order = created.Value;
+            var order = existing ?? created.Value;
+            if (existing is null)
+            {
+                store.Add(order);
+            }
+            else
+            {
+                var corrected = existing.Correct(created.Value);
+                if (corrected.IsFailure)
+                {
+                    return corrected.Error;
+                }
+
+                await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: lines change only while it waits
+            }
+
             order.ApplyApprovalPolicy(approvals, PurchaseOrder.RecordType, currentUser, clock.UtcNow);
-            store.Add(order);
             await unitOfWork.SaveChangesAsync(ct);
             return order.ToDto();
         }, cancellationToken);
     }
 
     public Task<Result<PurchaseOrderDto>> ApproveOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
-        WithOrderAsync(id, o => o.Approve(currentUser, request?.Remarks, clock.UtcNow), cancellationToken);
+        WithOrderAsync(id, o => o.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt), cancellationToken);
 
     public Task<Result<PurchaseOrderDto>> RejectOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
-        WithOrderAsync(id, o => o.Reject(currentUser, request?.Remarks, clock.UtcNow), cancellationToken);
+        WithOrderAsync(id, o => o.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt), cancellationToken);
 
     public Task<Result<PurchaseOrderDto>> CloseOrderAsync(Guid id, CancellationToken cancellationToken) => WithOrderAsync(id, o => o.Close(), cancellationToken);
 
@@ -149,14 +181,14 @@ public sealed class PurchasingService(
     public Task<Result<GoodsReceiptDto>> ApproveReceiptAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         WithReceiptAsync(id, async (receipt, order, ct) =>
         {
-            var approved = receipt.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            var approved = receipt.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             return approved.IsFailure ? approved : await PostReceiptIfApprovedAsync(receipt, order, ct);
         }, cancellationToken);
 
     public Task<Result<GoodsReceiptDto>> RejectReceiptAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         WithReceiptAsync(id, async (receipt, _, ct) =>
         {
-            var rejected = receipt.Reject(currentUser, request?.Remarks, clock.UtcNow);
+            var rejected = receipt.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             if (rejected.IsSuccess)
             {
                 await unitOfWork.SaveChangesAsync(ct);

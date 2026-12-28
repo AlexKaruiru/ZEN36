@@ -5,13 +5,18 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fakeBackend, pick, show } from "@/test/harness";
 import { Bill, NewBill, NewPayment, Suppliers } from "../payables";
-import { Customers, Invoice, NewInvoice, NewReceipt } from "../receivables";
+import { CorrectInvoice, Customers, Invoice, NewInvoice, NewReceipt } from "../receivables";
 
 const open = vi.fn();
 let permissions: string[] = [];
 vi.mock("@/components/workspace/workspace", () => ({
   useWorkspace: () => ({ open, userName: "ann" }),
-  useScreenTab: () => ({ params: { id: "i1", code: "C1" }, setTitle: () => {}, setUnsaved: () => {} }),
+  useScreenTab: () => ({
+    params: { id: "i1", code: "C1" },
+    setTitle: () => {},
+    setUnsaved: () => {},
+    close: () => {},
+  }),
   useCan: (p: string) => permissions.includes(p),
   ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
 }));
@@ -341,5 +346,34 @@ it("pays bills from a bank account", async () => {
     supplierCode: "S1",
     amount: 2500,
     allocations: [{ billId: "i1", amount: 2320 }],
+  });
+});
+
+it("corrects an invoice that waits, but not one another module made", async () => {
+  const user = userEvent.setup();
+  permissions = ["fin.ar.edit"];
+  const path = "/api/v1/ledger/ar/invoices/i1";
+  answers({ ...lists, [`GET ${path}`]: { ...invoice, sourceModule: "school" } });
+  const fees = show(<Invoice />);
+  await screen.findByRole("heading", { name: /INV-000001/ });
+  expect(screen.queryByRole("button", { name: "Correct" })).toBeNull();
+  fees.unmount();
+
+  answers({ ...lists, [`GET ${path}`]: { ...invoice, sourceModule: null }, [`PUT ${path}`]: invoice });
+  const page = show(<Invoice />);
+  await user.click(await screen.findByRole("button", { name: "Correct" }));
+  expect(open).toHaveBeenLastCalledWith("/ledger/receivables/invoices/i1/correct");
+  page.unmount();
+  show(<CorrectInvoice />);
+  const price = await screen.findByLabelText(/Unit price/);
+  expect(price).toHaveValue("1000");
+  await user.clear(price);
+  await user.type(price, "900");
+  await user.click(screen.getByRole("button", { name: "Save correction" }));
+  await waitFor(() => expect(open).toHaveBeenLastCalledWith("/ledger/receivables/invoices/i1"));
+  expect(sent(`PUT ${path}`)).toMatchObject({
+    customerCode: "C1",
+    description: "Consulting",
+    lines: [{ description: "Days", incomeAccountCode: "4000", quantity: 2, unitPrice: 900, taxCode: "V16" }],
   });
 });

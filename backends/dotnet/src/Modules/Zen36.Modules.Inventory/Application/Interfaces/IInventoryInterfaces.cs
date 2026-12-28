@@ -107,6 +107,8 @@ public interface IStockService
 
     Task<Result<StockDocumentDto>> CreateAsync(CreateStockDocumentRequest request, CancellationToken cancellationToken);
 
+    Task<Result<StockDocumentDto>> CorrectAsync(Guid id, CreateStockDocumentRequest request, CancellationToken cancellationToken);
+
     Task<Result<StockDocumentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
     Task<Result<StockDocumentDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);

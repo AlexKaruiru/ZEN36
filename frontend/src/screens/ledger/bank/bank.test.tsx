@@ -7,13 +7,13 @@ import { fakeBackend, pick, show } from "@/test/harness";
 import AccountScreen from "./account";
 import AccountsScreen from "./accounts";
 import EntryScreen from "./entry";
-import NewEntryScreen from "./entry-new";
+import NewEntryScreen, { CorrectBankEntryScreen } from "./entry-new";
 import ReconciliationScreen from "./reconciliation";
 
 const open = vi.fn();
 let permissions: string[] = [];
 let params: Record<string, string> = {};
-const tab = { setTitle: () => {}, setUnsaved: () => {} };
+const tab = { setTitle: () => {}, setUnsaved: () => {}, close: () => {} };
 vi.mock("@/components/workspace/workspace", () => ({
   useWorkspace: () => ({ open, userName: "ann" }),
   useScreenTab: () => ({ ...tab, params }),
@@ -294,4 +294,30 @@ it("waits for a choice between several accounts", async () => {
   await pick(user, control, "kcb");
   await user.click(await screen.findByRole("button", { name: "Import statement" }));
   expect(await screen.findByRole("dialog", { name: "Import a statement of KCB current" })).toBeVisible();
+});
+
+it("corrects a transfer that waits: both accounts and the amount are filled in", async () => {
+  const user = userEvent.setup();
+  params = { id: "e1" };
+  const path = "/api/v1/ledger/bank/entries/e1";
+  answers({
+    "GET /api/v1/ledger/bank/accounts": [kcb, till],
+    "GET /api/v1/ledger/accounts": [],
+    [`GET ${path}`]: transfer,
+    [`PUT ${path}`]: transfer,
+  });
+  show(<CorrectBankEntryScreen />);
+  const amount = await screen.findByLabelText(/^Amount/);
+  expect(amount).toHaveValue("3000");
+  await user.clear(amount);
+  await user.type(amount, "2,500");
+  await user.click(screen.getByRole("button", { name: "Save correction" }));
+  await waitFor(() => expect(open).toHaveBeenLastCalledWith("/ledger/bank/entries/e1"));
+  expect(sent(`PUT ${path}`)).toMatchObject({
+    kind: "Transfer",
+    bankAccountCode: "KCB",
+    toBankAccountCode: "CASH",
+    amount: 2500,
+    entryDate: "2026-12-03",
+  });
 });

@@ -18,3 +18,6 @@ export type ApprovalStatus = Schemas["ApprovalStatus"];
 export type TaxCode = Schemas["TaxCodeDto"];
 export type Currency = Schemas["CurrencyDto"];
 export type PostJournalRequest = Schemas["PostJournalRequest"];
+
+/** The version somebody looked at: a decision on an older one is refused. */
+export type Seen = { id: string; changedAt: string };

@@ -222,6 +222,7 @@ internal sealed class ArInvoiceConfiguration : IEntityTypeConfiguration<ArInvoic
         b.HasIndex(x => x.Number).IsUnique();
         b.HasIndex(x => new { x.CustomerId, x.InvoiceDate });
         b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.SourceModule).HasMaxLength(20);
         b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ArInvoiceId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -328,6 +329,7 @@ internal sealed class ApBillConfiguration : IEntityTypeConfiguration<ApBill>
         b.HasIndex(x => new { x.SupplierId, x.BillDate });
         b.HasIndex(x => new { x.SupplierId, x.SupplierInvoiceNumber }).IsUnique();
         b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.SourceModule).HasMaxLength(20);
         b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ApBillId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
     }

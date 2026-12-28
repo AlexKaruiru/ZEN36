@@ -1,5 +1,6 @@
 import { get, query, send } from "../client";
 import type { components } from "../schema";
+import type { Seen } from "../types";
 
 type Schemas = components["schemas"];
 
@@ -28,8 +29,11 @@ export const bankApi = {
   entry: (id: string) => get<BankEntry>(`${bank}/entries/${id}`),
   createEntry: (request: Schemas["CreateBankEntryRequest"]) =>
     send<BankEntry>("POST", `${bank}/entries`, request),
-  decideEntry: (id: string, decision: "approve" | "reject", remarks: string | null) =>
-    send<BankEntry>("POST", `${bank}/entries/${id}/${decision}`, { remarks }),
+  /** While it waits for approval. */
+  correctEntry: (id: string, request: Schemas["CreateBankEntryRequest"]) =>
+    send<BankEntry>("PUT", `${bank}/entries/${id}`, request),
+  decideEntry: ({ id, changedAt }: Seen, decision: "approve" | "reject", remarks: string | null) =>
+    send<BankEntry>("POST", `${bank}/entries/${id}/${decision}`, { remarks, changedAt }),
 
   reconciliation: (code: string, asOf: string) =>
     get<Reconciliation>(`${account(code)}/reconciliation${query({ asOf })}`),

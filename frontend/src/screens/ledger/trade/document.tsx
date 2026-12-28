@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { CorrectButton } from "@/components/documents/correct";
 import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
 import { Totals } from "@/components/ledger/document-lines";
@@ -86,13 +87,18 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
                 mark={markOf(document)}
               />
             )}
+            <CorrectButton
+              record={document}
+              permission={`fin.${side.key}.edit`}
+              path={`${side.paths.documents}/${document.id}`}
+            />
             <ApprovalActions
               name={document.number}
               record={document}
               permission={`fin.${side.key}.approve`}
               effect={msg(`${side.key}.approveDocumentEffect`)}
-              approve={(remarks) => side.api.decideDocument(document.id, "approve", remarks)}
-              reject={(remarks) => side.api.decideDocument(document.id, "reject", remarks)}
+              approve={(remarks) => side.api.decideDocument(document, "approve", remarks)}
+              reject={(remarks) => side.api.decideDocument(document, "reject", remarks)}
               refresh={[["ledger"]]}
             />
           </>

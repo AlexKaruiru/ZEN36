@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { CorrectButton } from "@/components/documents/correct";
 import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
 import { JournalLink } from "@/components/ledger/links";
@@ -96,13 +97,18 @@ function SettlementPage({ side, settlement }: { side: Side; settlement: Settleme
                 mark={markOf(settlement)}
               />
             )}
+            <CorrectButton
+              record={settlement}
+              permission={`fin.${side.key}.edit`}
+              path={`${side.paths.settlements}/${settlement.id}`}
+            />
             <ApprovalActions
               name={settlement.number}
               record={settlement}
               permission={`fin.${side.key}.approve`}
               effect={msg(`${side.key}.approveSettlementEffect`)}
-              approve={(remarks) => side.api.decideSettlement(settlement.id, "approve", remarks)}
-              reject={(remarks) => side.api.decideSettlement(settlement.id, "reject", remarks)}
+              approve={(remarks) => side.api.decideSettlement(settlement, "approve", remarks)}
+              reject={(remarks) => side.api.decideSettlement(settlement, "reject", remarks)}
               refresh={[["ledger"]]}
             />
           </>

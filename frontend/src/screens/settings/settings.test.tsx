@@ -158,7 +158,9 @@ it("lets whoever entered a change take it back", async () => {
   const user = userEvent.setup();
   answers({ [`GET ${url}`]: all({ ...tries, waiting: change("ann", "5") }), [`PUT ${url}`]: all() });
   show(<SettingsScreen />);
-  expect(await screen.findByText("You entered this, so someone else must approve it.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("You entered or corrected this, so someone else must approve it."),
+  ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Take back" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Take back" }));
   await waitFor(() => expect(sent(`PUT ${url}`)).toEqual({ changes: [{ key: tries.key, value: null }] }));

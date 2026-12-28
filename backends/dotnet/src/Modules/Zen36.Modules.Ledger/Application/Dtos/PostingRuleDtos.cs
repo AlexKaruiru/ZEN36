@@ -10,7 +10,8 @@ public sealed record CreatePostingRuleRequest(string Code, string Description, I
 
 public sealed record UpdatePostingRuleRequest(string Description, IReadOnlyList<PostingRuleLineRequest> Lines);
 
-public sealed record ApprovalDecisionRequest(string? Remarks);
+/// <param name="ChangedAt">Of the record as the checker saw it; refused when it was corrected since. Null: not checked.</param>
+public sealed record ApprovalDecisionRequest(string? Remarks, DateTimeOffset? ChangedAt = null);
 
 public sealed record PostingRuleLineDto(int LineNo, PostingSide Side, string AccountCode, string AmountKey, string? Memo);
 

@@ -3,7 +3,8 @@ using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Modules.Procurement.Application.Dtos;
 
-public sealed record ApprovalDecisionRequest(string? Remarks);
+/// <param name="ChangedAt">Of the record as the checker saw it; refused when it was corrected since. Null: not checked.</param>
+public sealed record ApprovalDecisionRequest(string? Remarks, DateTimeOffset? ChangedAt = null);
 
 /// <summary>A stock line has an item code; a service line an expense (or asset) account. Not both.</summary>
 public sealed record OrderLineRequest(string? ItemCode, string? ExpenseAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
@@ -17,7 +18,7 @@ public sealed record PurchaseOrderLineDto(
 public sealed record PurchaseOrderDto(
     Guid Id, string Number, string SupplierCode, string SupplierName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
     string? Reference, string? Notes, OrderState State, decimal NetTotal, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
-    string CreatedBy, DateTimeOffset CreatedAt,
+    string CreatedBy, DateTimeOffset CreatedAt, string? ChangedBy, DateTimeOffset ChangedAt,
     IReadOnlyList<PurchaseOrderLineDto> Lines);
 
 public sealed record ReceiptLineRequest(int LineNo, decimal Quantity);
@@ -46,7 +47,7 @@ internal static class ProcMappings
 {
     public static PurchaseOrderDto ToDto(this PurchaseOrder o) => new(
         o.Id, o.Number, o.SupplierCode, o.SupplierName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.State, o.NetTotal,
-        o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt,
+        o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt, o.Maker, o.ChangedAt,
         o.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineDto(
             l.LineNo, l.ItemCode, l.ExpenseAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Received, l.Invoiced)).ToList());
 

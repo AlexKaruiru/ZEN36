@@ -105,7 +105,14 @@ public sealed class BankService(
     public async Task<Result<BankEntryDto>> GetEntryAsync(Guid id, CancellationToken cancellationToken) =>
         await entries.GetAsync(id, false, cancellationToken) is { } e ? e.ToDto() : LedgerErrors.BankEntryNotFound(id);
 
-    public async Task<Result<BankEntryDto>> CreateEntryAsync(CreateBankEntryRequest request, CancellationToken cancellationToken)
+    public Task<Result<BankEntryDto>> CreateEntryAsync(CreateBankEntryRequest request, CancellationToken cancellationToken) =>
+        SaveEntryAsync(null, request, cancellationToken);
+
+    public Task<Result<BankEntryDto>> CorrectEntryAsync(Guid id, CreateBankEntryRequest request, CancellationToken cancellationToken) =>
+        SaveEntryAsync(id, request, cancellationToken);
+
+    /// <summary>A new one, or one that waits for approval corrected (<paramref name="correctId"/>): the same checks.</summary>
+    private async Task<Result<BankEntryDto>> SaveEntryAsync(Guid? correctId, CreateBankEntryRequest request, CancellationToken cancellationToken)
     {
         var validation = await entryValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -137,7 +144,18 @@ public sealed class BankService(
 
         return await unitOfWork.InTransactionAsync<BankEntryDto>(async ct =>
         {
-            var number = $"BNK-{await numbers.NextAsync("bank_entry", ct):D6}";
+            BankEntry? existing = null;
+            if (correctId is { } id)
+            {
+                await unitOfWork.LockAsync<BankEntry>(id, ct);
+                existing = await entries.GetAsync(id, true, ct);
+                if (existing is null)
+                {
+                    return LedgerErrors.BankEntryNotFound(id);
+                }
+            }
+
+            var number = existing?.Number ?? $"BNK-{await numbers.NextAsync("bank_entry", ct):D6}";
             var created = BankEntry.Create(
                 number, bank, request.Kind, request.EntryDate, request.Amount, currency.DecimalPlaces,
                 request.CounterAccountCode ?? string.Empty, toBank, request.Description, request.Reference);
@@ -146,9 +164,23 @@ public sealed class BankService(
                 return created.Error;
             }
 
-            var entry = created.Value;
+            var entry = existing ?? created.Value;
+            if (existing is null)
+            {
+                entries.Add(entry);
+            }
+            else
+            {
+                var corrected = existing.Correct(created.Value);
+                if (corrected.IsFailure)
+                {
+                    return corrected.Error;
+                }
+
+                await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: content changes only while it waits
+            }
+
             entry.ApplyApprovalPolicy(approvals, BankEntry.RecordType, currentUser, clock.UtcNow);
-            entries.Add(entry);
             if (entry.Status == ApprovalStatus.Approved)
             {
                 var posted = await PostAsync(entry, bank, ct);
@@ -163,13 +195,14 @@ public sealed class BankService(
     public Task<Result<BankEntryDto>> ApproveEntryAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<BankEntryDto>(async ct =>
         {
+            await unitOfWork.LockAsync<BankEntry>(id, ct);
             var entry = await entries.GetAsync(id, true, ct);
             if (entry is null)
             {
                 return LedgerErrors.BankEntryNotFound(id);
             }
 
-            var approved = entry.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            var approved = entry.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             if (approved.IsFailure)
             {
                 return approved.Error;
@@ -185,23 +218,25 @@ public sealed class BankService(
             return posted.IsFailure ? posted.Error : entry.ToDto();
         }, cancellationToken);
 
-    public async Task<Result<BankEntryDto>> RejectEntryAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken)
-    {
-        var entry = await entries.GetAsync(id, true, cancellationToken);
-        if (entry is null)
+    public Task<Result<BankEntryDto>> RejectEntryAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync<BankEntryDto>(async ct =>
         {
-            return LedgerErrors.BankEntryNotFound(id);
-        }
+            await unitOfWork.LockAsync<BankEntry>(id, ct);
+            var entry = await entries.GetAsync(id, true, ct);
+            if (entry is null)
+            {
+                return LedgerErrors.BankEntryNotFound(id);
+            }
 
-        var rejected = entry.Reject(currentUser, request?.Remarks, clock.UtcNow);
-        if (rejected.IsFailure)
-        {
-            return rejected.Error;
-        }
+            var rejected = entry.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
+            if (rejected.IsFailure)
+            {
+                return rejected.Error;
+            }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return entry.ToDto();
-    }
+            await unitOfWork.SaveChangesAsync(ct);
+            return entry.ToDto();
+        }, cancellationToken);
 
     private async Task<Result> PostAsync(BankEntry entry, BankAccount bank, CancellationToken ct)
     {

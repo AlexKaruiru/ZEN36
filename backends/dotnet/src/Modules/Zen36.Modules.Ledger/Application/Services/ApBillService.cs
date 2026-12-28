@@ -32,7 +32,14 @@ public sealed class ApBillService(
     public async Task<Result<BillDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await bills.GetAsync(id, false, cancellationToken) is { } i ? i.ToDto() : LedgerErrors.BillNotFound(id);
 
-    public async Task<Result<BillDto>> CreateAsync(CreateBillRequest request, CancellationToken cancellationToken)
+    public Task<Result<BillDto>> CreateAsync(CreateBillRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(null, request, cancellationToken);
+
+    public Task<Result<BillDto>> CorrectAsync(Guid id, CreateBillRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(id, request, cancellationToken);
+
+    /// <summary>A new one, or one that waits for approval corrected (<paramref name="correctId"/>): the same checks.</summary>
+    private async Task<Result<BillDto>> SaveAsync(Guid? correctId, CreateBillRequest request, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -41,13 +48,13 @@ public sealed class ApBillService(
         }
 
         var lines = request.Lines.Select(l => new ApBillLineInput(l.Description, l.ExpenseAccountCode, l.Quantity, l.UnitPrice, l.TaxCode)).ToList();
-        var created = await CreateCoreAsync(request.SupplierCode, request.SupplierInvoiceNumber, request.BillDate, request.Reference, request.Description, lines, cancellationToken);
+        var created = await CreateCoreAsync(request.SupplierCode, request.SupplierInvoiceNumber, request.BillDate, request.Reference, request.Description, lines, null, correctId, cancellationToken);
         return created.IsFailure ? created.Error : created.Value.ToDto();
     }
 
     public async Task<Result<ApBillCreated>> CreateBillAsync(CreateApBillCommand command, CancellationToken cancellationToken)
     {
-        var created = await CreateCoreAsync(command.SupplierCode, command.SupplierInvoiceNumber, command.BillDate, command.Reference, command.Description, command.Lines, cancellationToken);
+        var created = await CreateCoreAsync(command.SupplierCode, command.SupplierInvoiceNumber, command.BillDate, command.Reference, command.Description, command.Lines, command.SourceModule, null, cancellationToken);
         return created.IsFailure
             ? created.Error
             : new ApBillCreated(created.Value.Id, created.Value.Number, created.Value.GrossTotal, created.Value.IsPosted);
@@ -75,13 +82,14 @@ public sealed class ApBillService(
     public Task<Result<BillDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<BillDto>(async ct =>
         {
+            await unitOfWork.LockAsync<ApBill>(id, ct);
             var bill = await bills.GetAsync(id, true, ct);
             if (bill is null)
             {
                 return LedgerErrors.BillNotFound(id);
             }
 
-            var approved = bill.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            var approved = bill.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             if (approved.IsFailure)
             {
                 return approved.Error;
@@ -91,23 +99,25 @@ public sealed class ApBillService(
             return posted.IsFailure ? posted.Error : bill.ToDto();
         }, cancellationToken);
 
-    public async Task<Result<BillDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken)
-    {
-        var bill = await bills.GetAsync(id, true, cancellationToken);
-        if (bill is null)
+    public Task<Result<BillDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync<BillDto>(async ct =>
         {
-            return LedgerErrors.BillNotFound(id);
-        }
+            await unitOfWork.LockAsync<ApBill>(id, ct);
+            var bill = await bills.GetAsync(id, true, ct);
+            if (bill is null)
+            {
+                return LedgerErrors.BillNotFound(id);
+            }
 
-        var rejected = bill.Reject(currentUser, request?.Remarks, clock.UtcNow);
-        if (rejected.IsFailure)
-        {
-            return rejected.Error;
-        }
+            var rejected = bill.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
+            if (rejected.IsFailure)
+            {
+                return rejected.Error;
+            }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return bill.ToDto();
-    }
+            await unitOfWork.SaveChangesAsync(ct);
+            return bill.ToDto();
+        }, cancellationToken);
 
     /// <summary>Unpaid posted bills by how far past due they are on <paramref name="asOf"/> (default today), in each supplier's currency.</summary>
     public async Task<IReadOnlyList<ApAgingRowDto>> AgingAsync(DateOnly? asOf, CancellationToken cancellationToken)
@@ -139,7 +149,8 @@ public sealed class ApBillService(
     }
 
     private async Task<Result<ApBill>> CreateCoreAsync(
-        string supplierCode, string supplierInvoiceNumber, DateOnly billDate, string? reference, string description, IReadOnlyList<ApBillLineInput> input, CancellationToken cancellationToken)
+        string supplierCode, string supplierInvoiceNumber, DateOnly billDate, string? reference, string description, IReadOnlyList<ApBillLineInput> input,
+        string? sourceModule, Guid? correctId, CancellationToken cancellationToken)
     {
         var code = (supplierCode ?? string.Empty).Trim().ToUpperInvariant();
         var supplier = await suppliers.GetAsync(code, false, cancellationToken);
@@ -155,7 +166,7 @@ public sealed class ApBillService(
         }
 
         supplierInvoiceNumber = supplierInvoiceNumber?.Trim() ?? string.Empty;
-        if (supplierInvoiceNumber.Length > 0 && await bills.SupplierInvoiceExistsAsync(supplier.Id, supplierInvoiceNumber, cancellationToken))
+        if (supplierInvoiceNumber.Length > 0 && await bills.SupplierInvoiceExistsAsync(supplier.Id, supplierInvoiceNumber, correctId, cancellationToken))
         {
             return LedgerErrors.BillDuplicate(supplier.Code, supplierInvoiceNumber);
         }
@@ -201,16 +212,46 @@ public sealed class ApBillService(
 
         return await unitOfWork.InTransactionAsync<ApBill>(async ct =>
         {
-            var number = $"BILL-{await numbers.NextAsync("ap_bill", ct):D6}";
+            ApBill? existing = null;
+            if (correctId is { } id)
+            {
+                await unitOfWork.LockAsync<ApBill>(id, ct);
+                existing = await bills.GetAsync(id, true, ct);
+                if (existing is null)
+                {
+                    return LedgerErrors.BillNotFound(id);
+                }
+            }
+
+            var number = existing?.Number ?? $"BILL-{await numbers.NextAsync("ap_bill", ct):D6}";
             var created = ApBill.Create(number, supplier, supplierInvoiceNumber, billDate, reference, description, specs);
             if (created.IsFailure)
             {
                 return created.Error;
             }
 
-            var bill = created.Value;
+            var bill = existing ?? created.Value;
+            if (existing is null)
+            {
+                if (sourceModule is not null)
+                {
+                    bill.SetSource(sourceModule);
+                }
+
+                bills.Add(bill);
+            }
+            else
+            {
+                var corrected = existing.Correct(created.Value);
+                if (corrected.IsFailure)
+                {
+                    return corrected.Error;
+                }
+
+                await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: content changes only while it waits
+            }
+
             bill.ApplyApprovalPolicy(approvals, ApBill.RecordType, currentUser, clock.UtcNow);
-            bills.Add(bill);
             if (bill.Status == ApprovalStatus.Approved)
             {
                 var posted = await PostAsync(bill, ct);

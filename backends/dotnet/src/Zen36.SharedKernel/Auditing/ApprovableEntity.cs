@@ -56,6 +56,13 @@ public abstract class ApprovableEntity : SoftDeletableEntity
         VerifierRemarks = null;
     }
 
+    /// <summary>When the record was last changed: what a checker sends back to say which version they looked at.</summary>
+    public DateTimeOffset ChangedAt => ModifiedAt ?? CreatedAt;
+
+    /// <summary>A document is corrected only while it waits for approval; decided ones stay as they are.</summary>
+    protected Result EnsureCanCorrect() =>
+        Status is ApprovalStatus.Pending or ApprovalStatus.Returned ? Result.Success() : AuditErrors.WrongStatus(Status, "correct");
+
     /// <summary>Keep as a draft (not yet sent for approval). New records start Pending unless this is called.</summary>
     protected void StartAsDraft() => Status = ApprovalStatus.Draft;
 
@@ -70,9 +77,13 @@ public abstract class ApprovableEntity : SoftDeletableEntity
         return Result.Success();
     }
 
-    public Result Approve(ICurrentUser checker, string? remarks, DateTimeOffset now) => Decide(ApprovalStatus.Approved, checker, remarks, now);
+    /// <param name="seen">The <see cref="ChangedAt"/> the checker looked at; refused when the record was corrected since. Null: not checked.</param>
+    public Result Approve(ICurrentUser checker, string? remarks, DateTimeOffset now, DateTimeOffset? seen = null) =>
+        Decide(ApprovalStatus.Approved, checker, remarks, now, seen);
 
-    public Result Reject(ICurrentUser checker, string? remarks, DateTimeOffset now) => Decide(ApprovalStatus.Rejected, checker, remarks, now);
+    /// <inheritdoc cref="Approve"/>
+    public Result Reject(ICurrentUser checker, string? remarks, DateTimeOffset now, DateTimeOffset? seen = null) =>
+        Decide(ApprovalStatus.Rejected, checker, remarks, now, seen);
 
     /// <summary>Send back to the maker for changes.</summary>
     public Result Return(ICurrentUser checker, string? remarks, DateTimeOffset now) => Decide(ApprovalStatus.Returned, checker, remarks, now);
@@ -106,7 +117,7 @@ public abstract class ApprovableEntity : SoftDeletableEntity
     /// <summary>Auto-approved entities override this with false, or their creator could never delete them.</summary>
     protected virtual bool BlockDeleteWhenApproved => true;
 
-    private Result Decide(ApprovalStatus outcome, ICurrentUser checker, string? remarks, DateTimeOffset now)
+    private Result Decide(ApprovalStatus outcome, ICurrentUser checker, string? remarks, DateTimeOffset now, DateTimeOffset? seen = null)
     {
         if (Status != ApprovalStatus.Pending)
         {
@@ -123,6 +134,12 @@ public abstract class ApprovableEntity : SoftDeletableEntity
             || string.Equals(checker.UserName, LastChangedBy, StringComparison.OrdinalIgnoreCase))
         {
             return AuditErrors.MakerCannotCheck;
+        }
+
+        // The database keeps microseconds, .NET ten times more: a difference below that is no change.
+        if (seen is { } at && (ChangedAt - at).Duration() >= TimeSpan.FromMicroseconds(1))
+        {
+            return AuditErrors.ChangedSinceSeen;
         }
 
         Status = outcome;

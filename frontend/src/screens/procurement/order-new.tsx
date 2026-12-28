@@ -1,15 +1,23 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ItemOrAccountSelect, splitTarget, useItems, WarehouseSelect } from "@/components/inventory/pickers";
-import { DocumentLines, emptyLine } from "@/components/ledger/document-lines";
+import { useDocumentForm } from "@/components/documents/correct";
+import {
+  ItemOrAccountSelect,
+  splitTarget,
+  targetOf,
+  useItems,
+  WarehouseSelect,
+} from "@/components/inventory/pickers";
+import { DocumentLines, draftLines, emptyLine } from "@/components/ledger/document-lines";
 import { PartySelect, payables, useParties } from "@/components/ledger/trade";
 import { ProblemMessage } from "@/components/problem-message";
-import { Button, Card, CardBody, CardFooter, Field, Input, PageHeader, toast } from "@/components/ui";
+import { QueryState } from "@/components/query-state";
+import { Button, Card, CardBody, CardFooter, Field, Input } from "@/components/ui";
 import { useSubmit } from "@/components/use-submit";
-import { useScreenTab, useWorkspace } from "@/components/workspace/workspace";
-import { purchasingApi } from "@/lib/api/procurement/purchasing";
+import { useScreenTab } from "@/components/workspace/workspace";
+import { type PurchaseOrder, purchasingApi } from "@/lib/api/procurement/purchasing";
 import { parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { paths } from "./shared";
@@ -23,13 +31,32 @@ const blank = () => ({
   notes: "",
 });
 
+const draftOf = (o: PurchaseOrder): ReturnType<typeof blank> => ({
+  supplierCode: o.supplierCode,
+  orderDate: o.orderDate,
+  expectedDate: o.expectedDate ?? "",
+  warehouseCode: o.warehouseCode ?? "",
+  reference: o.reference ?? "",
+  notes: o.notes ?? "",
+});
+const linesOf = (o: PurchaseOrder) => draftLines(o.lines, (l) => targetOf(l.itemCode, l.expenseAccountCode));
+
 export default function NewOrderScreen() {
-  const [order, setOrder] = useState(blank);
-  const [lines, setLines] = useState(() => [emptyLine()]);
+  return <OrderForm />;
+}
+
+export function CorrectOrderScreen() {
+  const id = useScreenTab().params.id ?? "";
+  const order = useQuery({ queryKey: ["proc", "order", id], queryFn: () => purchasingApi.order(id) });
+  return <QueryState query={order}>{(o) => <OrderForm correcting={o} />}</QueryState>;
+}
+
+function OrderForm({ correcting }: { correcting?: PurchaseOrder }) {
+  const [order, setOrder] = useState(() => (correcting ? draftOf(correcting) : blank()));
+  const [lines, setLines] = useState(() => (correcting ? linesOf(correcting) : [emptyLine()]));
   const { busy, problem, run } = useSubmit();
+  const form = useDocumentForm(correcting);
   const { setUnsaved } = useScreenTab();
-  const { open } = useWorkspace();
-  const queries = useQueryClient();
   const { data: suppliers = [] } = useParties(payables);
   const { data: items = [] } = useItems();
   const itemName = (target: string) => items.find((i) => i.code === splitTarget(target).itemCode)?.name ?? "";
@@ -37,7 +64,7 @@ export default function NewOrderScreen() {
   const hasStock = lines.some((l) => splitTarget(l.accountCode).itemCode);
 
   const save = run(async () => {
-    const saved = await purchasingApi.createOrder({
+    const request = {
       ...order,
       expectedDate: order.expectedDate || null,
       warehouseCode: (hasStock && order.warehouseCode) || null,
@@ -54,24 +81,23 @@ export default function NewOrderScreen() {
           taxCode: l.taxCode || null,
         };
       }),
-    });
-    toast.success(
-      msg(saved.status === "Pending" ? "doc.sentForApproval" : "approval.approved", {
-        number: saved.number,
-        name: saved.number,
-      }),
-    );
+    };
+    const saved = await (correcting
+      ? purchasingApi.correctOrder(correcting.id, request)
+      : purchasingApi.createOrder(request));
     setOrder(blank());
     setLines([emptyLine()]);
-    setUnsaved(false);
-    queries.invalidateQueries({ queryKey: ["proc"] });
-    queries.setQueryData(["proc", "order", saved.id], saved); // its tab shows it at once
-    open(`${paths.orders}/${saved.id}`);
+    form.done(saved, {
+      path: `${paths.orders}/${saved.id}`,
+      queryKey: ["proc", "order", saved.id],
+      refresh: [["proc"]],
+      said: msg("approval.approved", { name: saved.number }),
+    });
   });
 
   return (
     <>
-      <PageHeader title={msg("po.new")} description={msg("po.new.intro")} />
+      {form.header(msg("po.new"), msg("po.new.intro"))}
       <Card>
         <form onSubmit={save}>
           <CardBody className="space-y-6">
@@ -148,7 +174,7 @@ export default function NewOrderScreen() {
           </CardBody>
           <CardFooter>
             <Button type="submit" loading={busy}>
-              {msg("order.save")}
+              {form.submitLabel(msg("order.save"))}
             </Button>
           </CardFooter>
         </form>

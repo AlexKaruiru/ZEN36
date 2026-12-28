@@ -218,6 +218,16 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/ledger/receivables").then((m) => ({ default: m.Invoice }))),
   },
   {
+    path: "/ledger/receivables/invoices/:id/correct",
+    title: "correct.invoice",
+    icon: FileText,
+    module: "fin",
+    needs: ["fin.ar.edit"],
+    component: lazy(() =>
+      import("@/screens/ledger/receivables").then((m) => ({ default: m.CorrectInvoice })),
+    ),
+  },
+  {
     path: "/ledger/receivables/receipts",
     title: "menu.fin.receivables_receipts",
     icon: HandCoins,
@@ -244,6 +254,16 @@ const built: Screen[] = [
     module: "fin",
     needs: ["fin.ar.view"],
     component: lazy(() => import("@/screens/ledger/receivables").then((m) => ({ default: m.Receipt }))),
+  },
+  {
+    path: "/ledger/receivables/receipts/:id/correct",
+    title: "correct.receipt",
+    icon: HandCoins,
+    module: "fin",
+    needs: ["fin.ar.edit"],
+    component: lazy(() =>
+      import("@/screens/ledger/receivables").then((m) => ({ default: m.CorrectReceipt })),
+    ),
   },
   {
     path: "/ledger/receivables/customers",
@@ -304,6 +324,14 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/ledger/payables").then((m) => ({ default: m.Bill }))),
   },
   {
+    path: "/ledger/payables/bills/:id/correct",
+    title: "correct.bill",
+    icon: FileInput,
+    module: "fin",
+    needs: ["fin.ap.edit"],
+    component: lazy(() => import("@/screens/ledger/payables").then((m) => ({ default: m.CorrectBill }))),
+  },
+  {
     path: "/ledger/payables/payments",
     title: "menu.fin.payables_payments",
     icon: Send,
@@ -330,6 +358,14 @@ const built: Screen[] = [
     module: "fin",
     needs: ["fin.ap.view"],
     component: lazy(() => import("@/screens/ledger/payables").then((m) => ({ default: m.Payment }))),
+  },
+  {
+    path: "/ledger/payables/payments/:id/correct",
+    title: "correct.payment",
+    icon: Send,
+    module: "fin",
+    needs: ["fin.ap.edit"],
+    component: lazy(() => import("@/screens/ledger/payables").then((m) => ({ default: m.CorrectPayment }))),
   },
   {
     path: "/ledger/payables/suppliers",
@@ -407,6 +443,16 @@ const built: Screen[] = [
     module: "fin",
     needs: ["fin.bank.view"],
     component: lazy(() => import("@/screens/ledger/bank/entry")),
+  },
+  {
+    path: "/ledger/bank/entries/:id/correct",
+    title: "correct.bankEntry",
+    icon: ArrowLeftRight,
+    module: "fin",
+    needs: ["fin.bank.edit"],
+    component: lazy(() =>
+      import("@/screens/ledger/bank/entry-new").then((m) => ({ default: m.CorrectBankEntryScreen })),
+    ),
   },
   {
     path: "/ledger/bank/reconciliation",
@@ -591,6 +637,16 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/procurement/order")),
   },
   {
+    path: "/proc/purchase-orders/:id/correct",
+    title: "correct.purchaseOrder",
+    icon: ShoppingCart,
+    module: "proc",
+    needs: ["proc.orders.edit"],
+    component: lazy(() =>
+      import("@/screens/procurement/order-new").then((m) => ({ default: m.CorrectOrderScreen })),
+    ),
+  },
+  {
     path: "/proc/purchase-orders/:id/receive",
     title: "grn.forOrder",
     icon: PackageCheck,
@@ -749,6 +805,16 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/inventory/document")),
   },
   {
+    path: "/inv/stock-documents/:id/correct",
+    title: "correct.stockDocument",
+    icon: ArrowRightLeft,
+    module: "inv",
+    needs: ["inv.stock.view"],
+    component: lazy(() =>
+      import("@/screens/inventory/document-new").then((m) => ({ default: m.CorrectStockScreen })),
+    ),
+  },
+  {
     path: "/inv/balances",
     title: "menu.inv.balances",
     icon: Boxes,
@@ -794,6 +860,16 @@ const built: Screen[] = [
     module: "sales",
     needs: ["sales.orders.view"],
     component: lazy(() => import("@/screens/sales/order")),
+  },
+  {
+    path: "/sales/sales-orders/:id/correct",
+    title: "correct.salesOrder",
+    icon: ClipboardList,
+    module: "sales",
+    needs: ["sales.orders.edit"],
+    component: lazy(() =>
+      import("@/screens/sales/order-new").then((m) => ({ default: m.CorrectOrderScreen })),
+    ),
   },
   {
     path: "/sales/sales-orders/:id/deliver",

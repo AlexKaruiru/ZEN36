@@ -125,6 +125,8 @@ public interface IArInvoiceService
 
     Task<Result<InvoiceDto>> CreateAsync(CreateInvoiceRequest request, CancellationToken cancellationToken);
 
+    Task<Result<InvoiceDto>> CorrectAsync(Guid id, CreateInvoiceRequest request, CancellationToken cancellationToken);
+
     Task<Result<InvoiceDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
     Task<Result<InvoiceDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
@@ -139,6 +141,8 @@ public interface IArReceiptService
     Task<Result<ReceiptDto>> GetAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Result<ReceiptDto>> CreateAsync(CreateReceiptRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ReceiptDto>> CorrectAsync(Guid id, CreateReceiptRequest request, CancellationToken cancellationToken);
 
     Task<Result<ReceiptDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
@@ -168,6 +172,8 @@ public interface IApBillService
 
     Task<Result<BillDto>> CreateAsync(CreateBillRequest request, CancellationToken cancellationToken);
 
+    Task<Result<BillDto>> CorrectAsync(Guid id, CreateBillRequest request, CancellationToken cancellationToken);
+
     Task<Result<BillDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
     Task<Result<BillDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
@@ -182,6 +188,8 @@ public interface IApPaymentService
     Task<Result<PaymentDto>> GetAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Result<PaymentDto>> CreateAsync(CreatePaymentRequest request, CancellationToken cancellationToken);
+
+    Task<Result<PaymentDto>> CorrectAsync(Guid id, CreatePaymentRequest request, CancellationToken cancellationToken);
 
     Task<Result<PaymentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
@@ -207,6 +215,8 @@ public interface IBankService
     Task<Result<BankEntryDto>> GetEntryAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Result<BankEntryDto>> CreateEntryAsync(CreateBankEntryRequest request, CancellationToken cancellationToken);
+
+    Task<Result<BankEntryDto>> CorrectEntryAsync(Guid id, CreateBankEntryRequest request, CancellationToken cancellationToken);
 
     Task<Result<BankEntryDto>> ApproveEntryAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 

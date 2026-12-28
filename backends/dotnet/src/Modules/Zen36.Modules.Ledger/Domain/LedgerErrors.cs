@@ -216,6 +216,9 @@ public static class LedgerErrors
     public static readonly Error SupplierInvoiceNumberRequired =
         Error.Validation("ledger.supplier_invoice_number_required", "The supplier's invoice number is required (max 50).");
 
+    public static Error FromOtherModule(string number) =>
+        Error.Rule("ledger.from_other_module", $"{number} was made by another module, from a record there, so it cannot be corrected here.");
+
     public static Error BillDuplicate(string supplier, string supplierInvoiceNumber) =>
         Error.Conflict("ledger.bill_duplicate", $"Supplier '{supplier}' invoice '{supplierInvoiceNumber}' is already booked.");
 

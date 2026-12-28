@@ -28,6 +28,25 @@ export const emptyLine = (key = 1): DraftLine => ({
   taxCode: "",
 });
 
+/** Saved lines, to be corrected. `target`: what stands in `accountCode` (see there). */
+export const draftLines = <L extends Pick<DraftLine, "description"> & SavedLine>(
+  lines: L[],
+  target: (line: L) => string,
+): DraftLine[] =>
+  lines.map((l, i) => ({
+    key: i + 1,
+    description: l.description,
+    accountCode: target(l),
+    quantity: String(l.quantity),
+    unitPrice: String(l.unitPrice),
+    taxCode: l.taxCode ?? "",
+  }));
+interface SavedLine {
+  quantity: number;
+  unitPrice: number;
+  taxCode: string | null;
+}
+
 const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /** What the lines come to while typing. Only a help: the backend works out the amounts that count. */

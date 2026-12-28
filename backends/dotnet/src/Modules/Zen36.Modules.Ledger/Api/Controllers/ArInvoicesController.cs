@@ -30,6 +30,12 @@ public sealed class ArInvoicesController(IArInvoiceService invoices) : ApiContro
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
+    /// <summary>Corrects an invoice that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it.</summary>
+    [RequirePermission("fin.ar.edit")]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<InvoiceDto>> Correct(Guid id, CreateInvoiceRequest request, CancellationToken cancellationToken) =>
+        Respond(await invoices.CorrectAsync(id, request, cancellationToken));
+
     [RequirePermission("fin.ar.approve")]
 
     [HttpPost("{id:guid}/approve")]

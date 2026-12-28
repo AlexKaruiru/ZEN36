@@ -1,5 +1,6 @@
 import { get, query, send } from "../client";
 import type { components } from "../schema";
+import type { Seen } from "../types";
 
 type Schemas = components["schemas"];
 
@@ -48,8 +49,11 @@ export const stockApi = {
   document: (id: string) => get<StockDocument>(`${documents}/${id}`),
   createDocument: (request: Schemas["CreateStockDocumentRequest"]) =>
     send<StockDocument>("POST", documents, request),
-  decideDocument: (id: string, decision: "approve" | "reject", remarks: string | null) =>
-    send<StockDocument>("POST", `${documents}/${id}/${decision}`, { remarks }),
+  /** While it waits for approval; the kind stays. */
+  correctDocument: (id: string, request: Schemas["CreateStockDocumentRequest"]) =>
+    send<StockDocument>("PUT", `${documents}/${id}`, request),
+  decideDocument: ({ id, changedAt }: Seen, decision: "approve" | "reject", remarks: string | null) =>
+    send<StockDocument>("POST", `${documents}/${id}/${decision}`, { remarks, changedAt }),
   /** Once more to the ledger, after it refused. */
   postDocument: (id: string) => send<StockDocument>("POST", `${documents}/${id}/post`, {}),
 };

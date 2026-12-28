@@ -1,5 +1,6 @@
 import { get, query, send } from "../client";
 import type { components } from "../schema";
+import type { Seen } from "../types";
 
 type Schemas = components["schemas"];
 
@@ -18,8 +19,11 @@ export const purchasingApi = {
   order: (id: string) => get<PurchaseOrder>(`${orders}/${id}`),
   createOrder: (request: Schemas["CreatePurchaseOrderRequest"]) =>
     send<PurchaseOrder>("POST", orders, request),
-  decideOrder: (id: string, decision: Decision, remarks: string | null) =>
-    send<PurchaseOrder>("POST", `${orders}/${id}/${decision}`, { remarks }),
+  /** While it waits for approval. */
+  correctOrder: (id: string, request: Schemas["CreatePurchaseOrderRequest"]) =>
+    send<PurchaseOrder>("PUT", `${orders}/${id}`, request),
+  decideOrder: ({ id, changedAt }: Seen, decision: Decision, remarks: string | null) =>
+    send<PurchaseOrder>("POST", `${orders}/${id}/${decision}`, { remarks, changedAt }),
   /** close: no more is expected. cancel: only while nothing has come in. */
   endOrder: (id: string, how: "close" | "cancel") =>
     send<PurchaseOrder>("POST", `${orders}/${id}/${how}`, {}),

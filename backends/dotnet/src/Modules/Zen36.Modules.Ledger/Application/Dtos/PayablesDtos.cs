@@ -55,6 +55,9 @@ public sealed record BillDto(
     string? VerifierRemarks,
     string CreatedBy,
     DateTimeOffset CreatedAt,
+    string? ChangedBy,
+    DateTimeOffset ChangedAt,
+    string? SourceModule,
     IReadOnlyList<BillLineDto> Lines);
 
 public sealed record PaymentAllocationRequest(Guid BillId, decimal Amount);
@@ -88,6 +91,8 @@ public sealed record PaymentDto(
     string? VerifierRemarks,
     string CreatedBy,
     DateTimeOffset CreatedAt,
+    string? ChangedBy,
+    DateTimeOffset ChangedAt,
     IReadOnlyList<PaymentAllocationDto> Allocations);
 
 public sealed record ApAgingRowDto(

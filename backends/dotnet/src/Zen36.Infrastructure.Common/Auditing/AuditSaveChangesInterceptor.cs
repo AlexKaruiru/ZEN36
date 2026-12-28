@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Zen36.SharedKernel;
 using Zen36.SharedKernel.Auditing;
 
@@ -43,9 +44,14 @@ public sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser, IClock
             return;
         }
 
+        var editedRecords = new HashSet<Guid>();
         foreach (var entry in context.ChangeTracker.Entries<ApprovableEntity>().ToList())
         {
             var edited = entry.Entity.TakeEdited();
+            if (edited && entry.State != EntityState.Added)
+            {
+                editedRecords.Add(entry.Entity.Id);
+            }
 
             // An edit of child rows only (a role's permissions, a budget's lines) leaves the record itself unchanged:
             // mark it changed, so it is stamped and logged below.
@@ -89,7 +95,7 @@ public sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser, IClock
                 _ => AuditAction.Modified,
             };
 
-            var (oldValues, newValues) = Snapshot(entry);
+            var (oldValues, newValues) = Snapshot(entry, entry.Entity is ApprovableEntity r && editedRecords.Contains(r.Id));
 
             switch (entry.State)
             {
@@ -128,7 +134,11 @@ public sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser, IClock
     }
 
     /// <summary>Changed properties only (all of them for create/delete), excluding the stamps themselves.</summary>
-    private static (string? Old, string? New) Snapshot(EntityEntry entry)
+    /// <remarks>
+    /// Lines are not audited on their own. When an edit replaces them, the log of the record keeps the ones that went and the
+    /// ones that came, per kind of line, so it still shows what was there before.
+    /// </remarks>
+    private static (string? Old, string? New) Snapshot(EntityEntry entry, bool withLines)
     {
         var props = entry.Properties.Where(p => !StampProperties.Contains(p.Metadata.Name)).ToList();
 
@@ -149,7 +159,34 @@ public sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser, IClock
             _ => null,
         };
 
+        if (withLines)
+        {
+            oldValues = AddLines(oldValues, entry, EntityState.Deleted, p => p.OriginalValue);
+            newValues = AddLines(newValues, entry, EntityState.Added, p => p.CurrentValue);
+        }
+
         return (Serialize(oldValues), Serialize(newValues));
+    }
+
+    private static Dictionary<string, object?>? AddLines(
+        Dictionary<string, object?>? values, EntityEntry record, EntityState state, Func<PropertyEntry, object?> value)
+    {
+        foreach (var children in record.Collections)
+        {
+            var link = ((INavigation)children.Metadata).ForeignKey;
+            var lines = record.Context.ChangeTracker.Entries()
+                .Where(e => e.State == state && e.Entity is not IAuditable && e.Metadata == link.DeclaringEntityType
+                    && Equals(value(e.Property(link.Properties[0].Name)), record.Property(link.PrincipalKey.Properties[0].Name).CurrentValue))
+                .Select(e => e.Properties.Where(p => !p.Metadata.IsPrimaryKey() && !link.Properties.Contains(p.Metadata))
+                    .ToDictionary(p => p.Metadata.Name, value))
+                .ToList();
+            if (lines.Count > 0)
+            {
+                (values ??= [])[children.Metadata.Name] = lines;
+            }
+        }
+
+        return values;
     }
 
     private static string? Serialize(Dictionary<string, object?>? values) => values is null ? null : JsonSerializer.Serialize(values);

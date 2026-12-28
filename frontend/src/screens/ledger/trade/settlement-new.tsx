@@ -1,25 +1,17 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useDocumentForm } from "@/components/documents/correct";
 import { type Allocations, AllocationTable, allocated } from "@/components/ledger/allocations";
 import { AccountSelect } from "@/components/ledger/pickers";
 import { PartySelect, type Side, useParties } from "@/components/ledger/trade";
 import { ProblemMessage } from "@/components/problem-message";
 import { QueryState } from "@/components/query-state";
-import {
-  AmountInput,
-  Button,
-  Card,
-  CardBody,
-  CardFooter,
-  Field,
-  Input,
-  PageHeader,
-  toast,
-} from "@/components/ui";
+import { AmountInput, Button, Card, CardBody, CardFooter, Field, Input } from "@/components/ui";
 import { useSubmit } from "@/components/use-submit";
-import { useScreenTab, useWorkspace } from "@/components/workspace/workspace";
+import { useScreenTab } from "@/components/workspace/workspace";
+import type { Settlement } from "@/lib/api/ledger/trade";
 import { parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
@@ -31,13 +23,33 @@ const blank = () => ({
   reference: "",
 });
 
-export function NewSettlementScreen({ side }: { side: Side }) {
-  const [settlement, setSettlement] = useState(blank);
-  const [allocations, setAllocations] = useState<Allocations>({});
+const draftOf = (s: Settlement): ReturnType<typeof blank> => ({
+  partyCode: s.partyCode,
+  date: s.date,
+  amount: String(s.amount),
+  bankAccountCode: s.bankAccountCode,
+  reference: s.reference ?? "",
+});
+
+export const NewSettlementScreen = ({ side }: { side: Side }) => <SettlementForm side={side} />;
+
+export function CorrectSettlementScreen({ side }: { side: Side }) {
+  const id = useScreenTab().params.id ?? "";
+  const settlement = useQuery({
+    queryKey: ["ledger", side.key, "settlement", id],
+    queryFn: () => side.api.settlement(id),
+  });
+  return <QueryState query={settlement}>{(s) => <SettlementForm side={side} correcting={s} />}</QueryState>;
+}
+
+function SettlementForm({ side, correcting }: { side: Side; correcting?: Settlement }) {
+  const [settlement, setSettlement] = useState(() => (correcting ? draftOf(correcting) : blank()));
+  const [allocations, setAllocations] = useState<Allocations>(() =>
+    Object.fromEntries((correcting?.allocations ?? []).map((a) => [a.documentId, a.amount.toFixed(2)])),
+  );
   const { busy, problem, run } = useSubmit();
+  const form = useDocumentForm(correcting);
   const { setUnsaved } = useScreenTab();
-  const { open } = useWorkspace();
-  const queries = useQueryClient();
   const { data: parties = [] } = useParties(side);
   const currency = parties.find((c) => c.code === settlement.partyCode)?.currencyCode;
   const amount = parseAmount(settlement.amount) || 0;
@@ -50,7 +62,7 @@ export function NewSettlementScreen({ side }: { side: Side }) {
   });
 
   const save = run(async () => {
-    const saved = await side.api.createSettlement({
+    const request = {
       partyCode: settlement.partyCode,
       date: settlement.date,
       amount,
@@ -59,23 +71,23 @@ export function NewSettlementScreen({ side }: { side: Side }) {
       allocations: Object.entries(allocations)
         .map(([documentId, text]) => ({ documentId, amount: parseAmount(text) }))
         .filter((a) => a.amount > 0),
-    });
-    const done = saved.status === "Pending" ? "doc.sentForApproval" : "doc.saved";
-    toast.success(msg(done, { number: saved.number }));
+    };
+    const saved = await (correcting
+      ? side.api.correctSettlement(correcting.id, request)
+      : side.api.createSettlement(request));
     setSettlement(blank());
     setAllocations({});
-    setUnsaved(false);
-    queries.invalidateQueries({ queryKey: ["ledger"] });
-    queries.setQueryData(["ledger", side.key, "settlement", saved.id], saved); // its tab shows it at once
-    open(`${side.paths.settlements}/${saved.id}`);
+    form.done(saved, {
+      path: `${side.paths.settlements}/${saved.id}`,
+      queryKey: ["ledger", side.key, "settlement", saved.id],
+      refresh: [["ledger"]],
+      said: msg("doc.saved", { number: saved.number }),
+    });
   });
 
   return (
     <>
-      <PageHeader
-        title={msg(`${side.key}.newSettlement`)}
-        description={msg(`${side.key}.newSettlement.intro`)}
-      />
+      {form.header(msg(`${side.key}.newSettlement`), msg(`${side.key}.newSettlement.intro`))}
       <Card className="max-w-4xl">
         <form onSubmit={save}>
           <CardBody className="space-y-6">
@@ -139,7 +151,7 @@ export function NewSettlementScreen({ side }: { side: Side }) {
           </CardBody>
           <CardFooter>
             <Button type="submit" loading={busy} disabled={allocated(allocations) > amount}>
-              {msg(`${side.key}.saveSettlement`)}
+              {form.submitLabel(msg(`${side.key}.saveSettlement`))}
             </Button>
           </CardFooter>
         </form>

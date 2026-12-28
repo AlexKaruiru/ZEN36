@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
+import { CorrectButton } from "@/components/documents/correct";
 import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
 import { PartyLink, partyEmail, payables } from "@/components/ledger/trade";
@@ -93,13 +94,18 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
               name={order.supplierName}
               mark={markOf(order)}
             />
+            <CorrectButton
+              record={order}
+              permission="proc.orders.edit"
+              path={`${paths.orders}/${order.id}`}
+            />
             <ApprovalActions
               name={order.number}
               record={order}
               permission="proc.orders.approve"
               effect={msg("po.approveEffect")}
-              approve={(remarks) => purchasingApi.decideOrder(order.id, "approve", remarks)}
-              reject={(remarks) => purchasingApi.decideOrder(order.id, "reject", remarks)}
+              approve={(remarks) => purchasingApi.decideOrder(order, "approve", remarks)}
+              reject={(remarks) => purchasingApi.decideOrder(order, "reject", remarks)}
               refresh={[["proc"]]}
             />
             {mayEdit && isOpen(order) && (

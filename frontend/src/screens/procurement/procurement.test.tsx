@@ -7,17 +7,18 @@ import type { PurchaseOrder } from "@/lib/api/procurement/purchasing";
 import { fakeBackend, pick, show } from "@/test/harness";
 import NewSupplierInvoiceScreen from "./invoice-new";
 import OrderScreen from "./order";
-import NewOrderScreen from "./order-new";
+import NewOrderScreen, { CorrectOrderScreen } from "./order-new";
 import ReceiptScreen from "./receipt";
 import NewReceiptScreen from "./receipt-new";
 import { canInvoice, canReceive, orderProgress } from "./shared";
 
 const open = vi.fn();
+const close = vi.fn();
 let permissions: string[] = [];
 let params: Record<string, string> = {};
 vi.mock("@/components/workspace/workspace", () => ({
   useWorkspace: () => ({ open, userName: "ann" }),
-  useScreenTab: () => ({ params, setTitle: () => {}, setUnsaved: () => {} }),
+  useScreenTab: () => ({ params, setTitle: () => {}, setUnsaved: () => {}, close }),
   useCan: (p: string) => permissions.includes(p),
   ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
 }));
@@ -54,6 +55,8 @@ const order: PurchaseOrder = {
   verifierRemarks: null,
   createdBy: "ann",
   createdAt: "2026-12-01T08:00:00Z",
+  changedBy: "ann",
+  changedAt: "2026-12-01T08:00:00Z",
   lines: [line],
 };
 const receipt = {
@@ -182,7 +185,7 @@ it("cancels an order without receipts, closes one with; approving is for someone
 
   now = { ...order, status: "Pending" };
   show(<OrderScreen />);
-  expect(await screen.findByText(/You entered this/)).toBeVisible();
+  expect(await screen.findByText(/You entered or corrected this/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
 });
 
@@ -265,5 +268,78 @@ it("matches a supplier invoice at the order's price, with the total to compare",
     orderId: "o1",
     supplierInvoiceNumber: "PM-889",
     lines: [{ lineNo: 1, quantity: 50, unitPrice: 500 }],
+  });
+});
+
+it("corrects an order that waits: the form has what it says, keeps the number, and closes its own tab", async () => {
+  const user = userEvent.setup();
+  params = { id: "o1" };
+  permissions = ["proc.orders.edit"];
+  const waiting = { ...order, status: "Pending", verifiedBy: null };
+  answers({
+    ...lists,
+    "GET /api/v1/proc/purchase-orders/o1": waiting,
+    "PUT /api/v1/proc/purchase-orders/o1": waiting,
+  });
+  const page = show(<OrderScreen />);
+  await user.click(await screen.findByRole("button", { name: "Correct" }));
+  expect(open).toHaveBeenLastCalledWith("/proc/purchase-orders/o1/correct");
+  page.unmount();
+
+  show(<CorrectOrderScreen />);
+  expect(await screen.findByRole("heading", { name: "Correct PO-000001" })).toBeVisible();
+  const quantity = screen.getByRole("textbox", { name: /Quantity/ });
+  expect(quantity).toHaveValue("100");
+  await user.clear(quantity);
+  await user.type(quantity, "80");
+  await user.click(screen.getByRole("button", { name: "Save correction" }));
+  await waitFor(() => expect(open).toHaveBeenLastCalledWith("/proc/purchase-orders/o1"));
+  expect(close).toHaveBeenCalled();
+  expect(sent("PUT /api/v1/proc/purchase-orders/o1")).toMatchObject({
+    supplierCode: "S1",
+    warehouseCode: "MAIN",
+    lines: [{ itemCode: "PAPER", expenseAccountCode: null, quantity: 80, unitPrice: 500, taxCode: "V16" }],
+  });
+});
+
+it("offers no correction once decided, or without the permission", async () => {
+  params = { id: "o1" };
+  permissions = ["proc.orders.edit"];
+  answers({ ...lists, "GET /api/v1/proc/purchase-orders/o1": order });
+  const decided = show(<OrderScreen />);
+  await screen.findByRole("heading", { name: /PO-000001/ });
+  expect(screen.queryByRole("button", { name: "Correct" })).toBeNull();
+  decided.unmount();
+  permissions = [];
+  answers({ ...lists, "GET /api/v1/proc/purchase-orders/o1": { ...order, status: "Pending" } });
+  show(<OrderScreen />);
+  await screen.findByRole("heading", { name: /PO-000001/ });
+  expect(screen.queryByRole("button", { name: "Correct" })).toBeNull();
+});
+
+it("does not decide on an order that was corrected meanwhile: it shows the new one first", async () => {
+  const user = userEvent.setup();
+  params = { id: "o1" };
+  permissions = ["proc.orders.approve"];
+  let now: object = { ...order, status: "Pending", createdBy: "bob", changedBy: "bob" };
+  answers({
+    ...lists,
+    "GET /api/v1/proc/purchase-orders/o1": () => now,
+    "POST /api/v1/proc/purchase-orders/o1/approve": () => {
+      now = { ...now, changedBy: "carol", changedAt: "2026-12-02T08:00:00Z", notes: "Only 80 now" };
+      return new Response(
+        JSON.stringify({ status: 409, code: "audit.changed_since_seen", detail: "Corrected." }),
+        { status: 409, headers: { "content-type": "application/problem+json" } },
+      );
+    },
+  });
+  show(<OrderScreen />);
+  await user.click(await screen.findByRole("button", { name: "Approve" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  expect(await screen.findByText("Only 80 now")).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("Corrected by").parentElement).toHaveTextContent("carol");
+  expect(sent("POST /api/v1/proc/purchase-orders/o1/approve")).toMatchObject({
+    changedAt: "2026-12-01T08:00:00Z",
   });
 });

@@ -63,7 +63,7 @@ public sealed class ArchitectureRules
         // Reporting checks each report's own permission, and lists only the user's own runs and schedules without rpt.runs.view_all.
         "ReportsController.List", "ReportsController.Get", "ReportsController.Run", "ReportsController.Export",
         "ReportRunsController.List", "ReportRunsController.Get", "ReportRunsController.File", "ReportSchedulesController.List",
-        "StockDocumentsController.Create", // the permission depends on the document kind (receipt, issue, transfer, count)
+        "StockDocumentsController.Create", "StockDocumentsController.Correct", // the permission depends on the document kind (receipt, issue, transfer, count)
     ];
 
     [Theory]

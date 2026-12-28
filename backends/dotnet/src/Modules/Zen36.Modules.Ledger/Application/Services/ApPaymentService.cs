@@ -34,7 +34,14 @@ public sealed class ApPaymentService(
     public async Task<Result<PaymentDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await payments.GetAsync(id, false, cancellationToken) is { } r ? r.ToDto() : LedgerErrors.PaymentNotFound(id);
 
-    public async Task<Result<PaymentDto>> CreateAsync(CreatePaymentRequest request, CancellationToken cancellationToken)
+    public Task<Result<PaymentDto>> CreateAsync(CreatePaymentRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(null, request, cancellationToken);
+
+    public Task<Result<PaymentDto>> CorrectAsync(Guid id, CreatePaymentRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(id, request, cancellationToken);
+
+    /// <summary>A new one, or one that waits for approval corrected (<paramref name="correctId"/>): the same checks.</summary>
+    private async Task<Result<PaymentDto>> SaveAsync(Guid? correctId, CreatePaymentRequest request, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -77,16 +84,41 @@ public sealed class ApPaymentService(
 
         return await unitOfWork.InTransactionAsync<PaymentDto>(async ct =>
         {
-            var number = $"PAY-{await numbers.NextAsync("ap_payment", ct):D6}";
+            ApPayment? existing = null;
+            if (correctId is { } id)
+            {
+                await unitOfWork.LockAsync<ApPayment>(id, ct);
+                existing = await payments.GetAsync(id, true, ct);
+                if (existing is null)
+                {
+                    return LedgerErrors.PaymentNotFound(id);
+                }
+            }
+
+            var number = existing?.Number ?? $"PAY-{await numbers.NextAsync("ap_payment", ct):D6}";
             var created = ApPayment.Create(number, supplier, request.PaymentDate, request.Amount, currency.DecimalPlaces, bank.Code, request.Reference, allocations);
             if (created.IsFailure)
             {
                 return created.Error;
             }
 
-            var payment = created.Value;
+            var payment = existing ?? created.Value;
+            if (existing is null)
+            {
+                payments.Add(payment);
+            }
+            else
+            {
+                var corrected = existing.Correct(created.Value);
+                if (corrected.IsFailure)
+                {
+                    return corrected.Error;
+                }
+
+                await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: content changes only while it waits
+            }
+
             payment.ApplyApprovalPolicy(approvals, ApPayment.RecordType, currentUser, clock.UtcNow);
-            payments.Add(payment);
             if (payment.Status == ApprovalStatus.Approved)
             {
                 var posted = await PostAsync(payment, ct);
@@ -101,13 +133,14 @@ public sealed class ApPaymentService(
     public Task<Result<PaymentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<PaymentDto>(async ct =>
         {
+            await unitOfWork.LockAsync<ApPayment>(id, ct);
             var payment = await payments.GetAsync(id, true, ct);
             if (payment is null)
             {
                 return LedgerErrors.PaymentNotFound(id);
             }
 
-            var approved = payment.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            var approved = payment.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             if (approved.IsFailure)
             {
                 return approved.Error;
@@ -117,23 +150,25 @@ public sealed class ApPaymentService(
             return posted.IsFailure ? posted.Error : payment.ToDto();
         }, cancellationToken);
 
-    public async Task<Result<PaymentDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken)
-    {
-        var payment = await payments.GetAsync(id, true, cancellationToken);
-        if (payment is null)
+    public Task<Result<PaymentDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync<PaymentDto>(async ct =>
         {
-            return LedgerErrors.PaymentNotFound(id);
-        }
+            await unitOfWork.LockAsync<ApPayment>(id, ct);
+            var payment = await payments.GetAsync(id, true, ct);
+            if (payment is null)
+            {
+                return LedgerErrors.PaymentNotFound(id);
+            }
 
-        var rejected = payment.Reject(currentUser, request?.Remarks, clock.UtcNow);
-        if (rejected.IsFailure)
-        {
-            return rejected.Error;
-        }
+            var rejected = payment.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
+            if (rejected.IsFailure)
+            {
+                return rejected.Error;
+            }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return payment.ToDto();
-    }
+            await unitOfWork.SaveChangesAsync(ct);
+            return payment.ToDto();
+        }, cancellationToken);
 
     /// <summary>Settles the allocated bills under row locks and posts Dr payable, Cr bank, +/- realised FX.</summary>
     private async Task<Result> PostAsync(ApPayment payment, CancellationToken ct)

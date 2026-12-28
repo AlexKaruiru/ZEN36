@@ -32,7 +32,14 @@ public sealed class ArInvoiceService(
     public async Task<Result<InvoiceDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await invoices.GetAsync(id, false, cancellationToken) is { } i ? i.ToDto() : LedgerErrors.InvoiceNotFound(id);
 
-    public async Task<Result<InvoiceDto>> CreateAsync(CreateInvoiceRequest request, CancellationToken cancellationToken)
+    public Task<Result<InvoiceDto>> CreateAsync(CreateInvoiceRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(null, request, cancellationToken);
+
+    public Task<Result<InvoiceDto>> CorrectAsync(Guid id, CreateInvoiceRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(id, request, cancellationToken);
+
+    /// <summary>A new one, or one that waits for approval corrected (<paramref name="correctId"/>): the same checks.</summary>
+    private async Task<Result<InvoiceDto>> SaveAsync(Guid? correctId, CreateInvoiceRequest request, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -41,7 +48,7 @@ public sealed class ArInvoiceService(
         }
 
         var lines = request.Lines.Select(l => new ArInvoiceLineInput(l.Description, l.IncomeAccountCode, l.Quantity, l.UnitPrice, l.TaxCode)).ToList();
-        var created = await CreateCoreAsync(request.CustomerCode, request.InvoiceDate, request.Reference, request.Description, lines, cancellationToken);
+        var created = await CreateCoreAsync(request.CustomerCode, request.InvoiceDate, request.Reference, request.Description, lines, null, correctId, cancellationToken);
         return created.IsFailure ? created.Error : created.Value.ToDto();
     }
 
@@ -66,7 +73,7 @@ public sealed class ArInvoiceService(
 
     public async Task<Result<ArInvoiceCreated>> CreateInvoiceAsync(CreateArInvoiceCommand command, CancellationToken cancellationToken)
     {
-        var created = await CreateCoreAsync(command.CustomerCode, command.InvoiceDate, command.Reference, command.Description, command.Lines, cancellationToken);
+        var created = await CreateCoreAsync(command.CustomerCode, command.InvoiceDate, command.Reference, command.Description, command.Lines, command.SourceModule, null, cancellationToken);
         return created.IsFailure
             ? created.Error
             : new ArInvoiceCreated(created.Value.Id, created.Value.Number, created.Value.GrossTotal, created.Value.IsPosted);
@@ -75,13 +82,14 @@ public sealed class ArInvoiceService(
     public Task<Result<InvoiceDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<InvoiceDto>(async ct =>
         {
+            await unitOfWork.LockAsync<ArInvoice>(id, ct);
             var invoice = await invoices.GetAsync(id, true, ct);
             if (invoice is null)
             {
                 return LedgerErrors.InvoiceNotFound(id);
             }
 
-            var approved = invoice.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            var approved = invoice.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             if (approved.IsFailure)
             {
                 return approved.Error;
@@ -91,23 +99,25 @@ public sealed class ArInvoiceService(
             return posted.IsFailure ? posted.Error : invoice.ToDto();
         }, cancellationToken);
 
-    public async Task<Result<InvoiceDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken)
-    {
-        var invoice = await invoices.GetAsync(id, true, cancellationToken);
-        if (invoice is null)
+    public Task<Result<InvoiceDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync<InvoiceDto>(async ct =>
         {
-            return LedgerErrors.InvoiceNotFound(id);
-        }
+            await unitOfWork.LockAsync<ArInvoice>(id, ct);
+            var invoice = await invoices.GetAsync(id, true, ct);
+            if (invoice is null)
+            {
+                return LedgerErrors.InvoiceNotFound(id);
+            }
 
-        var rejected = invoice.Reject(currentUser, request?.Remarks, clock.UtcNow);
-        if (rejected.IsFailure)
-        {
-            return rejected.Error;
-        }
+            var rejected = invoice.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
+            if (rejected.IsFailure)
+            {
+                return rejected.Error;
+            }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return invoice.ToDto();
-    }
+            await unitOfWork.SaveChangesAsync(ct);
+            return invoice.ToDto();
+        }, cancellationToken);
 
     /// <summary>Unpaid posted invoices by how far past due they are on <paramref name="asOf"/> (default today), in each customer's currency.</summary>
     public async Task<IReadOnlyList<AgingRowDto>> AgingAsync(DateOnly? asOf, CancellationToken cancellationToken)
@@ -139,7 +149,8 @@ public sealed class ArInvoiceService(
     }
 
     private async Task<Result<ArInvoice>> CreateCoreAsync(
-        string customerCode, DateOnly invoiceDate, string? reference, string description, IReadOnlyList<ArInvoiceLineInput> input, CancellationToken cancellationToken)
+        string customerCode, DateOnly invoiceDate, string? reference, string description, IReadOnlyList<ArInvoiceLineInput> input,
+        string? sourceModule, Guid? correctId, CancellationToken cancellationToken)
     {
         var code = (customerCode ?? string.Empty).Trim().ToUpperInvariant();
         var customer = await customers.GetAsync(code, false, cancellationToken);
@@ -195,7 +206,7 @@ public sealed class ArInvoiceService(
 
         if (customer.CreditLimit is { } limit)
         {
-            var wouldOwe = await invoices.ExposureAsync(customer.Id, cancellationToken) + specs.Sum(s => s.Net + s.Tax);
+            var wouldOwe = await invoices.ExposureAsync(customer.Id, correctId, cancellationToken) + specs.Sum(s => s.Net + s.Tax);
             if (wouldOwe > limit)
             {
                 return LedgerErrors.CreditLimitExceeded(customer.Code, limit, wouldOwe);
@@ -204,16 +215,46 @@ public sealed class ArInvoiceService(
 
         return await unitOfWork.InTransactionAsync<ArInvoice>(async ct =>
         {
-            var number = $"INV-{await numbers.NextAsync("ar_invoice", ct):D6}";
+            ArInvoice? existing = null;
+            if (correctId is { } id)
+            {
+                await unitOfWork.LockAsync<ArInvoice>(id, ct);
+                existing = await invoices.GetAsync(id, true, ct);
+                if (existing is null)
+                {
+                    return LedgerErrors.InvoiceNotFound(id);
+                }
+            }
+
+            var number = existing?.Number ?? $"INV-{await numbers.NextAsync("ar_invoice", ct):D6}";
             var created = ArInvoice.Create(number, customer, invoiceDate, reference, description, specs);
             if (created.IsFailure)
             {
                 return created.Error;
             }
 
-            var invoice = created.Value;
+            var invoice = existing ?? created.Value;
+            if (existing is null)
+            {
+                if (sourceModule is not null)
+                {
+                    invoice.SetSource(sourceModule);
+                }
+
+                invoices.Add(invoice);
+            }
+            else
+            {
+                var corrected = existing.Correct(created.Value);
+                if (corrected.IsFailure)
+                {
+                    return corrected.Error;
+                }
+
+                await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: content changes only while it waits
+            }
+
             invoice.ApplyApprovalPolicy(approvals, ArInvoice.RecordType, currentUser, clock.UtcNow);
-            invoices.Add(invoice);
             if (invoice.Status == ApprovalStatus.Approved)
             {
                 var posted = await PostAsync(invoice, ct);

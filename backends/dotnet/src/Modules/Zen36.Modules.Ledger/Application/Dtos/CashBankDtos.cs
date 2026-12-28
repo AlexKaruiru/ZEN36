@@ -27,7 +27,9 @@ public sealed record BankEntryDto(
     DateTimeOffset? VerifiedAt,
     string? VerifierRemarks,
     string CreatedBy,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? ChangedBy,
+    DateTimeOffset ChangedAt);
 
 public sealed record CreateBankEntryRequest(
     string BankAccountCode,

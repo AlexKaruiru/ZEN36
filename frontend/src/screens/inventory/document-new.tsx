@@ -1,13 +1,15 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useDocumentForm } from "@/components/documents/correct";
 import { StockAccountSelect, useBalances, WarehouseSelect } from "@/components/inventory/pickers";
 import { ProblemMessage } from "@/components/problem-message";
-import { Button, Card, CardBody, CardFooter, Field, Input, PageHeader, toast } from "@/components/ui";
+import { QueryState } from "@/components/query-state";
+import { Button, Card, CardBody, CardFooter, Field, Input } from "@/components/ui";
 import { useSubmit } from "@/components/use-submit";
-import { useScreenTab, useWorkspace } from "@/components/workspace/workspace";
-import { type StockKind, stockApi } from "@/lib/api/inventory/stock";
+import { useScreenTab } from "@/components/workspace/workspace";
+import { type StockDocument, type StockKind, stockApi } from "@/lib/api/inventory/stock";
 import { parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { paths, refresh } from "./shared";
@@ -18,6 +20,12 @@ export const IssueStock = () => <NewStockDocument kind="Issue" />;
 export const MoveStock = () => <NewStockDocument kind="Transfer" />;
 export const CountStock = () => <NewStockDocument kind="Count" />;
 
+export function CorrectStockScreen() {
+  const id = useScreenTab().params.id ?? "";
+  const document = useQuery({ queryKey: ["inv", "document", id], queryFn: () => stockApi.document(id) });
+  return <QueryState query={document}>{(d) => <NewStockDocument kind={d.kind} correcting={d} />}</QueryState>;
+}
+
 const blank = () => ({
   date: today(),
   warehouseCode: "",
@@ -27,13 +35,28 @@ const blank = () => ({
   notes: "",
 });
 
-function NewStockDocument({ kind }: { kind: StockKind }) {
-  const [document, setDocument] = useState(blank);
-  const [lines, setLines] = useState(() => [emptyLine()]);
+const draftOf = (d: StockDocument): ReturnType<typeof blank> => ({
+  date: d.date,
+  warehouseCode: d.warehouseCode,
+  toWarehouseCode: d.toWarehouseCode ?? "",
+  accountCode: d.contraAccountCode ?? "",
+  reference: d.reference ?? "",
+  notes: d.notes ?? "",
+});
+const linesOf = (d: StockDocument) =>
+  d.lines.map((l, i) => ({
+    key: i + 1,
+    itemCode: l.itemCode,
+    quantity: String(l.quantity),
+    unitCost: l.unitCost === null ? "" : String(l.unitCost),
+  }));
+
+function NewStockDocument({ kind, correcting }: { kind: StockKind; correcting?: StockDocument }) {
+  const [document, setDocument] = useState(() => (correcting ? draftOf(correcting) : blank()));
+  const [lines, setLines] = useState(() => (correcting ? linesOf(correcting) : [emptyLine()]));
   const { busy, problem, run } = useSubmit();
+  const form = useDocumentForm(correcting);
   const { setUnsaved } = useScreenTab();
-  const { open } = useWorkspace();
-  const queries = useQueryClient();
   const { warehouseCode, toWarehouseCode, accountCode } = document;
   const { data: balances } = useBalances({ warehouseCode }, warehouseCode !== "");
   const onHand = balances ? new Map(balances.map((b) => [b.itemCode, b.quantity])) : null;
@@ -52,7 +75,7 @@ function NewStockDocument({ kind }: { kind: StockKind }) {
   };
 
   const save = run(async () => {
-    const saved = await stockApi.createDocument({
+    const request = {
       kind,
       date: document.date,
       warehouseCode,
@@ -65,20 +88,23 @@ function NewStockDocument({ kind }: { kind: StockKind }) {
         quantity: parseAmount(l.quantity),
         unitCost: needsCost(kind, l, onHand?.get(l.itemCode) ?? 0) ? parseAmount(l.unitCost) : null,
       })),
-    });
-    if (saved.status === "Pending") toast.success(msg("doc.sentForApproval", { number: saved.number }));
-    else if (saved.postedAt) toast.success(msg("doc.saved", { number: saved.number }));
+    };
+    const saved = await (correcting
+      ? stockApi.correctDocument(correcting.id, request)
+      : stockApi.createDocument(request));
     setDocument(blank());
     setLines([emptyLine()]);
-    setUnsaved(false);
-    for (const queryKey of refresh) queries.invalidateQueries({ queryKey });
-    queries.setQueryData(["inv", "document", saved.id], saved); // its tab shows it at once
-    open(`${paths.documents}/${saved.id}`);
+    form.done(saved, {
+      path: `${paths.documents}/${saved.id}`,
+      queryKey: ["inv", "document", saved.id],
+      refresh,
+      said: saved.postedAt && msg("doc.saved", { number: saved.number }),
+    });
   });
 
   return (
     <>
-      <PageHeader title={msg(`stock.new.${kind}`)} description={msg(`stock.new.${kind}.intro`)} />
+      {form.header(msg(`stock.new.${kind}`), msg(`stock.new.${kind}.intro`))}
       <Card>
         <form onSubmit={save}>
           <CardBody className="space-y-6">
@@ -143,7 +169,7 @@ function NewStockDocument({ kind }: { kind: StockKind }) {
           </CardBody>
           <CardFooter>
             <Button type="submit" loading={busy}>
-              {msg(`stock.save.${kind}`)}
+              {form.submitLabel(msg(`stock.save.${kind}`))}
             </Button>
           </CardFooter>
         </form>

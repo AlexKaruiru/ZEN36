@@ -1,5 +1,6 @@
 import { get, query, send } from "../client";
 import type { components } from "../schema";
+import type { Seen } from "../types";
 
 type Schemas = components["schemas"];
 
@@ -17,8 +18,11 @@ export const sellingApi = {
   orders: (state?: Schemas["OrderState"]) => get<SalesOrder[]>(`${orders}${query({ state })}`),
   order: (id: string) => get<SalesOrder>(`${orders}/${id}`),
   createOrder: (request: Schemas["CreateSalesOrderRequest"]) => send<SalesOrder>("POST", orders, request),
-  decideOrder: (id: string, decision: Decision, remarks: string | null) =>
-    send<SalesOrder>("POST", `${orders}/${id}/${decision}`, { remarks }),
+  /** While it waits for approval. */
+  correctOrder: (id: string, request: Schemas["CreateSalesOrderRequest"]) =>
+    send<SalesOrder>("PUT", `${orders}/${id}`, request),
+  decideOrder: ({ id, changedAt }: Seen, decision: Decision, remarks: string | null) =>
+    send<SalesOrder>("POST", `${orders}/${id}/${decision}`, { remarks, changedAt }),
   /** close: no more is delivered. cancel: only while nothing has gone out. */
   endOrder: (id: string, how: "close" | "cancel") => send<SalesOrder>("POST", `${orders}/${id}/${how}`, {}),
 

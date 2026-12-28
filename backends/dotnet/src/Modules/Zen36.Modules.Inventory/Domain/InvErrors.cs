@@ -67,6 +67,9 @@ public static class InvErrors
     public static Error BackDated(string item, string warehouse, DateOnly last) =>
         Error.Rule("inv.back_dated", $"Item {item} in {warehouse} already has movements up to {last:yyyy-MM-dd}: stock posts in date order.");
 
+    public static Error KindFixed(string number) =>
+        Error.Rule("inv.kind_fixed", $"{number} cannot become another kind of document. Reject it and enter a new one.");
+
     public static Error NotPostable(string number) => Error.Conflict("inv.not_postable", $"{number} is not approved or is already posted.");
 
     public static Error PostingFailed(string number, string reason) =>

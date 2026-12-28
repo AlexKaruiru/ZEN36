@@ -112,6 +112,35 @@ public sealed class SalesOrder : ApprovableEntity
         return order;
     }
 
+    /// <summary>Takes over everything but the number from a freshly checked copy, while this one still waits for approval.</summary>
+    public Result Correct(SalesOrder copy)
+    {
+        var allowed = EnsureCanCorrect();
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        CustomerCode = copy.CustomerCode;
+        CustomerName = copy.CustomerName;
+        CurrencyCode = copy.CurrencyCode;
+        OrderDate = copy.OrderDate;
+        ExpectedDate = copy.ExpectedDate;
+        WarehouseCode = copy.WarehouseCode;
+        Reference = copy.Reference;
+        Notes = copy.Notes;
+        NetTotal = copy.NetTotal;
+        _lines.Clear();
+        foreach (var line in copy._lines)
+        {
+            line.MoveTo(Id);
+            _lines.Add(line);
+        }
+
+        MarkEdited();
+        return Result.Success();
+    }
+
     public Result<SalesOrderLine> Line(int lineNo) =>
         _lines.FirstOrDefault(l => l.LineNo == lineNo) is { } line ? line : SalesErrors.OrderLineNotFound(Number, lineNo);
 
@@ -270,6 +299,8 @@ public sealed class SalesOrderLine : Entity
     public decimal ToDeliver => Quantity - Delivered;
 
     public decimal ToInvoice => Delivered - Invoiced;
+
+    internal void MoveTo(Guid orderId) => OrderId = orderId;
 
     internal static Result<SalesOrderLine> Create(Guid orderId, int lineNo, OrderLineInput input, int decimals)
     {

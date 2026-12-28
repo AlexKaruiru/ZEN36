@@ -34,7 +34,14 @@ public sealed class ArReceiptService(
     public async Task<Result<ReceiptDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await receipts.GetAsync(id, false, cancellationToken) is { } r ? r.ToDto() : LedgerErrors.ReceiptNotFound(id);
 
-    public async Task<Result<ReceiptDto>> CreateAsync(CreateReceiptRequest request, CancellationToken cancellationToken)
+    public Task<Result<ReceiptDto>> CreateAsync(CreateReceiptRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(null, request, cancellationToken);
+
+    public Task<Result<ReceiptDto>> CorrectAsync(Guid id, CreateReceiptRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(id, request, cancellationToken);
+
+    /// <summary>A new one, or one that waits for approval corrected (<paramref name="correctId"/>): the same checks.</summary>
+    private async Task<Result<ReceiptDto>> SaveAsync(Guid? correctId, CreateReceiptRequest request, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -77,16 +84,41 @@ public sealed class ArReceiptService(
 
         return await unitOfWork.InTransactionAsync<ReceiptDto>(async ct =>
         {
-            var number = $"RCT-{await numbers.NextAsync("ar_receipt", ct):D6}";
+            ArReceipt? existing = null;
+            if (correctId is { } id)
+            {
+                await unitOfWork.LockAsync<ArReceipt>(id, ct);
+                existing = await receipts.GetAsync(id, true, ct);
+                if (existing is null)
+                {
+                    return LedgerErrors.ReceiptNotFound(id);
+                }
+            }
+
+            var number = existing?.Number ?? $"RCT-{await numbers.NextAsync("ar_receipt", ct):D6}";
             var created = ArReceipt.Create(number, customer, request.ReceiptDate, request.Amount, currency.DecimalPlaces, bank.Code, request.Reference, allocations);
             if (created.IsFailure)
             {
                 return created.Error;
             }
 
-            var receipt = created.Value;
+            var receipt = existing ?? created.Value;
+            if (existing is null)
+            {
+                receipts.Add(receipt);
+            }
+            else
+            {
+                var corrected = existing.Correct(created.Value);
+                if (corrected.IsFailure)
+                {
+                    return corrected.Error;
+                }
+
+                await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: content changes only while it waits
+            }
+
             receipt.ApplyApprovalPolicy(approvals, ArReceipt.RecordType, currentUser, clock.UtcNow);
-            receipts.Add(receipt);
             if (receipt.Status == ApprovalStatus.Approved)
             {
                 var posted = await PostAsync(receipt, ct);
@@ -101,13 +133,14 @@ public sealed class ArReceiptService(
     public Task<Result<ReceiptDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<ReceiptDto>(async ct =>
         {
+            await unitOfWork.LockAsync<ArReceipt>(id, ct);
             var receipt = await receipts.GetAsync(id, true, ct);
             if (receipt is null)
             {
                 return LedgerErrors.ReceiptNotFound(id);
             }
 
-            var approved = receipt.Approve(currentUser, request?.Remarks, clock.UtcNow);
+            var approved = receipt.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
             if (approved.IsFailure)
             {
                 return approved.Error;
@@ -117,23 +150,25 @@ public sealed class ArReceiptService(
             return posted.IsFailure ? posted.Error : receipt.ToDto();
         }, cancellationToken);
 
-    public async Task<Result<ReceiptDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken)
-    {
-        var receipt = await receipts.GetAsync(id, true, cancellationToken);
-        if (receipt is null)
+    public Task<Result<ReceiptDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync<ReceiptDto>(async ct =>
         {
-            return LedgerErrors.ReceiptNotFound(id);
-        }
+            await unitOfWork.LockAsync<ArReceipt>(id, ct);
+            var receipt = await receipts.GetAsync(id, true, ct);
+            if (receipt is null)
+            {
+                return LedgerErrors.ReceiptNotFound(id);
+            }
 
-        var rejected = receipt.Reject(currentUser, request?.Remarks, clock.UtcNow);
-        if (rejected.IsFailure)
-        {
-            return rejected.Error;
-        }
+            var rejected = receipt.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
+            if (rejected.IsFailure)
+            {
+                return rejected.Error;
+            }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return receipt.ToDto();
-    }
+            await unitOfWork.SaveChangesAsync(ct);
+            return receipt.ToDto();
+        }, cancellationToken);
 
     /// <summary>Settles the allocated invoices under row locks and posts Dr bank, Cr receivable, +/- realised FX.</summary>
     private async Task<Result> PostAsync(ArReceipt receipt, CancellationToken ct)

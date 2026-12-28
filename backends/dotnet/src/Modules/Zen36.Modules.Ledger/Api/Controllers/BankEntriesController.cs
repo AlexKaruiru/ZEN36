@@ -30,6 +30,12 @@ public sealed class BankEntriesController(IBankService bank) : ApiControllerBase
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
+    /// <summary>Corrects an entry that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it.</summary>
+    [RequirePermission("fin.bank.edit")]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<BankEntryDto>> Correct(Guid id, CreateBankEntryRequest request, CancellationToken cancellationToken) =>
+        Respond(await bank.CorrectEntryAsync(id, request, cancellationToken));
+
     [RequirePermission("fin.bank.approve")]
 
     [HttpPost("{id:guid}/approve")]

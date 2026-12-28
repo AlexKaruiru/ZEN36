@@ -1,7 +1,8 @@
 "use client";
 
-import type { QueryKey } from "@tanstack/react-query";
+import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toProblem } from "@/lib/api/problem";
 import type { ApprovalStatus } from "@/lib/api/types";
 import { msg } from "@/lib/i18n/msg";
 import { ActionDialog } from "./action-dialog";
@@ -11,7 +12,8 @@ import { useCan, useWorkspace } from "./workspace/workspace";
 interface ApprovalActionsProps {
   /** "INV-000012". */
   name: string;
-  record: { status: ApprovalStatus; createdBy: string | null };
+  /** `changedBy`: whoever corrected it last, for records that can be corrected; else `createdBy` counts. */
+  record: { status: ApprovalStatus; createdBy: string | null; changedBy?: string | null };
   /** The one that allows approving, e.g. "fin.ar.approve". */
   permission: string;
   /** What approving does: "It posts to the ledger." */
@@ -55,8 +57,9 @@ export function ApprovalActions({
   const { userName } = useWorkspace();
   const [deciding, setDeciding] = useState<Decision | null>(null);
   const [remarks, setRemarks] = useState("");
+  const queries = useQueryClient();
   if (record.status !== "Pending") return null;
-  if (record.createdBy?.toLowerCase() === userName.toLowerCase()) {
+  if ((record.changedBy ?? record.createdBy)?.toLowerCase() === userName.toLowerCase()) {
     return <p className="text-muted text-sm sm:max-w-56 sm:text-right">{msg("approval.own")}</p>;
   }
   if (!allowed) return null;
@@ -67,6 +70,20 @@ export function ApprovalActions({
   const close = () => {
     setDeciding(null);
     setRemarks("");
+  };
+  const decide = async (decision: Decision) => {
+    try {
+      return await actions[decision](remarks.trim() || null);
+    } catch (error) {
+      const problem = toProblem(error);
+      // Corrected in the meantime: away with the question, so the new version is looked at first.
+      if (problem.code === "audit.changed_since_seen") {
+        for (const queryKey of refresh) queries.invalidateQueries({ queryKey });
+        close();
+        toast.error(msg("correct.meanwhile", { name }));
+      }
+      throw error;
+    }
   };
   return (
     <>
@@ -86,7 +103,7 @@ export function ApprovalActions({
           description={effects[deciding]}
           submitLabel={msg(act)}
           danger={deciding === "reject"}
-          action={() => actions[deciding](remarks.trim() || null)}
+          action={() => decide(deciding)}
           refresh={refresh}
           onDone={() => toast.success(msg(done, { name }))}
         >
@@ -131,12 +148,17 @@ export const changeFacts = ({
 /** Who entered it and who decided, for a record's <Facts>. */
 export function approvalFacts(record: {
   createdBy: string | null;
+  changedBy?: string | null;
   verifiedBy: string | null;
   verifierRemarks: string | null;
   status: ApprovalStatus;
 }) {
   return [
     { label: msg("approval.enteredBy"), value: record.createdBy },
+    {
+      label: msg("correct.by"),
+      value: record.changedBy !== record.createdBy ? record.changedBy : null,
+    },
     {
       label: msg(
         record.status === "Rejected"

@@ -225,6 +225,28 @@ public sealed class BankEntry : ApprovableEntity
             ? [(bankGlAccountCode, Amount, 0m), (CounterAccountCode, 0m, Amount)]
             : [(CounterAccountCode, Amount, 0m), (bankGlAccountCode, 0m, Amount)];
 
+    /// <summary>Takes over everything but the number from a freshly checked copy, while this one still waits for approval.</summary>
+    public Result Correct(BankEntry copy)
+    {
+        var allowed = EnsureCanCorrect();
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        BankAccountId = copy.BankAccountId;
+        BankAccountCode = copy.BankAccountCode;
+        Kind = copy.Kind;
+        EntryDate = copy.EntryDate;
+        Amount = copy.Amount;
+        CounterAccountCode = copy.CounterAccountCode;
+        ToBankAccountCode = copy.ToBankAccountCode;
+        Description = copy.Description;
+        Reference = copy.Reference;
+        MarkEdited();
+        return Result.Success();
+    }
+
     public Result MarkPosted(Guid journalId)
     {
         if (Status != ApprovalStatus.Approved || IsPosted)

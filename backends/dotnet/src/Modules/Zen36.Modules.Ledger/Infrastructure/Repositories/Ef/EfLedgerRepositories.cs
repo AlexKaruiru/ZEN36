@@ -139,6 +139,14 @@ internal sealed class EfLedgerUnitOfWork(LedgerDbContext db) : ILedgerUnitOfWork
         }
     }
 
+    public async Task LockAsync<TEntity>(Guid id, CancellationToken cancellationToken)
+        where TEntity : Entity
+    {
+        var table = db.Model.FindEntityType(typeof(TEntity))!.GetTableName();
+        var sql = "SELECT 1 FROM " + LedgerDbContext.SchemaName + "." + table + " WHERE id = @id FOR UPDATE";
+        await db.Database.ExecuteSqlRawAsync(sql, [new Npgsql.NpgsqlParameter("id", id)], cancellationToken);
+    }
+
     public async Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken)
     {
         if (db.Database.CurrentTransaction is not null)
@@ -297,9 +305,9 @@ internal sealed class EfArInvoiceRepository(LedgerDbContext db) : IArInvoiceRepo
         db.ArInvoices.IgnoreQueryFilters().AsNoTracking().Where(i => i.CustomerId == customerId && i.Reference == reference)
             .OrderBy(i => i.Number).FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<decimal> ExposureAsync(Guid customerId, CancellationToken cancellationToken) =>
+    public async Task<decimal> ExposureAsync(Guid customerId, Guid? exceptInvoiceId, CancellationToken cancellationToken) =>
         await db.ArInvoices
-            .Where(i => i.CustomerId == customerId
+            .Where(i => i.CustomerId == customerId && i.Id != exceptInvoiceId
                 && (i.Status == SharedKernel.Auditing.ApprovalStatus.Pending || i.Status == SharedKernel.Auditing.ApprovalStatus.Approved))
             .SumAsync(i => i.GrossTotal - i.AmountPaid, cancellationToken);
 
@@ -399,8 +407,8 @@ internal sealed class EfApBillRepository(LedgerDbContext db) : IApBillRepository
             .ToListAsync(cancellationToken);
     }
 
-    public Task<bool> SupplierInvoiceExistsAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken) =>
-        db.ApBills.IgnoreQueryFilters().AnyAsync(b => b.SupplierId == supplierId && b.SupplierInvoiceNumber == supplierInvoiceNumber, cancellationToken);
+    public Task<bool> SupplierInvoiceExistsAsync(Guid supplierId, string supplierInvoiceNumber, Guid? exceptBillId, CancellationToken cancellationToken) =>
+        db.ApBills.IgnoreQueryFilters().AnyAsync(b => b.SupplierId == supplierId && b.SupplierInvoiceNumber == supplierInvoiceNumber && b.Id != exceptBillId, cancellationToken);
 
     public Task<ApBill?> FindBySupplierInvoiceAsync(Guid supplierId, string supplierInvoiceNumber, CancellationToken cancellationToken) =>
         db.ApBills.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(b => b.SupplierId == supplierId && b.SupplierInvoiceNumber == supplierInvoiceNumber, cancellationToken);

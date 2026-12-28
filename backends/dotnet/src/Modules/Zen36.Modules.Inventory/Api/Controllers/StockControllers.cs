@@ -29,6 +29,11 @@ public sealed class StockDocumentsController(IStockService stock) : ApiControlle
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
 
+    /// <summary>Corrects a document that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it.</summary>
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<StockDocumentDto>> Correct(Guid id, CreateStockDocumentRequest request, CancellationToken cancellationToken) =>
+        Respond(await stock.CorrectAsync(id, request, cancellationToken));
+
     [RequirePermission("inv.documents.approve")]
 
     [HttpPost("{id:guid}/approve")]

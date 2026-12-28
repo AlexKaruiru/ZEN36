@@ -159,6 +159,11 @@ public sealed class IdentityApiTests(PostgresApiFixture fixture) : IClassFixture
             kind = "Receipt", date = "2026-12-22", warehouseCode = "W1", toWarehouseCode = (string?)null, contraAccountCode = (string?)"2150",
             reference = (string?)null, notes = (string?)null, lines = Array.Empty<object>(),
         }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await clerk.PutAsJsonAsync($"/api/v1/inv/stock-documents/{Guid.NewGuid()}", new
+        {
+            kind = "Receipt", date = "2026-12-22", warehouseCode = "W1", toWarehouseCode = (string?)null, contraAccountCode = (string?)"2150",
+            reference = (string?)null, notes = (string?)null, lines = Array.Empty<object>(),
+        }, Ct)).StatusCode);
 
         // ---- Refresh rotates; using the old refresh token again ends the whole session family.
         var oldRefresh = tokens.GetProperty("refreshToken").GetString()!;

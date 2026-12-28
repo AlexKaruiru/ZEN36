@@ -154,6 +154,11 @@ public sealed class ApBill : ApprovableEntity
 
     public bool IsPosted => JournalId is not null;
 
+    /// <summary>Set when another module made it (sales, procurement, edu...): its content belongs to a record there and is not corrected here.</summary>
+    public string? SourceModule { get; private set; }
+
+    public void SetSource(string sourceModule) => SourceModule = sourceModule;
+
     public static Result<ApBill> Create(
         string number, Supplier supplier, string supplierInvoiceNumber, DateOnly billDate, string? reference, string description, IReadOnlyList<BillLineSpec> lines)
     {
@@ -214,6 +219,37 @@ public sealed class ApBill : ApprovableEntity
         }
 
         return bill;
+    }
+
+    /// <summary>Takes over everything but the number from a freshly checked copy, while this one still waits for approval.</summary>
+    public Result Correct(ApBill copy)
+    {
+        if (SourceModule is not null)
+        {
+            return LedgerErrors.FromOtherModule(Number);
+        }
+
+        var allowed = EnsureCanCorrect();
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        SupplierInvoiceNumber = copy.SupplierInvoiceNumber;
+        SupplierId = copy.SupplierId;
+        SupplierCode = copy.SupplierCode;
+        BillDate = copy.BillDate;
+        DueDate = copy.DueDate;
+        CurrencyCode = copy.CurrencyCode;
+        Reference = copy.Reference;
+        Description = copy.Description;
+        NetTotal = copy.NetTotal;
+        TaxTotal = copy.TaxTotal;
+        GrossTotal = copy.GrossTotal;
+        _lines.Clear();
+        _lines.AddRange(copy._lines);
+        MarkEdited();
+        return Result.Success();
     }
 
     public Result MarkPosted(Guid journalId, decimal rate, DateOnly? rateDate)
@@ -363,6 +399,28 @@ public sealed class ApPayment : ApprovableEntity
         };
         payment._allocations.AddRange(allocations.Select(a => new ApPaymentAllocation(a.DocumentId, a.Amount)));
         return payment;
+    }
+
+    /// <summary>Takes over everything but the number from a freshly checked copy, while this one still waits for approval.</summary>
+    public Result Correct(ApPayment copy)
+    {
+        var allowed = EnsureCanCorrect();
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        SupplierId = copy.SupplierId;
+        SupplierCode = copy.SupplierCode;
+        PaymentDate = copy.PaymentDate;
+        CurrencyCode = copy.CurrencyCode;
+        Amount = copy.Amount;
+        BankAccountCode = copy.BankAccountCode;
+        Reference = copy.Reference;
+        _allocations.Clear();
+        _allocations.AddRange(copy._allocations);
+        MarkEdited();
+        return Result.Success();
     }
 
     public Result MarkPosted(Guid journalId, decimal rate, DateOnly? rateDate)

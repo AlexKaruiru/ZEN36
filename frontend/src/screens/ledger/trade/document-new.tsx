@@ -1,25 +1,48 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { DocumentLines, emptyLine } from "@/components/ledger/document-lines";
+import { useDocumentForm } from "@/components/documents/correct";
+import { DocumentLines, draftLines, emptyLine } from "@/components/ledger/document-lines";
 import { PartySelect, type Side, useParties } from "@/components/ledger/trade";
 import { ProblemMessage } from "@/components/problem-message";
-import { Button, Card, CardBody, CardFooter, Field, Input, PageHeader, toast } from "@/components/ui";
+import { QueryState } from "@/components/query-state";
+import { Button, Card, CardBody, CardFooter, Field, Input } from "@/components/ui";
 import { useSubmit } from "@/components/use-submit";
-import { useScreenTab, useWorkspace } from "@/components/workspace/workspace";
+import { useScreenTab } from "@/components/workspace/workspace";
+import type { TradeDocument } from "@/lib/api/ledger/trade";
 import { addDays, formatDate, parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
 const blank = () => ({ partyCode: "", partyNumber: "", date: today(), reference: "", description: "" });
 
-export function NewDocumentScreen({ side }: { side: Side }) {
-  const [document, setDocument] = useState(blank);
-  const [lines, setLines] = useState(() => [emptyLine()]);
+const draftOf = (d: TradeDocument): ReturnType<typeof blank> => ({
+  partyCode: d.partyCode,
+  partyNumber: d.partyNumber ?? "",
+  date: d.date,
+  reference: d.reference ?? "",
+  description: d.description,
+});
+
+export const NewDocumentScreen = ({ side }: { side: Side }) => <DocumentForm side={side} />;
+
+export function CorrectDocumentScreen({ side }: { side: Side }) {
+  const id = useScreenTab().params.id ?? "";
+  const document = useQuery({
+    queryKey: ["ledger", side.key, "document", id],
+    queryFn: () => side.api.document(id),
+  });
+  return <QueryState query={document}>{(d) => <DocumentForm side={side} correcting={d} />}</QueryState>;
+}
+
+function DocumentForm({ side, correcting }: { side: Side; correcting?: TradeDocument }) {
+  const [document, setDocument] = useState(() => (correcting ? draftOf(correcting) : blank()));
+  const [lines, setLines] = useState(() =>
+    correcting ? draftLines(correcting.lines, (l) => l.accountCode) : [emptyLine()],
+  );
   const { busy, problem, run } = useSubmit();
+  const form = useDocumentForm(correcting);
   const { setUnsaved } = useScreenTab();
-  const { open } = useWorkspace();
-  const queries = useQueryClient();
   const { data: parties = [] } = useParties(side);
   const party = parties.find((c) => c.code === document.partyCode);
   const set = (patch: Partial<typeof document>) => setDocument((i) => ({ ...i, ...patch }));
@@ -32,7 +55,7 @@ export function NewDocumentScreen({ side }: { side: Side }) {
       : undefined;
 
   const save = run(async () => {
-    const saved = await side.api.createDocument({
+    const request = {
       ...document,
       reference: document.reference || null,
       lines: lines.map((l) => ({
@@ -42,20 +65,23 @@ export function NewDocumentScreen({ side }: { side: Side }) {
         unitPrice: parseAmount(l.unitPrice),
         taxCode: l.taxCode || null,
       })),
-    });
-    const done = saved.status === "Pending" ? "doc.sentForApproval" : "doc.saved";
-    toast.success(msg(done, { number: saved.number }));
+    };
+    const saved = await (correcting
+      ? side.api.correctDocument(correcting.id, request)
+      : side.api.createDocument(request));
     setDocument(blank());
     setLines([emptyLine()]);
-    setUnsaved(false);
-    queries.invalidateQueries({ queryKey: ["ledger"] });
-    queries.setQueryData(["ledger", side.key, "document", saved.id], saved); // its tab shows it at once
-    open(`${side.paths.documents}/${saved.id}`);
+    form.done(saved, {
+      path: `${side.paths.documents}/${saved.id}`,
+      queryKey: ["ledger", side.key, "document", saved.id],
+      refresh: [["ledger"]],
+      said: msg("doc.saved", { number: saved.number }),
+    });
   });
 
   return (
     <>
-      <PageHeader title={msg(`${side.key}.newDocument`)} description={msg(`${side.key}.newDocument.intro`)} />
+      {form.header(msg(`${side.key}.newDocument`), msg(`${side.key}.newDocument.intro`))}
       <Card>
         <form onSubmit={save}>
           <CardBody className="space-y-6">
@@ -112,7 +138,7 @@ export function NewDocumentScreen({ side }: { side: Side }) {
           </CardBody>
           <CardFooter>
             <Button type="submit" loading={busy}>
-              {msg(`${side.key}.saveDocument`)}
+              {form.submitLabel(msg(`${side.key}.saveDocument`))}
             </Button>
           </CardFooter>
         </form>

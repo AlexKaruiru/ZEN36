@@ -292,7 +292,7 @@ it("corrects an asset that waits for approval, starting from what it has", async
     [`PUT ${fa}/assets/a1/terms`]: laptop,
   });
   show(<AssetScreen />);
-  expect(await screen.findByText(/You entered this/)).toBeVisible();
+  expect(await screen.findByText(/You entered or corrected this/)).toBeVisible();
   await user.click(button("Correct cost and dates"));
   await user.clear(field(/^Cost/));
   await user.type(field(/^Cost/), "95000");
