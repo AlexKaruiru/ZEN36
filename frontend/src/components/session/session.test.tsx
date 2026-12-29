@@ -60,6 +60,17 @@ it("asks for the password when the session ended, then finishes what the user wa
   ]);
 });
 
+it("signs the ended session out before someone else signs in, or the sign-in page would send them back", async () => {
+  const user = userEvent.setup();
+  backend
+    .mockResolvedValueOnce(answer(401, { code: "bff.session_ended" }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  render(<SessionGuard userName="ann" />);
+  clientApi.accounts().catch(() => {}); // still waiting when the test ends
+  await user.click(await screen.findByRole("button", { name: "Use another account" }));
+  await waitFor(() => expect(sent()[1]).toEqual(["/api/auth/logout", "POST"]));
+});
+
 it("stops a page opened by someone else", async () => {
   backend.mockResolvedValue(answer(401, { code: "bff.other_user" }));
   render(<SessionGuard userName="ann" />);

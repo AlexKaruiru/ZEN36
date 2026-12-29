@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { Button, Dialog } from "@/components/ui";
+import { Button, Dialog, toast } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace/workspace";
-import { setPageUser } from "@/lib/api/client";
+import { sessionApi, setPageUser } from "@/lib/api/client";
 import { printing } from "@/lib/documents/document";
 import { msg } from "@/lib/i18n/msg";
 import { sessionLost, sessionRestored, useLostSession } from "@/lib/session/lost";
@@ -41,6 +41,17 @@ export function SessionGuard({ userName }: { userName: string }) {
     return () => from.close();
   }, [idle]);
 
+  // The refused session's cookie may still be here, and with it the sign-in page sends the user straight back.
+  const signInAsOther = async () => {
+    try {
+      await sessionApi.signOut();
+      announceSignOut();
+      window.location.assign("/login");
+    } catch {
+      toast.error(msg("backend.down"));
+    }
+  };
+
   if (lost === "other_user") {
     return (
       <Dialog
@@ -56,7 +67,7 @@ export function SessionGuard({ userName }: { userName: string }) {
     <Dialog open={lost === "ended"} fixed title={msg("session.ended")} description={msg("session.endedBody")}>
       <div className="pb-4">
         <SignInForm userName={userName} onDone={sessionRestored} />
-        <Button variant="link" className="mt-2 w-full" onClick={() => window.location.assign("/login")}>
+        <Button variant="link" className="mt-2 w-full" onClick={signInAsOther}>
           {msg("session.otherAccount")}
         </Button>
       </div>

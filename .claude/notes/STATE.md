@@ -845,6 +845,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | UX-08 | The browser tab says "Employee" instead of the person's name after a reload (seen on record pages; the tab in the app is right) | – | open | – |
 | UX-09 | `npm audit` not looked at | – | open | – |
 | UX-10 | Many packages in `package.json` are not used yet (charts, PDF, Excel...) | – | open | – |
+| UX-11 | Login: "Use another account" sent the user back to the same dialog | – | done 2026-12-29 | – |
 
 **Testing and operations**
 
