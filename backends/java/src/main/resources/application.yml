@@ -1,5 +1,8 @@
 server:
   port: 5081
+  tomcat:
+    threads:
+      max: 30
 spring:
   application:
     name: zen36
@@ -13,6 +16,12 @@ spring:
   mvc:
     format:
       date: iso
+  datasource:
+    hikari:
+      # A request that posts holds a connection per step that commits by itself, at most 3 deep (order, stock, ledger). With 30 requests at once that is
+      # 30 x 2 + 1: fewer, and requests can wait for each other's connections until they time out. PostgreSQL allows 100 unless it is set higher.
+      maximum-pool-size: 64
+      minimum-idle: 5
   jpa:
     open-in-view: false
     hibernate:

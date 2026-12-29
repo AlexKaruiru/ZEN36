@@ -22,6 +22,7 @@ public class ApprovalChanges {
     public record Change<T extends ApprovableEntity>(ApprovalNotice<T> notice, String key, T record) {
         public boolean isWaiting() { return record != null && notice.isWaiting(record); }
         public String number() { return notice.number().apply(record); }
+        public String recordType() { return notice.recordType().apply(record); }
         public String path() { return notice.pathOf(record); }
     }
 

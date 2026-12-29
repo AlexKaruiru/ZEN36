@@ -10,6 +10,8 @@ import com.zen36.infrastructure.persistence.OwnTransaction;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
+import com.zen36.ledger.contracts.AccountChecks;
+import com.zen36.ledger.contracts.AccountChecks.Wanted;
 import com.zen36.ledger.contracts.ChartOfAccounts;
 import com.zen36.ledger.contracts.PostingService;
 import com.zen36.ledger.contracts.PostingService.PostJournalCommand;
@@ -32,8 +34,7 @@ class FaSupport {
     static final List<String> EQUITY = List.of("Equity");
     static final List<String> INCOME_OR_EXPENSE = List.of("Income", "Expense");
 
-    /** An account and the types it may have. */
-    record Wanted(String code, List<String> types) { }
+    private static final AccountChecks ACCOUNTS = new AccountChecks(FaErrors::accountNotFound, FaErrors::accountInactive, FaErrors::accountWrongType);
 
     private final Store store;
     private final DocumentNumbers numbers;
@@ -60,19 +61,7 @@ class FaSupport {
     /** Taken by run, disposal and adjustment creation, so none starts while another is open. */
     void lockChanges() { numbers.lock("fa.runs_and_disposals"); }
 
-    /** Each code must exist in the chart of accounts, be active and be one of the allowed types. */
-    void checkAccounts(Wanted... wanted) {
-        var found = chart.accounts(java.util.Arrays.stream(wanted).map(w -> w.code().trim()).distinct().toList());
-        for (var w : wanted) {
-            var account = found.stream().filter(a -> a.code().equals(w.code().trim())).findFirst().orElseThrow(() -> FaErrors.accountNotFound(w.code()).toException());
-            if (!account.isActive()) {
-                throw FaErrors.accountInactive(w.code()).toException();
-            }
-            if (!w.types().contains(account.type())) {
-                throw FaErrors.accountWrongType(w.code(), String.join(" or ", w.types())).toException();
-            }
-        }
-    }
+    void checkAccounts(Wanted... wanted) { ACCOUNTS.check(chart, wanted); }
 
     /** Not rejected and not yet posted; for one asset, or any when assetId is null (runs have no asset). */
     boolean anyOpen(Class<? extends FaDocument> type, UUID assetId) {

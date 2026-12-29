@@ -119,7 +119,7 @@ public class NotificationDispatcher {
     }
 
     private static Notification notice(Change<?> c, Person p, String key, Category category, String kind, OffsetDateTime now) {
-        return new Notification(p.userName(), key, category, kind, c.notice().recordType(), c.number(), c.path(), p.wish(category) == Delivery.AppAndMail, now);
+        return new Notification(p.userName(), key, category, kind, c.recordType(), c.number(), c.path(), p.wish(category) == Delivery.AppAndMail, now);
     }
 
     public void tellReminders() {

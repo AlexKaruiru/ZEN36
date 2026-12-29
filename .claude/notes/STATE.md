@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (4 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (5 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,9 +273,13 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: inventory on Java** (267 of 705 routes; `fin`, `iam`, `fa`, `tax`, `inv`). For the next modules: `inventory.contracts` is `InventoryCatalog`
+  (look things up) and `StockMovements` (receive, issue, take back, send back); `ledger.contracts.AccountChecks` checks account codes with the module's own
+  errors. A posting holds one database connection per step that commits by itself: Java runs 30 requests at once on 64 connections (`application.yml`), do
+  not raise one without the other. Next: `proc`, `sales`.
 - **2026-12-29: fixed assets and tax on Java** (248 of 705 routes; `fin`, `iam`, `fa`, `tax`). A module that is not in
   `zen36.licensing.enabled-modules` is not loaded at all (no routes, tables, settings): a new module package needs its line in
-  `infrastructure/modularity/SwitchedOn.java`, or the server does not start. Next in dependency order: `inv`, `proc`, `sales`.
+  `infrastructure/modularity/SwitchedOn.java`, or the server does not start.
   With the dev header `X-Dev-User` every permission is granted on both backends: never use it to try a refusal on `zen36_dev`.
 - **2026-12-29: Java level with .NET for `fin` and `iam`** (191 of 705 routes), tried with the same screens on `zen36_dev`:
   the frontend works on it unchanged. Next: the other modules in dependency order (tax, fixed assets, inventory, procurement,
@@ -375,11 +379,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | FA-11 | A waiting run, change or disposal can only be rejected, not corrected | open | open | open |
 | FA-12 | The "Changes in value" tab reads all disposals and adjustments | – | open | – |
 
-**Inventory (inv)** · Java: 0 of 19 routes
+**Inventory (inv)** · Java: 19 of 19 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| IN-00 | The module itself: what .NET has today | done | done | open |
+| IN-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | IN-01 | FIFO valuation (weighted average only now) | open | open | open |
 | IN-02 | Item groups with default accounts | open | open | open |
 | IN-03 | Units conversion | open | open | open |
@@ -387,6 +391,9 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | IN-05 | Landed cost | open | open | open |
 | IN-06 | Posting uses one module-wide lock: revisit (per-item locks) if volume grows | open | – | open |
 | IN-07 | Print a count sheet or document, make a purchase order from the reorder list with its items filled in, search beyond the newest 500 documents, item categories, barcode, batches and expiry dates, balances as at a past date, stock per branch | – | open | – |
+| IN-08 | Lines and stock card rows made in the same millisecond come back in any order (ids of `Guid.CreateVersion7` are random within it): a transfer can show "in" before "out" | open | – | done 2026-12-29 |
+| IN-09 | Read in the code, not proven: a warehouse can be switched off while stock is being posted into it (no lock; items have one) | open | – | done 2026-12-29 |
+| IN-10 | What IN-07 needs from the backend: search documents, barcode, balances as at a past date, stock per branch | open | – | open |
 
 **Procurement (proc)** · Java: 0 of 24 routes
 
@@ -832,6 +839,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | OP-05 | Demo data not seeded yet: fee structures, exams, purchase/sales orders | open | – | – |
 | OP-06 | Production: generate the RSA key (`Auth:SigningKeyPath`) and set `Iam:BootstrapToken` via env/secrets, never git | open | – | open |
 | OP-07 | Ledger reports in the report catalogue and demo business data from Java: come with `rpt` and the other modules; until then `Zen36.Host seed-demo` | done | – | open |
+| OP-09 | Posting took a second database connection from a pool of 10: about ten people posting at the same moment waited for each other until they timed out (found and proven 2026-12-29 with 20 at once; .NET has a pool of 100 and was not tried) | open | – | done 2026-12-29 |
 | OP-08 | A malformed request (missing or unknown field) gets the same status but names the field differently: .NET `errors.CertificateNo` without a code, Java `errors.body`/`errors.name` with `request.invalid` | open | – | open |
 
 **Databases made before a feature** (`seed-demo` adds missing users, not permissions; the office `zen36_dev` has all of these)

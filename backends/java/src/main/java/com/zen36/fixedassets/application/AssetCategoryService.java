@@ -1,7 +1,7 @@
 package com.zen36.fixedassets.application;
 
 
-import com.zen36.fixedassets.application.FaSupport.Wanted;
+import com.zen36.ledger.contracts.AccountChecks.Wanted;
 import com.zen36.fixedassets.application.FixedAssetDtos.*;
 import com.zen36.fixedassets.domain.AssetCategory;
 import com.zen36.fixedassets.domain.FaErrors;

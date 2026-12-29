@@ -3,7 +3,7 @@ package com.zen36.fixedassets.application;
 
 import static com.zen36.sharedkernel.Checks.orZero;
 
-import com.zen36.fixedassets.application.FaSupport.Wanted;
+import com.zen36.ledger.contracts.AccountChecks.Wanted;
 import com.zen36.fixedassets.application.FixedAssetDtos.*;
 import com.zen36.fixedassets.domain.*;
 import com.zen36.infrastructure.persistence.Store;

@@ -17,7 +17,7 @@ import java.util.function.Function;
  * @param path       its screen as in the frontend's list of screens; the last ":part" is replaced by the key
  * @param party      when about gives a customer's or supplier's code: which of the two ({@link PartyNames})
  */
-public record ApprovalNotice<T extends ApprovableEntity>(Class<T> entity, String auditName, String condition, String permission, String path, String recordType,
+public record ApprovalNotice<T extends ApprovableEntity>(Class<T> entity, String auditName, String condition, String permission, String path, Function<T, String> recordType,
                                                          Function<T, String> number, Function<T, String> key, Function<T, String> about, String party,
                                                          Function<T, Amount> amount) {
 
@@ -25,11 +25,14 @@ public record ApprovalNotice<T extends ApprovableEntity>(Class<T> entity, String
     public record Amount(BigDecimal value, String currencyCode) { }
 
     public static <T extends ApprovableEntity> ApprovalNotice<T> of(Class<T> entity, String permission, String path, String recordType, Function<T, String> number) {
-        return new ApprovalNotice<>(entity, entity.getSimpleName(), null, permission, path, recordType, number, r -> r.getId().toString(), r -> null, null, r -> new Amount(null, null));
+        return new ApprovalNotice<>(entity, entity.getSimpleName(), null, permission, path, r -> recordType, number, r -> r.getId().toString(), r -> null, null, r -> new Amount(null, null));
     }
 
     /** One of several kinds in the same entity. */
     public ApprovalNotice<T> only(String name, String jpql) { return new ApprovalNotice<>(entity, name, jpql, permission, path, recordType, number, key, about, party, amount); }
+
+    /** Several kinds in the same entity with one permission and screen. */
+    public ApprovalNotice<T> typed(Function<T, String> of) { return new ApprovalNotice<>(entity, auditName, condition, permission, path, of, number, key, about, party, amount); }
 
     /** What the address has, when that is not the id. */
     public ApprovalNotice<T> at(Function<T, String> of) { return new ApprovalNotice<>(entity, auditName, condition, permission, path, recordType, number, of, about, party, amount); }

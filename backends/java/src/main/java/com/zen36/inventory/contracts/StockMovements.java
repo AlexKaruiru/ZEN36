@@ -1,0 +1,53 @@
+package com.zen36.inventory.contracts;
+
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * How other modules move stock (IStockReceiving, IStockIssuing, IStockTakeBack and IStockSendBack in .NET). The document was approved in the calling
+ * module, so it is created approved and posts at once. Idempotent on the source key: calling again returns the same document and tries its posting
+ * again if the ledger refused it before. A ledger refusal is in {@link Moved#postingError}; anything else, such as not enough stock, is thrown: call
+ * it in its own transaction (OwnTransaction) when the caller's work must survive that.
+ */
+public interface StockMovements {
+
+    /** Goods received: Dr item inventory account, Cr the contra account. */
+    Moved receive(ReceiveStock command);
+
+    /** Deliveries: at the item's cost, Dr the contra account (e.g. cost of sales), Cr item inventory account. */
+    Moved issue(IssueStock command);
+
+    /**
+     * What was issued comes back, at the cost it left with, into the warehouse it came from (Dr item inventory account, Cr the contra account). The
+     * caller sees to it that no more comes back than went out.
+     */
+    Moved takeBack(ReverseStock command);
+
+    /**
+     * What was received goes back to the supplier, out of the warehouse it went into. It leaves at today's average cost, but the contra account is
+     * debited with what the receipt credited it with; the difference goes to the item's adjustment account. The caller sees to it that no more goes
+     * back than came in.
+     */
+    Moved sendBack(ReverseStock command);
+
+    /** key: unique per source document, max 100, e.g. "proc:grn:&lt;id&gt;"; approvedBy: who approved it in the calling module. */
+    record Source(String key, String module, String approvedBy, String reference) { }
+
+    /** unitCost: base currency, net of recoverable tax. */
+    record ReceiveLine(String itemCode, BigDecimal quantity, BigDecimal unitCost) { }
+
+    record IssueLine(String itemCode, BigDecimal quantity) { }
+
+    record ReceiveStock(Source source, LocalDate date, String warehouseCode, String contraAccountCode, List<ReceiveLine> lines) { }
+
+    record IssueStock(Source source, LocalDate date, String warehouseCode, String contraAccountCode, List<IssueLine> lines) { }
+
+    /** earlierKey: the source key the stock was brought in or taken out with. */
+    record ReverseStock(Source source, String earlierKey, LocalDate date, String contraAccountCode, List<IssueLine> lines) { }
+
+    /** postingError: why the ledger refused it (stock did not move); null once posted. */
+    record Moved(UUID documentId, String number, boolean posted, String postingError) { }
+}

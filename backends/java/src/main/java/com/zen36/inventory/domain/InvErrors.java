@@ -1,0 +1,82 @@
+package com.zen36.inventory.domain;
+
+import com.zen36.sharedkernel.Error;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+/** Same codes and messages as InvErrors in .NET. */
+public final class InvErrors {
+
+    private InvErrors() { }
+
+    public static final Error CODE_INVALID = Error.validation("inv.code_invalid", "Code: letters, digits, '.', '_' or '-', max 30.");
+
+    public static final Error NAME_REQUIRED = Error.validation("inv.name_required", "Name is required (max 200).");
+
+    public static final Error UNIT_REQUIRED = Error.validation("inv.unit_required", "Unit of measure is required (max 20), e.g. pcs, kg, litre.");
+
+    public static final Error ACCOUNTS_REQUIRED = Error.validation("inv.accounts_required", "Inventory and adjustment accounts are required (max 20).");
+
+    public static final Error REORDER_LEVEL_INVALID = Error.validation("inv.reorder_level_invalid", "Reorder level must be 0 or more.");
+
+    public static final Error LINES_REQUIRED = Error.validation("inv.lines_required", "A stock document needs at least one line, at most 500, each item at most once.");
+
+    public static final Error QUANTITY_INVALID = Error.validation("inv.quantity_invalid", "Quantity must be above 0 (a count may be 0), with at most 4 decimals.");
+
+    public static final Error UNIT_COST_INVALID = Error.validation("inv.unit_cost_invalid", "Unit cost must be 0 or more, with at most 6 decimals.");
+
+    public static final Error CONTRA_ACCOUNT_REQUIRED = Error.validation("inv.contra_account_required", "Receipts need the account credited (payables clearing, bank, opening balances); issues need the account debited (expense, WIP).");
+
+    public static final Error TRANSFER_WAREHOUSES_INVALID = Error.validation("inv.transfer_warehouses_invalid", "A transfer needs a different destination warehouse.");
+
+    public static final Error TO_WAREHOUSE_NOT_ALLOWED = Error.validation("inv.to_warehouse_not_allowed", "Only transfers have a destination warehouse.");
+
+    public static final Error REFERENCE_TOO_LONG = Error.validation("inv.reference_too_long", "Reference max 50, notes max 500.");
+
+    public static final Error SOURCE_INVALID = Error.validation("inv.source_invalid", "Source key (max 100) and approver are required.");
+
+    public static Error sourceRace(String key) { return Error.conflict("inv.source_race", "Stock for " + key + " is being received by another request; try again."); }
+
+    public static Error itemNotFound(String code) { return Error.notFound("inv.item_not_found", "Item " + code + " was not found."); }
+
+    public static Error itemIdNotFound(UUID id) { return Error.notFound("inv.item_not_found", "Item " + id + " was not found."); }
+
+    public static Error itemExists(String code) { return Error.conflict("inv.item_exists", "Item " + code + " already exists."); }
+
+    public static Error itemInactive(String code) { return Error.rule("inv.item_inactive", "Item " + code + " is inactive."); }
+
+    public static Error itemHasStock(String code) { return Error.rule("inv.item_has_stock", "Item " + code + " has stock: its accounts cannot change and it cannot be deactivated."); }
+
+    public static Error warehouseNotFound(String code) { return Error.notFound("inv.warehouse_not_found", "Warehouse " + code + " was not found."); }
+
+    public static Error warehouseExists(String code) { return Error.conflict("inv.warehouse_exists", "Warehouse " + code + " already exists."); }
+
+    public static Error warehouseInactive(String code) { return Error.rule("inv.warehouse_inactive", "Warehouse " + code + " is inactive."); }
+
+    public static Error warehouseHasStock(String code) { return Error.rule("inv.warehouse_has_stock", "Warehouse " + code + " has stock and cannot be deactivated."); }
+
+    public static Error documentNotFound(UUID id) { return Error.notFound("inv.document_not_found", "Stock document " + id + " was not found."); }
+
+    public static Error unitCostRequired(String item) { return Error.validation("inv.unit_cost_required", "Item " + item + ": receipts need a unit cost."); }
+
+    public static Error unitCostNotAllowed(String item) { return Error.validation("inv.unit_cost_not_allowed", "Item " + item + ": only receipts and counts take a unit cost."); }
+
+    public static Error insufficientStock(String item, String warehouse, BigDecimal onHand, BigDecimal wanted) { return Error.rule("inv.insufficient_stock", "Item " + item + " in " + warehouse + ": " + onHand.toPlainString() + " on hand, " + wanted.toPlainString() + " needed. Negative stock is not allowed."); }
+
+    public static Error countCostUnknown(String item, String warehouse) { return Error.rule("inv.count_cost_unknown", "Item " + item + " in " + warehouse + " has no stock to take a cost from: give the counted line a unit cost."); }
+
+    public static Error backDated(String item, String warehouse, LocalDate last) { return Error.rule("inv.back_dated", "Item " + item + " in " + warehouse + " already has movements up to " + last + ": stock posts in date order."); }
+
+    public static Error kindFixed(String number) { return Error.rule("inv.kind_fixed", number + " cannot become another kind of document. Reject it and enter a new one."); }
+
+    public static Error notPostable(String number) { return Error.conflict("inv.not_postable", number + " is not approved or is already posted."); }
+
+    public static Error postingFailed(String number, String reason) { return Error.rule("inv.posting_failed", number + " is approved but the ledger refused it: " + reason + " Fix the cause, then post again."); }
+
+    public static Error accountNotFound(String code) { return Error.rule("inv.account_not_found", "GL account " + code + " was not found."); }
+
+    public static Error accountInactive(String code) { return Error.rule("inv.account_inactive", "GL account " + code + " is inactive."); }
+
+    public static Error accountWrongType(String code, String wanted) { return Error.rule("inv.account_wrong_type", "GL account " + code + " must be " + wanted + "."); }
+}

@@ -68,7 +68,7 @@ public class WaitingApprovals {
                 }).getOrDefault(about, about);
             }
             var amount = notice.amount().apply(record);
-            waiting.add(new Waiting(notice.recordType(), notice.number().apply(record), about, amount.value(), amount.currencyCode(), notice.pathOf(record),
+            waiting.add(new Waiting(notice.recordType().apply(record), notice.number().apply(record), about, amount.value(), amount.currencyCode(), notice.pathOf(record),
                 record.getMaker() != null ? record.getMaker() : record.getCreatedBy(), record.changedAt()));
         }
     }
