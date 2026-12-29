@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (14 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (15 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: documents on Java** (566 of 705 routes). Every document answer on `zen36_dev` is the same as .NET's, and the files lie in the same places by their SHA-256. New for all modules there: `FileAnswer` (a kept file as an answer) and lists of words in the audit log. Found on the way and fixed in .NET: searching documents by tag answered 500. Next: `rpt`, so that healthcare and education can bring their reports with them.
 - **2026-12-29: staff tickets on Java** (553 of 705 routes). Every ticket answer on `zen36_dev` is the same as .NET's; the files lie in the same places. New for all modules there: `Notices` (news from a module's own log), `SoftDeletableEntity`, uploads up to 100 MB that are only read after the permission check. The ranking as a report waits for `rpt` (OP-07). Next: `edms`.
 - **2026-12-29: legal on Java** (532 of 705 routes). Every legal answer on `zen36_dev` is the same as .NET's. Next: `desk`.
 - **2026-12-29: banking on Java** (510 of 705 routes). Every banking answer on `zen36_dev` is the same as .NET's. The journal and the day of GL totals are saved together there (BK-01). Next: `legal`.
@@ -564,11 +565,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | CR-12 | Merge duplicate accounts | open | open | open |
 | CR-13 | Pipeline in a base currency (FX), forecast by expected close month, win/loss reports | open | open | open |
 
-**Documents (edms)** · Java: 0 of 13 routes
+**Documents (edms)** · Java: 13 of 13 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| DM-00 | The module itself: what .NET has today | done | done | open |
+| DM-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | DM-01 | Permissions per folder / per linked record: whoever has `edms.documents.view` also sees files of confidential cases and contracts | open | open | open |
 | DM-02 | Log downloads (who read what) | open | open | open |
 | DM-03 | OCR and full-text search (pgvector / AI extraction later per plan §11) | open | open | open |

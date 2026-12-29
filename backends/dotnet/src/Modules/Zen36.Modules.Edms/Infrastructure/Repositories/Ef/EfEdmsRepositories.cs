@@ -22,7 +22,10 @@ internal sealed class EfEdmsRepository(EdmsDbContext db) : IEdmsRepository
 
     public async Task<IReadOnlyList<Document>> SearchAsync(DocumentSearch search, CancellationToken cancellationToken)
     {
-        var query = db.Documents.AsNoTracking().Include(d => d.Versions).Include(d => d.Links).AsSplitQuery();
+        // SQL for the tag: EF cannot translate Contains on this list, and "@>" uses the index on tags.
+        var tag = search.Tag?.Trim().ToLowerInvariant();
+        var documents = string.IsNullOrEmpty(tag) ? db.Documents : db.Documents.FromSql($"SELECT * FROM edms.documents WHERE tags @> ARRAY[{tag}]::text[]");
+        var query = documents.AsNoTracking().Include(d => d.Versions).Include(d => d.Links).AsSplitQuery();
         if (!search.IncludeArchived)
         {
             query = query.Where(d => d.ArchivedAt == null);
@@ -37,12 +40,6 @@ internal sealed class EfEdmsRepository(EdmsDbContext db) : IEdmsRepository
         {
             query = query.Where(d => d.Links.Any(l => l.Module == search.Module
                 && (search.RecordType == null || l.RecordType == search.RecordType) && (search.RecordId == null || l.RecordId == search.RecordId)));
-        }
-
-        if (!string.IsNullOrWhiteSpace(search.Tag))
-        {
-            var tag = search.Tag.Trim().ToLowerInvariant();
-            query = query.Where(d => d.Tags.Contains(tag));
         }
 
         if (!string.IsNullOrWhiteSpace(search.Text))

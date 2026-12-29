@@ -88,7 +88,7 @@ public class AuditLog implements PostInsertEventListener, PostUpdateEventListene
         }
         for (var n = 0; n < (only == null ? names.length : only.length); n++) {
             var i = only == null ? n : only[n];
-            if (!STAMPS.contains(names[i]) && !isSecret(persister.getMappedClass(), names[i]) && !persister.getPropertyTypes()[i].isAssociationType() && !(state[i] instanceof Collection)) {
+            if (!STAMPS.contains(names[i]) && !isSecret(persister.getMappedClass(), names[i]) && !persister.getPropertyTypes()[i].isAssociationType() && !persister.getPropertyTypes()[i].isCollectionType()) {
                 values.put(Character.toUpperCase(names[i].charAt(0)) + names[i].substring(1), plain(state[i]));
             }
         }
@@ -106,6 +106,7 @@ public class AuditLog implements PostInsertEventListener, PostUpdateEventListene
             case com.zen36.sharedkernel.Numbered e -> e.number();
             case Enum<?> e -> e.ordinal();
             case Number n -> n;
+            case Collection<?> list -> list;
             case Boolean b -> b;
             case byte[] file -> file.length + " bytes";
             default -> value.toString();

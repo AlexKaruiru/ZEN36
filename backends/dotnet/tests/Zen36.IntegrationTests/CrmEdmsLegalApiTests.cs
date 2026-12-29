@@ -140,6 +140,7 @@ public sealed class CrmEdmsLegalApiTests(PostgresApiFixture fixture) : IClassFix
         var upload = File("lease.txt", "Lease version one", "Office lease");
         upload.Add(new StringContent(folder.GetProperty("id").GetGuid().ToString()), "FolderId");
         upload.Add(new StringContent("Lease"), "Category");
+        upload.Add(new StringContent("Signed"), "Tags");
         upload.Add(new StringContent("legal"), "Module");
         upload.Add(new StringContent("legal.contract"), "RecordType");
         upload.Add(new StringContent("c-1"), "RecordId");
@@ -164,6 +165,8 @@ public sealed class CrmEdmsLegalApiTests(PostgresApiFixture fixture) : IClassFix
         Assert.Equal(2, linked.GetProperty("links").GetArrayLength());
         var found = await Expect(await m.GetAsync("/api/v1/edms/documents?module=legal&recordType=contract&recordId=CON-000001", Ct), HttpStatusCode.OK);
         Assert.Single(found.EnumerateArray());
+        Assert.Single((await Expect(await m.GetAsync("/api/v1/edms/documents?tag=SIGNED", Ct), HttpStatusCode.OK)).EnumerateArray());
+        Assert.Empty((await Expect(await m.GetAsync("/api/v1/edms/documents?tag=sign", Ct), HttpStatusCode.OK)).EnumerateArray());
 
         await Expect(await m.PostAsJsonAsync($"/api/v1/edms/documents/{id}/legal-hold", new { hold = true }, Ct), HttpStatusCode.OK);
         Assert.False((await m.PostAsync($"/api/v1/edms/documents/{id}/archive", null, Ct)).IsSuccessStatusCode); // held

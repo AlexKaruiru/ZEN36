@@ -4,19 +4,15 @@ import com.zen36.desk.application.*;
 import com.zen36.desk.application.DeskDtos.*;
 import com.zen36.desk.domain.DeskErrors;
 import com.zen36.desk.domain.Severity;
+import com.zen36.infrastructure.api.FileAnswer;
 import com.zen36.infrastructure.security.RequirePermission;
 import jakarta.validation.Valid;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -82,17 +78,7 @@ public final class DeskControllers {
         @GetMapping("/{id}/files/{fileId}")
         public ResponseEntity<Resource> file(@PathVariable UUID id, @PathVariable UUID fileId) {
             var found = tickets.file(id, fileId);
-            return ResponseEntity.ok().contentType(type(found.contentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(found.fileName(), StandardCharsets.UTF_8).build().toString()).body(new FileSystemResource(found.content()));
-        }
-
-        /** As the browser of the sender said it, when it says anything. */
-        private static MediaType type(String said) {
-            try {
-                return MediaType.parseMediaType(said);
-            } catch (InvalidMediaTypeException e) {
-                return MediaType.APPLICATION_OCTET_STREAM;
-            }
+            return FileAnswer.of(found.content(), found.contentType(), found.fileName());
         }
 
         @DeleteMapping("/{id}/files/{fileId}")
