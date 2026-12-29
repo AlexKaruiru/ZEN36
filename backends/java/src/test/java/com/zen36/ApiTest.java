@@ -135,6 +135,46 @@ public abstract class ApiTest {
         }
     }
 
+    /** Entered by "maker". */
+    protected Reply created(String path, String json) throws Exception { return expect(201, "maker", "POST", path, json); }
+
+    protected Reply get(String path) throws Exception { return expect(200, "maker", "GET", path, null); }
+
+    protected Reply approve(String who, String path) throws Exception { return expect(200, who, "POST", path + "/approve", "{'remarks':'ok'}"); }
+
+    /** Debits less credits of an account over all journals. */
+    protected static BigDecimal balance(String account) throws Exception {
+        return d(scalar("SELECT COALESCE(SUM(debit - credit), 0) FROM ledger.journal_lines WHERE account_code = '" + account + "'"));
+    }
+
+    protected static void balances(String... accountAndBalance) throws Exception {
+        var found = new ArrayList<String>();
+        for (var a : accountAndBalance) {
+            var account = a.split(" ")[0];
+            found.add(account + " " + balance(account).toPlainString());
+        }
+        assertEquals(List.of(accountAndBalance), found);
+    }
+
+    /** Currency, tax V16, supplier S1 ("Paper Mills Ltd"), customer C1 ("City School"), warehouse MAIN and item PAPER, as the .NET buying and selling tests have. */
+    protected void tradingSetup() throws Exception {
+        accounts("1100 Asset", "1200 Asset", "1300 Asset", "2100 Liability", "2150 Liability", "2200 Liability", "4000 Income", "5100 Expense", "5200 Expense", "5900 Expense");
+        created("ledger/currencies", "{'code':'KES','name':'Kenya shilling','decimalPlaces':2,'isBase':true}");
+        created("ledger/currencies", "{'code':'USD','name':'US dollar','decimalPlaces':2,'isBase':false}");
+        created("ledger/tax-codes", "{'code':'V16','name':'VAT 16%','rate':16,'outputAccountCode':'2200','inputAccountCode':'1300'}");
+        approve("checker", "ledger/tax-codes/V16");
+        created("ledger/ap/suppliers", "{'code':'S1','name':'Paper Mills Ltd','currencyCode':'KES','payableAccountCode':'2100','paymentTermsDays':30}");
+        created("ledger/ar/customers", "{'code':'C1','name':'City School','currencyCode':'KES','receivableAccountCode':'1100','paymentTermsDays':30}");
+        created("inv/warehouses", "{'code':'MAIN','name':'Main store'}");
+        created("inv/items", "{'code':'PAPER','name':'A4 paper ream','unit':'ream','inventoryAccountCode':'1200','adjustmentAccountCode':'5900','reorderLevel':10}");
+    }
+
+    /** Paper in the main store: "quantity worth value". */
+    protected String paper() throws Exception {
+        var row = get("inv/balances?itemCode=PAPER&warehouseCode=MAIN&includeZero=true").body().get(0);
+        return row.path("quantity").decimalValue().stripTrailingZeros().toPlainString() + " worth " + row.path("value").decimalValue().stripTrailingZeros().toPlainString();
+    }
+
     protected void accounts(String... codeAndType) throws Exception {
         for (var a : codeAndType) {
             var p = a.split(" ");

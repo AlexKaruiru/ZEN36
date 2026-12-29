@@ -16,6 +16,11 @@ public interface Payables {
     /** The bill already booked for this supplier invoice number in any status, or null. */
     ExistingBill findBill(String supplierCode, String supplierInvoiceNumber);
 
+    /** By code, for the lists in other modules' forms; those no longer in use included, since old documents still name them (ISupplierList in .NET). */
+    List<PartyName> suppliers();
+
+    record PartyName(String code, String name, String currencyCode, boolean isActive) { }
+
     record SupplierInfo(String code, String name, String currencyCode, boolean isBaseCurrency, boolean isActive) { }
 
     record ExistingBill(UUID billId, String number, String reference, BigDecimal grossTotal, boolean posted) { }

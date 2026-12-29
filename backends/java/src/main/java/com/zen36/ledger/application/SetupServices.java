@@ -258,6 +258,12 @@ public final class SetupServices {
             return new TaxResult(tax.getCode(), tax.getRate(), split.net(), split.tax(), split.gross(), tax.getOutputAccountCode(), tax.getInputAccountCode());
         }
 
+        @Override
+        public List<TaxCodeInfo> usable() {
+            return store.list(TaxCode.class, "select t from TaxCode t order by t.code").stream().filter(t -> t.isActive() && t.isApproved())
+                .map(t -> new TaxCodeInfo(t.getCode(), t.getName(), t.getRate(), t.getOutputAccountCode() != null, t.getInputAccountCode() != null)).toList();
+        }
+
         private TaxCode find(String code) {
             var tax = store.byCode(TaxCode.class, Rules.code(code));
             if (tax == null) {

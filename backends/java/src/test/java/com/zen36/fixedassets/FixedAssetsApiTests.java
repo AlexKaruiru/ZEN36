@@ -21,10 +21,6 @@ class FixedAssetsApiTests extends ApiTest {
 
     private Reply ok(String who, String method, String path, String json) throws Exception { return expect(200, who, method, path, json); }
 
-    private Reply get(String path) throws Exception { return ok("maker", "GET", path, null); }
-
-    private Reply created(String path, String json) throws Exception { return expect(201, "maker", "POST", path, json); }
-
     private Reply approved(String path) throws Exception { return ok("checker", "POST", path + "/approve", "{'remarks':'ok'}"); }
 
     private Reply posted(String path, String json) throws Exception { return approved(path + "/" + created(path, json).text("id")); }

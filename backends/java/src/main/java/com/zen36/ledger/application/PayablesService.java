@@ -302,6 +302,11 @@ public class PayablesService implements Payables {
     }
 
     @Override
+    public List<PartyName> suppliers() {
+        return store.list(Supplier.class, "select c from Supplier c order by c.code").stream().map(c -> new PartyName(c.getCode(), c.getName(), c.getCurrencyCode(), c.isActive())).toList();
+    }
+
+    @Override
     public ExistingBill findBill(String supplierCode, String supplierInvoiceNumber) {
         var bill = supplierInvoiceNumber == null ? null : bySupplierInvoice(Rules.code(supplierCode), supplierInvoiceNumber.trim());
         return bill == null ? null : new ExistingBill(bill.getId(), bill.getNumber(), bill.getReference(), bill.getGrossTotal(), bill.isPosted());

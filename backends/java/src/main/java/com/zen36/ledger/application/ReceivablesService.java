@@ -8,6 +8,7 @@ import com.zen36.ledger.application.DocumentSupport.Input;
 import com.zen36.ledger.application.LedgerDtos.ApprovalDecisionRequest;
 import com.zen36.ledger.application.ReceivablesDtos.*;
 import com.zen36.ledger.contracts.ExchangeRates;
+import com.zen36.ledger.contracts.Payables;
 import com.zen36.ledger.contracts.PostingService;
 import com.zen36.ledger.contracts.PostingService.PostJournalCommand;
 import com.zen36.ledger.contracts.PostingService.PostingLine;
@@ -300,6 +301,11 @@ public class ReceivablesService implements Receivables {
     public CustomerInfo customer(String customerCode) {
         var c = store.byCode(Customer.class, Rules.code(customerCode));
         return c == null ? null : new CustomerInfo(c.getCode(), c.getName(), c.getCurrencyCode(), SetupServices.currency(store, c.getCurrencyCode()).isBase(), c.isActive());
+    }
+
+    @Override
+    public List<Payables.PartyName> customers() {
+        return store.list(Customer.class, "select c from Customer c order by c.code").stream().map(c -> new Payables.PartyName(c.getCode(), c.getName(), c.getCurrencyCode(), c.isActive())).toList();
     }
 
     @Override

@@ -19,6 +19,9 @@ public interface Receivables {
     /** Creates the customer when the code is new; an existing one is left as it is. */
     void ensureCustomer(String code, String name, String currencyCode, String receivableAccountCode);
 
+    /** By code, for the lists in other modules' forms; those no longer in use included (ICustomerList in .NET). */
+    List<Payables.PartyName> customers();
+
     record CustomerInfo(String code, String name, String currencyCode, boolean isBaseCurrency, boolean isActive) { }
 
     record ExistingInvoice(UUID invoiceId, String number, BigDecimal grossTotal, boolean posted) { }

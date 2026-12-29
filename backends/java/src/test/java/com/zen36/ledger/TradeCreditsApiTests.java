@@ -23,11 +23,7 @@ class TradeCreditsApiTests extends ApiTest {
 
     private Reply ok(String who, String method, String path, String json) throws Exception { return expect(200, who, method, path, json); }
 
-    private Reply created(String path, String json) throws Exception { return expect(201, "maker", "POST", path, json); }
-
     private Reply posted(String path, String json) throws Exception { return ok("checker", "POST", path + "/" + created(path, json).text("id") + "/approve", null); }
-
-    private Reply get(String path) throws Exception { return ok("maker", "GET", path, null); }
 
     private static String q(String value) { return value == null ? "null" : "'" + value + "'"; }
 

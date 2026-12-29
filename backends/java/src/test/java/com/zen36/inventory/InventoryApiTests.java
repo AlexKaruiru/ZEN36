@@ -37,10 +37,6 @@ class InventoryApiTests extends ApiTest {
 
     private Reply ok(String who, String method, String path, String json) throws Exception { return expect(200, who, method, path, json); }
 
-    private Reply get(String path) throws Exception { return ok("maker", "GET", path, null); }
-
-    private Reply created(String path, String json) throws Exception { return expect(201, "maker", "POST", path, json); }
-
     private Reply approve(String id) throws Exception { return ok("checker", "POST", DOCS + "/" + id + "/approve", "{'remarks':'ok'}"); }
 
     /** account: "" = none; to: the other warehouse of a transfer, "" = none. */

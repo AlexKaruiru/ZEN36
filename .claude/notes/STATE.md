@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (5 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (6 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,8 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: procurement on Java** (291 of 705 routes). `ApprovableEntity` documents that move stock extend `PostableEntity`
+  (`infrastructure/auditing`): a refusal by inventory or the ledger is kept on the record and `/post` tries again. Next: `sales`.
 - **2026-12-29: inventory on Java** (267 of 705 routes; `fin`, `iam`, `fa`, `tax`, `inv`). For the next modules: `inventory.contracts` is `InventoryCatalog`
   (look things up) and `StockMovements` (receive, issue, take back, send back); `ledger.contracts.AccountChecks` checks account codes with the module's own
   errors. A posting holds one database connection per step that commits by itself: Java runs 30 requests at once on 64 connections (`application.yml`), do
@@ -395,11 +397,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | IN-09 | Read in the code, not proven: a warehouse can be switched off while stock is being posted into it (no lock; items have one) | open | – | done 2026-12-29 |
 | IN-10 | What IN-07 needs from the backend: search documents, barcode, balances as at a past date, stock per branch | open | – | open |
 
-**Procurement (proc)** · Java: 0 of 24 routes
+**Procurement (proc)** · Java: 24 of 24 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| PR-00 | The module itself: what .NET has today | done | done | open |
+| PR-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | PR-01 | Requisitions | open | open | open |
 | PR-02 | RFQs/tenders | open | open | open |
 | PR-03 | Supplier evaluation | open | open | open |

@@ -19,6 +19,9 @@ public final class Checks {
     /** No more decimals than the currency has. */
     public static boolean fits(BigDecimal amount, int decimals) { return amount.stripTrailingZeros().scale() <= decimals; }
 
+    /** For messages: 12 or 12.5, not 12.0000. */
+    public static String plain(BigDecimal value) { return value.stripTrailingZeros().toPlainString(); }
+
     public static BigDecimal orZero(BigDecimal value) { return value == null ? BigDecimal.ZERO : value; }
 
     public static LocalDate firstOfMonth(LocalDate date) { return date.withDayOfMonth(1); }

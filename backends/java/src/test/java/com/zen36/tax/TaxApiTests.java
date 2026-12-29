@@ -29,10 +29,6 @@ class TaxApiTests extends ApiTest {
 
     private Reply ok(String who, String method, String path, String json) throws Exception { return expect(200, who, method, path, json); }
 
-    private Reply get(String path) throws Exception { return ok("maker", "GET", path, null); }
-
-    private Reply created(String path, String json) throws Exception { return expect(201, "maker", "POST", path, json); }
-
     private String posted(String path, String json) throws Exception {
         var document = created(path, json);
         ok("checker", "POST", path + "/" + document.text("id") + "/approve", null);

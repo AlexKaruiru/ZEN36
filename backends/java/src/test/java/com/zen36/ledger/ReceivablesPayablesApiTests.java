@@ -17,8 +17,6 @@ class ReceivablesPayablesApiTests extends ApiTest {
 
     private Reply ok(String who, String path, String json) throws Exception { return expect(200, who, "POST", path, json); }
 
-    private Reply created(String path, String json) throws Exception { return expect(201, "maker", "POST", path, json); }
-
     private static String invoice(String customer, String date, String price, String tax) {
         return "{'customerCode':'" + customer + "','invoiceDate':'" + date + "','reference':'PO-" + customer + "','description':'Consulting','lines':"
             + "[{'description':'Days','incomeAccountCode':'4000','quantity':2,'unitPrice':" + price + ",'taxCode':" + tax + "}]}";
