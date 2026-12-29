@@ -110,6 +110,17 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
             return PrjErrors.Rule("unbilled", $"Project {p.Code} has unbilled time, costs or milestones: bill them first.");
         }
 
+        if (status == ProjectStatus.Closed)
+        {
+            foreach (var i in (await store.ListAsync<ProjectInvoice>(i => i.ProjectId == p.Id && i.RejectedOn == null, ct)).OrderBy(i => i.Sequence))
+            {
+                if (await receivables.FindInvoiceAsync(p.CustomerCode!, i.Reference, ct) is { Posted: false })
+                {
+                    return PrjErrors.Rule("invoice_not_posted", $"Invoice {i.InvoiceNumber} is not approved: a closed project could not be billed again if it is rejected.");
+                }
+            }
+        }
+
         var set = p.SetStatus(status);
         if (set.IsFailure)
         {
@@ -508,7 +519,7 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
     public async Task<IReadOnlyList<BillingSummaryDto>> BillingListAsync(CancellationToken ct)
     {
         var names = await CustomerNamesAsync(ct);
-        var billed = (await store.ListAsync<ProjectInvoice>(null, ct)).ToLookup(i => i.ProjectId, i => i.Amount);
+        var billed = (await store.ListAsync<ProjectInvoice>(i => i.RejectedOn == null, ct)).ToLookup(i => i.ProjectId, i => i.Amount);
         var time = (await store.ListAsync<TimeEntry>(t => t.Billable && t.Status == TimeStatus.Approved && t.InvoiceNumber == null, ct)).ToLookup(t => t.ProjectId, t => t.Value);
         var costs = (await store.ListAsync<ProjectCost>(c => c.Billable && c.InvoiceNumber == null, ct)).ToLookup(c => c.ProjectId, c => c.BillAmount);
         return [.. (await store.ListAsync<Project>(p => p.Billing != BillingMethod.NonBillable && p.Status != ProjectStatus.Closed, ct))
@@ -582,6 +593,34 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
         return await InvoiceDtosAsync(found.Value, ct);
     }
 
+    /// <summary>Finance rejected the invoice: its hours and costs, or its milestone, can be billed again. The invoice stays on record.</summary>
+    public async Task<Result<ProjectInvoiceDto>> FreeInvoiceAsync(string code, int sequence, CancellationToken ct)
+    {
+        var found = await ProjectAsync(code, ct);
+        if (found.IsFailure)
+        {
+            return found.Error;
+        }
+
+        var p = found.Value;
+        if ((await store.ListAsync<ProjectInvoice>(i => i.ProjectId == p.Id && i.Sequence == sequence, ct)).SingleOrDefault() is not { } invoice)
+        {
+            return PrjErrors.NotFound("Invoice", $"{p.Code} {sequence}");
+        }
+
+        if (invoice.RejectedOn is not null || await receivables.FindInvoiceAsync(p.CustomerCode!, invoice.Reference, ct) is not { Rejected: true })
+        {
+            return PrjErrors.Rule("invoice_not_rejected", $"Invoice {invoice.InvoiceNumber} can be billed again only once, and only after it was rejected.");
+        }
+
+        invoice.Reject(clock.Today);
+        (await store.ListAsync<TimeEntry>(t => t.ProjectId == p.Id && t.InvoiceNumber == invoice.InvoiceNumber, ct)).ForEach(t => t.Free());
+        (await store.ListAsync<ProjectCost>(c => c.ProjectId == p.Id && c.InvoiceNumber == invoice.InvoiceNumber, ct)).ForEach(c => c.Free());
+        p.Milestones.Where(m => m.InvoiceNumber == invoice.InvoiceNumber).ToList().ForEach(m => m.Free());
+        await unitOfWork.SaveChangesAsync(ct);
+        return await DtoAsync(invoice, p, ct);
+    }
+
     private async Task<List<ProjectInvoiceDto>> InvoiceDtosAsync(Project p, CancellationToken ct)
     {
         var dtos = new List<ProjectInvoiceDto>();
@@ -634,7 +673,7 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
     {
         var time = (await store.ListAsync<TimeEntry>(t => t.ProjectId == p.Id && t.Status == TimeStatus.Approved, ct)).ToList();
         var costs = await store.ListAsync<ProjectCost>(c => c.ProjectId == p.Id, ct);
-        var billed = (await store.ListAsync<ProjectInvoice>(i => i.ProjectId == p.Id, ct)).Sum(i => i.Amount);
+        var billed = (await store.ListAsync<ProjectInvoice>(i => i.ProjectId == p.Id && i.RejectedOn == null, ct)).Sum(i => i.Amount);
         var unbilled = time.Where(t => t.InvoiceNumber is null).Sum(t => t.Value) + costs.Where(c => c.Billable && c.InvoiceNumber is null).Sum(c => c.BillAmount)
             + (p.Billing == BillingMethod.FixedPrice ? p.Milestones.Where(m => m.Status == MilestoneStatus.Reached).Sum(m => m.Amount) : 0);
         var tasks = p.Tasks.OrderBy(t => t.Code).Select(t => new ProjectTaskDto(t.Code, t.Name, t.BudgetHours, t.BudgetCost, t.IsClosed,
@@ -664,6 +703,7 @@ public sealed class ProjectService(IProjectRepository store, IProjectUnitOfWork 
     private async Task<ProjectInvoiceDto> DtoAsync(ProjectInvoice i, Project p, CancellationToken ct)
     {
         var ar = await receivables.FindInvoiceAsync(p.CustomerCode!, i.Reference, ct);
-        return new(i.Sequence, i.Reference, i.Kind, i.InvoiceNumber, i.Amount, i.InvoiceDate, i.UpTo, ar?.InvoiceId, ar?.Posted ?? false);
+        return new(i.Sequence, i.Reference, i.Kind, i.InvoiceNumber, i.Amount, i.InvoiceDate, i.UpTo, ar?.InvoiceId, ar?.Posted ?? false,
+            i.RejectedOn is not null || ar is { Rejected: true }, i.RejectedOn is null && ar is { Rejected: true });
     }
 }

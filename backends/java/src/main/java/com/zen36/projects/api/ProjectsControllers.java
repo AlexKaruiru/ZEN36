@@ -104,6 +104,11 @@ public final class ProjectsControllers {
         @RequirePermission("prj.projects.view")
         public List<ProjectInvoiceDto> invoices(@PathVariable String code) { return billing.invoices(code); }
 
+        /** After finance rejected the invoice: what it billed can be billed again. */
+        @PostMapping("/{code}/invoices/{sequence}/free")
+        @RequirePermission("prj.billing")
+        public ProjectInvoiceDto freeInvoice(@PathVariable String code, @PathVariable int sequence) { return billing.free(code, sequence); }
+
         /** Invoices approved billable time and billable costs up to a date through AR. Safe to retry. */
         @PostMapping("/{code}/bill")
         @RequirePermission("prj.billing")

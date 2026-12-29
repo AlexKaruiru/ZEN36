@@ -95,7 +95,7 @@ public sealed class HospitalDeskService(IHospitalRepository store, ICurrentUser 
         var invoices = (await Store.ListAsync<VisitInvoice>(i => ids.Contains(i.VisitId), ct)).ToLookup(i => i.VisitId);
         return [.. visits.OrderByDescending(v => v.ClosedAt).Select(v =>
         {
-            decimal Of(BillParty party) => invoices[v.Id].Where(i => i.Party == party).Sum(i => i.Amount);
+            decimal Of(BillParty party) => invoices[v.Id].Where(i => i.Party == party && i.RejectedOn is null).Sum(i => i.Amount);
             return new BilledVisitDto(v.VisitNo, patients[v.PatientId].PatientNo, patients[v.PatientId].FullName, v.PayerCode, v.ClosedAt!.Value,
                 Of(BillParty.Patient) + Of(BillParty.Payer), Of(BillParty.Patient), Of(BillParty.Payer));
         })];

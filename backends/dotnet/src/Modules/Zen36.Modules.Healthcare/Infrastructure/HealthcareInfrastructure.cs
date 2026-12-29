@@ -265,7 +265,7 @@ internal sealed class VisitInvoiceConfiguration : IEntityTypeConfiguration<Visit
         b.Property(x => x.InvoiceNumber).HasMaxLength(30);
         b.Property(x => x.Amount).HasPrecision(19, 2);
         b.Property(x => x.ClaimBatch).HasMaxLength(50);
-        b.HasIndex(x => new { x.VisitId, x.Party }).IsUnique();
+        b.HasIndex(x => new { x.VisitId, x.Party }).IsUnique().HasFilter("rejected_on IS NULL");
         b.HasIndex(x => new { x.PayerCode, x.ClaimStatus, x.BilledOn });
         b.HasOne<Visit>().WithMany().HasForeignKey(x => x.VisitId).OnDelete(DeleteBehavior.Restrict);
     }

@@ -1,1 +1,0 @@
-export { restService } from "./service";

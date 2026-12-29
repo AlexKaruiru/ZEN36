@@ -24,7 +24,8 @@ public interface Receivables {
 
     record CustomerInfo(String code, String name, String currencyCode, boolean isBaseCurrency, boolean isActive) { }
 
-    record ExistingInvoice(UUID invoiceId, String number, BigDecimal grossTotal, boolean posted) { }
+    /** Rejected: refused at approval, for good; the caller may free what it billed and bill it again under a new reference. */
+    record ExistingInvoice(UUID invoiceId, String number, BigDecimal grossTotal, boolean posted, boolean rejected) { }
 
     record CreateInvoiceCommand(String customerCode, LocalDate invoiceDate, String reference, String description, List<Line> lines, String sourceModule) { }
 

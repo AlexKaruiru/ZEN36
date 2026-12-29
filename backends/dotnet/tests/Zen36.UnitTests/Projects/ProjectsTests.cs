@@ -175,6 +175,15 @@ public sealed class ProjectsTests
         Assert.Empty(ar.Created);
         var after = Ok(await s.GetAsync("FIT", Ct));
         Assert.Equal((MilestoneStatus.Invoiced, 300_000m, 0m, 6_400m), (after.Milestones[0].Status, after.Billed, after.Unbilled, after.Cost));
+
+        // Finance rejects it: the milestone can be invoiced again.
+        Assert.Equal("prj.invoice_not_rejected", (await s.FreeInvoiceAsync("FIT", 1, Ct)).Error.Code);
+        ar.Existing = ar.Existing with { Posted = false, Rejected = true };
+        Assert.Equal((true, false), Ok(await s.FreeInvoiceAsync("FIT", 1, Ct)) is var freed ? (freed.Rejected, freed.CanFree) : default);
+        after = Ok(await s.GetAsync("FIT", Ct));
+        Assert.Equal((MilestoneStatus.Reached, 0m, 300_000m), (after.Milestones[0].Status, after.Billed, after.Unbilled));
+        ar.Existing = null;
+        Assert.Equal("PRJ-FIT-2", Ok(await s.InvoiceMilestoneAsync("FIT", deposit.Id, Ct)).Reference);
         Assert.Equal("prj.invoiced", (await s.UpdateAsync("FIT", new("Office fit-out", "pm", BillingMethod.TimeAndMaterials, new(2027, 5, 1), CustomerCode: "ACME",
             IncomeAccountCode: "4310"), Ct)).Error.Code);
     }

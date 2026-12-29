@@ -137,6 +137,28 @@ class ProjectsApiTests extends ApiTest {
         assertEquals(d("31000"), get("ledger/ar/invoices?customer=C1").body().get(0).path("grossTotal").decimalValue().stripTrailingZeros());
         refused(422, "prj.nothing_to_bill", "maker", "POST", ONE + "/bill", body);
         refused(422, "prj.invoiced", "maker", "PUT", ONE, project("PRJ1", "NonBillable", 0));
+
+        // Finance rejects it: the hours and costs are billed again under a new reference.
+        refused(422, "prj.invoice_not_rejected", "maker", "POST", ONE + "/invoices/1/free", null);
+        refused(404, "prj.not_found", "maker", "POST", ONE + "/invoices/9/free", null);
+        assertTrue(sqlRefused("UPDATE prj.time_entries SET invoice_number = NULL WHERE invoice_number IS NOT NULL"));
+        reject(ONE);
+        assertEquals("true true", flags(ONE));
+        post(ONE + "/invoices/1/free", null);
+        assertEquals("true false", flags(ONE));
+        refused(422, "prj.invoice_not_rejected", "maker", "POST", ONE + "/invoices/1/free", null);
+        assertEquals("0 31000", get(ONE).number("billed").toPlainString() + " " + get(ONE).number("unbilled").toPlainString());
+        var again = post(ONE + "/bill", body);
+        assertEquals("PRJ-PRJ1-2 31000", again.text("reference") + " " + again.number("amount").toPlainString());
+    }
+
+    private void reject(String project) throws Exception {
+        expect(200, "checker", "POST", "ledger/ar/invoices/" + get(project + "/invoices").body().get(0).path("invoiceId").asString() + "/reject", "{'remarks':'Wrong rate'}");
+    }
+
+    private String flags(String project) throws Exception {
+        var first = get(project + "/invoices").body().get(0);
+        return first.path("rejected").asBoolean() + " " + first.path("canFree").asBoolean();
     }
 
     private void milestone() throws Exception {
@@ -150,6 +172,10 @@ class ProjectsApiTests extends ApiTest {
         assertEquals("[Concept agreed]", reminders.stream().map(Reminders.Reminder::name).toList().toString());
         post(TWO + "/milestones/" + id + "/reach", null);
         post(TWO + "/milestones/" + id + "/invoice", null);
+        reject(TWO);
+        post(TWO + "/invoices/1/free", null);
+        assertEquals("Reached", get(TWO).body().path("milestones").get(0).path("status").asString());
+        post(TWO + "/milestones/" + id + "/invoice", null);
         assertEquals(d("100000"), get(TWO).number("billed"));
         assertNotNull(get(TWO + "/invoices").body().get(0).path("invoiceId").stringValue());
     }
@@ -161,6 +187,12 @@ class ProjectsApiTests extends ApiTest {
         post(TWO + "/status?status=Completed", null);
         refused(422, "prj.unbilled", "maker", "POST", TWO + "/status?status=Closed", null);
         post(TWO + "/milestones/" + last + "/invoice", null);
+        refused(422, "prj.invoice_not_posted", "maker", "POST", TWO + "/status?status=Closed", null);
+        for (var i : get(TWO + "/invoices").body()) {
+            if (!i.path("rejected").asBoolean()) {
+                approve("checker", "ledger/ar/invoices/" + i.path("invoiceId").asString());
+            }
+        }
         assertEquals("Closed", post(TWO + "/status?status=Closed", null).text("status"));
         refused(422, "prj.not_active", "maker", "POST", TWO + "/tasks", "{'code':'LATE','name':'Late'}");
     }

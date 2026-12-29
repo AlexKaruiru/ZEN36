@@ -84,9 +84,9 @@ public final class ProjectDtos {
     /** Bills approved billable time and billable costs dated up to UpTo (default today). */
     public record BillProjectRequest(LocalDate upTo) { }
 
-    /** Amount is before tax. Posted: the invoice is approved and in the ledger. */
+    /** Amount is before tax. Posted: approved and in the ledger. CanFree: rejected, and what it billed is not free yet. */
     public record ProjectInvoiceDto(int sequence, String reference, ProjectInvoiceKind kind, String invoiceNumber, BigDecimal amount, LocalDate invoiceDate, LocalDate upTo,
-                           UUID invoiceId, boolean posted) { }
+                           UUID invoiceId, boolean posted, boolean rejected, boolean canFree) { }
 
     /** A billable project that is not closed, with what can be invoiced now. */
     public record BillingSummaryDto(String code, String name, String customerCode, String customerName, BillingMethod billing, ProjectStatus status, BigDecimal billed,

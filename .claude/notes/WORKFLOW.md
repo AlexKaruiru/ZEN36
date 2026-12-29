@@ -11,11 +11,10 @@
 ## Saving tokens
 | Habit | Why |
 |---|---|
-| Ask `reference-scout` about `references/`, don't let the main session grep it | 56k files; the scout reads them in its own context on haiku and returns ~20 lines |
 | Let `test-runner` run builds and tests | Build logs are long; you get only the failures |
 | Use `tools/zen.ps1` (check, build, test, migration…) | One short line; output already filtered to errors and totals |
 | Use `/zen-add-entity`, `/zen-add-endpoint`, `/zen-new-module` | The steps and file paths are written down, so Claude doesn't re-explore the code |
-| Copy the Ledger as the pattern | It's the reference module; no need to read other modules or references |
+| Copy the Ledger as the pattern | It's the reference module; no need to read other modules |
 | Point at files with `@path` (e.g. `@plan.md`) | Claude doesn't have to search for them |
 | Name the section: "plan.md §7" not "the plan" | It reads one part, not the whole file |
 | Keep `CLAUDE.md` short; area detail goes in `.claude/rules/` with `paths:` | Rules load only when those files are touched |

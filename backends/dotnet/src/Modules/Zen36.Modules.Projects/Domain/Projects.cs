@@ -336,6 +336,9 @@ public sealed class Milestone : Entity
     internal void Set(string name, DateOnly dueDate, decimal amount) => (Name, DueDate, Amount) = (name, dueDate, amount);
 
     internal void Invoiced(string invoiceNumber) => (Status, InvoiceNumber) = (MilestoneStatus.Invoiced, invoiceNumber);
+
+    /// <summary>Its invoice was rejected: it can be billed again.</summary>
+    internal void Free() => (Status, InvoiceNumber) = (MilestoneStatus.Reached, null);
 }
 
 public enum TimeStatus
@@ -433,6 +436,9 @@ public sealed class TimeEntry : AuditableEntity
 
     internal void Invoiced(string invoiceNumber) => InvoiceNumber = invoiceNumber;
 
+    /// <summary>Its invoice was rejected: it can be billed again.</summary>
+    internal void Free() => InvoiceNumber = null;
+
     private Result Move(bool allowed, TimeStatus to)
     {
         if (!allowed)
@@ -511,6 +517,9 @@ public sealed class ProjectCost : AuditableEntity
     }
 
     internal void Invoiced(string invoiceNumber) => InvoiceNumber = invoiceNumber;
+
+    /// <summary>Its invoice was rejected: it can be billed again.</summary>
+    internal void Free() => InvoiceNumber = null;
 }
 
 public enum ProjectInvoiceKind
@@ -536,6 +545,11 @@ public sealed class ProjectInvoice : Entity
     public ProjectInvoiceKind Kind { get; private set; }
 
     public string InvoiceNumber { get; private set; } = string.Empty;
+
+    /// <summary>Set when its hours, costs or milestone were freed because finance rejected it; it then no longer counts as billed.</summary>
+    public DateOnly? RejectedOn { get; private set; }
+
+    internal void Reject(DateOnly on) => RejectedOn = on;
 
     public decimal Amount { get; private set; }
 

@@ -1,2 +1,0 @@
-org.springframework.modulith.events.config.EventPublicationConfigurationExtension=\
-  org.springframework.modulith.events.jpa.JpaEventPublicationConfiguration

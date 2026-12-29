@@ -16,7 +16,7 @@ partial class ProjectsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222075647_InitialProjects";
+    public override string LastMigrationId => "20261229155554_RebillRejected";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -315,6 +315,10 @@ partial class ProjectsDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(40)
                     .HasColumnType("character varying(40)")
                     .HasColumnName("reference");
+
+                b.Property<DateOnly?>("RejectedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("rejected_on");
 
                 b.Property<int>("Sequence")
                     .HasColumnType("integer")

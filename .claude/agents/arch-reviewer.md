@@ -16,7 +16,7 @@ Check, in this order:
 4. Logic in controllers; controllers touching repositories or DbContext.
 5. `double`/`float` for money; missing `CancellationToken`; `Domain` referencing EF Core or ASP.NET.
 6. A licensed module's endpoints reachable without the backend licence check.
-7. AutoMapper or MediatR added; code that looks copied from `references/`.
+7. AutoMapper or MediatR added; code that looks copied from another project.
 8. Missing tests for a new domain rule or repository.
 
 Report at most ~30 lines: each finding as `file:line — rule broken — suggested fix`, most serious first.

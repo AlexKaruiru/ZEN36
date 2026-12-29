@@ -227,6 +227,11 @@ public final class HealthcareControllers {
         @RequirePermission("hms.billing")
         public BillDto bill(@PathVariable String visitNo) { return billing.get(visitNo); }
 
+        /** Opens a billed visit again when finance rejected an invoice of it, to correct the charges and bill once more. */
+        @PostMapping("/{visitNo}/reopen")
+        @RequirePermission("hms.billing")
+        public BillDto reopen(@PathVariable String visitNo) { return billing.reopen(visitNo); }
+
         /** Invoices the patient's and the payer's shares through AR and closes the visit. Safe to retry. */
         @PostMapping("/{visitNo}/bill")
         @RequirePermission("hms.billing")

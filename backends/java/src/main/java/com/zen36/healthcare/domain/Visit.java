@@ -112,6 +112,12 @@ public class Visit extends AuditableEntity {
 
     public void close(OffsetDateTime at) { closedAt = at; }
 
+    /** Open again because an invoice was rejected: charges can be corrected and billed once more. */
+    public void reopen() {
+        closedAt = null;
+        stage = VisitStage.Billing;
+    }
+
     /** Nights in bed (at least one), counted by calendar date. */
     public int bedDays(LocalDate until) {
         return admittedAt == null ? 0 : Math.toIntExact(Math.max(1, ChronoUnit.DAYS.between(admittedAt.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate(), until)));

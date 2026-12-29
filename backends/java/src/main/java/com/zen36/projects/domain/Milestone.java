@@ -62,6 +62,12 @@ public class Milestone {
         reachedOn = on;
     }
 
+    /** Its invoice was rejected: it can be billed again. */
+    public void free() {
+        status = MilestoneStatus.Reached;
+        invoiceNumber = null;
+    }
+
     public void invoiced(String number) {
         status = MilestoneStatus.Invoiced;
         invoiceNumber = number;

@@ -12,7 +12,7 @@ Committed on purpose: every PC that clones this repo gets the same rules. Keep t
 
 ## What ZEN36 is
 A modular ERP: one **Next.js** frontend (with a BFF) over **interchangeable backends** that share one
-OpenAPI contract. **.NET (ASP.NET Core) is built first**; Java (Spring Boot) is a shell for later.
+OpenAPI contract: **.NET (ASP.NET Core)** and **Java (Spring Boot)** answer the same on all routes. A change is made in both.
 **PostgreSQL** first. Customers are schools, hospitals and banks (banks get **back-office only**:
 procurement, staff, payroll; **never core banking**). Modules are switched on per customer by licence.
 
@@ -27,8 +27,8 @@ procurement, staff, payroll; **never core banking**). Modules are switched on pe
 5. **Only the Ledger posting engine writes journal entries.** Debits = credits on every journal, in code and in tests.
 6. **Money is `decimal` / `numeric(19,4)`.** Never `double`/`float`.
 7. **Licence checks are enforced in the backend.** The frontend hiding a menu is cosmetic, never the lock.
-8. **`references/` is read only.** Study it, never edit it, and **never copy code from it** into ZEN36
-   (many repos are GPL/AGPL). Learn the idea, write our own. Ask the `reference-scout` agent instead of sweeping it.
+8. **Never copy code from other projects** into ZEN36 (many ERPs are GPL/AGPL). Learn the idea, write our own. What to aim for
+   is in `docs/research/BENCHMARK.md`; the list of projects studied in 2026 is in `docs/research/REFERENCE_PROJECTS.md`.
 9. **No AutoMapper, no MediatR** (commercial licences now). Use Mapperly or hand mapping; FluentValidation; Serilog.
 10. **AI only drafts; a human approves.** Every AI action is audited.
 11. **No secrets in git.** `.env`, keys and `appsettings.*.local.json` stay local; commit `.env.example` instead.
@@ -39,5 +39,5 @@ procurement, staff, payroll; **never core banking**). Modules are switched on pe
 - Before stopping on one PC, run `/zen-handoff` so `STATE.md` says what is done, untested and next.
 - Machine-only settings go in `.claude/settings.local.json` (gitignored), never in `settings.json`.
 - A path or command named in a note may be stale on this PC: check it exists before relying on it.
-- Not every PC can run everything (the office PC has no npm, Docker, PostgreSQL or Java). Run
+- Not every PC can run everything (the office PC has no Docker and may not install npm packages). Run
   `.\tools\zen.ps1 check`; write what you could not run as NOT RUN in `docs/TEST_LOG.md`, never as passed.

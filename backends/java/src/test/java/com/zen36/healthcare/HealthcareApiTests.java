@@ -2,6 +2,7 @@ package com.zen36.healthcare;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zen36.ApiTest;
@@ -209,12 +210,32 @@ class HealthcareApiTests extends ApiTest {
         assertEquals("5500 4950 550 2", money(bill) + " " + bill.body().path("invoices").size());
         refused(422, "hms.visit_closed", "maker", "POST", visit + "/bill", "{}");
         refused(422, "hms.visit_closed", "maker", "POST", visit + "/notes", "{'kind':'Progress','text':'After billing'}");
-        assertEquals("PP001 550,PY-INS1 4950", scalar("SELECT string_agg(c.code || ' ' || trim_scale(i.gross_total), ',' ORDER BY c.code) FROM ledger.ar_invoices i JOIN ledger.customers c ON c.id = i.customer_id"));
+        rebilling(visit);
+        assertEquals("PP001 550,PY-INS1 4950,PY-INS1 4950", scalar("SELECT string_agg(c.code || ' ' || trim_scale(i.gross_total), ',' ORDER BY c.code) FROM ledger.ar_invoices i JOIN ledger.customers c ON c.id = i.customer_id"));
         assertEquals(d("5500"), new Reply(200, get(VISITS + "/billed?from=" + day(-1) + "&to=" + day(0)).body().path(0)).number("total"));
         assertEquals("J02.9 Acute pharyngitis", get(PATIENTS + "/P001/visits").body().path(0).path("diagnosis").asString());
         assertEquals(1, get(VISITS + "/queue").body().size());
         assertEquals(0, get(VISITS + "/queue?stage=Billing").body().size());
     }
+
+    /** Finance rejects the claim: the visit opens again, gets one more charge for the insurer only, and only the claim is billed anew. */
+    private void rebilling(String visit) throws Exception {
+        refused(422, "hms.nothing_rejected", "maker", "POST", visit + "/reopen", "{}");
+        assertTrue(sqlRefused("UPDATE hms.visits SET closed_at = NULL WHERE closed_at IS NOT NULL"));
+        var claim = scalar("SELECT i.id::text FROM ledger.ar_invoices i JOIN ledger.customers c ON c.id = i.customer_id WHERE c.code = 'PY-INS1'");
+        expect(200, "checker", "POST", "ledger/ar/invoices/" + claim + "/reject", "{'remarks':'Wrong member'}");
+        assertEquals("Waiting Rejected", states(get(visit + "/bill")));
+        assertNull(act(200, "maker", visit + "/reopen").body().path("closedAt").stringValue(null));
+        assertEquals("Billing", get(visit).text("stage"));
+        refused(422, "hms.nothing_rejected", "maker", "POST", visit + "/reopen", "{}");
+        assertEquals("Waiting Rejected Waiting", states(act(200, "maker", visit + "/bill")));
+        assertEquals("PP001 HMS-1 1,PY-INS1 HMS-1-C 1,PY-INS1 HMS-1-C-2 1", scalar("SELECT string_agg(c.code || ' ' || regexp_replace(i.reference, 'HMS-[^-]*-?[0-9]+', 'HMS-1') || ' 1', ',' ORDER BY i.number)"
+            + " FROM ledger.ar_invoices i JOIN ledger.customers c ON c.id = i.customer_id"));
+        assertTrue(sqlRefused("UPDATE hms.visit_invoices SET claim_batch = 'X' WHERE rejected_on IS NOT NULL"));
+        assertEquals(1, get("hms/claims?from=" + day(-1) + "&to=" + day(0)).body().size());
+    }
+
+    private static String states(Reply bill) { return String.join(" ", bill.body().path("invoices").valueStream().map(i -> i.path("state").asString()).toList()); }
 
     private String report(String code) throws Exception {
         return expect(200, "maker", "POST", "rpt/reports/hms." + code + "/run", "{'parameters':{" + ("census".equals(code) ? "" : "'from':'" + day(-1) + "','to':'" + day(0) + "'") + "}}").body().path("rows")

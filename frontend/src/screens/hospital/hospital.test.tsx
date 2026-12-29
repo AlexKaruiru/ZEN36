@@ -612,6 +612,7 @@ describe("billing", () => {
         amount: 100,
         billedOn: "2026-12-24",
         claimStatus: "NotAClaim",
+        state: "Waiting",
       },
       {
         party: "Payer",
@@ -620,6 +621,7 @@ describe("billing", () => {
         amount: 900,
         billedOn: "2026-12-24",
         claimStatus: "Pending",
+        state: "Waiting",
       },
     ];
     answers({
@@ -653,6 +655,36 @@ describe("billing", () => {
     );
     expect(made.getByText("To send")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Bill now" })).toBeNull();
+  });
+
+  it("opens a visit again after finance rejected its claim, and only then", async () => {
+    const user = userEvent.setup();
+    tab.params = { no: "V-000001" };
+    const claim = {
+      party: "Payer",
+      payerCode: "INS1",
+      invoiceNumber: "INV-2",
+      amount: 900,
+      billedOn: "2026-12-24",
+      claimStatus: "Pending",
+      state: "Rejected",
+    };
+    let invoices = [claim];
+    answers({
+      ...lists,
+      "GET /api/v1/hms/patients/P001": grace,
+      "GET /api/v1/hms/visits/V-000001": { ...charged, closedAt: "2026-12-24T09:00:00Z" },
+      "GET /api/v1/hms/visits/V-000001/bill": () => ({ ...noBill, invoices }),
+      "POST /api/v1/hms/visits/V-000001/reopen": () => {
+        invoices = [claim, { ...claim, invoiceNumber: "INV-3", state: "Waiting" }];
+        return { ...noBill, invoices };
+      },
+    });
+    show(<BillScreen />);
+    await user.click(await screen.findByRole("button", { name: "Open again" }));
+    await user.click((await dialog()).getByRole("button", { name: "Open again" }));
+    await waitFor(() => expect(calls()).toContain("POST /api/v1/hms/visits/V-000001/reopen"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Open again" })).toBeNull());
   });
 
   it("waits for the payer's number", async () => {

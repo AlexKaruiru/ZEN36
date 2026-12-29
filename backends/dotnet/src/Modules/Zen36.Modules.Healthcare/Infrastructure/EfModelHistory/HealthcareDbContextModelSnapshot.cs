@@ -16,7 +16,7 @@ partial class HealthcareDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222073649_InitialHealthcare";
+    public override string LastMigrationId => "20261229155537_RebillRejected";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -946,6 +946,10 @@ partial class HealthcareDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("payer_code");
 
+                b.Property<DateOnly?>("RejectedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("rejected_on");
+
                 b.Property<DateOnly?>("SubmittedOn")
                     .HasColumnType("date")
                     .HasColumnName("submitted_on");
@@ -959,7 +963,8 @@ partial class HealthcareDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("VisitId", "Party")
                     .IsUnique()
-                    .HasDatabaseName("ix_visit_invoices_visit_id_party");
+                    .HasDatabaseName("ix_visit_invoices_visit_id_party")
+                    .HasFilter("rejected_on IS NULL");
 
                 b.HasIndex("PayerCode", "ClaimStatus", "BilledOn")
                     .HasDatabaseName("ix_visit_invoices_payer_code_claim_status_billed_on");

@@ -67,7 +67,7 @@ public sealed class ArInvoiceService(
     {
         var customer = await customers.GetAsync((customerCode ?? string.Empty).Trim().ToUpperInvariant(), false, cancellationToken);
         var invoice = customer is null || string.IsNullOrWhiteSpace(reference) ? null : await invoices.FindByReferenceAsync(customer.Id, reference.Trim(), cancellationToken);
-        return invoice is null ? null : new ExistingArInvoice(invoice.Id, invoice.Number, invoice.GrossTotal, invoice.IsPosted);
+        return invoice is null ? null : new ExistingArInvoice(invoice.Id, invoice.Number, invoice.GrossTotal, invoice.IsPosted, invoice.Status == ApprovalStatus.Rejected);
     }
 
     public async Task<Result<ArInvoiceCreated>> CreateInvoiceAsync(CreateArInvoiceCommand command, CancellationToken cancellationToken)

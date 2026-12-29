@@ -63,11 +63,17 @@ function BillPage({ visit, bill }: { visit: Visit; bill: Bill }) {
   const { data: payers } = usePayers();
   const { data: choices } = useHospitalChoices();
   const canBill = useCan("hms.billing");
-  const [dialog, setDialog] = useState<"bill" | "preAuth" | null>(null);
+  const [dialog, setDialog] = useState<"bill" | "preAuth" | "reopen" | null>(null);
   const payer = payers?.find((p) => p.code === visit.payerCode);
   const isOpen = !visit.closedAt;
   const inBed = Boolean(visit.admittedAt && !visit.dischargedAt);
   const needsNumber = isOpen && Boolean(payer?.requiresPreAuth) && visit.payerTotal > 0 && !visit.preAuthNo;
+  const wasRejected =
+    !isOpen &&
+    bill.invoices.some(
+      (i) =>
+        i.state === "Rejected" && !bill.invoices.some((o) => o.party === i.party && o.state !== "Rejected"),
+    );
   return (
     <>
       <PageHeader
@@ -86,6 +92,9 @@ function BillPage({ visit, bill }: { visit: Visit; bill: Bill }) {
                 {msg("hospital.preAuth")}
               </Button>
             )}
+            {wasRejected && canBill && (
+              <Button onClick={() => setDialog("reopen")}>{msg("hospital.reopen")}</Button>
+            )}
             {isOpen && canBill && (
               <Button
                 disabled={inBed || needsNumber || !choices?.billingReady}
@@ -98,6 +107,7 @@ function BillPage({ visit, bill }: { visit: Visit; bill: Bill }) {
         }
       />
       <div className="space-y-6">
+        {wasRejected && <Alert tone="warning">{msg("hospital.reopen.why")}</Alert>}
         {isOpen && inBed && <Alert>{msg("hospital.bill.inBed")}</Alert>}
         {needsNumber && (
           <Alert tone="warning">{msg("hospital.bill.needsNumber", { payer: payer?.name ?? "" })}</Alert>
@@ -129,6 +139,17 @@ function BillPage({ visit, bill }: { visit: Visit; bill: Bill }) {
         </Section>
       </div>
       {dialog === "preAuth" && <PreAuthDialog visit={visit} onClose={() => setDialog(null)} />}
+      {dialog === "reopen" && (
+        <ActionDialog
+          open
+          onClose={() => setDialog(null)}
+          title={msg("hospital.reopen.title", { name: visit.patientName })}
+          description={msg("hospital.reopen.body")}
+          submitLabel={msg("hospital.reopen")}
+          action={() => hospitalApi.reopen(visit.visitNo)}
+          refresh={refresh}
+        />
+      )}
       {dialog === "bill" && (
         <ActionDialog
           open
@@ -156,6 +177,8 @@ function BillPage({ visit, bill }: { visit: Visit; bill: Bill }) {
     </>
   );
 }
+
+const stateTone = { Waiting: "warning", Approved: "success", Rejected: "danger" } as const;
 
 /** The patient's part and the payer's part are two invoices to two customers; payments are entered there. */
 function Invoices({ visit, bill, payer }: { visit: Visit; bill: Bill; payer: Payer | undefined }) {
@@ -192,11 +215,19 @@ function Invoices({ visit, bill, payer }: { visit: Visit; bill: Bill; payer: Pay
       cell: ({ row }) => formatMoney(row.original.amount),
     },
     {
+      accessorKey: "state",
+      header: msg("hospital.invoiceState"),
+      cell: ({ row: { original: i } }) => (
+        <Badge tone={stateTone[i.state]}>{msg(`hospital.invoiceState.${i.state}`)}</Badge>
+      ),
+    },
+    {
       id: "claim",
       accessorFn: (i) => (i.claimStatus === "NotAClaim" ? "" : msg(`hospital.claim.${i.claimStatus}`)),
       header: msg("hospital.claim"),
       cell: ({ row: { original: i } }) =>
-        i.claimStatus !== "NotAClaim" && (
+        i.claimStatus !== "NotAClaim" &&
+        i.state !== "Rejected" && (
           <Badge tone={i.claimStatus === "Submitted" ? "success" : "warning"}>
             {msg(`hospital.claim.${i.claimStatus}`)}
           </Badge>

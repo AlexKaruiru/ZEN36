@@ -126,6 +126,15 @@ public sealed class HealthcareTests
         Assert.Equal(["PP001", "PY-INS"], ledger.Customers);
         Assert.Equal($"HMS-{no}-C", ledger.Invoices[1].Reference);
         Assert.Equal("hms.visit_closed", (await Billing.BillAsync(no, Ct)).Error.Code);
+
+        // Finance rejects the claim: the visit opens again; the patient's invoice stands, so only the claim is raised anew.
+        Assert.Equal("hms.nothing_rejected", (await Billing.ReopenAsync(no, Ct)).Error.Code);
+        ledger.Existing[$"HMS-{no}-C"] = new(Guid.NewGuid(), "INV-002", 1_710m, false, true);
+        Assert.Equal(InvoiceState.Rejected, Ok(await Billing.ReopenAsync(no, Ct)).Invoices[1].State);
+        Assert.Empty(await Billing.ClaimsAsync("INS", new(2027, 3, 1), new(2027, 3, 31), null, Ct));
+        bill = Ok(await Billing.BillAsync(no, Ct));
+        Assert.Equal([InvoiceState.Waiting, InvoiceState.Rejected, InvoiceState.Waiting], bill.Invoices.Select(i => i.State));
+        Assert.Equal(($"HMS-{no}-C-2", 3), (ledger.Invoices[^1].Reference, ledger.Invoices.Count));
         Assert.Equal("hms.visit_closed", (await Care.AddNoteAsync(no, new(NoteKind.Progress, "late"), Ct)).Error.Code);
 
         var claims = await Billing.ClaimsAsync("INS", new(2027, 3, 1), new(2027, 3, 31), ClaimStatus.Pending, Ct);
@@ -306,7 +315,10 @@ public sealed class HealthcareTests
 
         public Task<CustomerInfo?> GetCustomerAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerInfo?>(null);
 
-        public Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken) => Task.FromResult<ExistingArInvoice?>(null);
+        public Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken) => Task.FromResult(Existing.GetValueOrDefault(reference));
+
+        /// <summary>What finance did, by reference.</summary>
+        public Dictionary<string, ExistingArInvoice> Existing { get; } = [];
     }
 
     private sealed class Stock : IStockIssuing

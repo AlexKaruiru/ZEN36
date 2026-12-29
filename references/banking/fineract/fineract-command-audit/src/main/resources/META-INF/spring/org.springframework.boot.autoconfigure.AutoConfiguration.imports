@@ -1,2 +1,0 @@
-org.apache.fineract.command.audit.starter.AuditCommandAutoConfiguration
-org.apache.fineract.command.audit.starter.AuditCommandPropertyCheckAutoConfiguration

@@ -188,6 +188,11 @@ public sealed class VisitsController(CareService care, HospitalBillingService bi
     [HttpPost("{visitNo}/bill")]
     [RequirePermission("hms.billing")]
     public async Task<ActionResult<BillDto>> BillNow(string visitNo, CancellationToken ct) => Respond(await billing.BillAsync(visitNo, ct));
+
+    /// <summary>Opens a billed visit again when finance rejected an invoice of it, to correct the charges and bill once more.</summary>
+    [HttpPost("{visitNo}/reopen")]
+    [RequirePermission("hms.billing")]
+    public async Task<ActionResult<BillDto>> Reopen(string visitNo, CancellationToken ct) => Respond(await billing.ReopenAsync(visitNo, ct));
 }
 
 /// <summary>Department worklists and order work: lab and imaging results, verification, dispensing, done, cancel.</summary>

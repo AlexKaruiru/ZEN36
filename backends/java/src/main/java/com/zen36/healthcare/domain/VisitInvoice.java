@@ -40,6 +40,10 @@ public class VisitInvoice extends AuditableEntity {
     @Column(name = "submitted_on")
     private LocalDate submittedOn;
 
+    /** Set when what it billed was freed because finance rejected it; it then no longer counts. */
+    @Column(name = "rejected_on")
+    private LocalDate rejectedOn;
+
     protected VisitInvoice() { }
 
     public VisitInvoice(UUID visitId, BillParty party, String payerCode, String invoiceNumber, BigDecimal amount, LocalDate billedOn) {
@@ -57,6 +61,10 @@ public class VisitInvoice extends AuditableEntity {
         claimBatch = batch;
         submittedOn = on;
     }
+
+    public LocalDate getRejectedOn() { return rejectedOn; }
+
+    public void reject(LocalDate on) { rejectedOn = on; }
 
     public UUID getVisitId() { return visitId; }
 

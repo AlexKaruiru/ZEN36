@@ -126,8 +126,7 @@ public sealed class SchoolDeskService(
 
         var grades = (await store.ListAsync<Grade>(null, ct)).ToDictionary(g => g.Id);
         return Result<IReadOnlyList<FeeStructureDto>>.Success([.. (await store.ListAsync<FeeStructure>(f => f.TermId == term.Id, ct)).OrderBy(f => grades[f.GradeId].Level)
-            .Select(f => new FeeStructureDto(term.Code, grades[f.GradeId].Code, f.Billed, f.Total,
-                [.. f.Lines.Select(l => new FeeLineInput(l.Description, l.IncomeAccountCode, l.Amount, l.BoardersOnly, l.Optional))]))]);
+            .Select(f => SchoolService.ToDto(f, term, grades[f.GradeId]))]);
     }
 
     public async Task<Result<IReadOnlyList<BilledStudentDto>>> BilledAsync(string termCode, CancellationToken ct)

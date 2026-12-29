@@ -82,6 +82,9 @@ public class ProjectCost extends AuditableEntity {
 
     public void invoiced(String number) { invoiceNumber = number; }
 
+    /** Its invoice was rejected: it can be billed again. */
+    public void free() { invoiceNumber = null; }
+
     public UUID getProjectId() { return projectId; }
 
     public UUID getTaskId() { return taskId; }

@@ -22,43 +22,10 @@ A modern ERP with one Next.js frontend and a choice of backends, picked per cust
 
 ---
 
-## 2. References (`references/`)
+## 2. References
 
-Clone well-known repos into `references/`, then remove their git tracking so they are plain read-only source.
-
-### Layout
-
-```
-references/
-  SOURCES.md          <- repo URL, commit hash, licence, date cloned (fill in BEFORE deleting .git)
-  erp-react/
-  erp-java/
-  erp-dotnet/
-  banking/
-```
-
-### Candidate repos (check each one before cloning: still active, licence)
-
-| Folder | Candidates | Why |
-|---|---|---|
-| erp-react | IDURAR ERP/CRM (React + Node), refine (React admin framework, has ERP-style examples), react-admin | Screen patterns, data grids, forms, admin layouts |
-| erp-java | Apache OFBiz, iDempiere, Axelor Open Suite, metasfresh | Mature ERP domain models: GL, AR/AP, inventory, procurement |
-| erp-dotnet | AccountGo (.NET Core accounting), MixERP (C#, logic heavy in PostgreSQL functions, archived), ABP framework samples | .NET layering. MixERP shows the "logic in the database" style |
-| banking | Apache Fineract and a small ledger such as Formance Ledger or TigerBeetle (concepts only) | Learning only: double entry, chart of accounts, posting rules, reversals, period close. We are **not** building core banking |
-
-### How to clone
-
-```powershell
-git clone --depth 1 <url> references/<folder>/<name>
-```
-
-Then write the URL, commit hash and licence into `SOURCES.md`, and delete that repo's `.git` folder.
-
-### Licence rule
-
-Most of these repos are **GPL / AGPL / EPL**. They are for **reading and learning only**. Never copy their code into ZEN36. Re-implement ideas in our own code.
-
----
+Well-known open source projects were studied in December 2026 and deleted on 2026-12-29: the code is written, and what still matters is in
+`docs/research/BENCHMARK.md`. The list with licences is in `docs/research/REFERENCE_PROJECTS.md`; the files are still in the git history. Never copy their code.
 
 ## 3. Backend combinations
 
@@ -210,7 +177,7 @@ What a bank customer does need from us:
 - A **full audit trail**, because regulators and auditors will ask for it.
 - Bank-style roles and wording in the `bank` setup template.
 
-The `references/banking/` repos are only for learning double-entry concepts (posting, reversals, period close). They are not a feature we will build.
+Core banking itself is not a feature we will build.
 
 Healthcare also carries **patient-data privacy** rules (encryption, access logging, data residency). Keep those in mind when designing that pack.
 
@@ -595,7 +562,6 @@ flowchart LR
 ```
 ZEN36/
   plan.md
-  references/           <- cloned, de-gitted reference repos (read only)
   contracts/            <- OpenAPI spec, event schemas (contracts/events), shared API test suite
   frontend/             <- Next.js app (+ BFF)
   backends/
@@ -616,7 +582,7 @@ ZEN36/
 
 ## 13. Phases
 
-1. **References:** clone, fill in `SOURCES.md`, remove `.git`. Study and write `docs/` notes on GL, posting rules, chart of accounts and the module list.
+1. **References:** studied and removed (section 2).
 2. **Domain and contract:** define the accounting core (accounts, journals, periods, posting, reversal) and the first modules in the OpenAPI spec.
 3. **Frontend shell:** Next.js app, auth, layout, navigation, generated API client, BFF.
 4. **First backend:** build the .NET core with EF Core + Npgsql on PostgreSQL. Make the contract tests pass. Keep the Java shell compiling against the generated contract stubs.
@@ -638,7 +604,6 @@ ZEN36/
 - [x] Which core first: **.NET** (see section 0).
 - [ ] Auth approach (own identity service vs Keycloak / Entra / other)?
 - [ ] Multi-tenant (one install, many companies) or one install per customer?
-- [ ] Final list of reference repos after checking licences.
 - [ ] Which industry pack first: school, hospital or bank back-office?
 - [ ] For banks: do we need a GL interface to their core banking system, or is ZEN36 fully standalone?
 - [ ] Licence format (signed file vs licence server) and who issues it.

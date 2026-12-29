@@ -1,4 +1,5 @@
-# references/ is committed on purpose (shared across PCs). See references/.gitignore.
+# The reference projects are gone (2026-12-29); never commit them again.
+references/
 
 # OS / editors
 .DS_Store

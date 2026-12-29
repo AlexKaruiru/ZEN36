@@ -142,6 +142,14 @@ public sealed class ProjectsBankingApiTests(PostgresApiFixture fixture) : IClass
         Assert.Contains(arInvoice.EnumerateArray(), i => i.GetProperty("grossTotal").GetDecimal() == 31_000m);
         Assert.False((await m.PostAsJsonAsync("/api/v1/prj/projects/PRJ1/bill", new { upTo = (string?)"2026-12-20" }, Ct)).IsSuccessStatusCode); // nothing left
 
+        // ---- Finance rejects it: the hours and costs are billed again.
+        Assert.False((await m.PostAsync("/api/v1/prj/projects/PRJ1/invoices/1/free", null, Ct)).IsSuccessStatusCode);
+        Assert.True(await SqlRefused($"UPDATE prj.time_entries SET invoice_number = NULL WHERE id = '{timeId}'"));
+        await Expect(await Checker.PostAsJsonAsync($"/api/v1/ledger/ar/invoices/{billed.GetProperty("invoiceId").GetGuid()}/reject", new { remarks = "Wrong rate" }, Ct), HttpStatusCode.OK);
+        Assert.False((await Expect(await m.PostAsync("/api/v1/prj/projects/PRJ1/invoices/1/free", null, Ct), Saved)).GetProperty("canFree").GetBoolean());
+        billed = await Expect(await m.PostAsJsonAsync("/api/v1/prj/projects/PRJ1/bill", new { upTo = (string?)"2026-12-20" }, Ct), Saved);
+        Assert.Equal(("PRJ-PRJ1-2", 31_000m), (billed.GetProperty("reference").GetString(), billed.GetProperty("amount").GetDecimal()));
+
         await Expect(await m.PostAsJsonAsync("/api/v1/prj/projects", new
         {
             code = "PRJ2", name = "Bridge design", manager = "maker", billing = "FixedPrice", startDate = "2026-12-01", endDate = (string?)null,
@@ -152,6 +160,10 @@ public sealed class ProjectsBankingApiTests(PostgresApiFixture fixture) : IClass
         Assert.False((await m.PostAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}/invoice", null, Ct)).IsSuccessStatusCode); // not reached yet
         await Expect(await m.PutAsJsonAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}", new { name = "Concept agreed", dueDate = "2026-12-19", amount = 100_000m }, Ct), Saved);
         await Expect(await m.PostAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}/reach", null, Ct), Saved);
+        await Expect(await m.PostAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}/invoice", null, Ct), Saved);
+        var first = (await Expect(await m.GetAsync("/api/v1/prj/projects/PRJ2/invoices", Ct), HttpStatusCode.OK))[0].GetProperty("invoiceId").GetGuid();
+        await Expect(await Checker.PostAsJsonAsync($"/api/v1/ledger/ar/invoices/{first}/reject", new { remarks = "Too early" }, Ct), HttpStatusCode.OK);
+        await Expect(await m.PostAsync("/api/v1/prj/projects/PRJ2/invoices/1/free", null, Ct), Saved);
         await Expect(await m.PostAsync($"/api/v1/prj/projects/PRJ2/milestones/{milestone}/invoice", null, Ct), Saved);
         Assert.Equal(100_000m, (await Expect(await m.GetAsync("/api/v1/prj/projects/PRJ2", Ct), HttpStatusCode.OK)).GetProperty("billed").GetDecimal());
 

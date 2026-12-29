@@ -86,7 +86,10 @@ public final class HospitalDtos {
     public record WorklistEntryDto(UUID orderId, String visitNo, String patientNo, String patientName, String serviceCode, String serviceName, BigDecimal quantity,
                            String instructions, OrderStatus status, OffsetDateTime orderedAt, String result, Boolean abnormal, String resultBy) { }
 
-    public record VisitInvoiceDto(BillParty party, String payerCode, String invoiceNumber, BigDecimal amount, LocalDate billedOn, ClaimStatus claimStatus, String claimBatch) { }
+    public record VisitInvoiceDto(BillParty party, String payerCode, String invoiceNumber, BigDecimal amount, LocalDate billedOn, ClaimStatus claimStatus, String claimBatch, InvoiceState state) { }
+
+    /** What finance decided about an invoice. */
+    public enum InvoiceState { Waiting, Approved, Rejected }
 
     public record BillDto(String visitNo, BigDecimal total, BigDecimal payerTotal, BigDecimal patientTotal, List<VisitInvoiceDto> invoices) { }
 

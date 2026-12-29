@@ -74,4 +74,7 @@ export const projectsApi = {
   bill: (code: string, upTo: string) => send<ProjectInvoice>("POST", `${project(code)}/bill`, { upTo }),
   billMilestone: (code: string, id: string) =>
     send<ProjectInvoice>("POST", `${project(code)}/milestones/${id}/invoice`, {}),
+  /** After finance rejected it: what it billed can be billed again. */
+  freeInvoice: (code: string, sequence: number) =>
+    send<ProjectInvoice>("POST", `${project(code)}/invoices/${sequence}/free`, {}),
 };

@@ -101,6 +101,6 @@ public class HospitalDeskService {
     }
 
     private static BigDecimal amount(List<VisitInvoice> invoices, Visit v, BillParty party) {
-        return sum(invoices.stream().filter(i -> i.getVisitId().equals(v.getId()) && i.getParty() == party).map(VisitInvoice::getAmount));
+        return sum(invoices.stream().filter(i -> i.getVisitId().equals(v.getId()) && i.getParty() == party && i.getRejectedOn() == null).map(VisitInvoice::getAmount));
     }
 }

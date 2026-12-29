@@ -312,7 +312,8 @@ public class ReceivablesService implements Receivables {
     public ExistingInvoice findInvoice(String customerCode, String reference) {
         var invoice = Rules.blank(reference) ? null : store.first(ArInvoice.class,
             "select i from ArInvoice i where i.customerCode = ?1 and i.reference = ?2 order by i.number", Rules.code(customerCode), reference.trim());
-        return invoice == null ? null : new ExistingInvoice(invoice.getId(), invoice.getNumber(), invoice.getGrossTotal(), invoice.isPosted());
+        return invoice == null ? null : new ExistingInvoice(invoice.getId(), invoice.getNumber(), invoice.getGrossTotal(), invoice.isPosted(),
+            invoice.getStatus() == ApprovalStatus.Rejected);
     }
 
     @Override

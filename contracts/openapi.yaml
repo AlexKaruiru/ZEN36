@@ -10283,6 +10283,21 @@ paths:
               schema: { $ref: "#/components/schemas/VisitBillDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hms/visits/{visitNo}/reopen:
+    post:
+      tags: [hms]
+      operationId: reopenVisit
+      summary: Opens a billed visit again when finance rejected an invoice of it, so that its charges can be corrected and billed once more.
+      parameters:
+        - { name: visitNo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitBillDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/hms/orders/worklist:
     get:
       tags: [hms]
@@ -10685,6 +10700,22 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ProjectInvoiceDto" } }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/prj/projects/{code}/invoices/{sequence}/free:
+    post:
+      tags: [prj]
+      operationId: freeProjectInvoice
+      summary: After finance rejected the invoice, its hours and costs or its milestone can be billed again.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: sequence, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectInvoiceDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/prj/projects/{code}/bill:
     post:
       tags: [prj]
@@ -17199,7 +17230,7 @@ components:
         resultBy: { type: [string, "null"] }
     VisitInvoiceDto:
       type: object
-      required: [party, payerCode, invoiceNumber, amount, billedOn, claimStatus]
+      required: [party, payerCode, invoiceNumber, amount, billedOn, claimStatus, state]
       properties:
         party: { type: string, enum: [Patient, Payer] }
         payerCode: { type: string }
@@ -17208,6 +17239,7 @@ components:
         billedOn: { type: string, format: date }
         claimStatus: { type: string, enum: [NotAClaim, Pending, Submitted] }
         claimBatch: { type: [string, "null"] }
+        state: { type: string, enum: [Waiting, Approved, Rejected], description: What finance decided. }
     VisitBillDto:
       type: object
       required: [visitNo, total, payerTotal, patientTotal, invoices]
@@ -17508,10 +17540,12 @@ components:
         invoices: { type: array, items: { $ref: "#/components/schemas/ProjectInvoiceDto" } }
     ProjectInvoiceDto:
       type: object
-      required: [sequence, reference, kind, invoiceNumber, amount, invoiceDate, posted]
+      required: [sequence, reference, kind, invoiceNumber, amount, invoiceDate, posted, rejected, canFree]
       properties:
         invoiceId: { type: [string, "null"], format: uuid }
         posted: { type: boolean, description: Approved and in the ledger. }
+        rejected: { type: boolean }
+        canFree: { type: boolean, description: Rejected, and what it billed is not free to be billed again yet. }
         sequence: { type: integer }
         reference: { type: string }
         kind: { type: string, enum: [TimeAndMaterials, Milestone] }

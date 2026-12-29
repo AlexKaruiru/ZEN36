@@ -98,7 +98,7 @@ public class ProjectBillingService {
         var names = projects.customerNames();
         return projects.visible(List.of(ProjectStatus.Active, ProjectStatus.OnHold, ProjectStatus.Completed)).stream().filter(p -> p.getBilling() != BillingMethod.NonBillable)
             .map(p -> new BillingSummaryDto(p.getCode(), p.getName(), p.getCustomerCode(), ProjectService.nameOf(names, p), p.getBilling(), p.getStatus(),
-                ProjectService.sum(projects.invoices(p).stream().map(ProjectInvoice::getAmount)), projects.unbilled(p, null).total().add(p.reachedAmount()))).toList();
+                projects.billed(p), projects.unbilled(p, null).total().add(p.reachedAmount()))).toList();
     }
 
     /** What billing this project up to a date would invoice, and what was invoiced before. */
@@ -118,11 +118,28 @@ public class ProjectBillingService {
     @Transactional(readOnly = true)
     public List<ProjectInvoiceDto> invoices(String code) { return invoiceDtos(projects.project(code)); }
 
+    /** Finance rejected the invoice: its hours and costs, or its milestone, can be billed again. The invoice stays on record. */
+    public ProjectInvoiceDto free(String code, int sequence) {
+        var p = projects.locked(code);
+        var invoice = projects.invoices(p).stream().filter(i -> i.getSequence() == sequence).findFirst()
+            .orElseThrow(() -> PrjErrors.notFound("Invoice", p.getCode() + " " + sequence).toException());
+        var ar = receivables.findInvoice(p.getCustomerCode(), invoice.getReference());
+        if (invoice.getRejectedOn() != null || ar == null || !ar.rejected()) {
+            throw PrjErrors.rule("invoice_not_rejected", "Invoice " + invoice.getInvoiceNumber() + " can be billed again only once, and only after it was rejected.").toException();
+        }
+        invoice.reject(ProjectService.today());
+        store.list(TimeEntry.class, "select t from TimeEntry t where t.projectId = ?1 and t.invoiceNumber = ?2", p.getId(), invoice.getInvoiceNumber()).forEach(TimeEntry::free);
+        store.list(ProjectCost.class, "select c from ProjectCost c where c.projectId = ?1 and c.invoiceNumber = ?2", p.getId(), invoice.getInvoiceNumber()).forEach(ProjectCost::free);
+        p.getMilestones().stream().filter(m -> invoice.getInvoiceNumber().equals(m.getInvoiceNumber())).forEach(Milestone::free);
+        store.flush();
+        return dto(invoice, p);
+    }
+
     private List<ProjectInvoiceDto> invoiceDtos(Project p) { return projects.invoices(p).stream().map(i -> dto(i, p)).toList(); }
 
     private ProjectInvoiceDto dto(ProjectInvoice i, Project p) {
         var ar = receivables.findInvoice(p.getCustomerCode(), i.getReference());
         return new ProjectInvoiceDto(i.getSequence(), i.getReference(), i.getKind(), i.getInvoiceNumber(), i.getAmount(), i.getInvoiceDate(), i.getUpTo(), ar == null ? null : ar.invoiceId(),
-            ar != null && ar.posted());
+            ar != null && ar.posted(), i.getRejectedOn() != null || ar != null && ar.rejected(), i.getRejectedOn() == null && ar != null && ar.rejected());
     }
 }

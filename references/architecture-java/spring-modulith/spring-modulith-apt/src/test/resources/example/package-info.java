@@ -1,4 +1,0 @@
-/**
- * Test comment.
- */
-package example;

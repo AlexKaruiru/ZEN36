@@ -19,7 +19,12 @@ import {
   toast,
 } from "@/components/ui";
 import { useScreenTab } from "@/components/workspace/workspace";
-import { type Milestone, type ProjectBilling, projectsApi } from "@/lib/api/projects/projects";
+import {
+  type Milestone,
+  type ProjectBilling,
+  type ProjectInvoice,
+  projectsApi,
+} from "@/lib/api/projects/projects";
 import { formatDate, formatMoney, formatNumber, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { ProjectInvoices } from "./invoices-table";
@@ -82,6 +87,7 @@ function BillingPage({
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(msg("prj.billing.of", { name: b.name })), [setTitle, b.name]);
   const [doing, setDoing] = useState<Milestone | "time" | null>(null);
+  const [freeing, setFreeing] = useState<ProjectInvoice | null>(null);
   const milestone = doing !== null && doing !== "time" ? doing : null;
   const byTheHour = b.billing === "TimeAndMaterials";
   return (
@@ -117,7 +123,9 @@ function BillingPage({
                 { label: msg("doc.taxCode"), value: b.taxCode ?? msg("doc.noTax") },
                 {
                   label: msg("prj.billed"),
-                  value: formatMoney(b.invoices.reduce((sum, i) => sum + i.amount, 0)),
+                  value: formatMoney(
+                    b.invoices.reduce((sum, i) => (i.rejected && !i.canFree ? sum : sum + i.amount), 0),
+                  ),
                 },
                 { label: msg("prj.toBill"), value: byTheHour && formatMoney(b.total) },
               ]}
@@ -155,9 +163,20 @@ function BillingPage({
           </Section>
         )}
         <Section title={msg("prj.invoices")}>
-          <ProjectInvoices invoices={b.invoices} />
+          <ProjectInvoices invoices={b.invoices} onFree={setFreeing} />
         </Section>
       </div>
+      {freeing && (
+        <ActionDialog
+          open
+          onClose={() => setFreeing(null)}
+          title={msg("prj.invoice.free.title", { number: freeing.invoiceNumber })}
+          description={msg("prj.invoice.free.body")}
+          submitLabel={msg("prj.invoice.free")}
+          action={() => projectsApi.freeInvoice(b.code, freeing.sequence)}
+          refresh={[["prj"]]}
+        />
+      )}
       {doing && (
         <ActionDialog
           open

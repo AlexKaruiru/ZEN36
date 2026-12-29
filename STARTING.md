@@ -6,35 +6,24 @@ Read this first on any PC. Design: `plan.md`. Rules for Claude: `CLAUDE.md`. Whe
 ## What ZEN36 is (short)
 A modular ERP for schools, hospitals and banks (banks: back office only, never core banking).
 One **Next.js** frontend with a BFF, over **interchangeable backends** that share one OpenAPI contract.
-**.NET 11 first**, Java (Spring Boot 4) as a shell for later. **PostgreSQL 18** first. Modules are switched
+**.NET 11** and **Java (Spring Boot 4)** answer the same on every route. **PostgreSQL 18** first. Modules are switched
 on per customer by licence; the backend enforces it.
 
 ## Where things are
 
-| Folder | What | State |
-|---|---|---|
-| `plan.md` | The design (sections 0–14) | done |
-| `references/` | Cloned reference repos, git removed, read only. List + licences: `references/SOURCES.md` | done |
-| `contracts/openapi.yaml` | The API contract: system + Ledger endpoints | v0.1 |
-| `backends/dotnet/` | ASP.NET Core 11 modular monolith: Host, SharedKernel (base classes + audit), Infrastructure.Common, **Ledger module**, tests | **builds, 22 tests pass** |
-| `backends/java/` | Spring Boot 4.2 + Spring Modulith shell (layout + contract + modularity test) | written, not built |
-| `frontend/` | Next.js 16 + React 19 + Tailwind 4 + BFF proxy; home, chart of accounts, post-a-journal pages | written, not installed |
-| `db/postgres/` | **Schema as plain SQL migrations** (`migrations/ledger/001_initial.sql`, `002_guards.sql`), bootstrap, trial-balance view, optional function | written, not run on PostgreSQL |
-| `infra/docker-compose.yml` | PostgreSQL 18 for local dev | written, not run |
-| `modules/` | Module manifests (`core`, `fin`) | started |
-| `tools/zen.ps1` | One script for check / build / test / migration / migrate / run / front | works |
-| `.claude/` | Claude rules, mini agents, skills, notes (shared across PCs) | done |
-
-## The first slice (what is actually built)
-
-**Ledger (`fin`)**, end to end:
-- Chart of accounts: list, create (unique code).
-- Post a journal: at least 2 lines, each line one-sided, debits = credits, max 4 decimals, active accounts only.
-  Gap-free journal numbers (locked counter row).
-- Reverse a journal: posts the mirror image, marks the original Reversed. Posted journals are never edited.
-- `IPostingService` in `Ledger.Contracts`: how every other module (payroll, procurement…) will post.
-- Database guards (`db/postgres/migrations/ledger/002_guards.sql`): journal must balance at COMMIT, posted lines can't be updated or deleted,
-  a journal header can only go Posted → Reversed.
+| Folder | What |
+|---|---|
+| `plan.md` | The design |
+| `docs/` | Guides, pitch, benchmark, road to 80%, test log. Start with `docs/SYSTEM_OVERVIEW.md` |
+| `contracts/openapi.yaml` | The API contract of all modules |
+| `backends/dotnet/` | ASP.NET Core modular monolith: Host, shared code, 18 modules, tests |
+| `backends/java/` | The same in Spring Boot, with its own tests |
+| `frontend/` | Next.js 16, React 19, Tailwind 4, with a BFF |
+| `db/postgres/` | The schema as plain SQL migrations, used by both backends |
+| `infra/` | PostgreSQL in Docker for development |
+| `modules/` | One manifest per module: what it needs, its permissions |
+| `tools/` | `zen.ps1` (build, test, migrate, run), `backup.ps1` and `restore.ps1` |
+| `.claude/` | Rules, agents, skills and notes for Claude |
 
 **Shared layer** (`Zen36.SharedKernel` + `Zen36.Infrastructure.Common`):
 - **Database schema = plain SQL files** shared by both backends, applied automatically by a small runner
@@ -62,8 +51,7 @@ Run `.\tools\zen.ps1 check` on any PC to see what it can do. Record every run on
 
 ## Runbook for a full dev PC (do in order, tick in TEST_LOG)
 
-0. **New PC, before the first clone:** `git config --global core.longpaths true` (some `references/` paths pass
-   Windows' 260-character limit; without it the clone or `git add` fails with "Filename too long").
+0. **New PC, before the first clone:** `git config --global core.longpaths true` (the history still holds long paths).
 1. `git pull`, then `.\tools\zen.ps1 check`.
 2. **Database:** `copy infra\.env.example infra\.env`, then
    `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d`
@@ -181,10 +169,6 @@ Steps for .NET: install SDK → change the four files → `.\tools\zen.ps1 build
 What keeps it easy: warnings as errors (breaking changes show at once), architecture + unit tests, no
 version numbers scattered in project files, and staying close to latest so each jump is small.
 
-## Next steps after the runbook passes
-- Decide the open items in plan.md §14 (UI kit, authentication provider, hosting).
-- Authentication → replaces the dev user (`Auth:DevUserName`) in `HttpCurrentUser`.
-- Signed licence entitlements instead of `Licensing:EnabledModules`.
-- Accounting periods (open/close) and the trial-balance endpoint in the contract.
-- Second module: HR & payroll posting through `IPostingService` (`/zen-new-module Hr hr`).
-- Shared contract test suite that runs against .NET and later Java.
+## What comes next
+
+`docs/ROAD_TO_80.md` has the order, `.claude/notes/STATE.md` every open gap.

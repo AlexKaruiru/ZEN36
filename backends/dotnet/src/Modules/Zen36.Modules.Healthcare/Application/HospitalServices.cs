@@ -844,15 +844,26 @@ public sealed class HospitalBillingService(IHospitalRepository store, IHospitalU
 
         var patient = (await One<Patient>(p => p.Id == visit.PatientId, cancellationToken))!;
         var existing = await Store.ListAsync<VisitInvoice>(i => i.VisitId == visit.Id, cancellationToken);
-        foreach (var (party, customer, name, reference, share) in new[]
+        var standing = existing.Where(i => i.RejectedOn is null).ToDictionary(i => i.Party);
+        foreach (var i in standing.Values)
         {
-            (BillParty.Patient, patient.CustomerCode, patient.FullName, $"HMS-{visit.VisitNo}", (Func<Charge, decimal>)(c => c.PatientShare)),
-            (BillParty.Payer, o.PayerPrefix + payer.Code, payer.Name, $"HMS-{visit.VisitNo}-C", c => c.PayerShare),
+            // Only possible after a reopening: the other party's invoice was not rejected and stays as it is.
+            if (charges.Sum(c => i.Party == BillParty.Patient ? c.PatientShare : c.PayerShare) != i.Amount)
+            {
+                return HmsErrors.Rule("invoice_stands", $"Invoice {i.InvoiceNumber} of {i.Amount:0.00} stands, so the charges for that party cannot change: reject it or credit it first.");
+            }
+        }
+
+        foreach (var (party, name, share) in new[]
+        {
+            (BillParty.Patient, patient.FullName, (Func<Charge, decimal>)(c => c.PatientShare)),
+            (BillParty.Payer, payer.Name, c => c.PayerShare),
         })
         {
+            var (customer, reference) = (CustomerOf(party, patient, payer.Code), Reference(visit, party, existing));
             var lines = charges.Where(c => share(c) > 0).GroupBy(c => (c.Description, c.IncomeAccountCode))
                 .Select(g => new ArInvoiceLineInput(g.Key.Description, g.Key.IncomeAccountCode, 1, g.Sum(share), null)).ToList();
-            if (lines.Count == 0 || existing.Any(i => i.Party == party))
+            if (lines.Count == 0 || standing.ContainsKey(party))
             {
                 continue;
             }
@@ -892,6 +903,65 @@ public sealed class HospitalBillingService(IHospitalRepository store, IHospitalU
         return await BillDtoAsync(visit, charges, cancellationToken);
     }
 
+    /// <summary>
+    /// Opens a billed visit again when finance rejected an invoice of it. The rejected invoice stays on record; the next
+    /// bill gets a new reference ("HMS-visitno-2"). An invoice that was not rejected stands and is not raised again.
+    /// </summary>
+    public async Task<Result<BillDto>> ReopenAsync(string visitNo, CancellationToken cancellationToken)
+    {
+        if (await VisitAsync(visitNo, cancellationToken) is not { } visit)
+        {
+            return HmsErrors.NotFound("Visit", visitNo);
+        }
+
+        var all = await Store.ListAsync<VisitInvoice>(i => i.VisitId == visit.Id, cancellationToken);
+        var states = await StatesAsync(visit, all, cancellationToken);
+        var rejected = all.Where(i => i.RejectedOn is null && states[i.Id] == InvoiceState.Rejected).ToList();
+        if (visit.IsOpen || rejected.Count == 0)
+        {
+            return HmsErrors.Rule("nothing_rejected", $"Visit {visit.VisitNo} can be opened again only when it is billed and an invoice of it was rejected.");
+        }
+
+        var other = HmsErrors.Rule("open_visit", $"The patient of visit {visit.VisitNo} has another open visit: bill that one first.");
+        if (await One<Visit>(v => v.PatientId == visit.PatientId && v.ClosedAt == null, cancellationToken) is not null)
+        {
+            return other;
+        }
+
+        rejected.ForEach(i => i.Reject(clock.Today));
+        visit.Reopen();
+        return await unitOfWork.TrySaveChangesAsync(cancellationToken)
+            ? await BillDtoAsync(visit, await Store.ListAsync<Charge>(c => c.VisitId == visit.Id, cancellationToken), cancellationToken)
+            : other;
+    }
+
+    private string CustomerOf(BillParty party, Patient patient, string payerCode) => party == BillParty.Patient ? patient.CustomerCode : options.Value.PayerPrefix + payerCode;
+
+    /// <summary>The reference of the party's standing invoice, or of its next one: each rejected one before it counts.</summary>
+    private static string Reference(Visit visit, BillParty party, IEnumerable<VisitInvoice> all)
+    {
+        var times = all.Count(i => i.Party == party && i.RejectedOn is not null) + 1;
+        return $"HMS-{visit.VisitNo}{(party == BillParty.Payer ? "-C" : string.Empty)}{(times == 1 ? string.Empty : $"-{times}")}";
+    }
+
+    private async Task<Dictionary<Guid, InvoiceState>> StatesAsync(Visit visit, List<VisitInvoice> all, CancellationToken ct)
+    {
+        var states = new Dictionary<Guid, InvoiceState>();
+        if (all.Count == 0)
+        {
+            return states;
+        }
+
+        var patient = (await One<Patient>(p => p.Id == visit.PatientId, ct))!;
+        foreach (var i in all)
+        {
+            var found = i.RejectedOn is null ? await receivables.FindInvoiceAsync(CustomerOf(i.Party, patient, i.PayerCode), Reference(visit, i.Party, all), ct) : null;
+            states[i.Id] = i.RejectedOn is not null || found is { Rejected: true } ? InvoiceState.Rejected : found is { Posted: true } ? InvoiceState.Approved : InvoiceState.Waiting;
+        }
+
+        return states;
+    }
+
     public async Task<Result<BillDto>> GetBillAsync(string visitNo, CancellationToken cancellationToken) =>
         await VisitAsync(visitNo, cancellationToken) is { } visit
             ? await BillDtoAsync(visit, await Store.ListAsync<Charge>(c => c.VisitId == visit.Id, cancellationToken), cancellationToken)
@@ -901,7 +971,7 @@ public sealed class HospitalBillingService(IHospitalRepository store, IHospitalU
     public async Task<IReadOnlyList<ClaimDto>> ClaimsAsync(string? payerCode, DateOnly from, DateOnly to, ClaimStatus? status, CancellationToken cancellationToken)
     {
         var payer = string.IsNullOrWhiteSpace(payerCode) ? null : Norm(payerCode);
-        var claims = await Store.ListAsync<VisitInvoice>(i => i.Party == BillParty.Payer && i.BilledOn >= from && i.BilledOn <= to
+        var claims = await Store.ListAsync<VisitInvoice>(i => i.Party == BillParty.Payer && i.RejectedOn == null && i.BilledOn >= from && i.BilledOn <= to
             && (payer == null || i.PayerCode == payer) && (status == null || i.ClaimStatus == status), cancellationToken);
         var visitIds = claims.Select(c => c.VisitId).ToList();
         var visits = (await Store.ListAsync<Visit>(v => visitIds.Contains(v.Id), cancellationToken)).ToDictionary(v => v.Id);
@@ -926,7 +996,7 @@ public sealed class HospitalBillingService(IHospitalRepository store, IHospitalU
         var payer = Norm(request.PayerCode);
         var from = new DateOnly(request.Year, request.Month, 1);
         var to = from.AddMonths(1).AddDays(-1);
-        var pending = await Store.ListAsync<VisitInvoice>(i => i.Party == BillParty.Payer && i.PayerCode == payer && i.ClaimStatus == ClaimStatus.Pending
+        var pending = await Store.ListAsync<VisitInvoice>(i => i.Party == BillParty.Payer && i.PayerCode == payer && i.ClaimStatus == ClaimStatus.Pending && i.RejectedOn == null
             && i.BilledOn >= from && i.BilledOn <= to, cancellationToken);
         if (pending.Count == 0)
         {
@@ -938,8 +1008,12 @@ public sealed class HospitalBillingService(IHospitalRepository store, IHospitalU
         return new ClaimSubmissionDto(request.Batch.Trim(), pending.Count, pending.Sum(i => i.Amount));
     }
 
-    private async Task<BillDto> BillDtoAsync(Visit visit, List<Charge> charges, CancellationToken ct) =>
-        new(visit.VisitNo, charges.Sum(c => c.Amount), charges.Sum(c => c.PayerShare), charges.Sum(c => c.PatientShare),
-            [.. (await Store.ListAsync<VisitInvoice>(i => i.VisitId == visit.Id, ct)).OrderBy(i => i.Party)
-                .Select(i => new VisitInvoiceDto(i.Party, i.PayerCode, i.InvoiceNumber, i.Amount, i.BilledOn, i.ClaimStatus, i.ClaimBatch))]);
+    private async Task<BillDto> BillDtoAsync(Visit visit, List<Charge> charges, CancellationToken ct)
+    {
+        var invoices = await Store.ListAsync<VisitInvoice>(i => i.VisitId == visit.Id, ct);
+        var states = await StatesAsync(visit, invoices, ct);
+        return new(visit.VisitNo, charges.Sum(c => c.Amount), charges.Sum(c => c.PayerShare), charges.Sum(c => c.PatientShare),
+            [.. invoices.OrderBy(i => i.Party).ThenBy(i => i.InvoiceNumber)
+                .Select(i => new VisitInvoiceDto(i.Party, i.PayerCode, i.InvoiceNumber, i.Amount, i.BilledOn, i.ClaimStatus, i.ClaimBatch, states[i.Id]))]);
+    }
 }

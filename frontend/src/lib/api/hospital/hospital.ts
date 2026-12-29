@@ -97,6 +97,7 @@ export const hospitalApi = {
 
   bill: (no: string) => get<Bill>(`${at("visits", no)}/bill`),
   billNow: (no: string) => send<Bill>("POST", `${at("visits", no)}/bill`, undefined),
+  reopen: (no: string) => send<Bill>("POST", `${at("visits", no)}/reopen`, undefined),
   billed: (range: { from: string; to: string }) =>
     get<BilledVisit[]>(`${root}/visits/billed${query({ ...range })}`),
   claims: (range: { from: string; to: string }) => get<Claim[]>(`${root}/claims${query({ ...range })}`),

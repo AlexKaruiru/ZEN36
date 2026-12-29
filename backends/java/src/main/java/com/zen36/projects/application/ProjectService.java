@@ -128,6 +128,15 @@ public class ProjectService implements ProjectCosting {
         if (status == ProjectStatus.Closed && unbilled(p, null).total().add(p.reachedAmount()).signum() > 0) {
             throw PrjErrors.rule("unbilled", "Project " + p.getCode() + " has unbilled time, costs or milestones: bill them first.").toException();
         }
+        if (status == ProjectStatus.Closed) {
+            for (var i : invoices(p)) {
+                var ar = i.getRejectedOn() == null ? receivables.findInvoice(p.getCustomerCode(), i.getReference()) : null;
+                if (ar != null && !ar.posted()) {
+                    throw PrjErrors.rule("invoice_not_posted", "Invoice " + i.getInvoiceNumber() + " is not approved: a closed project could not be billed again if it is rejected.")
+                        .toException();
+                }
+            }
+        }
         p.moveTo(status);
         store.flush();
         return dto(p);
@@ -257,6 +266,9 @@ public class ProjectService implements ProjectCosting {
 
     List<ProjectInvoice> invoices(Project p) { return store.list(ProjectInvoice.class, "select i from ProjectInvoice i where i.projectId = ?1 order by i.sequence", p.getId()); }
 
+    /** Without the invoices whose hours, costs or milestone were freed after a rejection. */
+    BigDecimal billed(Project p) { return sum(invoices(p).stream().filter(i -> i.getRejectedOn() == null).map(ProjectInvoice::getAmount)); }
+
     ProjectDto dto(Project p) {
         var time = store.list(TimeEntry.class, "select t from TimeEntry t where t.projectId = ?1 and t.status = ?2", p.getId(), TimeStatus.Approved);
         var costs = costs(p);
@@ -268,7 +280,7 @@ public class ProjectService implements ProjectCosting {
                 costs.stream().filter(c -> c.getTaskId().equals(t.getId())).map(ProjectCost::getAmount))))).toList();
         return new ProjectDto(p.getCode(), p.getName(), p.getManager(), p.getCustomerCode(), nameOf(customerNames(), p), p.getBranch(), p.getBilling(), p.getContractValue(), p.getIncomeAccountCode(),
             p.getTaxCode(), p.getStartDate(), p.getEndDate(), p.getStatus(), sum(tasks.stream().map(ProjectTaskDto::budgetHours)), sum(tasks.stream().map(ProjectTaskDto::budgetCost)),
-            sum(tasks.stream().map(ProjectTaskDto::hours)), sum(tasks.stream().map(ProjectTaskDto::cost)), sum(invoices(p).stream().map(ProjectInvoice::getAmount)), unbilled, tasks,
+            sum(tasks.stream().map(ProjectTaskDto::hours)), sum(tasks.stream().map(ProjectTaskDto::cost)), billed(p), unbilled, tasks,
             p.getMembers().stream().sorted(Comparator.comparing(ProjectMember::getUserName)).map(ProjectMemberDto::of).toList(), milestones(p));
     }
 

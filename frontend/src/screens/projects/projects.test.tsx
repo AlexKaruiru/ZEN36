@@ -150,6 +150,8 @@ const billing: ProjectBilling = {
       invoiceNumber: "INV-1",
       invoiceId: "i1",
       posted: true,
+      rejected: false,
+      canFree: false,
     },
   ],
 };

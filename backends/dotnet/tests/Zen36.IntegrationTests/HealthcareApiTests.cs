@@ -173,6 +173,16 @@ public sealed class HealthcareApiTests(PostgresApiFixture fixture) : IClassFixtu
         Assert.Equal(2, bill.GetProperty("invoices").GetArrayLength());
         Assert.False((await c.PostAsJsonAsync($"/api/v1/hms/visits/{no}/notes", new { kind = "Progress", text = "After billing" }, Ct)).IsSuccessStatusCode); // closed
 
+        // ---- Finance rejects the claim: the visit opens again and only the claim is billed anew.
+        Assert.False((await c.PostAsync($"/api/v1/hms/visits/{no}/reopen", null, Ct)).IsSuccessStatusCode);
+        Assert.True(await SqlRefused($"UPDATE hms.visits SET closed_at = NULL WHERE visit_no = '{no}'"));
+        var rejected = (await Expect(await c.GetAsync("/api/v1/ledger/ar/invoices?customer=PY-INS1", Ct), HttpStatusCode.OK))[0].GetProperty("id").GetGuid();
+        await Expect(await As("checker").PostAsJsonAsync($"/api/v1/ledger/ar/invoices/{rejected}/reject", new { remarks = "Wrong member" }, Ct), HttpStatusCode.OK);
+        await Expect(await c.PostAsync($"/api/v1/hms/visits/{no}/reopen", null, Ct), Saved);
+        bill = await Expect(await c.PostAsync($"/api/v1/hms/visits/{no}/bill", null, Ct), Saved);
+        Assert.Equal(["Waiting", "Rejected", "Waiting"], bill.GetProperty("invoices").EnumerateArray().Select(i => i.GetProperty("state").GetString()));
+        Assert.True(await SqlRefused("UPDATE hms.visit_invoices SET claim_batch = 'X' WHERE rejected_on IS NOT NULL"));
+
         var billed = await Expect(await c.GetAsync($"/api/v1/hms/visits/billed?from={DateTime.UtcNow.AddDays(-1):yyyy-MM-dd}&to={DateTime.UtcNow:yyyy-MM-dd}", Ct), HttpStatusCode.OK);
         Assert.Equal(total, billed[0].GetProperty("total").GetDecimal());
         Assert.StartsWith("J02.9", (await Expect(await c.GetAsync("/api/v1/hms/patients/P001/visits", Ct), HttpStatusCode.OK))[0].GetProperty("diagnosis").GetString());

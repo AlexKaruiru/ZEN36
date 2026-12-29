@@ -76,6 +76,9 @@ public sealed class Visit : AuditableEntity
 
     public void Close(DateTimeOffset at) => ClosedAt = at;
 
+    /// <summary>Open again because an invoice was rejected: charges can be corrected and billed once more.</summary>
+    public void Reopen() => (ClosedAt, Stage) = (null, VisitStage.Billing);
+
     /// <summary>Nights in bed (at least one), counted by calendar date.</summary>
     public int BedDays(DateOnly until) => AdmittedAt is { } a ? Math.Max(1, until.DayNumber - DateOnly.FromDateTime(a.UtcDateTime).DayNumber) : 0;
 }
@@ -369,6 +372,11 @@ public sealed class VisitInvoice : AuditableEntity
     public string? ClaimBatch { get; private set; }
 
     public DateOnly? SubmittedOn { get; private set; }
+
+    /// <summary>Set when the visit was reopened because finance rejected this invoice; it then no longer counts.</summary>
+    public DateOnly? RejectedOn { get; private set; }
+
+    public void Reject(DateOnly on) => RejectedOn = on;
 
     public void Submit(string batch, DateOnly on) => (ClaimStatus, ClaimBatch, SubmittedOn) = (ClaimStatus.Submitted, batch, on);
 }

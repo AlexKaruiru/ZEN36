@@ -106,6 +106,9 @@ public class TimeEntry extends AuditableEntity {
 
     public void invoiced(String number) { invoiceNumber = number; }
 
+    /** Its invoice was rejected: it can be billed again. */
+    public void free() { invoiceNumber = null; }
+
     private void move(boolean allowed, TimeStatus to) {
         if (!allowed) {
             throw PrjErrors.rule("time_state", "Time entry is " + status + ".").toException();

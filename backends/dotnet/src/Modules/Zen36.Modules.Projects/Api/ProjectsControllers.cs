@@ -91,6 +91,11 @@ public sealed class ProjectsController(ProjectService projects) : PrjControllerB
     [RequirePermission("prj.projects.view")]
     public async Task<ActionResult<IReadOnlyList<ProjectInvoiceDto>>> Invoices(string code, CancellationToken ct) => Respond(await projects.InvoicesAsync(code, ct));
 
+    /// <summary>After finance rejected the invoice: what it billed can be billed again.</summary>
+    [HttpPost("{code}/invoices/{sequence:int}/free")]
+    [RequirePermission("prj.billing")]
+    public async Task<ActionResult<ProjectInvoiceDto>> FreeInvoice(string code, int sequence, CancellationToken ct) => Respond(await projects.FreeInvoiceAsync(code, sequence, ct));
+
     /// <summary>Invoices approved billable time and billable costs up to a date through AR. Safe to retry.</summary>
     [HttpPost("{code}/bill")]
     [RequirePermission("prj.billing")]

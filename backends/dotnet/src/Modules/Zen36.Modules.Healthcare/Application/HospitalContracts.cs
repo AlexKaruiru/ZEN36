@@ -103,7 +103,15 @@ public sealed record WorklistEntryDto(Guid OrderId, string VisitNo, string Patie
     OrderStatus Status, DateTimeOffset OrderedAt, string? Result, bool? Abnormal, string? ResultBy);
 
 // Billing and claims
-public sealed record VisitInvoiceDto(BillParty Party, string PayerCode, string InvoiceNumber, decimal Amount, DateOnly BilledOn, ClaimStatus ClaimStatus, string? ClaimBatch);
+/// <summary>What finance decided about an invoice.</summary>
+public enum InvoiceState
+{
+    Waiting,
+    Approved,
+    Rejected,
+}
+
+public sealed record VisitInvoiceDto(BillParty Party, string PayerCode, string InvoiceNumber, decimal Amount, DateOnly BilledOn, ClaimStatus ClaimStatus, string? ClaimBatch, InvoiceState State);
 
 public sealed record BillDto(string VisitNo, decimal Total, decimal PayerTotal, decimal PatientTotal, IReadOnlyList<VisitInvoiceDto> Invoices);
 

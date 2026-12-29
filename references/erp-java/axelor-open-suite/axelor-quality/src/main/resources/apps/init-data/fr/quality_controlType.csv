@@ -1,3 +1,0 @@
-"importId";"name";"conformityFormula"
-"1";"Couleur";"return $planAttrs.acceptedColor == $entryAttrs.currentColor;"
-"2";"Dimension";"return ($entryAttrs.mesuredDim >= $planAttrs.acceptedDimension - $planAttrs.minTolerance) && ($entryAttrs.mesuredDim <= $planAttrs.acceptedDimension + $planAttrs.maxTolerance) "

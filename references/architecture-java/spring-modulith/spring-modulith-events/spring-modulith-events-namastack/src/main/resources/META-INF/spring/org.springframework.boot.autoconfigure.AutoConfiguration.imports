@@ -1,2 +1,0 @@
-org.springframework.modulith.events.namastack.NamastackOutboxModeValidationConfiguration
-org.springframework.modulith.events.namastack.NamastackOutboxEventRecorderAutoConfiguration

@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** An AR invoice raised for the project; reference is "PRJ-code-sequence" so a retry finds the invoice already made. Never changed. */
+/** An AR invoice raised for the project; reference is "PRJ-code-sequence" so a retry finds the invoice already made. Only its rejection is noted later. */
 @Entity
 @Table(name = "invoices", schema = "prj")
 public class ProjectInvoice {
@@ -40,6 +40,10 @@ public class ProjectInvoice {
     @Column(name = "up_to")
     private LocalDate upTo;
 
+    /** Set when what it billed was freed because finance rejected it; it then no longer counts. */
+    @Column(name = "rejected_on")
+    private LocalDate rejectedOn;
+
     protected ProjectInvoice() { }
 
     public ProjectInvoice(UUID projectId, int sequence, String reference, ProjectInvoiceKind kind, String invoiceNumber, BigDecimal amount, LocalDate invoiceDate, LocalDate upTo) {
@@ -52,6 +56,10 @@ public class ProjectInvoice {
         this.invoiceDate = invoiceDate;
         this.upTo = upTo;
     }
+
+    public LocalDate getRejectedOn() { return rejectedOn; }
+
+    public void reject(LocalDate on) { rejectedOn = on; }
 
     public UUID getId() { return id; }
 

@@ -77,9 +77,9 @@ public sealed record ProjectCostDto(Guid Id, string TaskCode, DateOnly Date, Cos
 /// <summary>Bills approved billable time and billable costs dated up to UpTo (default today).</summary>
 public sealed record BillProjectRequest(DateOnly? UpTo = null);
 
-/// <summary>Amount is before tax. Posted: the invoice is approved and in the ledger.</summary>
+/// <summary>Amount is before tax. Posted: approved and in the ledger. CanFree: rejected, and what it billed is not free yet.</summary>
 public sealed record ProjectInvoiceDto(int Sequence, string Reference, ProjectInvoiceKind Kind, string InvoiceNumber, decimal Amount, DateOnly InvoiceDate, DateOnly? UpTo,
-    Guid? InvoiceId, bool Posted);
+    Guid? InvoiceId, bool Posted, bool Rejected, bool CanFree);
 
 /// <summary>A billable project that is not closed, with what can be invoiced now.</summary>
 public sealed record BillingSummaryDto(string Code, string Name, string CustomerCode, string CustomerName, BillingMethod Billing, ProjectStatus Status, decimal Billed, decimal Unbilled);

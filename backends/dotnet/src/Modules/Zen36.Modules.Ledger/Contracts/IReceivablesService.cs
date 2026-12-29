@@ -22,7 +22,8 @@ public interface IReceivablesService
 
 public sealed record CustomerInfo(string Code, string Name, string CurrencyCode, bool IsBaseCurrency, bool IsActive);
 
-public sealed record ExistingArInvoice(Guid InvoiceId, string Number, decimal GrossTotal, bool Posted);
+/// <param name="Rejected">Refused at approval, for good: the caller may free what it billed and bill it again under a new reference.</param>
+public sealed record ExistingArInvoice(Guid InvoiceId, string Number, decimal GrossTotal, bool Posted, bool Rejected = false);
 
 /// <param name="SourceModule">Licence code of the caller, e.g. "sales".</param>
 public sealed record CreateArInvoiceCommand(
