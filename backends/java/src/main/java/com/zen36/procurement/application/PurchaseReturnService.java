@@ -141,7 +141,7 @@ public class PurchaseReturnService {
         if (!stockLines.isEmpty()) {
             var command = new ReverseStock(new Source(back.sourceKey(), PurchasingService.SOURCE_MODULE, back.getVerifiedBy(), back.getNumber()), receipt.sourceKey(), back.getDate(), grni,
                 stockLines);
-            stockNumber = PurchasingService.moved(ownTransaction.run(() -> stock.sendBack(command)));
+            stockNumber = ownTransaction.run(() -> stock.sendBack(command)).numberOrRefusal();
         }
         var charged = back.getLines().stream().filter(l -> l.getUnitPrice().signum() > 0).toList(); // nothing to debit on what was free
         if (invoice != null && !charged.isEmpty()) {

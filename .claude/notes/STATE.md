@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (6 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (7 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,8 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: sales on Java** (332 of 705 routes). `StockMovements.Moved.numberOrRefusal()` is shared by every module that moves stock. A `/post`
+  that is refused again answers 422, after the refusal is kept. Next: `pos`.
 - **2026-12-29: procurement on Java** (291 of 705 routes). `ApprovableEntity` documents that move stock extend `PostableEntity`
   (`infrastructure/auditing`): a refusal by inventory or the ledger is kept on the record and `/post` tries again. Next: `sales`.
 - **2026-12-29: inventory on Java** (267 of 705 routes; `fin`, `iam`, `fa`, `tax`, `inv`). For the next modules: `inventory.contracts` is `InventoryCatalog`
@@ -416,11 +418,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PR-12 | An e-mail to a supplier or customer has no address filled in for someone who may not see them | open | open | open |
 | PR-13 | Orders: search beyond the newest 500 | open | open | open |
 
-**Sales (sales)** · Java: 0 of 41 routes
+**Sales (sales)** · Java: 41 of 41 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| SA-00 | The module itself: what .NET has today | done | done | open |
+| SA-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | SA-01 | Prices: a discount on the whole order, prices for services (only stock items have one), promotions with an end date, prices with tax included, approval of a price change | open | open | open |
 | SA-02 | Quotes: copy or new version of one, customer accepts on-line, quote from a CRM opportunity, making the customer from a quote | open | open | open |
 | SA-03 | Credit-limit / overdue check when the order is approved (AR has ExposureAsync; not called from sales yet) | open | open | open |

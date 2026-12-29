@@ -130,6 +130,12 @@ public final class SetupServices {
                 .stream().map(ExchangeRateDto::of).toList();
         }
 
+        @Override
+        public String baseCurrency() {
+            var currency = store.first(Currency.class, "select c from Currency c where c.isBase = true");
+            return currency == null ? null : currency.getCode();
+        }
+
         public ExchangeRateDto create(CreateExchangeRateRequest request) {
             var base = base(store);
             var currency = currency(store, Rules.code(request.currencyCode()));

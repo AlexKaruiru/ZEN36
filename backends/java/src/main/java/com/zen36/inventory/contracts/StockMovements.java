@@ -1,6 +1,7 @@
 package com.zen36.inventory.contracts;
 
 
+import com.zen36.sharedkernel.Error;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -49,5 +50,14 @@ public interface StockMovements {
     record ReverseStock(Source source, String earlierKey, LocalDate date, String contraAccountCode, List<IssueLine> lines) { }
 
     /** postingError: why the ledger refused it (stock did not move); null once posted. */
-    record Moved(UUID documentId, String number, boolean posted, String postingError) { }
+    record Moved(UUID documentId, String number, boolean posted, String postingError) {
+
+        /** The document's number; when the ledger refused it, that is thrown. */
+        public String numberOrRefusal() {
+            if (!posted) {
+                throw Error.rule("inv.stock_refused", postingError == null ? "Not posted." : postingError).toException();
+            }
+            return number;
+        }
+    }
 }

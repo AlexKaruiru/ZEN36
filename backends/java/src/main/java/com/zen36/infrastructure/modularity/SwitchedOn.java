@@ -18,7 +18,7 @@ public final class SwitchedOn {
 
     /** Package to licence code. A module without a line here stops the start. */
     private static final Map<String, String> CODES = Map.of("identity", "core", "ledger", "fin", "fixedassets", "fa", "tax", "tax",
-        "inventory", "inv", "procurement", "proc");
+        "inventory", "inv", "procurement", "proc", "sales", "sales");
 
     /** Always on, or no module at all. */
     private static final Set<String> ALWAYS = Set.of("core", "fin");

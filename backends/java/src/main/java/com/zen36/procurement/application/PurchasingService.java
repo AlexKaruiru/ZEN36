@@ -26,7 +26,6 @@ import com.zen36.procurement.domain.*;
 import com.zen36.procurement.domain.PurchaseOrder.LineInput;
 import com.zen36.procurement.domain.PurchaseOrder.Terms;
 import com.zen36.sharedkernel.Error.DomainException;
-import com.zen36.sharedkernel.Error;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -225,7 +224,7 @@ public class PurchasingService {
             var command = new ReceiveStock(new Source(receipt.sourceKey(), SOURCE_MODULE, receipt.getVerifiedBy(), receipt.getNumber()), receipt.getDate(), receipt.getWarehouseCode(),
                 ProcAccounts.grni(chart, options.get()), lines);
             try {
-                stockNumber = moved(ownTransaction.run(() -> stock.receive(command)));
+                stockNumber = ownTransaction.run(() -> stock.receive(command)).numberOrRefusal();
             } catch (DomainException refused) {
                 receipt.markPostingFailed(refused.error().message());
                 store.flush();
@@ -235,14 +234,6 @@ public class PurchasingService {
         order.receive(receipt.quantities());
         receipt.markPosted(stockNumber);
         store.flush();
-    }
-
-    /** The stock document's number; a refusal by the ledger, kept there, is thrown here. */
-    static String moved(Moved moved) {
-        if (!moved.posted()) {
-            throw Error.rule("proc.stock_refused", moved.postingError() == null ? "not posted" : moved.postingError()).toException();
-        }
-        return moved.number();
     }
 
     private GoodsReceiptDto changeReceipt(UUID id, BiConsumer<GoodsReceipt, PurchaseOrder> work) {
