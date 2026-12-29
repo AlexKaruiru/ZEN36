@@ -52,6 +52,9 @@ public class StudentService {
         if (Math.abs(r.year() - r.admittedOn().getYear()) > 1) {
             throw EduErrors.invalid("The enrolment year must be the admission year (or next to it).").toException();
         }
+        if (store.first(Student.class, "select s from Student s where s.admissionNo = ?1", student.getAdmissionNo()) != null) {
+            throw EduErrors.exists("Student", student.getAdmissionNo()).toException();
+        }
         store.add(student);
         store.flushOr(EduErrors.exists("Student", student.getAdmissionNo()));
         store.add(new Enrolment(student.getId(), r.year(), stream.getId()));

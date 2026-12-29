@@ -194,6 +194,9 @@ public sealed class SchoolService(
     public async Task<Result<StudentDto>> GetStudentAsync(string admissionNo, CancellationToken cancellationToken) =>
         await StudentAsync(admissionNo, cancellationToken) is { } s ? await DtoAsync(s, cancellationToken) : EduErrors.NotFound("Student", admissionNo);
 
+    public Task<Result<ImportResult>> ImportStudentsAsync(ImportRequest<AdmitStudentRequest> request, CancellationToken cancellationToken) =>
+        RowImport.RunAsync(unitOfWork, request, AdmitAsync, cancellationToken);
+
     /// <summary>Admits a student into a stream for a year. Their AR account (prefix + admission no) is opened at the first fee billing.</summary>
     public async Task<Result<StudentDto>> AdmitAsync(AdmitStudentRequest request, CancellationToken cancellationToken)
     {

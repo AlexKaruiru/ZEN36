@@ -3,6 +3,8 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
+- **Next (from 2026-12-29):** 1. the import screen (DM-01): one shared screen for the six lists, template to download, the browser reads Excel with `exceljs`
+  (already there) or CSV with `lib/delimited.ts`, then check, then import; an Import button on each list. 2. Imports by webhook (DM-09).
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -573,7 +575,8 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | DM-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
-| DM-01 | Permissions per folder / per linked record: whoever has `edms.documents.view` also sees files of confidential cases and contracts | open | open | open |
+| DM-01 | Import of accounts, customers, suppliers, items, staff, students from Excel or CSV: check first, then all or nothing (`POST .../import`, `RowImport`, at most 2,000 rows) | done 2026-12-29 | open: next | done 2026-12-29 |
+| DM-09 | Imports by webhook: another system sends its records in with its app key, through the same import step (asked by the user 2026-12-29, after DM-01) | open | open | open |
 | DM-02 | Log downloads (who read what) | open | open | open |
 | DM-03 | OCR and full-text search (pgvector / AI extraction later per plan §11) | open | open | open |
 | DM-04 | E-signature hooks | open | open | open |

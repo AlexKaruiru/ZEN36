@@ -8,6 +8,8 @@ namespace Zen36.Infrastructure.Common.Api;
 [ApiController]
 public abstract class ApiControllerBase : ControllerBase
 {
+    protected ActionResult<T> OkOrProblem<T>(Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+
     protected ObjectResult ToProblem(Error error)
     {
         var status = error.Type switch

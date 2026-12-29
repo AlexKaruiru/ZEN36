@@ -1,5 +1,6 @@
 package com.zen36.hr.api;
 
+import com.zen36.infrastructure.api.RowImport;
 import com.zen36.hr.application.*;
 import com.zen36.hr.application.HrDtos.*;
 import com.zen36.hr.domain.HrErrors;
@@ -88,11 +89,13 @@ public final class HrControllers {
         private final HrSetupService setup;
         private final PayrollService payroll;
         private final PayrollReturnsService returns;
+        private final RowImport rowImport;
 
-        public Employees(HrSetupService setup, PayrollService payroll, PayrollReturnsService returns) {
+        public Employees(HrSetupService setup, PayrollService payroll, PayrollReturnsService returns, RowImport rowImport) {
             this.setup = setup;
             this.payroll = payroll;
             this.returns = returns;
+            this.rowImport = rowImport;
         }
 
         @GetMapping
@@ -107,6 +110,10 @@ public final class HrControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("hr.employees.edit")
         public EmployeeDto create(@Valid @RequestBody CreateEmployeeRequest request) { return setup.createEmployee(request); }
+
+        @PostMapping("/import")
+        @RequirePermission("hr.employees.edit")
+        public RowImport.Result importRows(@Valid @RequestBody RowImport.Request<CreateEmployeeRequest> request) { return rowImport.run(request, setup::createEmployee); }
 
         @PutMapping("/{code}")
         @RequirePermission("hr.employees.edit")

@@ -22,6 +22,9 @@ public sealed class AccountService(
     public async Task<IReadOnlyList<AccountDto>> ListAsync(CancellationToken cancellationToken) =>
         (await accounts.ListAsync(cancellationToken)).Select(a => a.ToDto()).ToList();
 
+    public Task<Result<ImportResult>> ImportAsync(ImportRequest<CreateAccountRequest> request, CancellationToken cancellationToken) =>
+        RowImport.RunAsync(unitOfWork, request, CreateAsync, cancellationToken);
+
     public async Task<Result<AccountDto>> CreateAsync(CreateAccountRequest request, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);

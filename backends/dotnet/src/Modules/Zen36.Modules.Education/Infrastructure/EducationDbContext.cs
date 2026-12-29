@@ -60,4 +60,27 @@ internal sealed class EfEducationUnitOfWork(EducationDbContext db) : IEducationU
             return false;
         }
     }
+
+    public void Forget() => db.ChangeTracker.Clear();
+
+    public async Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is not null)
+        {
+            return await work(cancellationToken);
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        var result = await work(cancellationToken);
+        if (result.IsSuccess)
+        {
+            await tx.CommitAsync(cancellationToken);
+        }
+        else
+        {
+            await tx.RollbackAsync(cancellationToken);
+        }
+
+        return result;
+    }
 }

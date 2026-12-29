@@ -1,3 +1,4 @@
+using Zen36.SharedKernel;
 using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.Modules.Ledger.Domain;
 
@@ -68,7 +69,7 @@ public interface IJournalRepository
     void Add(JournalEntry entry);
 }
 
-public interface ILedgerUnitOfWork
+public interface ILedgerUnitOfWork : IRowImportUnit
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
@@ -79,9 +80,6 @@ public interface ILedgerUnitOfWork
     /// <summary>Holds the record until the transaction ends, so it is not approved while it is being corrected. Call before reading it.</summary>
     Task LockAsync<TEntity>(Guid id, CancellationToken cancellationToken)
         where TEntity : SharedKernel.Entity;
-
-    /// <summary>Runs the work in one database transaction; commits only if the result is a success.</summary>
-    Task<SharedKernel.Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<SharedKernel.Result<T>>> work, CancellationToken cancellationToken);
 }
 
 public interface ITaxCodeRepository

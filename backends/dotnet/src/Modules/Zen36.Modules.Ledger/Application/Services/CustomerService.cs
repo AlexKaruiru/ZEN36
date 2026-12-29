@@ -35,6 +35,9 @@ public sealed class CustomerService(
     public async Task<Result<CustomerDto>> GetAsync(string code, CancellationToken cancellationToken) =>
         await customers.GetAsync(Normalize(code), false, cancellationToken) is { } c ? c.ToDto() : LedgerErrors.CustomerNotFound(code);
 
+    public Task<Result<ImportResult>> ImportAsync(ImportRequest<CreateCustomerRequest> request, CancellationToken cancellationToken) =>
+        RowImport.RunAsync(unitOfWork, request, CreateAsync, cancellationToken);
+
     public async Task<Result<CustomerDto>> CreateAsync(CreateCustomerRequest request, CancellationToken cancellationToken)
     {
         var validation = await createValidator.ValidateAsync(request, cancellationToken);

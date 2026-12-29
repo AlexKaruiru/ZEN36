@@ -128,6 +128,8 @@ internal sealed class EfInvUnitOfWork(InventoryDbContext db) : IInvUnitOfWork
         }
     }
 
+    public void Forget() => db.ChangeTracker.Clear();
+
     public async Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken)
     {
         if (db.Database.CurrentTransaction is not null)

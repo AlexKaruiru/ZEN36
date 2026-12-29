@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Api;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Inventory.Application.Dtos;
 using Zen36.Modules.Inventory.Application.Interfaces;
+using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Inventory.Api.Controllers;
 
@@ -61,6 +62,11 @@ public sealed class ItemsController(IInventorySetupService setup, IStockService 
         var result = await setup.CreateItemAsync(request, cancellationToken);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
+
+    [RequirePermission("inv.setup.edit")]
+    [HttpPost("import")]
+    public async Task<ActionResult<ImportResult>> Import(ImportRequest<CreateItemRequest> request, CancellationToken cancellationToken) =>
+        OkOrProblem(await setup.ImportItemsAsync(request, cancellationToken));
 
     [RequirePermission("inv.setup.edit")]
 

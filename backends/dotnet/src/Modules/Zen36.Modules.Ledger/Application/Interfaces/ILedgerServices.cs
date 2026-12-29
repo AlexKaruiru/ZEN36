@@ -8,6 +8,8 @@ public interface IAccountService
     Task<IReadOnlyList<AccountDto>> ListAsync(CancellationToken cancellationToken);
 
     Task<Result<AccountDto>> CreateAsync(CreateAccountRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ImportResult>> ImportAsync(ImportRequest<CreateAccountRequest> request, CancellationToken cancellationToken);
 }
 
 public interface IPostingRuleService
@@ -110,6 +112,8 @@ public interface ICustomerService
 
     Task<Result<CustomerDto>> CreateAsync(CreateCustomerRequest request, CancellationToken cancellationToken);
 
+    Task<Result<ImportResult>> ImportAsync(ImportRequest<CreateCustomerRequest> request, CancellationToken cancellationToken);
+
     Task<Result<CustomerDto>> UpdateAsync(string code, UpdateCustomerRequest request, CancellationToken cancellationToken);
 
     Task<Result<CustomerDto>> ActivateAsync(string code, CancellationToken cancellationToken);
@@ -156,6 +160,8 @@ public interface ISupplierService
     Task<Result<SupplierDto>> GetAsync(string code, CancellationToken cancellationToken);
 
     Task<Result<SupplierDto>> CreateAsync(CreateSupplierRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ImportResult>> ImportAsync(ImportRequest<CreateSupplierRequest> request, CancellationToken cancellationToken);
 
     Task<Result<SupplierDto>> UpdateAsync(string code, UpdateSupplierRequest request, CancellationToken cancellationToken);
 

@@ -122,6 +122,9 @@ public class HrSetupService {
 
     public EmployeeDto createEmployee(CreateEmployeeRequest r) {
         var employee = Employee.create(r.code(), r.name(), r.department(), r.jobTitle(), r.hireDate(), r.exitDate(), r.basicSalary());
+        if (store.byCode(Employee.class, employee.getCode()) != null) {
+            throw HrErrors.employeeExists(employee.getCode()).toException();
+        }
         store.add(employee);
         store.flushOr(HrErrors.employeeExists(employee.getCode()));
         return EmployeeDto.of(employee);

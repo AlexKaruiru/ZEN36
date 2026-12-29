@@ -1,6 +1,7 @@
 package com.zen36.ledger.api;
 
 import org.springframework.web.bind.annotation.PutMapping;
+import com.zen36.infrastructure.api.RowImport;
 import com.zen36.infrastructure.security.RequirePermission;
 import com.zen36.ledger.application.LedgerDtos.ApprovalDecisionRequest;
 import com.zen36.ledger.application.PayablesDtos.*;
@@ -22,8 +23,12 @@ public final class PayablesControllers {
     public static class Suppliers {
 
         private final PayablesService service;
+        private final RowImport rowImport;
 
-        public Suppliers(PayablesService service) { this.service = service; }
+        public Suppliers(PayablesService service, RowImport rowImport) {
+            this.service = service;
+            this.rowImport = rowImport;
+        }
 
         @GetMapping
         @RequirePermission("fin.ap.view")
@@ -37,6 +42,10 @@ public final class PayablesControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("fin.ap.edit")
         public SupplierDto create(@Valid @RequestBody CreateSupplierRequest request) { return service.createSupplier(request); }
+
+        @PostMapping("/import")
+        @RequirePermission("fin.ap.edit")
+        public RowImport.Result importRows(@Valid @RequestBody RowImport.Request<CreateSupplierRequest> request) { return rowImport.run(request, service::createSupplier); }
 
         @PutMapping("/{code}")
         @RequirePermission("fin.ap.edit")

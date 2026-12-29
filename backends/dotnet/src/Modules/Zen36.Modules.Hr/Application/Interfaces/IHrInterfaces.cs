@@ -53,14 +53,12 @@ public interface IHrRecords
     Task<DateOnly?> FirstDayKeptAsync(CancellationToken cancellationToken);
 }
 
-public interface IHrUnitOfWork
+public interface IHrUnitOfWork : IRowImportUnit
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>False on a unique-key race (the change is discarded).</summary>
     Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
-
-    Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken);
 
     /// <summary>Next number in a series; the counter row stays locked until the transaction ends.</summary>
     Task<long> NextNumberAsync(string series, CancellationToken cancellationToken);
@@ -93,6 +91,8 @@ public interface IHrSetupService
     Task<Result<EmployeeDto>> GetEmployeeAsync(string code, CancellationToken cancellationToken);
 
     Task<Result<EmployeeDto>> CreateEmployeeAsync(CreateEmployeeRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ImportResult>> ImportEmployeesAsync(ImportRequest<CreateEmployeeRequest> request, CancellationToken cancellationToken);
 
     Task<Result<EmployeeDto>> UpdateEmployeeAsync(string code, UpdateEmployeeRequest request, CancellationToken cancellationToken);
 

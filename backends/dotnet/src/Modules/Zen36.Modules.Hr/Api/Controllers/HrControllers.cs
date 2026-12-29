@@ -91,6 +91,11 @@ public sealed class EmployeesController(IHrSetupService setup, IPayrollService p
     }
 
     [RequirePermission("hr.employees.edit")]
+    [HttpPost("import")]
+    public async Task<ActionResult<ImportResult>> Import(ImportRequest<CreateEmployeeRequest> request, CancellationToken cancellationToken) =>
+        OkOrProblem(await setup.ImportEmployeesAsync(request, cancellationToken));
+
+    [RequirePermission("hr.employees.edit")]
 
     [HttpPut("{code}")]
     public async Task<ActionResult<EmployeeDto>> Update(string code, UpdateEmployeeRequest request, CancellationToken cancellationToken) =>

@@ -124,6 +124,9 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
     public async Task<Result<EmployeeDto>> GetEmployeeAsync(string code, CancellationToken cancellationToken) =>
         await store.GetEmployeeAsync(Norm(code), false, cancellationToken) is { } e ? e.ToDto() : HrErrors.EmployeeNotFound(Norm(code));
 
+    public Task<Result<ImportResult>> ImportEmployeesAsync(ImportRequest<CreateEmployeeRequest> request, CancellationToken cancellationToken) =>
+        RowImport.RunAsync(unitOfWork, request, CreateEmployeeAsync, cancellationToken);
+
     public async Task<Result<EmployeeDto>> CreateEmployeeAsync(CreateEmployeeRequest request, CancellationToken cancellationToken)
     {
         var created = Employee.Create(request.Code, request.Name, request.Department, request.JobTitle, request.HireDate, request.ExitDate, request.BasicSalary);

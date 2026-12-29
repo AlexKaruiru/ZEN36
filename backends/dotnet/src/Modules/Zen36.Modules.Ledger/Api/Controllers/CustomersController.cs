@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Api;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.Modules.Ledger.Application.Interfaces;
+using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Ledger.Api.Controllers;
 
@@ -29,6 +30,11 @@ public sealed class CustomersController(ICustomerService customers) : ApiControl
         var result = await customers.CreateAsync(request, cancellationToken);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
     }
+
+    [RequirePermission("fin.ar.edit")]
+    [HttpPost("import")]
+    public async Task<ActionResult<ImportResult>> Import(ImportRequest<CreateCustomerRequest> request, CancellationToken cancellationToken) =>
+        OkOrProblem(await customers.ImportAsync(request, cancellationToken));
 
     [RequirePermission("fin.ar.edit")]
 

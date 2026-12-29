@@ -57,14 +57,12 @@ public interface IStockQueries
     Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken);
 }
 
-public interface IInvUnitOfWork
+public interface IInvUnitOfWork : IRowImportUnit
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>Unique violation → false (and the change tracker is cleared).</summary>
     Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
-
-    Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken);
 
     /// <summary>Next gap-free number in a series. Call inside a transaction.</summary>
     Task<long> NextNumberAsync(string series, CancellationToken cancellationToken);
@@ -95,6 +93,8 @@ public interface IInventorySetupService
     Task<Result<ItemDto>> GetItemAsync(string code, CancellationToken cancellationToken);
 
     Task<Result<ItemDto>> CreateItemAsync(CreateItemRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ImportResult>> ImportItemsAsync(ImportRequest<CreateItemRequest> request, CancellationToken cancellationToken);
 
     Task<Result<ItemDto>> UpdateItemAsync(string code, UpdateItemRequest request, CancellationToken cancellationToken);
 }

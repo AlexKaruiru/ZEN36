@@ -1,6 +1,7 @@
 package com.zen36.inventory.api;
 
 
+import com.zen36.infrastructure.api.RowImport;
 import com.zen36.infrastructure.security.RequirePermission;
 import com.zen36.inventory.application.InventoryDtos.*;
 import com.zen36.inventory.application.InventorySetupService;
@@ -52,10 +53,12 @@ public final class InventoryControllers {
 
         private final InventorySetupService setup;
         private final StockQueries stock;
+        private final RowImport rowImport;
 
-        public Items(InventorySetupService setup, StockQueries stock) {
+        public Items(InventorySetupService setup, StockQueries stock, RowImport rowImport) {
             this.setup = setup;
             this.stock = stock;
+            this.rowImport = rowImport;
         }
 
         @GetMapping
@@ -70,6 +73,10 @@ public final class InventoryControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("inv.setup.edit")
         public ItemDto create(@Valid @RequestBody CreateItemRequest request) { return setup.createItem(request); }
+
+        @PostMapping("/import")
+        @RequirePermission("inv.setup.edit")
+        public RowImport.Result importRows(@Valid @RequestBody RowImport.Request<CreateItemRequest> request) { return rowImport.run(request, setup::createItem); }
 
         @PutMapping("/{code}")
         @RequirePermission("inv.setup.edit")

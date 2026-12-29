@@ -80,6 +80,9 @@ public sealed class InventorySetupService(
     public async Task<Result<ItemDto>> GetItemAsync(string code, CancellationToken cancellationToken) =>
         await items.GetAsync(Normalize(code), false, cancellationToken) is { } i ? i.ToDto() : InvErrors.ItemNotFound(code);
 
+    public Task<Result<ImportResult>> ImportItemsAsync(ImportRequest<CreateItemRequest> request, CancellationToken cancellationToken) =>
+        RowImport.RunAsync(unitOfWork, request, CreateItemAsync, cancellationToken);
+
     public async Task<Result<ItemDto>> CreateItemAsync(CreateItemRequest request, CancellationToken cancellationToken)
     {
         var validation = await itemValidator.ValidateAsync(request, cancellationToken);

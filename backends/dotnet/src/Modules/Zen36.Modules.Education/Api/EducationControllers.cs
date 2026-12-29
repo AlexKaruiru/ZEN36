@@ -87,6 +87,11 @@ public sealed class StudentsController(ISchoolService school) : EduControllerBas
     [RequirePermission("edu.students.manage")]
     public async Task<ActionResult<StudentDto>> Admit(AdmitStudentRequest request, CancellationToken ct) => Created(await school.AdmitAsync(request, ct));
 
+    [RequirePermission("edu.students.manage")]
+    [HttpPost("import")]
+    public async Task<ActionResult<ImportResult>> Import(ImportRequest<AdmitStudentRequest> request, CancellationToken cancellationToken) =>
+        OkOrProblem(await school.ImportStudentsAsync(request, cancellationToken));
+
     [HttpPut("{admissionNo}")]
     [RequirePermission("edu.students.manage")]
     public async Task<ActionResult<StudentDto>> Update(string admissionNo, UpdateStudentRequest request, CancellationToken ct) =>

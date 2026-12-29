@@ -27,6 +27,9 @@ public sealed class SupplierService(
     public async Task<Result<SupplierDto>> GetAsync(string code, CancellationToken cancellationToken) =>
         await suppliers.GetAsync(Normalize(code), false, cancellationToken) is { } c ? c.ToDto() : LedgerErrors.SupplierNotFound(code);
 
+    public Task<Result<ImportResult>> ImportAsync(ImportRequest<CreateSupplierRequest> request, CancellationToken cancellationToken) =>
+        RowImport.RunAsync(unitOfWork, request, CreateAsync, cancellationToken);
+
     public async Task<Result<SupplierDto>> CreateAsync(CreateSupplierRequest request, CancellationToken cancellationToken)
     {
         var validation = await createValidator.ValidateAsync(request, cancellationToken);

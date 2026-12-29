@@ -1,5 +1,6 @@
 package com.zen36.ledger.api;
 
+import com.zen36.infrastructure.api.RowImport;
 import com.zen36.ledger.application.LedgerDtos;
 import org.springframework.web.bind.annotation.RequestParam;
 import java.time.LocalDate;
@@ -36,8 +37,12 @@ public final class LedgerControllers {
     @RequestMapping("/api/v1/ledger/accounts")
     public static class Accounts {
         private final LedgerServices ledger;
+        private final RowImport rowImport;
 
-        public Accounts(LedgerServices ledger) { this.ledger = ledger; }
+        public Accounts(LedgerServices ledger, RowImport rowImport) {
+            this.ledger = ledger;
+            this.rowImport = rowImport;
+        }
 
         @GetMapping
         @RequirePermission("fin.accounts.view")
@@ -47,6 +52,10 @@ public final class LedgerControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("fin.accounts.edit")
         public AccountDto create(@Valid @RequestBody CreateAccountRequest request) { return ledger.createAccount(request); }
+
+        @PostMapping("/import")
+        @RequirePermission("fin.accounts.edit")
+        public RowImport.Result importRows(@Valid @RequestBody RowImport.Request<CreateAccountRequest> request) { return rowImport.run(request, ledger::createAccount); }
     }
 
     @RestController

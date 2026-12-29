@@ -114,7 +114,7 @@ public interface IEducationRepository
         where T : Entity;
 }
 
-public interface IEducationUnitOfWork
+public interface IEducationUnitOfWork : IRowImportUnit
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
@@ -151,6 +151,8 @@ public interface ISchoolService
     Task<Result<StudentDto>> GetStudentAsync(string admissionNo, CancellationToken cancellationToken);
 
     Task<Result<StudentDto>> AdmitAsync(AdmitStudentRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ImportResult>> ImportStudentsAsync(ImportRequest<AdmitStudentRequest> request, CancellationToken cancellationToken);
 
     Task<Result<StudentDto>> UpdateStudentAsync(string admissionNo, UpdateStudentRequest request, CancellationToken cancellationToken);
 

@@ -102,6 +102,8 @@ internal sealed class EfHrUnitOfWork(HrDbContext db) : IHrUnitOfWork
         }
     }
 
+    public void Forget() => db.ChangeTracker.Clear();
+
     public async Task<Result<T>> InTransactionAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken)
     {
         if (db.Database.CurrentTransaction is not null)

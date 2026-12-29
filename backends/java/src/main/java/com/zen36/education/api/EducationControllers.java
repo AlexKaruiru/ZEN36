@@ -1,5 +1,6 @@
 package com.zen36.education.api;
 
+import com.zen36.infrastructure.api.RowImport;
 import com.zen36.education.application.*;
 import com.zen36.education.application.SchoolDtos.*;
 import com.zen36.infrastructure.security.RequirePermission;
@@ -79,8 +80,12 @@ public final class EducationControllers {
     public static class Students {
 
         private final StudentService students;
+        private final RowImport rowImport;
 
-        public Students(StudentService students) { this.students = students; }
+        public Students(StudentService students, RowImport rowImport) {
+            this.students = students;
+            this.rowImport = rowImport;
+        }
 
         @GetMapping
         @RequirePermission({"edu.students.view", "edu.students.manage", "edu.fees.manage", "edu.fees.bill", "edu.boarding.manage"})
@@ -94,6 +99,10 @@ public final class EducationControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("edu.students.manage")
         public StudentDto admit(@Valid @RequestBody AdmitStudentRequest request) { return students.admit(request); }
+
+        @PostMapping("/import")
+        @RequirePermission("edu.students.manage")
+        public RowImport.Result importRows(@Valid @RequestBody RowImport.Request<AdmitStudentRequest> request) { return rowImport.run(request, students::admit); }
 
         @PutMapping("/{admissionNo}")
         @RequirePermission("edu.students.manage")
