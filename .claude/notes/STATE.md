@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (12 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (13 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: legal on Java** (532 of 705 routes). Every legal answer on `zen36_dev` is the same as .NET's. Next: `desk`.
 - **2026-12-29: banking on Java** (510 of 705 routes). Every banking answer on `zen36_dev` is the same as .NET's. The journal and the day of GL totals are saved together there (BK-01). Next: `legal`.
 - **2026-12-29: projects on Java** (486 of 705 routes). Every projects answer on `zen36_dev` is the same as .NET's. Next: `bnk`.
 - **2026-12-29: CRM on Java** (459 of 705 routes). Every CRM answer on `zen36_dev` is the same as .NET's. Next: `prj`.
@@ -582,11 +583,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | DM-13 | Only the newest 200 found | open | open | open |
 | DM-14 | Attachments on other modules' screens: purchase orders, supplier bills, employees, assets, CRM (`<Attachments record=…>` plus a line in `screens/edms/shared.tsx` `recordPages`); done for legal contracts, cases, obligations | – | open | – |
 
-**Legal (legal)** · Java: 0 of 22 routes
+**Legal (legal)** · Java: 22 of 22 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| LG-00 | The module itself: what .NET has today | done | done | open |
+| LG-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | LG-01 | The reminders' details come in English from the API | open | – | open |
 | LG-02 | A step of a case cannot be corrected | open | open | open |
 | LG-03 | Contract templates / clause library, amendments (value or terms change), obligations per contract (SLAs, deliverables) | open | open | open |
