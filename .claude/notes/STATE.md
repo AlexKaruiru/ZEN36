@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (17 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (18 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: education on Java** (705 of 705 routes), the last module, with its eleven reports. Each student is billed in a transaction of their own together with the invoice; an invoice the ledger already has under the same reference is recorded, not raised again. The timetable generator follows the same rules as .NET's, but the week it makes from the same seed is not promised to be the same week. What is left for Java is in the Gap register (Java column).
 - **2026-12-29: healthcare on Java** (622 of 705 routes), with its five reports. A change to a visit, an order or a bill locks the visit first, so two people at once cannot bill it twice or take the same bed. The clinical part of a visit is left out for those without `hms.clinical` or `hms.triage`, as in .NET. Next: `edu`, the last module.
 - **2026-12-29: reporting on Java** (577 of 705 routes). The 16 reports of finance, tax, projects, banking and staff tickets give the same rows, totals and notes as .NET on `zen36_dev`. A module there declares reports with a `ReportSource` bean (`infrastructure/reports`). Schedules run with what their owner may see at that moment (`UserDirectory.rightsOf`). Next: `hms`, then `edu`, each with its own reports.
 - **2026-12-29: documents on Java** (566 of 705 routes). Every document answer on `zen36_dev` is the same as .NET's, and the files lie in the same places by their SHA-256. New for all modules there: `FileAnswer` (a kept file as an answer) and lists of words in the audit log. Found on the way and fixed in .NET: searching documents by tag answered 500. Next: `rpt`, so that healthcare and education can bring their reports with them.
@@ -544,7 +545,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | TX-10 | Due dates moved for weekends/public holidays (today the plain day) | open | – | open |
 | TX-11 | Input VAT time limit (claim within 6 months), excluding purchases without PIN, multi-company / branch PINs | open | open | open |
 | TX-12 | Other countries (Uganda EFRIS, Tanzania VFD...) as swap-in gateways and obligation sets | open | open | open |
-| TX-13 | The four tax reports (VAT sales, VAT purchases, withholding, filing calendar) come with `rpt` | done | done | open |
+| TX-13 | The four tax reports (VAT sales, VAT purchases, withholding, filing calendar) come with `rpt` | done | done | done 2026-12-29 |
 | TX-14 | Amounts owed from payroll: the place to plug in is there (`PayrollTaxSource`), `hr` fills it | done | done | done 2026-12-29 |
 | TX-15 | On a 1280 px wide screen the Void button of the certificates list needs scrolling sideways | – | open | – |
 
@@ -654,11 +655,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | HM-25 | Visit numbers per branch, doctor-specific consultation fees, packages (e.g. maternity package price), staff linked to `hr`/`iam` users (today free-text clinician) | open | open | open |
 | HM-26 | Correcting a wrong diagnosis (today it stays; add another primary), cancelling a billed visit (credit in AR) | open | open | open |
 
-**Education (edu)** · Java: 0 of 83 routes
+**Education (edu)** · Java: 83 of 83 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| ED-00 | The module itself: what .NET has today | done | done | open |
+| ED-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | ED-01 | Fees: credit notes from edu when an item/bursary changes after billing (needs an AR credit contract), bursaries over several terms or a year, automatic sibling discount by guardian, balances and payments in the fee statement (needs an AR balance contract), family statements, clearance before promotion, bus routes as their own list with pickup points | open | open | open |
 | ED-02 | Boarding: a boarder becoming a day scholar after billing is not credited (do it in AR; top-ups only add) | open | open | open |
 | ED-03 | Report cards one at a time (no whole class), marks pasted from a spreadsheet, exeats that are over (only who is out now), renaming a dormitory, removing a teacher from a subject (only another one) or a grading scale, a teacher's own week needs `edu.students.view`, a lesson outside the plan by another teacher | open | open | open |
@@ -676,6 +677,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ED-15 | Result slips as PDF in bulk | – | open | – |
 | ED-16 | SMS results to guardians (needs notifications) | open | open | open |
 | ED-17 | Reports filter by campus scope (today slips/merit list/students list do; reports show every stream) | open | – | open |
+| ED-18 | The list of fees per grade shows a grade's lines in no fixed order (the single view sorts them) | open | – | done 2026-12-29 |
 
 **Bank back-office (bnk)** · Java: 24 of 24 routes
 
@@ -758,7 +760,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ID-16 | Settings: changing the goods-received or fees-owed account does not move what is on the old one | open | – | open |
 | ID-17 | Security events: more than the newest 1,000 of a period, export to a file. Organisation: a unit cannot move to another parent | open | open | open |
 | ID-18 | Approving a user, a role or a setting does not refuse when it was changed after the approver opened it (documents do, `changedAt`) | open | open | open |
-| ID-19 | A licensed module without one it needs stops the start with a clear message | done | – | open |
+| ID-19 | A licensed module without one it needs stops the start with a clear message | done | – | done 2026-12-29 |
 | ID-20 | Changing the company's details needs no second person | open | open | open |
 
 **Notifications and waiting list (core)** · Java: with core
@@ -808,11 +810,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PM-21 | Sending through a mail server: Java has no mail library here (`spring-boot-starter-mail` must be downloaded, ask first); until then only `zen36.mail.pickup-folder` works and `iam/mail/setup` says not ready without it | done | done | open |
 | PM-22 | The audit log holds a second copy of every PDF that is e-mailed (`iam.audit_log`, whole file); Java writes only its size | open | – | done 2026-12-29 |
 
-**Correcting waiting records** · Java: ledger done; the rest with each module
+**Correcting waiting records** · Java: done with each module
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| CO-00 | Correcting orders, stock documents, quotes and returns: what .NET has today (invoices, receipts, bills, payments, bank entries, notes and refunds are on Java) | done | done | open |
+| CO-00 | Correcting orders, stock documents, quotes and returns: what .NET has today (invoices, receipts, bills, payments, bank entries, notes and refunds are on Java) | done | done | done 2026-12-29 |
 | CO-01 | Goods receipts, deliveries, asset runs, changes and disposals, and payroll runs can still only be rejected | open | open | open |
 | CO-02 | No "send back" for documents | open | open | open |
 | CO-03 | Two people correcting at once: the last save wins (only decisions check the version) | open | open | open |

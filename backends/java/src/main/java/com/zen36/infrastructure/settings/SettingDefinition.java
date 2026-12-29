@@ -1,5 +1,6 @@
 package com.zen36.infrastructure.settings;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -28,6 +29,12 @@ public record SettingDefinition(String key, SettingKind kind, String standard, I
     /** types: Asset, Liability, Equity, Income, Expense. */
     public static SettingDefinition account(String key, String... types) {
         return new SettingDefinition(key, SettingKind.Account, null, null, null, List.of(types), true, List.of());
+    }
+
+    /** One of the values of an enum. */
+    public static SettingDefinition choice(String key, Enum<?> standard) {
+        var names = Arrays.stream(standard.getDeclaringClass().getEnumConstants()).map(Enum::name).toList();
+        return new SettingDefinition(key, SettingKind.Choice, standard.name(), null, null, names, true, List.of());
     }
 
     /** The code of a warehouse in Inventory. */
