@@ -8,6 +8,7 @@ public final class AuditErrors {
     private AuditErrors() { }
 
     public static final Error NO_USER = Error.rule("audit.no_user", "A signed-in user is required.");
+    public static final Error NOT_OWNER = Error.rule("audit.not_owner", "You can only delete records you created.");
     public static final Error MAKER_CANNOT_CHECK = Error.rule("audit.maker_cannot_check", "The user who made the change cannot approve it.");
 
     public static final Error CHANGED_SINCE_SEEN = Error.conflict("audit.changed_since_seen",

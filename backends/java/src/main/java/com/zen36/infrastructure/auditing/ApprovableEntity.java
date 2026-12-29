@@ -15,18 +15,9 @@ import java.time.ZoneOffset;
  * different user approves, rejects or returns it. Entities add {@code @SQLRestriction("is_deleted = false")} themselves.
  */
 @MappedSuperclass
-public abstract class ApprovableEntity extends AuditableEntity {
+public abstract class ApprovableEntity extends SoftDeletableEntity {
 
     public static final int REMARKS_MAX_LENGTH = 500;
-
-    @Column(name = "is_deleted", nullable = false)
-    private boolean isDeleted;
-
-    @Column(name = "deleted_by", length = 100)
-    private String deletedBy;
-
-    @Column(name = "deleted_at")
-    private OffsetDateTime deletedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -45,7 +36,6 @@ public abstract class ApprovableEntity extends AuditableEntity {
     @Column(name = "verifier_remarks", length = REMARKS_MAX_LENGTH)
     private String verifierRemarks;
 
-    public boolean isDeleted() { return isDeleted; }
     public ApprovalStatus getStatus() { return status; }
     public boolean isApproved() { return status == ApprovalStatus.Approved; }
     /** Somebody still has to decide on it; not so for what was cancelled while it waited. */
@@ -124,9 +114,7 @@ public abstract class ApprovableEntity extends AuditableEntity {
     /** Taken back while it still waits: the row stays, nobody sees it any more. */
     public void withdraw() {
         checkCanCorrect();
-        isDeleted = true;
-        deletedBy = CurrentUser.userName();
-        deletedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        hide();
     }
 
     private static String cap(String remarks) {

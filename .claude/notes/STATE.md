@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (13 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (14 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: staff tickets on Java** (553 of 705 routes). Every ticket answer on `zen36_dev` is the same as .NET's; the files lie in the same places. New for all modules there: `Notices` (news from a module's own log), `SoftDeletableEntity`, uploads up to 100 MB that are only read after the permission check. The ranking as a report waits for `rpt` (OP-07). Next: `edms`.
 - **2026-12-29: legal on Java** (532 of 705 routes). Every legal answer on `zen36_dev` is the same as .NET's. Next: `desk`.
 - **2026-12-29: banking on Java** (510 of 705 routes). Every banking answer on `zen36_dev` is the same as .NET's. The journal and the day of GL totals are saved together there (BK-01). Next: `legal`.
 - **2026-12-29: projects on Java** (486 of 705 routes). Every projects answer on `zen36_dev` is the same as .NET's. Next: `bnk`.
@@ -694,11 +695,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | BK-14 | Link ERP `iam` users to staff so leavers lose ERP access too | open | open | open |
 | BK-15 | Bank-specific setup template (chart of accounts, posting rules, roles, wording) and regulator reports (CBK) fed from the ERP side | open | open | open |
 
-**Staff tickets (desk)** · Java: 0 of 21 routes
+**Staff tickets (desk)** · Java: 21 of 21 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| DK-00 | The module itself: what .NET has today | done | done | open |
+| DK-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | DK-01 | Stages: a forced order (only the next stage allowed), who may move to which stage, other stages per category, time spent per stage in the ranking, a notice for moves between stages, choosing the tester in the same step (today: Pass on) | open | open | open |
 | DK-02 | Following a ticket (tagging people) without being assigned | open | open | open |
 | DK-03 | "Waiting for someone else": a stage can be named so, but the clock runs on while the assignee waits | open | open | open |

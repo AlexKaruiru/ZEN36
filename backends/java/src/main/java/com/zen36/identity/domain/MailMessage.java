@@ -22,7 +22,7 @@ public class MailMessage extends AuditableEntity {
     public static final int MAX_BODY = 5000;
     private static final int MAX_RECIPIENTS = 10;
     private static final int MAX_FILE_NAME = 150;
-    private static final int MAX_FILE = 5 * 1024 * 1024;
+    public static final int MAX_FILE = 5 * 1024 * 1024;
 
     /** Separated by ", ". */
     @Column(name = "recipients", nullable = false, length = 1000)

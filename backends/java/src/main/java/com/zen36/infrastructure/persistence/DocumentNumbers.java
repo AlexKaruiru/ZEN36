@@ -18,6 +18,9 @@ public class DocumentNumbers {
         return prefix + "-" + "%06d".formatted(number);
     }
 
+    /** The same from a sequence of the module: quicker, and a number is lost when what it was for fails. */
+    public String nextOf(String sequence, String prefix) { return prefix + "-" + "%06d".formatted(jdbc.sql("SELECT nextval('" + sequence + "')").query(Long.class).single()); }
+
     /** One at a time for everything that takes the same name, until the transaction ends. */
     public void lock(String name) { jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(?))) l").param(name).query(Integer.class).single(); }
 }

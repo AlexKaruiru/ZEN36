@@ -104,6 +104,11 @@ public class Notification {
         return this;
     }
 
+    public Notification about(String what) {
+        name = cap(what, 300);
+        return this;
+    }
+
     public Notification due(String what, LocalDate on) {
         name = cap(what, 300);
         due = on;

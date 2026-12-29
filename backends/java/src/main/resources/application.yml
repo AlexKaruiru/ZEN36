@@ -15,8 +15,10 @@ spring:
       fail-on-null-for-primitives: false
   servlet:
     multipart:
-      max-file-size: 6MB
-      max-request-size: 7MB
+      # The most any upload can ever be; each kind has its own lower limit. Read only after the sign-in and the permission were checked.
+      max-file-size: 100MB
+      max-request-size: 101MB
+      resolve-lazily: true
   mvc:
     format:
       date: iso

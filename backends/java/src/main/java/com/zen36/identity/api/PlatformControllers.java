@@ -14,6 +14,7 @@ import com.zen36.identity.application.SettingsService.ChangeSettingsRequest;
 import com.zen36.identity.application.SettingsService.SettingChangeDto;
 import com.zen36.identity.application.SettingsService.SettingsDto;
 import com.zen36.identity.domain.IdentityErrors;
+import com.zen36.identity.domain.MailMessage;
 import com.zen36.infrastructure.notifications.WaitingApprovals;
 import com.zen36.infrastructure.notifications.WaitingApprovals.Waiting;
 import com.zen36.infrastructure.security.RequirePermission;
@@ -143,7 +144,8 @@ public final class PlatformControllers {
         @RequirePermission("core.mail.send")
         public MailDto send(@RequestParam(required = false) String to, @RequestParam(required = false) String subject, @RequestParam(required = false) String body,
                             @RequestParam(required = false) String reference, @RequestParam(required = false) MultipartFile file) throws IOException {
-            return mail.send(to, subject, body, reference, file == null ? null : file.getOriginalFilename(), file == null ? new byte[0] : file.getBytes());
+            var fits = file != null && file.getSize() <= MailMessage.MAX_FILE; // one that is too large is not read into memory, and refused like none
+            return mail.send(to, subject, body, reference, file == null ? null : file.getOriginalFilename(), fits ? file.getBytes() : new byte[0]);
         }
 
         @GetMapping("/{id}/file")

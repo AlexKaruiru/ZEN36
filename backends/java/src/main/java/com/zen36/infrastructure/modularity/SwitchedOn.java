@@ -20,7 +20,8 @@ public final class SwitchedOn {
     private static final Map<String, String> CODES = Map.ofEntries(
         Map.entry("identity", "core"), Map.entry("ledger", "fin"), Map.entry("fixedassets", "fa"), Map.entry("tax", "tax"),
         Map.entry("inventory", "inv"), Map.entry("procurement", "proc"), Map.entry("sales", "sales"), Map.entry("pos", "pos"),
-        Map.entry("hr", "hr"), Map.entry("crm", "crm"), Map.entry("projects", "prj"), Map.entry("banking", "bnk"), Map.entry("legal", "legal"));
+        Map.entry("hr", "hr"), Map.entry("crm", "crm"), Map.entry("projects", "prj"), Map.entry("banking", "bnk"), Map.entry("legal", "legal"),
+        Map.entry("desk", "desk"));
 
     /** Always on, or no module at all. */
     private static final Set<String> ALWAYS = Set.of("core", "fin");

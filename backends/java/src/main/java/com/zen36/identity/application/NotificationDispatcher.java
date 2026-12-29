@@ -10,6 +10,8 @@ import com.zen36.infrastructure.auditing.ApprovableEntity;
 import com.zen36.infrastructure.auditing.ApprovalStatus;
 import com.zen36.infrastructure.notifications.ApprovalChanges;
 import com.zen36.infrastructure.notifications.ApprovalChanges.Change;
+import com.zen36.infrastructure.notifications.Notices;
+import com.zen36.infrastructure.notifications.Notices.Notice;
 import com.zen36.infrastructure.notifications.Reminders;
 import com.zen36.infrastructure.notifications.Reminders.Reminder;
 import com.zen36.infrastructure.persistence.Store;
@@ -35,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Tells people what waits for them, what became of what they entered and which dates are near, and mails it to those who chose so. Every step
- * may run again, or in two copies of the server at once (also one in .NET): a key is told once per person. News of tickets comes with the desk module.
+ * may run again, or in two copies of the server at once (also one in .NET): a key is told once per person.
  */
 @Service
 @Transactional
@@ -55,15 +57,18 @@ public class NotificationDispatcher {
     private final JdbcClient jdbc;
     private final AuthService auth;
     private final ApprovalChanges changes;
+    private final List<Notices> happenings;
     private final List<Reminders> reminders;
     private final Live<MailOptions> mail;
     private final Live<NotificationOptions> options;
 
-    NotificationDispatcher(Store store, JdbcClient jdbc, AuthService auth, ApprovalChanges changes, List<Reminders> reminders, Live<MailOptions> mail, Live<NotificationOptions> options) {
+    NotificationDispatcher(Store store, JdbcClient jdbc, AuthService auth, ApprovalChanges changes, List<Notices> happenings, List<Reminders> reminders,
+                           Live<MailOptions> mail, Live<NotificationOptions> options) {
         this.store = store;
         this.jdbc = jdbc;
         this.auth = auth;
         this.changes = changes;
+        this.happenings = happenings;
         this.reminders = reminders;
         this.mail = mail;
         this.options = options;
@@ -78,22 +83,40 @@ public class NotificationDispatcher {
             return;
         }
         // Five minutes again each time: a change is seen when its transaction ends, which can be a while after its time stamp.
-        var changed = changes.since(readUpTo.get().minusMinutes(5));
+        var since = readUpTo.get().minusMinutes(5);
+        var changed = changes.since(since);
+        var happened = happened(since);
         jdbc.sql("UPDATE iam.notification_cursor SET read_up_to = ? WHERE id = 1").param(now).update();
-        if (changed.isEmpty()) {
+        if (changed.isEmpty() && happened.isEmpty()) {
             return;
         }
         var stillWaiting = changed.stream().filter(Change::isWaiting).collect(Collectors.toMap(Change::key, NotificationDispatcher::waitingKey, (a, b) -> a));
-        store.list(Notification.class, "select n from Notification n where n.recordKey in ?1 and n.kind = ?2 and n.closedAt is null", changed.stream().map(Change::key).toList(), Notification.WAITING)
+        (changed.isEmpty() ? List.<Notification>of() : store.list(Notification.class, "select n from Notification n where n.recordKey in ?1 and n.kind = ?2 and n.closedAt is null", changed.stream().map(Change::key).toList(), Notification.WAITING))
             .stream().filter(open -> !open.getKey().equals(stillWaiting.get(open.getRecordKey()))).forEach(open -> open.close(now));
         var people = people();
         var news = new ArrayList<Notification>();
+        for (var n : happened) {
+            people.stream().filter(p -> p.is(n.user()) && p.permissions().contains(n.permission())).forEach(p -> news.add(new Notification(p.userName(), n.key(), Category.Tickets, n.kind(), null,
+                n.number(), n.path(), p.wish(Category.Tickets) == Delivery.AppAndMail, now).from(null, n.actor(), n.remarks()).about(n.name())));
+        }
         for (var change : changed) {
             if (change.record() != null) {
                 about(change, people, now, news);
             }
         }
         addNew(news, people);
+    }
+
+    private List<Notice> happened(OffsetDateTime since) {
+        var found = new ArrayList<Notice>();
+        for (var source : happenings) {
+            try {
+                found.addAll(source.since(since));
+            } catch (RuntimeException e) {
+                LOG.error("What {} has to tell could not be read. {}", source.getClass().getSimpleName(), e.getMessage()); // read again next time: the five minutes
+            }
+        }
+        return found;
     }
 
     private static String waitingKey(Change<?> c) { return c.key() + ":waiting:" + ticks(c.record().changedAt()); } // a correction is news
