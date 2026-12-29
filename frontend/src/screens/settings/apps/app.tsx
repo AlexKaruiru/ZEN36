@@ -13,6 +13,7 @@ import {
   Card,
   CardBody,
   type Column,
+  CopyButton,
   DataTable,
   Dialog,
   EmptyState,
@@ -258,29 +259,14 @@ function Keys({ app, canManage }: { app: ConnectedApp; canManage: boolean }) {
 
 /** The whole key, this once: it closes only with the button. */
 function MadeKey({ value, onClose }: { value: string | null; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const close = () => {
-    setCopied(false);
-    onClose();
-  };
   return (
     <Dialog open={value !== null} onOpenChange={() => {}} title={msg("app.keyMade")}>
       <div className="space-y-4 pb-3">
         <Alert>{msg("app.keyOnce")}</Alert>
         <code className="block select-all break-all rounded-md bg-subtle p-3 text-sm">{value}</code>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="secondary"
-            onClick={() =>
-              navigator.clipboard.writeText(value ?? "").then(
-                () => setCopied(true),
-                () => setCopied(false), // not allowed by the browser: the key can be selected
-              )
-            }
-          >
-            {msg(copied ? "app.keyCopied" : "app.keyCopy")}
-          </Button>
-          <Button onClick={close}>{msg("app.keyKept")}</Button>
+          <CopyButton text={value ?? ""} />
+          <Button onClick={onClose}>{msg("app.keyKept")}</Button>
         </div>
       </div>
     </Dialog>

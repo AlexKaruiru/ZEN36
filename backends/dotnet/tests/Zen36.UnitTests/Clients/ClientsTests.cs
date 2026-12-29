@@ -56,6 +56,10 @@ public sealed class ClientsTests
         Assert.Equal(["edu", "fin"], zen.GetProperty("licensing").GetProperty("enabled-modules").EnumerateArray().Select(m => m.GetString()));
         Assert.Equal(20, zen.GetProperty("iam").GetProperty("idle-timeout-minutes").GetInt32());
 
+        Assert.False(zen.GetProperty("mail").TryGetProperty("host", out _)); // Java does not send mail yet
+        Assert.Contains("mailNotSent", java.ToDo);
+        Assert.DoesNotContain("mailPassword", java.ToDo);
+
         Assert.Contains("moveData", net.ToDo);
         Assert.Contains("mailPassword", net.ToDo);
         Assert.DoesNotContain("moveData", SettingsFile.For(Full with { OldSystem = OldSystem.Nothing }).ToDo);

@@ -61,7 +61,8 @@ Who may sign in, what each person may see and do, and how the system behaves for
 1. **Organisation**: the company's name, logo and KRA PIN (they appear on every paper), then branches and departments.
 2. **Roles**: tick the permissions. A role is what a job needs, not a person.
 3. **Users**: add each person with one or more roles; they change the first password themselves.
-4. **System settings**: what each module needs, such as accounts, limits and approval rules.
+4. **System settings**: what each module needs, such as accounts, limits and approval rules, and the company's **time zone**, which decides what day it is.
+5. **Connected apps**, if another system works with ZEN36.
 
 ## Daily work
 
@@ -76,6 +77,16 @@ Who may sign in, what each person may see and do, and how the system behaves for
 1. Open the user and choose Disable. All sessions end.
 2. The history keeps their name.
 
+### Another system should work with ZEN36
+
+1. Make a role with only what that system needs. Never use a person's role.
+2. Connected apps, Connect an app: name, code, role and, if known, the addresses it calls from.
+3. Somebody else approves it.
+4. Make a key and give it to the makers of that system in a safe way. **It is shown once.**
+5. Before the key ends, make the next one; withdraw the old one when the system uses the new one.
+
+If something looks wrong, choose Switch off: all its keys stop at once. Its work is recorded as `app:` and its code.
+
 ### Somebody forgot the password
 
 1. Open the user, Reset password.
@@ -88,6 +99,7 @@ Who may sign in, what each person may see and do, and how the system behaves for
 - Passwords are kept as hashes only and cannot be read by anybody.
 - A session ends after 30 idle minutes (setting).
 - Every change is written to an audit log with the old and the new value.
+- A connected app never approves, closes a period or manages users and settings, whatever its role says.
 - A setting that matters is approved by a second person before it counts.
 
 ## Papers, lists and reports

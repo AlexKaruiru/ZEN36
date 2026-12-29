@@ -68,7 +68,7 @@ General guides on ERP integration name the same systems again and again: CRM, on
 | IG-06 | **iTax files** (VAT, PAYE, withholding) | The return uploaded, not typed | Open (TX-05, HR-11) | Current KRA templates |
 | IG-07 | **E-mail** | Invoices, payslips, reminders, reset links | Built, waits for a mailbox | A sender address per client |
 | IG-08 | **SMS and WhatsApp** | Reminders, one-time codes, fee balances to parents | Open (ID-04) | A provider and a sender name |
-| IG-09 | **Connected apps and webhooks** | The client's own apps read, write and are told | Open (OA-01 to OA-06) | - |
+| IG-09 | **Connected apps and webhooks** | The client's own apps read, write and are told | Apps with keys: built 2026-12-29. Telling them (webhooks): open (OA-03) | - |
 | IG-10 | **Company sign-in** (OIDC: Microsoft, Google) | One password; people who leave lose access at once | Prepared: external mode (ID-08) | The client's directory |
 | IG-11 | **SHA claims** (FHIR R4) | Claims and pre-authorisations sent electronically | Open (HM-23) | Certification by the Digital Health Agency |
 | IG-12 | **Online shop** (WooCommerce, Shopify, our own) | Orders in, stock and prices out | Open | - |
@@ -76,7 +76,8 @@ General guides on ERP integration name the same systems again and again: CRM, on
 | IG-14 | **Till hardware** (receipt printer, drawer, scanner, scale, card terminal) | A till that feels like a till | Open (PS-01) | Devices |
 | IG-15 | **Core banking** | Staff access and ledger postings for banks | Prepared: simulator | A real core system |
 | IG-16 | **Excel and business intelligence** | Import and export of every list; read access for Power BI | Export built; import partly | - |
-| IG-17 | **AI assistant through a safe door** (for example an MCP server) | A client's own assistant can ask and draft, with that user's permissions | Open | - |
+| IG-18 | **Moving a client from an old system** | Import from Excel, opening balances, comparison old against new | Plan: `research/DATA_MIGRATION.md`; open (DM-01 to DM-08) | - |
+| IG-17 | **AI assistant through a safe door** (for example an MCP server) | A client's own assistant can ask and draft, with that user's permissions | Researched: `research/AI_AND_INTEGRATIONS.md`; connected apps are its base | - |
 | IG-18 | **E-signature** | Contracts and offers signed on screen | Open | A provider accepted in Kenya |
 | IG-19 | **Cross-border payments** (PAPSS through Pesalink) | Pay suppliers in other African countries in shillings | Later | A bank that offers it [4] |
 

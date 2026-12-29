@@ -21,6 +21,8 @@ One installation per client: own database, own settings, own keys. To begin with
 
 > **Tried on 2026-12-29** with .NET on an empty database and a login without special rights: publish, `migrate` (10 seconds), start in Production, first administrator, sign-in, backup and trial restore. **Not tried yet:** a clean server, Windows service or systemd, HTTPS with a web server, the screens in production, and the Java server. Note what differs when you do it.
 
+> **Start in our own office**: enter the client under **Clients** (module `clients`). It writes the settings file for section 3 and lists what is left to do by hand.
+
 # 2. Database
 
 1. Install PostgreSQL. Make a login for ZEN36 that is not a superuser, and a database that it owns:
@@ -50,7 +52,7 @@ Only the service account may read that file. If it is lost, everybody signs in a
 | `Iam__BootstrapToken` | `zen36.iam.bootstrap-token` | One random text for the first administrator; remove it afterwards |
 | `Licensing__EnabledModules__0`, `__1` ... | `zen36.licensing.enabled-modules` | What the client bought |
 | `Edms__StoragePath`, `Desk__StoragePath` | `zen36.edms.storage-path`, `zen36.desk.storage-path` | Folders for files, outside the program |
-| `Mail__Host`, `Mail__From`, `Mail__User`, `Mail__Password` | `zen36.mail.*` | Mail, port 587 |
+| `Mail__Host`, `Mail__From`, `Mail__User`, `Mail__Password` | - (**Java writes mail to a folder only**: `zen36.mail.pickup-folder`) | Mail, port 587 |
 | `ASPNETCORE_ENVIRONMENT=Production` | `zen36.auth.dev-mode` absent or false | **Never Development on a client's server** |
 
 **Check it:** in Development, and with `dev-mode`, a request may name any user in a header and has every right. On a real server this request must answer 401:

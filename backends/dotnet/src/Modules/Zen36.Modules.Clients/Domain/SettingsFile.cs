@@ -8,7 +8,7 @@ namespace Zen36.Modules.Clients.Domain;
 /// <summary>The settings file of a client's installation, for the stack it has, and what is left to do by hand. Holds no secrets.</summary>
 public sealed partial record SettingsFile(string Name, string Content, IReadOnlyList<string> ToDo)
 {
-    private static readonly JsonSerializerOptions Readable = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions Readable = new() { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static SettingsFile For(ClientSetup s)
     {
@@ -22,7 +22,7 @@ public sealed partial record SettingsFile(string Name, string Content, IReadOnly
             ["Iam:PasswordExpiryDays"] = s.PasswordExpiryDays,
             ["Iam:IdleTimeoutMinutes"] = s.IdleTimeoutMinutes,
             ["Approvals:RequiredByDefault"] = s.ApprovalsRequired,
-            ["Mail:Host"] = s.MailHost,
+            ["Mail:Host"] = s.Stack == ClientStack.Java ? null : s.MailHost, // Java writes mail to a folder only, so far
             ["Mail:From"] = s.MailFrom,
             ["Notifications:AppUrl"] = s.WebAddress,
             ["Tax:Pin"] = Has(s, "tax") ? s.TaxPin : null,
@@ -58,7 +58,7 @@ public sealed partial record SettingsFile(string Name, string Content, IReadOnly
     {
         (string What, bool Wanted)[] steps =
         [
-            ("database", true), ("signingKey", true), ("fileStore", Has(s, "edms") || Has(s, "desk")), ("mailPassword", s.MailHost is not null), ("firstAdministrator", true), ("company", true),
+            ("database", true), ("signingKey", true), ("fileStore", Has(s, "edms") || Has(s, "desk")), ("mailPassword", s.MailHost is not null && s.Stack != ClientStack.Java), ("mailNotSent", s.Stack == ClientStack.Java), ("firstAdministrator", true), ("company", true),
             ("branches", s.Branches), ("currency", Has(s, "fin")), ("financialYear", Has(s, "fin")), ("etims", s.Etims), ("mobileMoney", s.MobileMoney), ("coreBanking", Has(s, "bnk")),
             ("otherSystems", s.OtherSystems is not null), ("moveData", s.OldSystem is not (null or OldSystem.Nothing)), ("backup", true), ("training", true),
         ];

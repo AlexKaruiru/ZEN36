@@ -11,8 +11,7 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
   - Java shell; Next.js frontend with BFF; db/postgres scripts; docker-compose; `tools/zen.ps1`.
   - The old "Utils/Common" folder was reviewed, folded into SharedKernel/Auditing (lessons in its README) and deleted.
   - Claude: new skills `/zen-add-entity` and `/zen-add-endpoint`, new `contract-checker` agent, test-runner uses `zen.ps1`.
-- **Uncommitted:** everything since 2702102 (references/, .gitignore, CLAUDE.md, .claude/, STARTING.md, docs/, contracts/,
-  backends/, frontend/, db/, infra/, modules/, tools/). User commits and pushes.
+- **Commits (since 2026-12-29):** Claude commits each finished stage, the user pushes. `references/` is gone (still in the git history).
 - **Upgraded to .NET 11** (SDK 11.0.101, EF Core 11.0.1, Npgsql 11.0.0); frontend asks for Next 16.5.1 / React 19.3.1.
 - **Schema now plain SQL** (`db/postgres/migrations/<schema>/NNN_*.sql`) run by `SqlMigrator` (both backends follow
   `db/postgres/migrations/README.md`); EF snapshots in `Infrastructure/EfModelHistory` only generate SQL via
@@ -236,8 +235,9 @@ on the home page. `WaitingApprovals` (Infrastructure.Common) reads the pending r
 records from before notifications. A new kind of record: give its `ApprovalNotice` `about`, `amount` and, when a pending one can be over (cancelled leave), `waits`.
 Approval that is not an `ApprovableEntity` (project time, core banking access) registers an `IWaitingSource`. The decision is made on the record's own screen.
 
-## Progress score (70 / 100 on 2026-12-29)
+## Progress score (71 / 100 on 2026-12-29)
 
+Changed 2026-12-29, 70 to 71: Operations 35 to 45 (deployment guide, backup and restore tried once, checks on GitHub written, client register with a settings file; still no server and no alerts), Healthcare 60 to 62 and Projects 72 to 74 (a rejected invoice can be billed again; days follow the company's time zone).
 Changed 2026-12-29: Sales 65 to 74 (quotes, price lists, customer prices, line discounts built and tried), Screens 84 to 85 (waiting for approval); the total stays 70.
 Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 built and tried), Tax 60 to 64 (payroll taxes start from payroll).
 
@@ -261,8 +261,8 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | CRM | 68% | correcting details, customer or order from a won deal |
 | Documents (EDMS) | 70% | no permission per folder; most modules cannot attach yet |
 | Legal | 75% | templates, amendments |
-| Projects | 72% | costs from other modules not fed in; rejected invoice counts as billed |
-| Healthcare | 60% | insurer/SHA claims (outside), drug charts, theatre, deposits |
+| Projects | 74% | costs from other modules not fed in |
+| Healthcare | 62% | insurer/SHA claims (outside), drug charts, theatre, deposits |
 | Education | 70% | bulk report cards, parents' access, fee balances |
 | Bank back-office | 62% | no adapter for a real core banking system (outside) |
 | Staff tickets | 80% | search in text, teams |
@@ -270,8 +270,8 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Users, sign-in, settings | 75% | basics missing: forgot password, two-step sign-in, changing a user's e-mail |
 | Printing, mail, notifications | 72% | never sent through a real mail server; no SMS |
 | Screens and use | 85% | no drafts after a reload; no month walked end to end |
-| Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
-| Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
+| Testing and quality | 72% | no scripted browser tests, checks on GitHub written but not run, no month walked end to end, no load test |
+| Operations | 45% | no server, no alerts, no move of data from an old system; restore tried once on this PC only |
 
 - **2026-12-29: education on Java** (705 of 705 routes), the last module, with its eleven reports. Each student is billed in a transaction of their own together with the invoice; an invoice the ledger already has under the same reference is recorded, not raised again. The timetable generator follows the same rules as .NET's, but the week it makes from the same seed is not promised to be the same week. What is left for Java is in the Gap register (Java column).
 - **2026-12-29: healthcare on Java** (622 of 705 routes), with its five reports. A change to a visit, an order or a bill locks the visit first, so two people at once cannot bill it twice or take the same bed. The clinical part of a visit is left out for those without `hms.clinical` or `hms.triage`, as in .NET. Next: `edu`, the last module.
@@ -606,7 +606,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | PJ-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
-| PJ-01 | A project invoice that is rejected in receivables still counts as billed, and its hours cannot be billed again | open | – | open |
+| PJ-01 | A project invoice that is rejected in receivables still counts as billed, and its hours cannot be billed again | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
 | PJ-02 | Take someone off the team (now: only their role and rates change) | open | open | open |
 | PJ-03 | Delete a task (now: close it) | open | open | open |
 | PJ-04 | Undo a reached milestone | open | open | open |
@@ -628,8 +628,8 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | HM-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
-| HM-01 | A visit is closed when it is billed, before its invoices are approved in receivables: if they are rejected the visit cannot be billed again | open | – | open |
-| HM-02 | An appointment's day is the UTC day: one before 03:00 in Kenya shows on the day before | open | – | open |
+| HM-01 | A visit is closed when it is billed, before its invoices are approved in receivables: if they are rejected the visit cannot be billed again | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
+| HM-02 | An appointment's day is the UTC day: one before 03:00 in Kenya shows on the day before | done 2026-12-29 | – | done 2026-12-29 |
 | HM-03 | `PUT visits/{no}/pre-auth` takes the number as `?number=` and silently ignores a JSON body | open | – | open |
 | HM-04 | Changing the payer of an open visit | open | open | open |
 | HM-05 | Moving an appointment (cancel it and book again) | – | open | – |
@@ -677,7 +677,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ED-15 | Result slips as PDF in bulk | – | open | – |
 | ED-16 | SMS results to guardians (needs notifications) | open | open | open |
 | ED-17 | Reports filter by campus scope (today slips/merit list/students list do; reports show every stream) | open | – | open |
-| ED-18 | The list of fees per grade shows a grade's lines in no fixed order (the single view sorts them) | open | – | done 2026-12-29 |
+| ED-18 | The list of fees per grade shows a grade's lines in no fixed order (the single view sorts them) | done 2026-12-29 | – | done 2026-12-29 |
 
 **Bank back-office (bnk)** · Java: 24 of 24 routes
 
@@ -824,12 +824,51 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| OA-01 | Connected apps: an app gets its own identity and key, only the permissions ticked for it, can be switched off, last use shown, calls limited per minute, its changes logged under its name | open | open | open |
+| OA-01 | Connected apps: an app gets its own identity and key, only the permissions ticked for it, can be switched off, last use shown, calls limited per minute, its changes logged under its name | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
 | OA-02 | Acting for an employee when the client's app has its own sign-in: the app sends the staff number, allowed only for "mine" permissions, logged as "app X for E001"; or both use one outside sign-in (`Auth` External mode) | open | open | open |
 | OA-03 | Telling other systems: signed webhooks per app (leave approved, clocked in, employee added or left, payslip ready), written in the same transaction (outbox), sent again after a failure, list of what was sent | open | open | open |
 | OA-04 | Calls from a browser on another address (allowed origins per client) | open | – | open |
 | OA-05 | Staff app on a phone: a session of 30 idle minutes is too short, push messages | open | open | open |
 | OA-06 | A smaller published contract for outsiders with a promise that it does not break, and a test key | open | open | open |
+| OA-07 | The count of calls per minute is per server: with two servers an app gets twice its limit | open | – | open |
+| OA-08 | Behind a web server on another machine every call seems to come from that server: allowed addresses then need the forwarded address | open | – | open |
+| OA-09 | A list of each app's calls (only the last use and refusals are kept) | open | open | open |
+
+**Our clients** (`clients`, our own office only; .NET on purpose, one installation needs one server)
+
+| ID | Gap | .NET | Frontend | Java |
+|---|---|---|---|---|
+| CL-00 | Register of clients: form in eight steps, every version kept, settings file for .NET or Java, list of what is done by hand | done 2026-12-29 | done 2026-12-29 | – |
+| CL-01 | A change here does not reach the client's server by itself: the file is put there by hand | open | open | – |
+| CL-02 | A second person approves a change of a client | open | open | – |
+| CL-03 | Colours and logo of the client in the form | open | open | – |
+| CL-04 | Signed licence with an end date (plan.md section 6) | open | open | open |
+| CL-05 | Ticking off the work done by hand, with who and when | open | open | – |
+
+**Moving data from an old system** (`docs/research/DATA_MIGRATION.md`)
+
+| ID | Gap | .NET | Frontend | Java |
+|---|---|---|---|---|
+| DM-01 | Import of accounts, customers, suppliers, items, staff, students from Excel or CSV: check first, then all or nothing | open | open | open |
+| DM-02 | The number in the old system kept on each record, so that an import can be repeated | open | open | open |
+| DM-03 | Opening balances: trial balance, open invoices and bills, stock, bank, assets, against one account that ends at zero | open | open | open |
+| DM-04 | Staff: leave days, pay and tax of the year so far | open | open | open |
+| DM-05 | Comparison of old and new, to print and sign | open | open | open |
+| DM-06 | Separate area for copied tables, with matching lists | open | open | open |
+| DM-07 | Readers for SQL Server, MySQL and Oracle | open | – | open |
+| DM-08 | Archive of old history, search and print only | open | open | open |
+
+**Days, time and calendars**
+
+| ID | Gap | .NET | Frontend | Java |
+|---|---|---|---|---|
+| TZ-01 | The company's time zone is a setting (with approval), applied at once | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
+| TZ-02 | Times of scheduled reports are still in UTC | open | open | open |
+| TZ-03 | The browser shows times in the zone of the user's computer, not of the company | – | open | – |
+| CA-01 | Month and week calendar in leave, appointments, activities, tax and legal | – | done 2026-12-29 | – |
+| CA-02 | Calendar in project milestones, school terms and exams, duty rosters, ticket deadlines | – | open | – |
+| CA-03 | One calendar of the whole company | open | open | open |
+| ML-01 | The Java server writes mail to a folder only, it does not send it | done | – | open |
 
 **Screens and use**
 
