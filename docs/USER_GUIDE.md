@@ -1,0 +1,972 @@
+---
+title: ZEN36 - User guide
+subtitle: One guide for every module
+prepared_for: People who use or show ZEN36
+classification: For clients and staff
+version: 1.0
+date: 29 December 2026
+output_name: ZEN36_User_Guide
+---
+
+# Before you begin
+
+ZEN36 is one system made of modules. You see only the modules your organisation uses and the screens your role allows. Each chapter below stands on its own: what the module is for, who uses it, what to set up once, the daily work step by step, what the system makes sure of, and what is not there yet.
+
+Three things are the same everywhere:
+
+- **Two people.** Whoever enters something cannot approve it. Until it is approved it does not count.
+- **Posted stays posted.** A mistake is reversed or credited, never changed.
+- **Papers.** Lists and papers can be previewed and downloaded as PDF, Excel or CSV.
+
+> Demo users have the password 123456 and exist only on test systems.
+
+# Chapters
+
+1. Users, roles and settings
+2. Finance and accounting
+3. Fixed assets
+4. Inventory
+5. Procurement
+6. Sales
+7. Point of sale
+8. HR and payroll
+9. CRM
+10. Projects and job costing
+11. Tax (Kenya)
+12. Legal
+13. Documents
+14. Staff tickets
+15. Reporting
+16. Education
+17. Healthcare
+18. Bank back-office
+
+# 1. Users, roles and settings
+
+## What it is for
+
+Who may sign in, what each person may see and do, and how the system behaves for this client.
+
+**Module code:** `core`. **Works together with:** every module.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Administrator | Users, roles, settings | `admin` |
+| Second administrator | Approves the changes of the first | `approver` or a second administrator |
+
+## Set up once, in this order
+
+1. **Organisation**: the company's name, logo and KRA PIN (they appear on every paper), then branches and departments.
+2. **Roles**: tick the permissions. A role is what a job needs, not a person.
+3. **Users**: add each person with one or more roles; they change the first password themselves.
+4. **System settings**: what each module needs, such as accounts, limits and approval rules.
+
+## Daily work
+
+### A new colleague
+
+1. Users, New user: name, sign-in name, e-mail and roles.
+2. Somebody else approves the user.
+3. Give the first password in person or by phone. It must be changed at the first sign-in.
+
+### Somebody leaves
+
+1. Open the user and choose Disable. All sessions end.
+2. The history keeps their name.
+
+### Somebody forgot the password
+
+1. Open the user, Reset password.
+2. Pass on the temporary password shown; the user must choose a new one at the next sign-in.
+
+## What the system makes sure of
+
+- Whoever enters something cannot approve it. A correction makes the corrector the maker.
+- Three wrong passwords lock the user (setting).
+- Passwords are kept as hashes only and cannot be read by anybody.
+- A session ends after 30 idle minutes (setting).
+- Every change is written to an audit log with the old and the new value.
+- A setting that matters is approved by a second person before it counts.
+
+## Papers, lists and reports
+
+- Security events: sign-ins, refusals, locks and resets, by person and period.
+- Sent emails: what was sent, to whom, and what failed.
+
+## Not there yet
+
+- A "forgot password" link by e-mail and two-step sign-in.
+- Changing the name or e-mail address of an existing user.
+
+# 2. Finance and accounting
+
+## What it is for
+
+The books of the company: accounts, journals, customers, suppliers, bank, budgets and year-end. Every other module posts here, so there is one truth.
+
+**Module code:** `fin`. **Works together with:** all modules that have to do with money.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Accountant | Enters invoices, bills, receipts, payments and journals | `accountant` |
+| Finance manager | Approves, closes periods | `approver` |
+
+## Set up once, in this order
+
+1. **Currencies and rates**: the base currency first.
+2. **Chart of accounts**.
+3. **Fiscal periods** for the year.
+4. **Tax codes**, for example VAT 16%.
+5. **Bank accounts**, each with its ledger account.
+6. **Posting rules**, only if other systems send entries.
+7. **Customers** and **Suppliers**.
+
+## Daily work
+
+### Bill a customer and get paid
+
+1. Customer invoices, New: customer, lines, tax code. Save.
+2. Another person approves it. Only now is it in the ledger.
+3. Receipts, New: choose the customer and tick the invoices that are paid.
+4. Another person approves the receipt.
+
+### Pay a supplier
+
+1. Supplier bills, New, with the supplier's own invoice number.
+2. After approval: Payments, New, and tick the bills.
+
+### Reconcile the bank
+
+1. Reconciliation: choose the bank account and import the statement (CSV or pasted).
+2. Match automatically, then by hand what is left.
+3. Enter charges and interest from the statement line itself.
+
+### Close a month
+
+1. Check the Trial balance and the list of what waits for approval.
+2. Fiscal periods: close the month. Nothing can be posted into it any more.
+3. A second person with the right to reopen can open it again; that is recorded.
+
+## What the system makes sure of
+
+- Debits equal credits on every journal; the database itself refuses anything else.
+- A posted journal never changes. A mistake is reversed and entered again.
+- Whoever enters something cannot approve it. A correction makes the corrector the maker.
+- The same supplier invoice number cannot be entered twice.
+- A receipt cannot settle more than what is open.
+- A customer's credit limit is checked on invoices.
+
+## Papers, lists and reports
+
+- Trial balance, profit and loss, balance sheet, budget against actual, aged receivables and payables, statements.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+- Invoices, receipts and statements can be e-mailed once approved.
+
+## Not there yet
+
+- Last year or budget beside the figures, a cash-flow statement and cost centres.
+- Withholding tax taken off a payment by itself, and payment runs.
+- Bank accounts in a foreign currency.
+
+# 3. Fixed assets
+
+## What it is for
+
+What the company owns, what it is worth today, and the monthly depreciation.
+
+**Module code:** `fa`. **Works together with:** Finance.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Accountant | Registers, runs depreciation | `accountant` |
+| Finance manager | Approves | `approver` |
+
+## Set up once, in this order
+
+1. **Asset categories**: method, life and the ledger accounts.
+2. **Assets** from the old register: enter cost and what was written off already.
+
+## Daily work
+
+### Buy an asset
+
+1. Assets, New: category, cost, date, place and who has it.
+2. After approval it is in the ledger.
+
+### Each month
+
+1. Depreciation runs, New: choose the month and look at the preview.
+2. Another person approves; the journal is made.
+
+### Sell or scrap
+
+1. Disposals, New: asset, date, amount received.
+2. The gain or loss is worked out and posted.
+
+## What the system makes sure of
+
+- Months are depreciated in order, each once.
+- An asset never goes below its remaining value.
+- Whoever enters something cannot approve it. A correction makes the corrector the maker.
+
+## Papers, lists and reports
+
+- Register with cost, depreciation and book value; depreciation still to come per asset.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Part of a month, selling part of an asset, maintenance plans.
+
+# 4. Inventory
+
+## What it is for
+
+What is in which store, what it cost and when to order again.
+
+**Module code:** `inv`. **Works together with:** Finance; Procurement, Sales, Point of sale and Healthcare use its stock.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Storekeeper | Receives, issues, moves, counts | `store` |
+| Manager | Approves stock documents | `approver` |
+
+## Set up once, in this order
+
+1. **Warehouses**, for example Main, Shop, Pharmacy.
+2. **Items**: code, unit, accounts and the level to order again at.
+3. Opening stock: a stock document of the kind Receive.
+
+## Daily work
+
+### Move goods
+
+1. Stock documents, New: receive, issue, move or count.
+2. Another person approves. Quantity and value change at that moment.
+
+### Count the store
+
+1. Stock documents, New, Count: enter what is really there.
+2. The difference is posted after approval.
+
+### See what to order
+
+1. Reorder list: items under their level, per warehouse.
+
+## What the system makes sure of
+
+- Stock never goes below zero.
+- Value follows the average cost; the ledger moves with the stock.
+- Whoever enters something cannot approve it. A correction makes the corrector the maker.
+- A refused posting is kept with its reason and can be posted again.
+
+## Papers, lists and reports
+
+- Stock balances per warehouse and a stock card per item.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Batches and expiry dates, several units per item, item groups.
+
+# 5. Procurement
+
+## What it is for
+
+From an order to a supplier to a bill that matches what really came in.
+
+**Module code:** `proc`. **Works together with:** Finance, Inventory.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Purchasing officer | Orders and invoices | `buyer` |
+| Storekeeper | Goods receipts | `store` |
+| Manager | Approves | `approver` |
+
+## Set up once, in this order
+
+1. **Suppliers** in Finance.
+2. **Items** and **Warehouses** in Inventory.
+3. The account for goods received but not invoiced (System settings).
+
+## Daily work
+
+### Order to bill
+
+1. Purchase orders, New: supplier, items, prices. Another person approves.
+2. Send the order as PDF or by e-mail.
+3. Goods receipts, New: enter what came in, all or a part. Stock goes up.
+4. Supplier invoices, New: matched with what came in at the order price; it becomes a supplier bill.
+
+### Send goods back
+
+1. Returns to suppliers, New: choose the receipt and the quantity.
+2. Stock goes down and a debit note is made.
+
+## What the system makes sure of
+
+- Nobody can receive more than was ordered, or bill more than was received.
+- The buyer needs no access to the ledger or the stock.
+- Whoever enters something cannot approve it. A correction makes the corrector the maker.
+
+## Papers, lists and reports
+
+- Orders still to receive, late, or received but not invoiced.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Requests from staff for goods, quotations from several suppliers, a tolerance for small price differences.
+
+# 6. Sales
+
+## What it is for
+
+From a quote to an order, a delivery and an invoice.
+
+**Module code:** `sales`. **Works together with:** Finance, Inventory.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Salesperson | Quotes and orders | `salesmanager` |
+| Storekeeper | Deliveries | `store` |
+| Manager | Approves | `approver` |
+
+## Set up once, in this order
+
+1. **Customers** in Finance.
+2. **Price lists**, prices per customer and discounts.
+3. The account for cost of sales (System settings).
+
+## Daily work
+
+### Quote to invoice
+
+1. Quotes, New: customer and items; the price comes from the list.
+2. Accepted? Make the order from the quote.
+3. Another person approves the order.
+4. Deliveries, New: all or a part; stock goes down.
+5. Sales invoices: made from the deliveries; it goes to receivables.
+
+### Goods come back
+
+1. Returns from customers, New: choose the delivery.
+2. Stock goes up and a credit note is made.
+
+## What the system makes sure of
+
+- Only delivered goods are invoiced, each once.
+- Whoever enters something cannot approve it. A correction makes the corrector the maker.
+- The order keeps the price of the day it was made.
+
+## Papers, lists and reports
+
+- Orders still to deliver, late, or delivered but not invoiced.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Credit limit checked when the order is made, reserved stock, deposits and pro-forma invoices.
+
+# 7. Point of sale
+
+## What it is for
+
+A till for a shop, canteen or pharmacy counter.
+
+**Module code:** `pos`. **Works together with:** Finance, Inventory.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Cashier | Sells, opens and closes the shift | `cashier` |
+| Manager | Voids, looks at all shifts | `approver` |
+
+## Set up once, in this order
+
+1. **Tills**, each with its warehouse.
+2. **Payment methods**, for example Cash and M-Pesa, each with its account.
+3. The accounts for revenue, cost and cash differences (System settings).
+
+## Daily work
+
+### A day at the till
+
+1. Sell: open a shift with the cash that is in the drawer.
+2. Tap, search or scan items; choose how it is paid; several ways together are possible.
+3. Give the change shown, print the receipt.
+4. At the end: close the shift and count the cash. Only then does the system show the difference.
+
+## What the system makes sure of
+
+- A cashier sees and closes only their own shift.
+- The expected cash is not shown before the count.
+- Stock and ledger are posted when the shift is closed.
+
+## Papers, lists and reports
+
+- Shift report with sales per payment method and the difference; receipts.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Selling without a connection, prices from price lists, refunds after the shift is closed.
+- M-Pesa is noted as a way of paying; it is not checked with Safaricom.
+
+# 8. HR and payroll
+
+## What it is for
+
+People, leave, attendance and pay, with the Kenyan deductions.
+
+**Module code:** `hr`. **Works together with:** Finance.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| HR officer | Employees, leave, payroll | `hrofficer` |
+| Manager | Approves payroll | `approver` |
+| Everyone | Own leave and attendance | any user linked to an employee |
+
+## Set up once, in this order
+
+1. **Pay items**: basic pay, allowances, PAYE, NSSF, SHIF, housing levy, each with dated rates.
+2. **Leave and attendance set-up**: kinds of leave, days, public holidays, ways of clocking in.
+3. **Employees**: job, department, pay and tax numbers.
+
+## Daily work
+
+### Take leave
+
+1. My leave, New: kind, dates, half or quarter days. The balance is shown.
+2. The manager approves; the calendar and the balance change.
+
+### Pay the staff
+
+1. Payroll runs, New: choose the month and look at the preview per person.
+2. Another person approves; journals and payslips are made.
+3. Payroll returns: the monthly lists for KRA, NSSF, SHA and housing levy.
+
+### Somebody leaves
+
+1. Leaving, New: last day and notice.
+2. Tick what was given back. The final pay takes off what was not.
+
+## What the system makes sure of
+
+- Rates are data with a date: a new rate counts from its month, and old months stay as they were.
+- Joiners and leavers are paid for their days (setting).
+- What a leaver did not give back is taken only until all deductions reach two thirds of the pay (setting).
+- Whoever enters something cannot approve it. A correction makes the corrector the maker.
+
+## Papers, lists and reports
+
+- Payslips, payroll register, monthly returns with schedules, the yearly tax card P9.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- The payment file for the bank, staff loans, files in the exact format of KRA.
+- **An accountant has not yet checked a full month.** Say so before a client uses it for real.
+
+# 9. CRM
+
+## What it is for
+
+From a first contact to a customer.
+
+**Module code:** `crm`. **Works together with:** Core; customers are linked to Finance.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Salesperson | Own leads and opportunities | `sales` |
+| Sales manager | Everyone's | `salesmanager` |
+
+## Set up once, in this order
+
+1. The hours within which a ticket must be solved (System settings).
+
+## Daily work
+
+### Win a customer
+
+1. Leads, New: who, from where.
+2. Talked to them and it is serious? Convert the lead to an account with an opportunity.
+3. Plan calls and meetings in Activities.
+4. Move the opportunity along in the Pipeline until won or lost.
+
+### Help a customer
+
+1. Tickets, New: what is wrong and how urgent.
+2. Solve it before the time shown runs out.
+
+## What the system makes sure of
+
+- A salesperson sees only their own opportunities.
+- A ticket past its time is marked.
+
+## Papers, lists and reports
+
+- Pipeline by step and value.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- A customer or a sales order made straight from a won opportunity.
+
+# 10. Projects and job costing
+
+## What it is for
+
+What a project costs, what it brings and what can be billed.
+
+**Module code:** `prj`. **Works together with:** Finance.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Project manager | Plan, team, costs, approves time | `manager` |
+| Team member | Writes own time | `member` |
+| Accountant | Bills | `accountant` |
+
+## Set up once, in this order
+
+1. **All projects**, New: customer, how it is billed, income account.
+2. Tasks with budget, and the team with cost and bill rates.
+3. Milestones, for a fixed price.
+
+## Daily work
+
+### Hours to invoice
+
+1. Time: each person writes the hours per task and submits them.
+2. Approvals: the project manager approves.
+3. Billing: choose the project and the last day, look at the preview, create the invoice.
+
+### The invoice was rejected
+
+1. Billing, open the project. The invoice shows Rejected.
+2. Bill again: its hours, costs or milestone are free. Correct them and create a new invoice.
+
+## What the system makes sure of
+
+- Nobody approves their own time.
+- Hours and costs are billed once.
+- A project is closed only when everything is billed and every invoice is approved.
+- Team members do not see rates.
+
+## Papers, lists and reports
+
+- Budget against actual, work not billed yet, hours per person.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Costs that come in from purchases and stock by themselves, expense claims.
+
+# 11. Tax (Kenya)
+
+## What it is for
+
+What must be filed, when, and with which figures.
+
+**Module code:** `tax`. **Works together with:** Finance, HR.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Accountant | Prepares | `accountant` |
+| Finance manager | Files and approves | `approver` |
+
+## Set up once, in this order
+
+1. The company's KRA PIN.
+2. Which taxes the company files, and from which month.
+
+## Daily work
+
+### File VAT
+
+1. Filing calendar: what is due and what is late.
+2. Returns: prepare the month; open the invoices behind each figure.
+3. File it on iTax, then enter the acknowledgement number here.
+4. Pay, and enter the payment.
+
+## What the system makes sure of
+
+- A return whose books changed after it was prepared must be prepared again.
+- Payroll taxes start from what payroll worked out.
+
+## Papers, lists and reports
+
+- VAT return with its invoices, withholding certificates, the eTIMS queue.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- **eTIMS is not live.** The queue and a simulator work; the connection needs KRA's approval.
+- iTax upload files.
+
+# 12. Legal
+
+## What it is for
+
+Contracts, court cases and obligations, with reminders in time.
+
+**Module code:** `legal`. **Works together with:** Finance; files are kept in Documents.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Legal officer | Everything except approvals | `legal` |
+| Manager | Approves contracts | `approver` |
+
+## Set up once, in this order
+
+1. The account for lawyers' fees and the days before a reminder (System settings).
+
+## Daily work
+
+### A contract
+
+1. Contracts, New: party, dates, value, notice days, file.
+2. Another person approves.
+3. Reminders shows it before the notice day passes.
+
+### A case
+
+1. Cases, New: court, lawyer, next hearing.
+2. Enter lawyers' fees; they become a supplier bill.
+
+## What the system makes sure of
+
+- A contract that renews by itself stays in the reminders until its renewal is recorded.
+- Whoever enters something cannot approve it. A correction makes the corrector the maker.
+
+## Papers, lists and reports
+
+- Contracts by end date, cases by next hearing.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Templates and amendments of contracts.
+
+# 13. Documents
+
+## What it is for
+
+One safe place for files, with versions.
+
+**Module code:** `edms`. **Works together with:** every module that has files.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Everyone with the permission | Adds, finds, reads | `legal`, `admin` |
+
+## Set up once, in this order
+
+1. A folder on the server for the files (`Edms:StoragePath`), included in the backup.
+2. Folders.
+
+## Daily work
+
+### Keep a document
+
+1. Documents, choose a folder, Upload; add tags.
+2. A new version goes on the same document; the old ones stay.
+
+### Attach to a record
+
+1. On an asset, contract, case or student: Files, Upload.
+
+## What the system makes sure of
+
+- The type of a file is checked from its content.
+- A document on legal hold cannot be archived or removed.
+- A date until which it must be kept is respected.
+
+## Papers, lists and reports
+
+- Search by name, tag and folder.
+
+## Not there yet
+
+- Permissions per folder, attachments on every module, reading text from scans.
+
+# 14. Staff tickets
+
+## What it is for
+
+Requests between colleagues, with a deadline and somebody responsible.
+
+**Module code:** `desk`. **Works together with:** Core.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Everyone | Makes and solves tickets | any demo user |
+| Ticket manager | Set-up, performance | `manager`, `admin` |
+
+## Set up once, in this order
+
+1. **Ticket set-up**: categories with who is responsible, hours per severity, working hours, closed days.
+2. The names and order of the stages.
+
+## Daily work
+
+### Ask for something
+
+1. Tickets, New: category, severity, what is needed; add pictures or a video.
+2. It goes to the person of that category.
+3. They solve it; you confirm, or open it again.
+
+## What the system makes sure of
+
+- Time limits count working hours only.
+- A late ticket goes to the person named for its category.
+- Only the people of a ticket see it.
+
+## Papers, lists and reports
+
+- Ticket performance: solved, late, reopened, per person.
+
+## Not there yet
+
+- Search in the text of tickets, teams.
+
+# 15. Reporting
+
+## What it is for
+
+All reports in one catalogue, now or on a schedule.
+
+**Module code:** `rpt`. **Works together with:** the modules whose reports it shows.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Managers, accountants | Run, download, schedule | `accountant`, `approver` |
+
+## Set up once, in this order
+
+1. Nothing: each module brings its own reports.
+
+## Daily work
+
+### Run a report
+
+1. Report catalogue: choose, fill in the period, Run.
+2. Preview, then PDF, Excel or CSV.
+
+### Every Monday at eight
+
+1. Scheduled reports, New: report, period that moves along, day and time.
+2. The result waits under Report runs.
+
+## What the system makes sure of
+
+- A report shows only what its owner may see, also on a schedule.
+- A schedule stops when its owner may not sign in any more.
+
+## Papers, lists and reports
+
+- Reports of finance, tax, projects, banking, staff tickets, school and hospital.
+
+## Not there yet
+
+- Sending a report by e-mail, and reports of the other modules in the catalogue.
+- A report designer.
+
+# 16. Education
+
+## What it is for
+
+A school from admission to report card and fees.
+
+**Module code:** `edu`. **Works together with:** Finance (fees are invoices).
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| School administrator | Everything in the school | `school` |
+| Teacher | Marks and attendance of own classes | `teacher` |
+
+## Set up once, in this order
+
+1. **School set-up**: year and terms, grades, streams, subjects, teachers.
+2. Grading scale.
+3. Fee items per grade.
+4. **Students**: admit them into a stream.
+
+## Daily work
+
+### Fees
+
+1. Fees: set the amounts per grade and term, or copy last term's with an increase.
+2. Bill the term. Each student gets an invoice in receivables.
+3. Bursaries are taken off.
+
+### Exams
+
+1. Exams, New: term and subjects.
+2. Teachers enter the marks on their sheets.
+3. Publish; then Results and slips: merit list and report cards.
+
+### Every morning
+
+1. Attendance: the class teacher marks who is away.
+
+### Timetable
+
+1. Let the system propose a week, move lessons by hand, publish.
+
+## What the system makes sure of
+
+- A teacher enters marks only for own subjects.
+- Results are seen by others only after they are published.
+- A term is billed once per student.
+
+## Papers, lists and reports
+
+- Report cards, merit list, class register, fees billed.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Printing all report cards of a class at once, fee balances per class, a page for parents.
+- No marks upload to KNEC.
+
+# 17. Healthcare
+
+## What it is for
+
+A clinic or hospital from the front desk to the bill and the claim.
+
+**Module code:** `hms`. **Works together with:** Finance, Inventory.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Reception | Patients, appointments, billing | `reception` |
+| Nurse | Vital signs, wards | `nurse` |
+| Doctor | Notes, diagnoses, orders | `doctor` |
+| Laboratory | Results | `labtech` |
+| Pharmacist | Dispenses | `pharmacist` |
+
+## Set up once, in this order
+
+1. **Hospital set-up**: payers (cash, insurers, SHA) with their co-payment, then services with prices, wards and beds.
+2. The pharmacy's warehouse and the accounts (System settings).
+
+## Daily work
+
+### A visit
+
+1. Patients: find or register; open a visit with who pays.
+2. Queue and triage: the nurse measures.
+3. The doctor writes notes, the diagnosis and orders.
+4. Laboratory: enter the result; a second person confirms it.
+5. Pharmacy: dispense; stock goes down.
+6. Billing: check and choose Bill now. The patient's and the payer's parts become two invoices.
+
+### Finance rejected an invoice
+
+1. Billing, open the visit. It says that an invoice was rejected.
+2. Open again, correct what was wrong, Bill now. Only the rejected part gets a new invoice.
+
+### Claims
+
+1. Billing, Claims: choose the payer and the month, mark them as sent with a batch number.
+
+## What the system makes sure of
+
+- Notes and vital signs are never changed; a correction is a new entry.
+- Reception does not see medical notes.
+- A result counts only after a second person confirmed it.
+- A payer that asks for a pre-authorisation cannot be billed without its number.
+
+## Papers, lists and reports
+
+- Beds in use, income per department, top diagnoses, claims, use of medicines.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- Sending claims to SHA or insurers electronically, theatre, drug charts on the ward, deposits.
+- **The system is not certified by the Digital Health Agency.**
+
+# 18. Bank back-office
+
+## What it is for
+
+For banks and SACCOs: who has access to the core banking system, and its daily totals in the ledger. It is not core banking.
+
+**Module code:** `bnk`. **Works together with:** Finance, HR.
+
+## Who uses it
+
+| Person | Does | Demo user |
+|---|---|---|
+| Bank operations | Access requests, daily totals | `banking` |
+| Manager | Approves | `approver` |
+
+## Set up once, in this order
+
+1. **Mapping**: job to core role, branch to core branch, core account to ledger account.
+
+## Daily work
+
+### Access for a colleague
+
+1. Core banking access: compare with HR; people without a job but with access are shown.
+2. Ask for access. Another person approves; it is sent to the core system.
+
+### Daily totals
+
+1. Daily GL totals: import the file of the day.
+2. Choose the accounts that are missing.
+3. Post the day; one journal is made. Give the import and the post permission to different people: the system does not force that yet.
+
+## What the system makes sure of
+
+- Somebody who left HR shows up as access to be taken away.
+- A day is posted once, and only when it balances.
+
+## Papers, lists and reports
+
+- Access list, differences with HR, days posted and missing.
+- Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
+
+## Not there yet
+
+- A live connection to a real core banking system: today a simulator answers.
+
+# Open points
+
+The full list, with numbers, is in the Gap register (`.claude/notes/STATE.md`). Do not promise anything from "Not there yet".

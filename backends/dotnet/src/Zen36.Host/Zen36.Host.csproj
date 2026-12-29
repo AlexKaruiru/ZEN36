@@ -27,4 +27,9 @@
     <ProjectReference Include="..\Modules\Zen36.Modules.Banking\Zen36.Modules.Banking.csproj" />
     <ProjectReference Include="..\Modules\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
   </ItemGroup>
+  <!-- Local secrets and development settings never leave this computer: not in what is published for a client. -->
+  <ItemGroup>
+    <Content Update="appsettings.*.local.json" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 </Project>
