@@ -2,16 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { ChoiceSelect } from "@/components/choice-select";
 import { useDocumentForm } from "@/components/documents/correct";
-import {
-  ItemOrAccountSelect,
-  splitTarget,
-  targetOf,
-  useItems,
-  WarehouseSelect,
-} from "@/components/inventory/pickers";
+import { ItemOrAccountPicker, splitTarget, targetOf } from "@/components/inventory/pickers";
 import { DocumentLines, draftLines, emptyLine } from "@/components/ledger/document-lines";
-import { PartySelect, payables, useParties } from "@/components/ledger/trade";
 import { ProblemMessage } from "@/components/problem-message";
 import { QueryState } from "@/components/query-state";
 import { Button, Card, CardBody, CardFooter, Field, Input } from "@/components/ui";
@@ -20,6 +14,7 @@ import { useScreenTab } from "@/components/workspace/workspace";
 import { type PurchaseOrder, purchasingApi } from "@/lib/api/procurement/purchasing";
 import { parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { useChoices } from "./pickers";
 import { paths } from "./shared";
 
 const blank = () => ({
@@ -57,9 +52,9 @@ function OrderForm({ correcting }: { correcting?: PurchaseOrder }) {
   const { busy, problem, run } = useSubmit();
   const form = useDocumentForm(correcting);
   const { setUnsaved } = useScreenTab();
-  const { data: suppliers = [] } = useParties(payables);
-  const { data: items = [] } = useItems();
-  const itemName = (target: string) => items.find((i) => i.code === splitTarget(target).itemCode)?.name ?? "";
+  const { data: choices } = useChoices();
+  const itemName = (target: string) =>
+    choices?.items.find((i) => i.code === splitTarget(target).itemCode)?.name ?? "";
   const set = (patch: Partial<typeof order>) => setOrder((o) => ({ ...o, ...patch }));
   const hasStock = lines.some((l) => splitTarget(l.accountCode).itemCode);
 
@@ -103,8 +98,9 @@ function OrderForm({ correcting }: { correcting?: PurchaseOrder }) {
           <CardBody className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
               <Field label={msg("ap.party")} required>
-                <PartySelect
-                  side={payables}
+                <ChoiceSelect
+                  options={choices?.suppliers.filter((s) => s.isActive)}
+                  placeholder={msg("ap.pickParty")}
                   value={order.supplierCode}
                   onChange={(supplierCode) => set({ supplierCode })}
                 />
@@ -126,7 +122,9 @@ function OrderForm({ correcting }: { correcting?: PurchaseOrder }) {
               </Field>
               {hasStock && (
                 <Field label={msg("po.receiveInto")} required>
-                  <WarehouseSelect
+                  <ChoiceSelect
+                    options={choices?.warehouses.filter((w) => w.isActive)}
+                    placeholder={msg("stock.pickWarehouse")}
                     value={order.warehouseCode}
                     onChange={(warehouseCode) => set({ warehouseCode })}
                   />
@@ -150,12 +148,14 @@ function OrderForm({ correcting }: { correcting?: PurchaseOrder }) {
                 setUnsaved(true);
               }}
               tax="input"
-              currency={suppliers.find((s) => s.code === order.supplierCode)?.currencyCode}
+              taxCodes={choices?.taxCodes ?? []}
+              currency={choices?.suppliers.find((s) => s.code === order.supplierCode)?.currencyCode}
               target={{
                 label: msg("stock.itemOrAccount"),
                 render: (line, change) => (
-                  <ItemOrAccountSelect
-                    accountType={payables.lineAccounts}
+                  <ItemOrAccountPicker
+                    items={choices?.items}
+                    accounts={choices?.accounts ?? []}
                     value={line.accountCode}
                     onChange={(accountCode) =>
                       change({

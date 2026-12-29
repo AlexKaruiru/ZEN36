@@ -85,21 +85,16 @@ const receipt = {
 };
 const ordersPath = "GET /api/v1/proc/purchase-orders";
 const lists = {
-  "GET /api/v1/ledger/ap/suppliers": [
-    { id: "s1", code: "S1", name: "Paper Mills", currencyCode: "KES", isActive: true, paymentTermsDays: 30 },
-  ],
-  "GET /api/v1/inv/items": [
-    { id: "i1", code: "PAPER", name: "Printing paper A4", isActive: true },
-    { id: "i2", code: "OLD", name: "Old paper", isActive: false },
-  ],
-  "GET /api/v1/inv/warehouses": [{ id: "w1", code: "MAIN", name: "Main store", isActive: true }],
-  "GET /api/v1/inv/accounts": [
-    { code: "6100", name: "Repairs", type: "Expense" },
-    { code: "4000", name: "Sales", type: "Income" },
-  ],
-  "GET /api/v1/ledger/tax-codes": [
-    { code: "V16", rate: 16, inputAccountCode: "1300", isActive: true, status: "Approved" },
-  ],
+  "GET /api/v1/proc/choices": {
+    suppliers: [{ code: "S1", name: "Paper Mills", currencyCode: "KES", isActive: true }],
+    items: [
+      { code: "PAPER", name: "Printing paper A4", isActive: true },
+      { code: "OLD", name: "Old paper", isActive: false },
+    ],
+    warehouses: [{ code: "MAIN", name: "Main store", isActive: true }],
+    accounts: [{ code: "6100", name: "Repairs", isActive: true }],
+    taxCodes: [{ code: "V16", name: "VAT", rate: 16 }],
+  },
   "GET /api/v1/proc/goods-receipts": [],
   "GET /api/v1/proc/supplier-invoices": [],
   "GET /api/v1/proc/returns": [],

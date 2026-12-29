@@ -6,7 +6,7 @@ import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
 import { CorrectButton } from "@/components/documents/correct";
 import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
-import { PartyLink, partyEmail, payables } from "@/components/ledger/trade";
+import { partyEmail, payables } from "@/components/ledger/trade";
 import { EndOrder } from "@/components/orders/end-order";
 import { QueryState } from "@/components/query-state";
 import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader, Section } from "@/components/ui";
@@ -16,6 +16,7 @@ import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { orderPaper } from "./papers";
+import { SupplierName } from "./pickers";
 import {
   canInvoice,
   canReceive,
@@ -148,7 +149,10 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
           <CardBody>
             <Facts
               items={[
-                { label: msg("ap.party"), value: <PartyLink side={payables} code={order.supplierCode} /> },
+                {
+                  label: msg("ap.party"),
+                  value: <SupplierName code={order.supplierCode} name={order.supplierName} />,
+                },
                 { label: msg("order.date"), value: formatDate(order.orderDate) },
                 { label: msg("po.expected"), value: order.expectedDate && formatDate(order.expectedDate) },
                 { label: msg("po.receiveInto"), value: order.warehouseCode },

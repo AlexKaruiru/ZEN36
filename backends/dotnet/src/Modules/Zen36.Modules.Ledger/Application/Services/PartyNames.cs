@@ -8,7 +8,7 @@ public sealed class PartyNames(ICustomerList customers, ISupplierList suppliers)
     public async Task<IReadOnlyDictionary<string, string>> OfAsync(string kind, CancellationToken cancellationToken) => kind switch
     {
         PartyKinds.Customer => (await customers.ListNamesAsync(cancellationToken)).ToDictionary(c => c.Code, c => c.Name),
-        PartyKinds.Supplier => (await suppliers.ListActiveAsync(cancellationToken)).ToDictionary(s => s.Code, s => s.Name),
+        PartyKinds.Supplier => (await suppliers.ListNamesAsync(cancellationToken)).ToDictionary(s => s.Code, s => s.Name),
         _ => new Dictionary<string, string>(),
     };
 }

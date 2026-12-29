@@ -24,9 +24,12 @@ public interface IPayablesService
 public interface ISupplierList
 {
     Task<IReadOnlyList<SupplierName>> ListActiveAsync(CancellationToken cancellationToken);
+
+    /// <summary>Those no longer in use included: old documents still name them.</summary>
+    Task<IReadOnlyList<SupplierName>> ListNamesAsync(CancellationToken cancellationToken);
 }
 
-public sealed record SupplierName(string Code, string Name);
+public sealed record SupplierName(string Code, string Name, bool IsActive = true, string CurrencyCode = "");
 
 public sealed record SupplierInfo(string Code, string Name, string CurrencyCode, bool IsBaseCurrency, bool IsActive);
 

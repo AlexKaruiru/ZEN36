@@ -16,7 +16,10 @@ public sealed class SupplierService(
     IValidator<UpdateSupplierRequest> updateValidator) : ISupplierService, Contracts.ISupplierList
 {
     public async Task<IReadOnlyList<Contracts.SupplierName>> ListActiveAsync(CancellationToken cancellationToken) =>
-        [.. (await suppliers.ListAsync(cancellationToken)).Where(s => s.IsActive).Select(s => new Contracts.SupplierName(s.Code, s.Name))];
+        [.. (await ListNamesAsync(cancellationToken)).Where(s => s.IsActive)];
+
+    public async Task<IReadOnlyList<Contracts.SupplierName>> ListNamesAsync(CancellationToken cancellationToken) =>
+        [.. (await suppliers.ListAsync(cancellationToken)).Select(s => new Contracts.SupplierName(s.Code, s.Name, s.IsActive, s.CurrencyCode))];
 
     public async Task<IReadOnlyList<SupplierDto>> ListAsync(CancellationToken cancellationToken) =>
         (await suppliers.ListAsync(cancellationToken)).Select(c => c.ToDto()).ToList();

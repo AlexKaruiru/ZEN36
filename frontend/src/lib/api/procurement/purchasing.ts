@@ -17,6 +17,8 @@ type Decision = "approve" | "reject";
 
 /** Lists: the newest 500. */
 export const purchasingApi = {
+  /** Names only, for users who may see neither the ledger nor the inventory. */
+  choices: () => get<Schemas["PurchaseChoicesDto"]>("/v1/proc/choices"),
   orders: (state?: Schemas["OrderState"]) => get<PurchaseOrder[]>(`${orders}${query({ state })}`),
   order: (id: string) => get<PurchaseOrder>(`${orders}/${id}`),
   createOrder: (request: Schemas["CreatePurchaseOrderRequest"]) =>

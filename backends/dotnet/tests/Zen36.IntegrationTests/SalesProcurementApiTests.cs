@@ -127,6 +127,9 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
         await SetUpAsync();
 
         // ---- Buy 100 reams at 500, received in two parts.
+        var choices = await Expect(await Maker.GetAsync("/api/v1/proc/choices", Ct), HttpStatusCode.OK);
+        Assert.Equal("KES", choices.GetProperty("suppliers")[0].GetProperty("currencyCode").GetString());
+        Assert.All(["items", "warehouses", "accounts", "taxCodes"], list => Assert.NotEqual(0, choices.GetProperty(list).GetArrayLength()));
         var po = await Expect(await Maker.PostAsJsonAsync("/api/v1/proc/purchase-orders", new
         {
             supplierCode = "S1", orderDate = "2026-12-01", expectedDate = "2026-12-05", warehouseCode = "MAIN", reference = "REQ-1", notes = (string?)null,

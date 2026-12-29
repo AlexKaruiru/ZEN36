@@ -332,7 +332,8 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Landed cost; partial over-delivery tolerance
 - [ ] Budget commitments from open orders (ties to Budgets pending item)
 - [ ] GRNI rounding: receipt and bill round per line separately, may leave cents in GRNI on split invoices
-- [ ] The purchase forms still need `fin.ap.view`, `inv.stock.view` and `fin.accounts.view` to fill their lists; give Procurement its own `choices` like Sales
+- [x] The purchase forms fill their lists from `GET proc/choices` (names only), so a buyer needs no ledger or inventory permission (2026-12-29)
+- [ ] No demo user who only buys (role with `proc.orders.edit`, `proc.invoices.match`); an e-mail to a supplier or customer has no address filled in for someone who may not see them
 - [ ] Licence check: `proc` needs `inv` enabled (manifest says so; host does not enforce dependencies yet)
 
 **Sales (sales)**

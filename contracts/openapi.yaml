@@ -3278,6 +3278,17 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ReorderRowDto" } }
+  /api/v1/proc/choices:
+    get:
+      tags: [proc]
+      operationId: getPurchaseChoices
+      summary: What the purchase forms offer (names only), for users who may see neither the ledger nor the inventory.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseChoicesDto" }
   /api/v1/proc/purchase-orders:
     get:
       tags: [procurement]
@@ -13259,6 +13270,38 @@ components:
         customerCode: { type: string }
         priceListCode: { type: [string, "null"] }
         discountPercent: { type: number }
+    PurchaseChoiceDto:
+      type: object
+      required: [code, name, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+    PurchaseSupplierChoiceDto:
+      type: object
+      required: [code, name, currencyCode, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        currencyCode: { type: string }
+        isActive: { type: boolean }
+    PurchaseTaxChoiceDto:
+      type: object
+      required: [code, name, rate]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        rate: { type: number }
+    PurchaseChoicesDto:
+      type: object
+      required: [suppliers, items, warehouses, accounts, taxCodes]
+      description: Suppliers, items and warehouses also when no longer in use, as old records still name them. Accounts are for what is not kept in stock.
+      properties:
+        suppliers: { type: array, items: { $ref: "#/components/schemas/PurchaseSupplierChoiceDto" } }
+        items: { type: array, items: { $ref: "#/components/schemas/PurchaseChoiceDto" } }
+        warehouses: { type: array, items: { $ref: "#/components/schemas/PurchaseChoiceDto" } }
+        accounts: { type: array, items: { $ref: "#/components/schemas/PurchaseChoiceDto" } }
+        taxCodes: { type: array, items: { $ref: "#/components/schemas/PurchaseTaxChoiceDto" } }
     SalesChoiceDto:
       type: object
       required: [code, name, isActive]

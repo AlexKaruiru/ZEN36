@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { ChoiceSelect as Choices } from "@/components/choice-select";
 import { PartyLink, receivables } from "@/components/ledger/trade";
-import { Combobox } from "@/components/ui";
 import { useCan } from "@/components/workspace/workspace";
 import { sellingApi } from "@/lib/api/sales/selling";
 import { msg } from "@/lib/i18n/msg";
@@ -29,17 +29,11 @@ export function ChoiceSelect({
   onChange: (code: string) => void;
 }) {
   const { data } = useChoices();
-  const account = of === "incomeAccounts";
   return (
-    <Combobox
-      options={(data?.[of] ?? [])
-        .filter((c) => c.isActive)
-        .map((c) => ({
-          value: c.code,
-          label: account ? `${c.code} ${c.name}` : c.name,
-          ...(!account && { hint: c.code }),
-        }))}
-      placeholder={msg(data ? pickers[of] : "common.loading")}
+    <Choices
+      options={data?.[of].filter((c) => c.isActive)}
+      placeholder={msg(pickers[of])}
+      codeFirst={of === "incomeAccounts"}
       value={value}
       onChange={onChange}
     />

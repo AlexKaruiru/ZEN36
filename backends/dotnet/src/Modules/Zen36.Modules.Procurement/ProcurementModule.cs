@@ -52,6 +52,7 @@ public sealed class ProcurementModule : IModule
         services.AddScoped<IPurchasingService, PurchasingService>();
         services.AddScoped<IPurchaseReturnRepository, EfPurchaseReturnRepository>();
         services.AddScoped<IPurchaseReturnService, PurchaseReturnService>();
+        services.AddScoped<PurchaseChoicesService>();
 
         services.AddValidatorsFromAssemblyContaining<ProcurementModule>(includeInternalTypes: true);
     }

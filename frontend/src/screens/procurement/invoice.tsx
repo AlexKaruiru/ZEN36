@@ -2,13 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { PartyLink, payables } from "@/components/ledger/trade";
+import { payables } from "@/components/ledger/trade";
 import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader, TextLink } from "@/components/ui";
 import { ScreenLink, useCan, useScreenTab } from "@/components/workspace/workspace";
 import { purchasingApi, type SupplierInvoice } from "@/lib/api/procurement/purchasing";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { SupplierName } from "./pickers";
 import { OrderLink } from "./shared";
 
 export default function SupplierInvoiceScreen() {
@@ -54,7 +55,7 @@ function InvoicePage({ invoice }: { invoice: SupplierInvoice }) {
           <CardBody>
             <Facts
               items={[
-                { label: msg("ap.party"), value: <PartyLink side={payables} code={invoice.supplierCode} /> },
+                { label: msg("ap.party"), value: <SupplierName code={invoice.supplierCode} /> },
                 { label: msg("doc.partyNumber"), value: invoice.supplierInvoiceNumber },
                 { label: msg("pi.date"), value: formatDate(invoice.invoiceDate) },
                 {
