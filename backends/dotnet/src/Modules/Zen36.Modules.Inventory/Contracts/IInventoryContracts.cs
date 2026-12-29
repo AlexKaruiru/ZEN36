@@ -57,6 +57,37 @@ public interface IStockIssuing
     Task<Result<StockReceived>> IssueAsync(IssueStockCommand command, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// How other modules put back what they took out (Sales: goods returned), at the cost it left with, into the warehouse it came from
+/// (Dr item inventory account, Cr <see cref="TakeBackStockCommand.ContraAccountCode"/>). Idempotent on the source key like the others.
+/// The caller sees to it that no more comes back than went out.
+/// </summary>
+public interface IStockTakeBack
+{
+    Task<Result<StockReceived>> TakeBackAsync(TakeBackStockCommand command, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// How other modules send back what they brought in (Procurement: goods returned to a supplier), out of the warehouse it went into. It leaves
+/// at today's average cost, but <see cref="SendBackStockCommand.ContraAccountCode"/> is debited with what the receipt credited it with; the
+/// difference goes to the item's adjustment account. Idempotent on the source key; not enough stock is refused. The caller sees to it that no
+/// more goes back than came in.
+/// </summary>
+public interface IStockSendBack
+{
+    Task<Result<StockReceived>> SendBackAsync(SendBackStockCommand command, CancellationToken cancellationToken);
+}
+
+/// <param name="ReceiptSourceKey">The source key the stock was brought in with.</param>
+public sealed record SendBackStockCommand(
+    string SourceKey, string ReceiptSourceKey, string SourceModule, string ApprovedBy, DateOnly Date, string ContraAccountCode, string Reference,
+    IReadOnlyList<IssueStockLine> Lines);
+
+/// <param name="IssueSourceKey">The source key the stock was taken out with.</param>
+public sealed record TakeBackStockCommand(
+    string SourceKey, string IssueSourceKey, string SourceModule, string ApprovedBy, DateOnly Date, string ContraAccountCode, string Reference,
+    IReadOnlyList<IssueStockLine> Lines);
+
 /// <param name="SourceKey">Unique per source document, max 100, e.g. "sales:dn:&lt;id&gt;".</param>
 public sealed record IssueStockCommand(
     string SourceKey, string SourceModule, string ApprovedBy, DateOnly Date, string WarehouseCode, string ContraAccountCode, string Reference,

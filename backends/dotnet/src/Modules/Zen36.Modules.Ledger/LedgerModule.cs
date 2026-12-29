@@ -36,7 +36,7 @@ public sealed class LedgerModule : IModule
         .. new[]
         {
             Budget.RecordType, BankEntry.RecordType, ExchangeRate.RecordType, TaxCode.RecordType, PostingRule.RecordType, ArInvoice.RecordType, ArReceipt.RecordType,
-            ApBill.RecordType, ApPayment.RecordType,
+            ApBill.RecordType, ApPayment.RecordType, ArCreditNote.RecordType, ApDebitNote.RecordType, ArRefund.RecordType, ApRefund.RecordType,
         }.Select(Setting.Approval),
         Setting.Account("Ledger:RealizedFxAccountCode", "Income", "Expense"),
         Setting.Account("Ledger:RetainedEarningsAccountCode", "Equity"),
@@ -49,6 +49,10 @@ public sealed class LedgerModule : IModule
         ApprovalNotice.For<ArReceipt>("fin.ar.approve", "/ledger/receivables/receipts/:id", ArReceipt.RecordType, r => r.Number),
         ApprovalNotice.For<ApBill>("fin.ap.approve", "/ledger/payables/bills/:id", ApBill.RecordType, r => r.Number),
         ApprovalNotice.For<ApPayment>("fin.ap.approve", "/ledger/payables/payments/:id", ApPayment.RecordType, r => r.Number),
+        ApprovalNotice.For<ArCreditNote>("fin.ar.approve", "/ledger/receivables/credit-notes/:id", ArCreditNote.RecordType, r => r.Number),
+        ApprovalNotice.For<ArRefund>("fin.ar.approve", "/ledger/receivables/refunds/:id", ArRefund.RecordType, r => r.Number),
+        ApprovalNotice.For<ApDebitNote>("fin.ap.approve", "/ledger/payables/debit-notes/:id", ApDebitNote.RecordType, r => r.Number),
+        ApprovalNotice.For<ApRefund>("fin.ap.approve", "/ledger/payables/refunds/:id", ApRefund.RecordType, r => r.Number),
         ApprovalNotice.For<BankEntry>("fin.bank.approve", "/ledger/bank/entries/:id", BankEntry.RecordType, r => r.Number),
         ApprovalNotice.For<Budget>("fin.budgets.approve", "/ledger/budgets/:code", Budget.RecordType, b => b.Code, b => b.Code),
         ApprovalNotice.For<ExchangeRate>("fin.setup.approve", "/ledger/setup/currencies", ExchangeRate.RecordType, r => $"{r.CurrencyCode} {r.RateDate:yyyy-MM-dd}"),
@@ -75,6 +79,7 @@ public sealed class LedgerModule : IModule
         services.AddScoped<ISupplierRepository, EfSupplierRepository>();
         services.AddScoped<IApBillRepository, EfApBillRepository>();
         services.AddScoped<IApPaymentRepository, EfApPaymentRepository>();
+        services.AddScoped<ITradeCreditRepository, EfTradeCreditRepository>();
         services.AddScoped<IBankAccountRepository, EfBankAccountRepository>();
         services.AddScoped<IBankEntryRepository, EfBankEntryRepository>();
         services.AddScoped<IBankStatementRepository, EfBankStatementRepository>();
@@ -114,6 +119,10 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IApBillService>(sp => sp.GetRequiredService<ApBillService>());
         services.AddScoped<IPayablesService>(sp => sp.GetRequiredService<ApBillService>());
         services.AddScoped<IApPaymentService, ApPaymentService>();
+        services.AddScoped<TradeNoteService>();
+        services.AddScoped<ITradeNoteService>(sp => sp.GetRequiredService<TradeNoteService>());
+        services.AddScoped<ITradeNoteBooking>(sp => sp.GetRequiredService<TradeNoteService>());
+        services.AddScoped<ITradeCreditService, TradeCreditService>();
         services.AddScoped<IBankService, BankService>();
         services.AddScoped<IBankReconciliationService, BankReconciliationService>();
         services.AddScoped<IFinancialReportService, FinancialReportService>();

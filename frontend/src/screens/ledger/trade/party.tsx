@@ -24,9 +24,10 @@ import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/works
 import type { Party } from "@/lib/api/ledger/trade";
 import { formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { CreditsTable } from "./credits-table";
 import { statementPaper } from "./papers";
 import { PartyDialog } from "./party-dialog";
-import { documentColumns, settlementColumns } from "./shared";
+import { documentColumns, noteColumns, refundColumns, settlementColumns } from "./shared";
 
 export function PartyScreen({ side }: { side: Side }) {
   const code = useScreenTab().params.code ?? "";
@@ -68,12 +69,35 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
     queryKey: ["ledger", side.key, "settlements", { party: code }],
     queryFn: () => side.api.settlements(code),
   });
+  const notes = useQuery({
+    queryKey: ["ledger", side.key, "notes", { party: code }],
+    queryFn: () => side.api.notes(code),
+  });
+  const refunds = useQuery({
+    queryKey: ["ledger", side.key, "refunds", { party: code }],
+    queryFn: () => side.api.refunds(code),
+  });
+  const { data: credits = [] } = useQuery({
+    queryKey: ["ledger", side.key, "credits", { party: code }],
+    queryFn: () => side.api.credits(code),
+  });
+  const creditLeft = credits.reduce((sum, c) => sum + c.available, 0);
   const owed = unpaid.data?.reduce((sum, i) => sum + i.outstanding, 0);
   const close = () => setDialog(null);
   // The backend sends the newest 1000 of each: with more than that a running balance would be wrong.
+  const lists = [documents.data, settlements.data, notes.data, refunds.data];
   const all =
-    documents.data && settlements.data && Math.max(documents.data.length, settlements.data.length) < 1000
-      ? { documents: documents.data, settlements: settlements.data }
+    documents.data &&
+    settlements.data &&
+    notes.data &&
+    refunds.data &&
+    lists.every((l) => l && l.length < 1000)
+      ? {
+          documents: documents.data,
+          settlements: settlements.data,
+          notes: notes.data,
+          refunds: refunds.data,
+        }
       : null;
 
   return (
@@ -89,14 +113,11 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
         actions={
           <>
             {all && (
-              <PreviewButton
-                label={msg("file.statement")}
-                of={() => statementPaper(side, party, all.documents, all.settlements)}
-              />
+              <PreviewButton label={msg("file.statement")} of={() => statementPaper(side, party, all)} />
             )}
             {all && side.key === "ar" && (
               <EmailButton
-                of={() => statementPaper(side, party, all.documents, all.settlements)}
+                of={() => statementPaper(side, party, all)}
                 to={async () => party.email}
                 name={name}
                 mark={null}
@@ -125,6 +146,10 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
                   value: owed !== undefined && `${formatMoney(owed)} ${party.currencyCode}`,
                 },
                 {
+                  label: msg("credit.left"),
+                  value: creditLeft > 0 && `${formatMoney(creditLeft)} ${party.currencyCode}`,
+                },
+                {
                   label: msg("party.creditLimit"),
                   value:
                     side.hasCreditLimit &&
@@ -141,6 +166,11 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
             />
           </CardBody>
         </Card>
+        {credits.length > 0 && (
+          <Section title={msg("credit.left")}>
+            <CreditsTable side={side} credits={credits} />
+          </Section>
+        )}
         <Section title={msg(side.titles.documents)}>
           <QueryState query={documents}>
             {(rows) => (
@@ -173,6 +203,32 @@ function PartyPage({ side, party }: { side: Side; party: Party }) {
             )}
           </QueryState>
         </Section>
+        {!!notes.data?.length && (
+          <Section title={msg(side.titles.notes)}>
+            <DataTable
+              label={msg(side.titles.notes)}
+              columns={noteColumns(side)}
+              rows={notes.data}
+              rowId={(n) => n.id}
+              onRowClick={(n) => open(`${side.paths.notes}/${n.id}`)}
+              searchable={notes.data.length > 10}
+              pageSize={10}
+            />
+          </Section>
+        )}
+        {!!refunds.data?.length && (
+          <Section title={msg(`${side.key}.refunds`)}>
+            <DataTable
+              label={msg(`${side.key}.refunds`)}
+              columns={refundColumns(side)}
+              rows={refunds.data}
+              rowId={(r) => r.id}
+              onRowClick={(r) => open(`${side.paths.refunds}/${r.id}`)}
+              searchable={refunds.data.length > 10}
+              pageSize={10}
+            />
+          </Section>
+        )}
       </div>
       {dialog === "edit" && <PartyDialog side={side} party={party} onClose={close} />}
       {dialog === "active" && (

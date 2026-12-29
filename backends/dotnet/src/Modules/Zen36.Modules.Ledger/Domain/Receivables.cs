@@ -110,7 +110,7 @@ public sealed record InvoiceLineSpec(string Description, string IncomeAccountCod
 /// moment it becomes Approved, at the invoice date's exchange rate, which it keeps.
 /// Amounts are in the invoice (customer) currency.
 /// </summary>
-public sealed class ArInvoice : ApprovableEntity
+public sealed class ArInvoice : ApprovableEntity, IOpenDocument
 {
     public const string RecordType = "fin.ar_invoice";
 
@@ -140,7 +140,14 @@ public sealed class ArInvoice : ApprovableEntity
 
     public decimal GrossTotal { get; private set; }
 
+    /// <summary>Settled so far: by money, by credit left over and by notes.</summary>
     public decimal AmountPaid { get; private set; }
+
+    public decimal AmountCredited { get; private set; }
+
+    Guid IOpenDocument.PartyId => CustomerId;
+
+    DateOnly IOpenDocument.Date => InvoiceDate;
 
     /// <summary>Set when posted: base units per 1 invoice-currency unit, and the rate's date (null for the base currency).</summary>
     public decimal? ExchangeRate { get; private set; }
@@ -274,6 +281,18 @@ public sealed class ArInvoice : ApprovableEntity
         AmountPaid += amount;
         return Result.Success();
     }
+
+    /// <inheritdoc />
+    public Result AddCredited(decimal amount)
+    {
+        if (amount <= 0 || amount > GrossTotal - AmountCredited)
+        {
+            return LedgerErrors.NoteTooLarge(Number, GrossTotal - AmountCredited);
+        }
+
+        AmountCredited += amount;
+        return Result.Success();
+    }
 }
 
 public sealed class ArInvoiceLine : Entity
@@ -315,7 +334,7 @@ public sealed class ArInvoiceLine : Entity
 /// Money received from a customer, in its currency, into a bank/cash account. Allocations settle invoices;
 /// any rest stays as credit on the customer's account. Maker-checker per policy ("fin.ar_receipt"); posts when Approved.
 /// </summary>
-public sealed class ArReceipt : ApprovableEntity
+public sealed class ArReceipt : ApprovableEntity, ICreditSource
 {
     public const string RecordType = "fin.ar_receipt";
 
@@ -347,7 +366,32 @@ public sealed class ArReceipt : ApprovableEntity
 
     public IReadOnlyList<ArReceiptAllocation> Allocations => _allocations;
 
-    public decimal Unallocated => Amount - _allocations.Sum(a => a.Amount);
+    /// <summary>What was left over and used or refunded since (see <see cref="CreditUse"/>).</summary>
+    public decimal CreditUsed { get; private set; }
+
+    /// <summary>Not used for anything yet.</summary>
+    public decimal Unallocated => Amount - _allocations.Sum(a => a.Amount) - CreditUsed;
+
+    public decimal Available => IsPosted ? Unallocated : 0;
+
+    CreditKind ICreditSource.Kind => CreditKind.Settlement;
+
+    Guid ICreditSource.PartyId => CustomerId;
+
+    string ICreditSource.PartyCode => CustomerCode;
+
+    DateOnly ICreditSource.Date => ReceiptDate;
+
+    public Result UseCredit(decimal amount)
+    {
+        if (amount <= 0 || amount > Available)
+        {
+            return LedgerErrors.CreditTooSmall(Number, Available);
+        }
+
+        CreditUsed += amount;
+        return Result.Success();
+    }
 
     public bool IsPosted => JournalId is not null;
 

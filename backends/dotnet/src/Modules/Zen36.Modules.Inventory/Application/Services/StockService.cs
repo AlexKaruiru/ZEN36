@@ -31,7 +31,7 @@ public sealed class StockService(
     IClock clock,
     IApprovalPolicy approvals,
     IOptionsMonitor<InventoryOptions> options,
-    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IInventoryCatalog, IStockOnHand
+    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IInventoryCatalog, IStockOnHand
 {
     public const string SourceModule = "inv";
 
@@ -83,6 +83,49 @@ public sealed class StockService(
                 StockDocumentKind.Issue, command.Date, command.WarehouseCode, null, command.ContraAccountCode, command.Reference,
                 $"For {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, null)).ToList()),
             cancellationToken);
+
+    public Task<Result<StockReceived>> TakeBackAsync(TakeBackStockCommand command, CancellationToken cancellationToken) =>
+        ReverseAsync(
+            command.IssueSourceKey, StockDocumentKind.Issue, command.Lines, l => decimal.Round(Math.Abs(l.Value ?? 0m) / l.Quantity, 6),
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference, Reverses: true),
+            (warehouse, lines) => new CreateStockDocumentRequest(
+                StockDocumentKind.Receipt, command.Date, warehouse, null, command.ContraAccountCode, command.Reference, $"Returned to {command.SourceModule}", lines),
+            cancellationToken);
+
+    public Task<Result<StockReceived>> SendBackAsync(SendBackStockCommand command, CancellationToken cancellationToken) =>
+        ReverseAsync(
+            command.ReceiptSourceKey, StockDocumentKind.Receipt, command.Lines, l => l.UnitCost ?? 0m,
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference, Reverses: true),
+            (warehouse, lines) => new CreateStockDocumentRequest(
+                StockDocumentKind.Issue, command.Date, warehouse, null, command.ContraAccountCode, command.Reference, $"Sent back by {command.SourceModule}", lines),
+            cancellationToken);
+
+    /// <summary>The opposite of an earlier document of the same module, for all or part of its lines, at a cost taken from that document.</summary>
+    private async Task<Result<StockReceived>> ReverseAsync(
+        string earlierKey, StockDocumentKind earlierKind, IReadOnlyList<IssueStockLine> wanted, Func<StockDocumentLine, decimal> costOf, StockSource source,
+        Func<string, IReadOnlyList<StockDocumentLineRequest>, CreateStockDocumentRequest> request, CancellationToken cancellationToken)
+    {
+        var found = await stock.FindBySourceKeyAsync(earlierKey, cancellationToken);
+        var earlier = found is null ? null : await stock.GetDocumentAsync(found.Id, false, cancellationToken); // with its lines
+        if (earlier is not { PostedAt: not null } || earlier.Kind != earlierKind)
+        {
+            return InvErrors.SourceInvalid;
+        }
+
+        var moved = earlier.Lines.ToDictionary(l => l.ItemCode);
+        var lines = new List<StockDocumentLineRequest>();
+        foreach (var line in wanted)
+        {
+            if (!moved.TryGetValue(Normalize(line.ItemCode), out var before) || line.Quantity > before.Quantity)
+            {
+                return InvErrors.SourceInvalid;
+            }
+
+            lines.Add(new StockDocumentLineRequest(before.ItemCode, line.Quantity, costOf(before)));
+        }
+
+        return await FromSourceAsync(source, request(earlier.WarehouseCode, lines), cancellationToken);
+    }
 
     private async Task<Result<StockReceived>> FromSourceAsync(StockSource source, CreateStockDocumentRequest request, CancellationToken cancellationToken)
     {
@@ -166,7 +209,9 @@ public sealed class StockService(
 
         var contraTypes = request.Kind switch
         {
+            StockDocumentKind.Receipt when source is { Reverses: true } => AccountChecks.IssueTarget, // where it was issued to
             StockDocumentKind.Receipt => AccountChecks.ReceiptSource,
+            StockDocumentKind.Issue when source is { Reverses: true } => AccountChecks.ReceiptSource,
             StockDocumentKind.Issue => AccountChecks.IssueTarget,
             _ => null,
         };
@@ -195,7 +240,8 @@ public sealed class StockService(
             var prefix = StockDocument.Prefix(request.Kind);
             var number = existing?.Number ?? $"{prefix}-{await unitOfWork.NextNumberAsync(prefix, ct):D6}";
             var created = StockDocument.Create(
-                number, request.Kind, request.Date, warehouse, toWarehouse, request.ContraAccountCode, request.Reference, request.Notes, lines);
+                number, request.Kind, request.Date, warehouse, toWarehouse, request.ContraAccountCode, request.Reference, request.Notes, lines,
+                sendsBack: source is { Reverses: true });
             if (created.IsFailure)
             {
                 return created.Error;
@@ -339,4 +385,4 @@ public sealed class StockService(
     private static string Normalize(string code) => (code ?? string.Empty).Trim().ToUpperInvariant();
 }
 
-internal sealed record StockSource(string SourceKey, string SourceModule, string ApprovedBy, string Reference);
+internal sealed record StockSource(string SourceKey, string SourceModule, string ApprovedBy, string Reference, bool Reverses = false);

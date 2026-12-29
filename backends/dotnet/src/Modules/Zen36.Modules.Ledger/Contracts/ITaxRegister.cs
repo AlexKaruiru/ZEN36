@@ -6,7 +6,7 @@ namespace Zen36.Modules.Ledger.Contracts;
 /// </summary>
 public interface ITaxRegister
 {
-    /// <summary>Posted AR invoices (sales) and AP bills (purchases) dated from..to, oldest first.</summary>
+    /// <summary>Posted AR invoices (sales) and AP bills (purchases) dated from..to, oldest first, with credit and debit notes as amounts below 0.</summary>
     Task<IReadOnlyList<TaxDocument>> ListAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
 }
 
@@ -17,6 +17,7 @@ public enum TaxDocumentKind
 }
 
 /// <param name="PartyInvoiceNumber">For purchases, the supplier's own invoice number (what iTax asks for).</param>
+/// <param name="IsNote">A credit note to a customer (sales) or a debit note to a supplier (purchases); its amounts are below 0.</param>
 /// <param name="PartyPin">Customer or supplier tax number (KRA PIN in Kenya), if recorded.</param>
 public sealed record TaxDocument(
     TaxDocumentKind Kind,
@@ -28,7 +29,8 @@ public sealed record TaxDocument(
     string? PartyPin,
     string CurrencyCode,
     string Description,
-    IReadOnlyList<TaxDocumentLine> Lines)
+    IReadOnlyList<TaxDocumentLine> Lines,
+    bool IsNote = false)
 {
     public decimal Net => Lines.Sum(l => l.Net);
 

@@ -14,8 +14,8 @@ type MessageId = Parameters<typeof msg>[0];
 export interface Side {
   key: "ar" | "ap";
   api: TradeApi;
-  paths: { documents: string; settlements: string; parties: string };
-  titles: { documents: MessageId; settlements: MessageId; parties: MessageId; aging: MessageId };
+  paths: Record<"documents" | "settlements" | "notes" | "refunds" | "parties", string>;
+  titles: Record<"documents" | "settlements" | "notes" | "refunds" | "parties" | "aging", MessageId>;
   /** What a document's lines may be booked to, and the kind of account the party's balance is on. */
   lineAccounts: AccountType[];
   controlAccount: AccountType;
@@ -31,11 +31,15 @@ export const receivables: Side = {
   paths: {
     documents: "/ledger/receivables/invoices",
     settlements: "/ledger/receivables/receipts",
+    notes: "/ledger/receivables/credit-notes",
+    refunds: "/ledger/receivables/refunds",
     parties: "/ledger/receivables/customers",
   },
   titles: {
     documents: "menu.fin.receivables_invoices",
     settlements: "menu.fin.receivables_receipts",
+    notes: "menu.fin.receivables_credit_notes",
+    refunds: "menu.fin.receivables_refunds",
     parties: "menu.fin.receivables_customers",
     aging: "menu.fin.receivables_aging",
   },
@@ -52,11 +56,15 @@ export const payables: Side = {
   paths: {
     documents: "/ledger/payables/bills",
     settlements: "/ledger/payables/payments",
+    notes: "/ledger/payables/debit-notes",
+    refunds: "/ledger/payables/refunds",
     parties: "/ledger/payables/suppliers",
   },
   titles: {
     documents: "menu.fin.payables_bills",
     settlements: "menu.fin.payables_payments",
+    notes: "menu.fin.payables_debit_notes",
+    refunds: "menu.fin.payables_refunds",
     parties: "menu.fin.payables_suppliers",
     aging: "menu.fin.payables_aging",
   },

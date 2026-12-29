@@ -16,7 +16,7 @@ namespace Zen36.Modules.Sales.Application.Services;
 /// source key); invoices become AR invoices through <see cref="IReceivablesService"/> (found again by our SIV number as
 /// reference, if our own save was lost). No distributed transactions.
 /// </summary>
-// Not yet: quotes, price lists and discounts, credit-limit check on the order, returns and credit notes,
+// Not yet: quotes, price lists and discounts, credit-limit check on the order,
 // invoicing straight from an order without a delivery (services), drop-ship.
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class SellingService(
@@ -38,7 +38,6 @@ public sealed class SellingService(
     public const string SourceModule = "sales";
 
     private static readonly string[] Income = ["Income"];
-    private static readonly string[] Expense = ["Expense"];
 
     public async Task<IReadOnlyList<SalesOrderDto>> ListOrdersAsync(string? customerCode, OrderState? state, CancellationToken cancellationToken) =>
         (await store.ListOrdersAsync(customerCode?.Trim().ToUpperInvariant(), state, cancellationToken)).Select(o => o.ToDto()).ToList();
@@ -286,7 +285,7 @@ public sealed class SellingService(
         string? stockNumber = null;
         if (delivery.HasStock)
         {
-            var costOfSales = await CostOfSalesAccountAsync(ct);
+            var costOfSales = await chart.CostOfSalesAsync(options.CurrentValue, ct);
             if (costOfSales.IsFailure)
             {
                 return costOfSales.Error;
@@ -319,18 +318,6 @@ public sealed class SellingService(
         return Result.Success();
     }
 
-    private async Task<Result<string>> CostOfSalesAccountAsync(CancellationToken ct)
-    {
-        var code = options.CurrentValue.CostOfSalesAccountCode?.Trim();
-        if (string.IsNullOrEmpty(code))
-        {
-            return SalesErrors.CostOfSalesAccountNotSet;
-        }
-
-        var account = await CheckAccountsAsync([(code, Expense)], ct);
-        return account.IsFailure ? account.Error : code;
-    }
-
     private async Task<Result> CheckReferencesAsync(CreateSalesOrderRequest request, CustomerInfo customer, CancellationToken ct)
     {
         var itemCodes = request.Lines.Where(l => !string.IsNullOrWhiteSpace(l.ItemCode)).Select(l => l.ItemCode!.Trim().ToUpperInvariant()).Distinct().ToList();
@@ -360,7 +347,7 @@ public sealed class SellingService(
             .Select(l => (l.IncomeAccountCode.Trim(), Income)).Distinct().ToList();
         if (accounts.Count > 0)
         {
-            var checkedAccounts = await CheckAccountsAsync(accounts, ct);
+            var checkedAccounts = await chart.CheckAsync(accounts, ct);
             if (checkedAccounts.IsFailure)
             {
                 return checkedAccounts;
@@ -373,30 +360,6 @@ public sealed class SellingService(
             if (tax.IsFailure)
             {
                 return tax.Error;
-            }
-        }
-
-        return Result.Success();
-    }
-
-    private async Task<Result> CheckAccountsAsync(IReadOnlyList<(string Code, string[] Types)> wanted, CancellationToken ct)
-    {
-        var found = (await chart.GetAsync(wanted.Select(w => w.Code).Distinct().ToList(), ct)).ToDictionary(a => a.Code);
-        foreach (var (code, types) in wanted)
-        {
-            if (!found.TryGetValue(code, out var account))
-            {
-                return SalesErrors.AccountNotFound(code);
-            }
-
-            if (!account.IsActive)
-            {
-                return SalesErrors.AccountInactive(code);
-            }
-
-            if (!types.Contains(account.Type))
-            {
-                return SalesErrors.AccountWrongType(code, string.Join(" or ", types));
             }
         }
 

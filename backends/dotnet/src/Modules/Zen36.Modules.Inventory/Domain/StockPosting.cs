@@ -62,7 +62,10 @@ public sealed class StockPlan
                     }
 
                     plan.Add(line, item, document.WarehouseId, -line.Quantity, value.Value);
-                    plan.Post(document.ContraAccountCode!, value.Value);
+                    // Sent back to a supplier: they owe what they charged; what average cost differs from it is a gain or loss on the item.
+                    var charged = line.UnitCost is { } price ? Round(line.Quantity * price, decimals) : value.Value;
+                    plan.Post(document.ContraAccountCode!, charged);
+                    plan.Post(item.AdjustmentAccountCode, value.Value - charged);
                     plan.Post(item.InventoryAccountCode, -value.Value);
                     break;
                 }

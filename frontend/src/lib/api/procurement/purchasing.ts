@@ -7,10 +7,12 @@ type Schemas = components["schemas"];
 export type PurchaseOrder = Schemas["PurchaseOrderDto"];
 export type GoodsReceipt = Schemas["GoodsReceiptDto"];
 export type SupplierInvoice = Schemas["SupplierInvoiceDto"];
+export type PurchaseReturn = Schemas["PurchaseReturnDto"];
 
 const orders = "/v1/proc/purchase-orders";
 const receipts = "/v1/proc/goods-receipts";
 const invoices = "/v1/proc/supplier-invoices";
+const returns = "/v1/proc/returns";
 type Decision = "approve" | "reject";
 
 /** Lists: the newest 500. */
@@ -41,4 +43,13 @@ export const purchasingApi = {
   invoice: (id: string) => get<SupplierInvoice>(`${invoices}/${id}`),
   createInvoice: (request: Schemas["CreateSupplierInvoiceRequest"]) =>
     send<SupplierInvoice>("POST", invoices, request),
+
+  returns: (orderId?: string) => get<PurchaseReturn[]>(`${returns}${query({ orderId })}`),
+  purchaseReturn: (id: string) => get<PurchaseReturn>(`${returns}/${id}`),
+  createReturn: (request: Schemas["CreatePurchaseReturnRequest"]) =>
+    send<PurchaseReturn>("POST", returns, request),
+  decideReturn: (id: string, decision: Decision, remarks: string | null) =>
+    send<PurchaseReturn>("POST", `${returns}/${id}/${decision}`, { remarks }),
+  /** Once more to inventory and payables, after one of them refused. */
+  postReturn: (id: string) => send<PurchaseReturn>("POST", `${returns}/${id}/post`, {}),
 };

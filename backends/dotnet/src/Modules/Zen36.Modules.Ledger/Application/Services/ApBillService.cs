@@ -10,7 +10,7 @@ using Zen36.SharedKernel.Auditing;
 namespace Zen36.Modules.Ledger.Application.Services;
 
 // TODO(auth): approve/reject should also need a permission once roles exist.
-// Not yet: edit of a Returned bill, debit notes, void/cancel (reverse the journal), withholding tax. See STATE.md.
+// Not yet: withholding tax. See STATE.md.
 public sealed class ApBillService(
     IApBillRepository bills,
     ISupplierRepository suppliers,

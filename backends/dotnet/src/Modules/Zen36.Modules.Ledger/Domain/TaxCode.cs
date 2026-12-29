@@ -103,14 +103,14 @@ public sealed class TaxCode : ApprovableEntity
     /// taken out. Net + tax always equals gross exactly, so a rule posting all three balances.
     /// <paramref name="decimals"/> = the document currency's minor units (2 for KES, 0 for JPY).
     /// </summary>
-    public Result<TaxBreakdown> Calculate(decimal amount, bool inclusive, int decimals = 2)
+    public Result<TaxBreakdown> Calculate(decimal amount, bool inclusive, int decimals = 2, bool evenIfInactive = false)
     {
         if (Status != ApprovalStatus.Approved)
         {
             return LedgerErrors.TaxCodeNotApproved(Code, Status);
         }
 
-        if (!IsActive)
+        if (!IsActive && !evenIfInactive)
         {
             return LedgerErrors.TaxCodeInactive(Code);
         }

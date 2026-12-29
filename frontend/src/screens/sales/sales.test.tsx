@@ -10,6 +10,8 @@ import NewDeliveryScreen from "./delivery-new";
 import NewSalesInvoiceScreen from "./invoice-new";
 import OrderScreen from "./order";
 import NewOrderScreen, { CorrectOrderScreen } from "./order-new";
+import ReturnScreen from "./return";
+import NewReturnScreen from "./return-new";
 import { canDeliver, canInvoice, orderProgress } from "./shared";
 
 const open = vi.fn();
@@ -35,6 +37,7 @@ const line = {
   net: 8000,
   delivered: 0,
   invoiced: 0,
+  returned: 0,
 };
 const order: SalesOrder = {
   id: "o1",
@@ -96,12 +99,117 @@ const lists = {
   ],
   "GET /api/v1/sales/deliveries": [],
   "GET /api/v1/sales/sales-invoices": [],
+  "GET /api/v1/sales/returns": [],
 };
 
 beforeEach(() => {
   permissions = [];
   params = {};
   open.mockReset();
+});
+
+const back = {
+  id: "r1",
+  number: "SRT-000001",
+  orderId: "o1",
+  orderNumber: "SO-000001",
+  customerCode: "C1",
+  deliveryId: "d1",
+  deliveryNumber: "DN-000001",
+  invoiceId: "i1",
+  invoiceNumber: "SIV-000001",
+  date: "2026-12-06",
+  reason: "Flat",
+  creditNoteId: "n1",
+  creditNoteNumber: "CN-000001",
+  stockDocumentNumber: null,
+  postedAt: "2026-12-06T08:00:00Z" as string | null,
+  postingError: null as string | null,
+  status: "Approved",
+  verifiedBy: "bob",
+  verifiedAt: null,
+  verifierRemarks: null,
+  createdBy: "ann",
+  createdAt: "2026-12-06T08:00:00Z",
+  lines: [
+    {
+      orderLineNo: 1,
+      itemCode: "SODA",
+      description: "Soda 500ml",
+      quantity: 10,
+      unitPrice: 80,
+      toStock: false,
+    },
+  ],
+};
+/** 60 delivered, 40 of them invoiced, 10 of those came back before. */
+const returnable = {
+  ...lists,
+  "GET /api/v1/sales/deliveries/d1": { ...delivery, status: "Approved", postedAt: "2026-12-04T09:00:00Z" },
+  "GET /api/v1/sales/sales-orders/o1": { ...order, lines: [{ ...line, delivered: 60, invoiced: 40 }] },
+  "GET /api/v1/sales/sales-invoices": [
+    {
+      id: "i1",
+      number: "SIV-000001",
+      arInvoiceNumber: "INV-000009",
+      lines: [{ orderLineNo: 1, quantity: 40, unitPrice: 80 }],
+    },
+  ],
+  "GET /api/v1/sales/returns": [back],
+};
+
+it("takes goods back on an invoice, saying whether they can be sold again", async () => {
+  const user = userEvent.setup();
+  params = { id: "d1" };
+  answers({ ...returnable, "POST /api/v1/sales/returns": { ...back, status: "Pending", postedAt: null } });
+  show(<NewReturnScreen />);
+  const invoice = await screen.findByRole("combobox", { name: /Credit on invoice/ });
+  expect(screen.getByRole("listitem")).toHaveTextContent("Can be returned30");
+  await user.selectOptions(invoice, "Not invoiced yet: it will not be");
+  expect(screen.getByRole("listitem")).toHaveTextContent("Can be returned20");
+  await user.selectOptions(invoice, "SIV-000001 (INV-000009)");
+  const save = screen.getByRole("button", { name: "Save return" });
+  await user.type(screen.getByRole("textbox", { name: /Returned now/ }), "5");
+  expect(save).toBeDisabled();
+  await user.type(screen.getByRole("textbox", { name: /Reason|Why/i }), "Leaking");
+  await user.click(screen.getByRole("checkbox", { name: /put 5 back into SHOP/ }));
+  await user.click(save);
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/sales/returns/r1"));
+  expect(sent("POST /api/v1/sales/returns")).toMatchObject({
+    deliveryId: "d1",
+    invoiceId: "i1",
+    reason: "Leaking",
+    lines: [{ lineNo: 1, quantity: 5, toStock: false }],
+  });
+  expect(close).toHaveBeenCalled();
+});
+
+it("says so when all of a delivery came back", async () => {
+  params = { id: "d1" };
+  const all = { ...back, lines: [{ ...back.lines[0], quantity: 60 }] };
+  answers({ ...returnable, "GET /api/v1/sales/returns": [all] });
+  show(<NewReturnScreen />);
+  expect(await screen.findByText("Nothing of DN-000001 is left to return.")).toBeVisible();
+});
+
+it("shows a refused return with why, and books it again", async () => {
+  const user = userEvent.setup();
+  params = { id: "r1" };
+  permissions = ["sales.deliveries.approve", "fin.ar.view"];
+  answers({
+    ...lists,
+    "GET /api/v1/sales/returns/r1": { ...back, postedAt: null, postingError: "INV-000009 is not posted." },
+    "POST /api/v1/sales/returns/r1/post": back,
+  });
+  show(<ReturnScreen />);
+  expect(await screen.findByText(/INV-000009 is not posted/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "CN-000001" })).toHaveAttribute(
+    "href",
+    "/ledger/receivables/credit-notes/n1",
+  );
+  expect(screen.getAllByText("Cannot be sold again")).not.toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: /again/i }));
+  await waitFor(() => expect(sent("POST /api/v1/sales/returns/r1/post")).toBeDefined());
 });
 
 it("tells how far an order is, and what can still be done with it", () => {

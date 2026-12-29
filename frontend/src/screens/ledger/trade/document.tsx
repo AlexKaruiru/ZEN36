@@ -6,17 +6,18 @@ import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
 import { CorrectButton } from "@/components/documents/correct";
 import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
+import { CreditUses } from "@/components/ledger/credits";
 import { Totals } from "@/components/ledger/document-lines";
 import { JournalLink } from "@/components/ledger/links";
-import { useAccounts } from "@/components/ledger/pickers";
 import { PartyLink, type Side, useParties } from "@/components/ledger/trade";
 import { QueryState } from "@/components/query-state";
-import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
-import { useScreenTab } from "@/components/workspace/workspace";
+import { Button, Card, CardBody, Facts, PageHeader } from "@/components/ui";
+import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import type { TradeDocument } from "@/lib/api/ledger/trade";
 import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { LinesTable } from "./lines-table";
 import { documentPaper } from "./papers";
 import { DocumentBadge } from "./shared";
 
@@ -31,41 +32,11 @@ export function DocumentScreen({ side }: { side: Side }) {
 
 function DocumentPage({ side, document }: { side: Side; document: TradeDocument }) {
   const { setTitle } = useScreenTab();
+  const { open } = useWorkspace();
+  const canCredit = useCan(`fin.${side.key}.edit`);
   useEffect(() => setTitle(document.number), [setTitle, document.number]);
-  const { data: accounts = [] } = useAccounts();
   const { data: parties = [] } = useParties(side);
   const party = parties.find((p) => p.code === document.partyCode);
-  const accountNames = new Map(accounts.map((a) => [a.code, a.name]));
-
-  const columns: Column<TradeDocument["lines"][number]>[] = [
-    { accessorKey: "description", header: msg("doc.line"), meta: { primary: true } },
-    {
-      id: "account",
-      accessorFn: (l) => `${l.accountCode} ${accountNames.get(l.accountCode) ?? ""}`,
-      header: msg("ledger.col.account"),
-    },
-    { accessorKey: "quantity", header: msg("doc.quantity"), meta: { numeric: true } },
-    {
-      accessorKey: "unitPrice",
-      header: msg("doc.unitPrice"),
-      meta: { numeric: true },
-      cell: ({ row }) => formatMoney(row.original.unitPrice),
-    },
-    { accessorKey: "taxCode", header: msg("doc.taxCode") },
-    {
-      accessorKey: "tax",
-      header: msg("doc.tax"),
-      meta: { numeric: true },
-      cell: ({ row }) => formatMoney(row.original.tax),
-    },
-    {
-      accessorKey: "net",
-      header: msg("doc.net"),
-      meta: { numeric: true },
-      cell: ({ row }) => formatMoney(row.original.net),
-    },
-  ];
-
   return (
     <>
       <PageHeader
@@ -92,6 +63,14 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
               permission={`fin.${side.key}.edit`}
               path={`${side.paths.documents}/${document.id}`}
             />
+            {canCredit && document.journalId && document.amountCredited < document.grossTotal && (
+              <Button
+                variant="secondary"
+                onClick={() => open(`${side.paths.documents}/${document.id}/credit`)}
+              >
+                {msg(`${side.key}.creditDocument`)}
+              </Button>
+            )}
             <ApprovalActions
               name={document.number}
               record={document}
@@ -123,6 +102,10 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
                     document.journalId && `${formatMoney(document.outstanding)} ${document.currencyCode}`,
                 },
                 {
+                  label: msg("note.credited"),
+                  value: document.amountCredited > 0 && formatMoney(document.amountCredited),
+                },
+                {
                   label: msg("doc.rate"),
                   value: document.exchangeRate === 1 ? null : document.exchangeRate,
                 },
@@ -135,14 +118,7 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
             />
           </CardBody>
         </Card>
-        <DataTable
-          label={msg("ledger.journal.lines")}
-          columns={columns}
-          rows={document.lines}
-          rowId={(l) => String(l.lineNo)}
-          searchable={false}
-          pageSize={100}
-        />
+        <LinesTable lines={document.lines} />
         <div className="flex justify-end px-4">
           <Totals
             net={document.netTotal}
@@ -151,6 +127,7 @@ function DocumentPage({ side, document }: { side: Side; document: TradeDocument 
             currency={document.currencyCode}
           />
         </div>
+        <CreditUses side={side} recordId={document.id} />
       </div>
     </>
   );

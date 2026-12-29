@@ -279,10 +279,11 @@ public static class NotificationText
     {
         ["core.user"] = "User", ["core.role"] = "Role", ["core.setting"] = "Setting",
         ["fin.ar_invoice"] = "Invoice", ["fin.ar_receipt"] = "Receipt", ["fin.ap_bill"] = "Supplier bill", ["fin.ap_payment"] = "Payment", ["fin.bank_entry"] = "Bank entry",
+        ["fin.ar_credit_note"] = "Credit note", ["fin.ap_debit_note"] = "Debit note", ["fin.ar_refund"] = "Refund to customer", ["fin.ap_refund"] = "Refund from supplier",
         ["fin.budget"] = "Budget", ["fin.exchange_rate"] = "Exchange rate", ["fin.tax_code"] = "Tax code", ["fin.posting_rule"] = "Posting rule",
         ["fa.asset"] = "Asset", ["fa.depreciation_run"] = "Depreciation run", ["fa.adjustment"] = "Asset change", ["fa.disposal"] = "Asset disposal",
         ["inv.receipt"] = "Stock receipt", ["inv.issue"] = "Stock issue", ["inv.transfer"] = "Stock transfer", ["inv.count"] = "Stock count",
-        ["proc.purchase_order"] = "Purchase order", ["proc.goods_receipt"] = "Goods receipt", ["sales.sales_order"] = "Sales order", ["sales.delivery"] = "Delivery",
+        ["proc.purchase_order"] = "Purchase order", ["proc.goods_receipt"] = "Goods receipt", ["proc.return"] = "Return to supplier", ["sales.sales_order"] = "Sales order", ["sales.delivery"] = "Delivery", ["sales.return"] = "Return from customer",
         ["hr.payroll_run"] = "Payroll run", ["legal.contract"] = "Contract",
     };
 

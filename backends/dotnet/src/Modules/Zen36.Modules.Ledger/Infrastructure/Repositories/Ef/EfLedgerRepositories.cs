@@ -639,6 +639,9 @@ internal sealed class EfTaxRegister(LedgerDbContext db) : Contracts.ITaxRegister
         var bills = await db.ApBills.AsNoTracking().Include(b => b.Lines)
             .Where(b => b.JournalId != null && b.BillDate >= from && b.BillDate <= to).ToListAsync(cancellationToken);
 
+        var notes = await db.TradeNotes.AsNoTracking().Include(n => n.Lines)
+            .Where(n => n.JournalId != null && n.Date >= from && n.Date <= to).ToListAsync(cancellationToken);
+
         static decimal Base(decimal amount, decimal? rate) => rate is { } r ? decimal.Round(amount * r, 2, MidpointRounding.AwayFromZero) : amount;
         decimal Rate(string? code) => code is not null && rates.TryGetValue(code, out var r) ? r : 0;
 
@@ -648,6 +651,14 @@ internal sealed class EfTaxRegister(LedgerDbContext db) : Contracts.ITaxRegister
         var purchases = bills.Select(b => new Contracts.TaxDocument(Contracts.TaxDocumentKind.Purchase, b.Number, b.SupplierInvoiceNumber, b.BillDate, b.SupplierCode,
             suppliers[b.SupplierId].Name, suppliers[b.SupplierId].TaxNumber, b.CurrencyCode, b.Description,
             [.. b.Lines.OrderBy(l => l.LineNo).Select(l => new Contracts.TaxDocumentLine(l.Description, l.TaxCode, Rate(l.TaxCode), Base(l.Net, b.ExchangeRate), Base(l.Tax, b.ExchangeRate)))]));
-        return [.. sales.Concat(purchases).OrderBy(d => d.Date).ThenBy(d => d.Kind).ThenBy(d => d.Number)];
+        var credits = notes.Select(n =>
+        {
+            var (name, pin) = n.Side == TradeSide.Receivable ? customers[n.PartyId] : suppliers[n.PartyId];
+            return new Contracts.TaxDocument(n.Side == TradeSide.Receivable ? Contracts.TaxDocumentKind.Sale : Contracts.TaxDocumentKind.Purchase,
+                n.Number, n.PartyNumber, n.Date, n.PartyCode, name, pin, n.CurrencyCode, n.Description,
+                [.. n.Lines.OrderBy(l => l.LineNo).Select(l => new Contracts.TaxDocumentLine(l.Description, l.TaxCode, Rate(l.TaxCode), -Base(l.Net, n.ExchangeRate), -Base(l.Tax, n.ExchangeRate)))],
+                IsNote: true);
+        });
+        return [.. sales.Concat(purchases).Concat(credits).OrderBy(d => d.Date).ThenBy(d => d.Kind).ThenBy(d => d.Number)];
     }
 }

@@ -42,10 +42,10 @@ public static class ProcErrors
     public static Error OrderLineNotFound(string number, int lineNo) => Error.Validation("proc.order_line_not_found", $"Purchase order {number} has no line {lineNo}.");
 
     public static Error OverReceipt(string number, int lineNo, decimal open) =>
-        Error.Rule("proc.over_receipt", $"{number} line {lineNo}: only {open} still to receive.");
+        Error.Rule("proc.over_receipt", $"{number} line {lineNo}: only {open:0.####} still to receive.");
 
     public static Error OverInvoice(string number, int lineNo, decimal open) =>
-        Error.Rule("proc.over_invoice", $"{number} line {lineNo}: only {open} received and not yet invoiced (3-way match).");
+        Error.Rule("proc.over_invoice", $"{number} line {lineNo}: only {open:0.####} received and not yet invoiced (3-way match).");
 
     public static Error PriceMismatch(string number, int lineNo, decimal ordered) =>
         Error.Rule("proc.price_mismatch", $"{number} line {lineNo}: invoice price must equal the order price {ordered}.");
@@ -53,6 +53,30 @@ public static class ProcErrors
     public static Error ReceiptOpen(string number) => Error.Conflict("proc.receipt_open", $"Purchase order {number} already has a goods receipt waiting; finish it first.");
 
     public static Error ReceiptNotFound(Guid id) => Error.NotFound("proc.receipt_not_found", $"Goods receipt {id} was not found.");
+
+    public static readonly Error ReturnReasonRequired = Error.Validation("proc.return_reason_required", "Say why it goes back (max 200).");
+
+    public static readonly Error ReturnTooEarly = Error.Validation("proc.return_too_early", "The return cannot be dated before its goods receipt or invoice.");
+
+    public static Error NotReceived(string number) => Error.Rule("proc.not_received", $"{number} is not posted, so nothing of it can go back.");
+
+    public static Error OverReturn(string number, int lineNo, decimal open) =>
+        Error.Rule("proc.over_return", $"{number} line {lineNo}: only {open:0.####} received and not returned yet.");
+
+    public static Error ReturnNeedsInvoice(string number, int lineNo, decimal open) =>
+        Error.Rule("proc.return_needs_invoice", $"{number} line {lineNo}: only {open:0.####} is not invoiced yet. For what was invoiced, choose the supplier invoice.");
+
+    public static Error OverCredit(string number, int lineNo, decimal open) =>
+        Error.Rule("proc.over_debit", $"{number} line {lineNo}: only {open:0.####} invoiced and not returned yet.");
+
+    public static Error ReturnOpen(string number) => Error.Conflict("proc.return_open", $"Purchase order {number} already has a return waiting; finish it first.");
+
+    public static Error ReturnNotFound(Guid id) => Error.NotFound("proc.return_not_found", $"Return {id} was not found.");
+
+    public static Error BillNotPosted(string number) => Error.Rule("proc.bill_not_posted", $"Bill {number} is not approved yet, so nothing can be taken off it.");
+
+    public static Error ReturnPostingFailed(string number, string reason) =>
+        Error.Rule("proc.return_posting_failed", $"{number} is approved but could not be booked: {reason} Fix the cause, then post again.");
 
     public static Error InvoiceNotFound(Guid id) => Error.NotFound("proc.invoice_not_found", $"Supplier invoice {id} was not found.");
 

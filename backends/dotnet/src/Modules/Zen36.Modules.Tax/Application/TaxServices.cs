@@ -313,7 +313,7 @@ public sealed class TaxComplianceService(ITaxRepository store, ITaxUnitOfWork un
 
         var figures = VatCalculator.Compute(documents.SelectMany(d => d.Lines.Select(l => new VatCalculator.Line(d.Kind == TaxDocumentKind.Sale, l.TaxCode, l.TaxRate, l.Net, l.Tax))),
             options.Value.ExemptTaxCodes.Select(c => c.ToUpperInvariant()).ToHashSet(), credits, broughtForward);
-        var noPin = documents.Where(d => d.Kind == TaxDocumentKind.Purchase && d.Tax > 0 && string.IsNullOrWhiteSpace(d.PartyPin)).Select(d => d.Number).ToList();
+        var noPin = documents.Where(d => d.Kind == TaxDocumentKind.Purchase && d.Tax != 0 && string.IsNullOrWhiteSpace(d.PartyPin)).Select(d => d.Number).ToList();
         if (noPin.Count > 0)
         {
             warnings.Add($"Purchases with input VAT but no supplier PIN (needed in the purchases schedule): {string.Join(", ", noPin.Take(20))}.");
@@ -391,7 +391,8 @@ public sealed class EtimsService(ITaxRepository store, ITaxUnitOfWork unitOfWork
             return TaxErrors.Invalid("Queue: from on or before to, at most a year.");
         }
 
-        var sales = (await register.ListAsync(request.From, request.To, cancellationToken)).Where(d => d.Kind == TaxDocumentKind.Sale).ToList();
+        // Credit notes go to eTIMS as another kind of receipt: not built yet.
+        var sales = (await register.ListAsync(request.From, request.To, cancellationToken)).Where(d => d.Kind == TaxDocumentKind.Sale && !d.IsNote).ToList();
         var numbers = sales.Select(s => s.Number).ToList();
         var queued = (await store.ListAsync<EtimsDocument>(e => numbers.Contains(e.DocumentNumber), cancellationToken)).Select(e => e.DocumentNumber).ToHashSet();
         var added = 0;

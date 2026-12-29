@@ -7,6 +7,7 @@ import { ScreenLink } from "@/components/workspace/workspace";
 import {
   type GoodsReceipt,
   type PurchaseOrder,
+  type PurchaseReturn,
   purchasingApi,
   type SupplierInvoice,
 } from "@/lib/api/procurement/purchasing";
@@ -17,6 +18,7 @@ export const paths = {
   orders: "/proc/purchase-orders",
   receipts: "/proc/goods-receipts",
   invoices: "/proc/supplier-invoices",
+  returns: "/proc/returns",
 };
 
 /** Open orders only, or old ones would be missing: the backend sends the newest 500. */
@@ -30,7 +32,7 @@ type Line = PurchaseOrder["lines"][number];
 const isApproved = (o: PurchaseOrder) => o.status === "Approved" && o.state !== "Cancelled";
 export const isOpen = (o: PurchaseOrder) => o.status === "Approved" && o.state === "Open";
 export const toReceive = (l: Line) => l.quantity - l.received;
-export const toInvoice = (l: Line) => l.received - l.invoiced;
+export const toInvoice = (l: Line) => l.received - l.returned - l.invoiced;
 export const canReceive = (o: PurchaseOrder) => isOpen(o) && o.lines.some((l) => toReceive(l) > 0);
 /** Also on an order closed early: what came in is still paid for. */
 export const canInvoice = (o: PurchaseOrder) => isApproved(o) && o.lines.some((l) => toInvoice(l) > 0);
@@ -86,6 +88,27 @@ export function receiptColumns(ofOneOrder = false): Column<GoodsReceipt>[] {
       accessorKey: "status",
       header: msg("ledger.col.status"),
       cell: ({ row }) => <PostingBadge record={row.original} done={msg("grn.received")} />,
+    },
+  ];
+}
+
+/** On an order's page the column with the order itself is left out. */
+export function returnColumns(ofOneOrder = false): Column<PurchaseReturn>[] {
+  return [
+    { accessorKey: "number", header: msg("ledger.col.number"), meta: { primary: true } },
+    ...(ofOneOrder ? [] : [{ accessorKey: "orderNumber", header: msg("po.one") }]),
+    { accessorKey: "receiptNumber", header: msg("grn.one") },
+    {
+      accessorKey: "date",
+      header: msg("ledger.journal.date"),
+      cell: ({ row }) => formatDate(row.original.date),
+    },
+    { accessorKey: "reason", header: msg("note.why") },
+    { accessorKey: "debitNoteNumber", header: msg("ap.note") },
+    {
+      accessorKey: "status",
+      header: msg("ledger.col.status"),
+      cell: ({ row }) => <PostingBadge record={row.original} done={msg("prt.done")} />,
     },
   ];
 }

@@ -8,6 +8,7 @@
   "menus": [
     { "id": "proc.orders", "label": "menu.proc.orders", "route": "/proc/purchase-orders" },
     { "id": "proc.receipts", "label": "menu.proc.receipts", "route": "/proc/goods-receipts" },
+    { "id": "proc.returns", "label": "menu.proc.returns", "route": "/proc/returns" },
     { "id": "proc.invoices", "label": "menu.proc.invoices", "route": "/proc/supplier-invoices" }
   ]
 }

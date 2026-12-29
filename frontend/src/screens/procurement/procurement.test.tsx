@@ -10,6 +10,8 @@ import OrderScreen from "./order";
 import NewOrderScreen, { CorrectOrderScreen } from "./order-new";
 import ReceiptScreen from "./receipt";
 import NewReceiptScreen from "./receipt-new";
+import ReturnScreen from "./return";
+import NewReturnScreen from "./return-new";
 import { canInvoice, canReceive, orderProgress } from "./shared";
 
 const open = vi.fn();
@@ -35,6 +37,7 @@ const line = {
   net: 50000,
   received: 0,
   invoiced: 0,
+  returned: 0,
 };
 const order: PurchaseOrder = {
   id: "o1",
@@ -99,6 +102,7 @@ const lists = {
   ],
   "GET /api/v1/proc/goods-receipts": [],
   "GET /api/v1/proc/supplier-invoices": [],
+  "GET /api/v1/proc/returns": [],
 };
 
 beforeEach(() => {
@@ -342,4 +346,87 @@ it("does not decide on an order that was corrected meanwhile: it shows the new o
   expect(sent("POST /api/v1/proc/purchase-orders/o1/approve")).toMatchObject({
     changedAt: "2026-12-01T08:00:00Z",
   });
+});
+
+const sentBack = {
+  id: "b1",
+  number: "PRT-000001",
+  orderId: "o1",
+  orderNumber: "PO-000001",
+  supplierCode: "S1",
+  receiptId: "r1",
+  receiptNumber: "GRN-000001",
+  invoiceId: "i1",
+  invoiceNumber: "PI-000001",
+  date: "2026-12-06",
+  reason: "Damp",
+  debitNoteId: "n1",
+  debitNoteNumber: "DBN-000001",
+  stockDocumentNumber: "SI-000001",
+  postedAt: "2026-12-06T08:00:00Z" as string | null,
+  postingError: null as string | null,
+  status: "Approved",
+  verifiedBy: "bob",
+  verifiedAt: null,
+  verifierRemarks: null,
+  createdBy: "ann",
+  createdAt: "2026-12-06T08:00:00Z",
+  lines: [
+    { orderLineNo: 1, itemCode: "PAPER", description: "Printing paper A4", quantity: 10, unitPrice: 500 },
+  ],
+};
+
+it("sends goods back off a supplier invoice, all of them out of stock", async () => {
+  const user = userEvent.setup();
+  params = { id: "r1" };
+  answers({
+    ...lists,
+    "GET /api/v1/proc/goods-receipts/r1": {
+      ...receipt,
+      status: "Approved",
+      postedAt: "2026-12-04T09:00:00Z",
+    },
+    "GET /api/v1/proc/purchase-orders/o1": { ...order, lines: [{ ...line, received: 60, invoiced: 60 }] },
+    "GET /api/v1/proc/supplier-invoices": [
+      {
+        id: "i1",
+        supplierInvoiceNumber: "PM-77",
+        billNumber: "BILL-000004",
+        lines: [{ orderLineNo: 1, quantity: 60, unitPrice: 500 }],
+      },
+    ],
+    "GET /api/v1/proc/returns": [sentBack],
+    "POST /api/v1/proc/returns": { ...sentBack, id: "b2", status: "Pending", postedAt: null },
+  });
+  show(<NewReturnScreen />);
+  const invoice = await screen.findByRole("combobox", { name: /Take off supplier invoice/ });
+  expect(
+    within(invoice)
+      .getAllByRole("option")
+      .map((o) => o.textContent),
+  ).toEqual(["PM-77 (BILL-000004)"]);
+  expect(screen.getByRole("listitem")).toHaveTextContent("Can be returned50");
+  await user.type(screen.getByRole("textbox", { name: /Returned now/ }), "5");
+  await user.type(screen.getByRole("textbox", { name: /Reason/ }), "Torn");
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Save return" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/proc/returns/b2"));
+  expect(sent("POST /api/v1/proc/returns")).toMatchObject({
+    receiptId: "r1",
+    invoiceId: "i1",
+    reason: "Torn",
+    lines: [{ lineNo: 1, quantity: 5 }],
+  });
+});
+
+it("shows a return to a supplier with its debit note", async () => {
+  params = { id: "b1" };
+  permissions = ["fin.ap.view"];
+  answers({ ...lists, "GET /api/v1/proc/returns/b1": sentBack });
+  show(<ReturnScreen />);
+  expect(await screen.findByRole("link", { name: "DBN-000001" })).toHaveAttribute(
+    "href",
+    "/ledger/payables/debit-notes/n1",
+  );
+  expect(screen.getByText("Sent back")).toBeVisible();
 });

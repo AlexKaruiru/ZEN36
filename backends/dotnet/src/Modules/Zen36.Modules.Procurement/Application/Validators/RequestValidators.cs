@@ -39,6 +39,16 @@ public sealed class CreateSupplierInvoiceRequestValidator : AbstractValidator<Cr
     }
 }
 
+public sealed class CreatePurchaseReturnRequestValidator : AbstractValidator<CreatePurchaseReturnRequest>
+{
+    public CreatePurchaseReturnRequestValidator()
+    {
+        RuleFor(x => x.ReceiptId).NotEmpty();
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Lines).NotEmpty();
+    }
+}
+
 internal static class ValidationExtensions
 {
     public static Error ToError(this ValidationResult result) =>

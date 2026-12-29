@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { payables, receivables } from "@/components/ledger/trade";
-import type { Party, Settlement, TradeDocument } from "@/lib/api/ledger/trade";
+import type { Party, Refund, Settlement, TradeDocument, TradeNote } from "@/lib/api/ledger/trade";
 import { documentPaper, settlementPaper, statementPaper } from "./papers";
 
 const party = { code: "C1", name: "Lakeside", currencyCode: "KES", taxNumber: "P051" } as Party;
@@ -72,7 +72,12 @@ it("says on a receipt what it paid", () => {
 it("runs a statement's balance over what is posted only, invoice before receipt on one day", () => {
   const waiting = { ...invoice, id: "d2", number: "INV-000002", journalId: null };
   const later = { ...invoice, id: "d3", number: "INV-000003", date: "2026-12-06", grossTotal: 0.2 };
-  const paper = statementPaper(receivables, party, [later, waiting, invoice], [receipt]);
+  const paper = statementPaper(receivables, party, {
+    documents: [later, waiting, invoice],
+    settlements: [receipt],
+    notes: [],
+    refunds: [],
+  });
   expect(paper.tables[0]?.rows.map((r) => [r.cells[1], r.cells[5]])).toEqual([
     ["INV-000001", 116.12],
     ["RCT-000001", 16.12],
@@ -89,4 +94,27 @@ it("says how to pay only on what a customer still has to pay", () => {
   expect(of(receivables, { outstanding: 0 })).toBe(false);
   expect(of(receivables, { status: "Pending" })).toBe(false);
   expect(of(payables, {})).toBe(false);
+});
+
+it("takes credit notes off a statement and adds back what was refunded, posted ones only", () => {
+  const note = {
+    number: "CN-000001",
+    date: "2026-12-07",
+    description: "Returned",
+    grossTotal: 50,
+    journalId: "j3",
+  } as TradeNote;
+  const refund = { number: "RFC-000001", date: "2026-12-07", amount: 33.88, journalId: "j4" } as Refund;
+  const paper = statementPaper(receivables, party, {
+    documents: [invoice],
+    settlements: [receipt],
+    notes: [note, { ...note, number: "CN-000002", journalId: null }],
+    refunds: [refund, { ...refund, number: "RFC-000002", journalId: null }],
+  });
+  expect(paper.tables[0]?.rows.map((r) => [r.cells[1], r.cells[5]])).toEqual([
+    ["INV-000001", 116.12],
+    ["RCT-000001", 16.12],
+    ["CN-000001", -33.88],
+    ["RFC-000001", 0],
+  ]);
 });

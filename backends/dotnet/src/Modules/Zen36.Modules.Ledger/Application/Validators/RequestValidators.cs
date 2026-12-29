@@ -229,6 +229,46 @@ public sealed class CreateBillRequestValidator : AbstractValidator<CreateBillReq
     }
 }
 
+public sealed class SaveTradeNoteRequestValidator : AbstractValidator<SaveTradeNoteRequest>
+{
+    public SaveTradeNoteRequestValidator()
+    {
+        RuleFor(x => x.PartyCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.PartyNumber).MaximumLength(50);
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Lines).NotEmpty();
+        RuleForEach(x => x.Lines).ChildRules(l =>
+        {
+            l.RuleFor(x => x.Description).NotEmpty().MaximumLength(200);
+            l.RuleFor(x => x.AccountCode).NotEmpty().MaximumLength(20);
+            l.RuleFor(x => x.Quantity).GreaterThan(0m);
+            l.RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0m);
+            l.RuleFor(x => x.TaxCode).MaximumLength(20);
+        });
+    }
+}
+
+public sealed class UseCreditRequestValidator : AbstractValidator<UseCreditRequest>
+{
+    public UseCreditRequestValidator()
+    {
+        RuleFor(x => x.Kind).IsInEnum();
+        RuleFor(x => x.Allocations).NotEmpty();
+        RuleForEach(x => x.Allocations).ChildRules(a => a.RuleFor(x => x.Amount).GreaterThan(0m));
+    }
+}
+
+public sealed class SaveRefundRequestValidator : AbstractValidator<SaveRefundRequest>
+{
+    public SaveRefundRequestValidator()
+    {
+        RuleFor(x => x.Kind).IsInEnum();
+        RuleFor(x => x.Amount).GreaterThan(0m);
+        RuleFor(x => x.BankAccountCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Reference).MaximumLength(50);
+    }
+}
+
 public sealed class CreatePaymentRequestValidator : AbstractValidator<CreatePaymentRequest>
 {
     public CreatePaymentRequestValidator()

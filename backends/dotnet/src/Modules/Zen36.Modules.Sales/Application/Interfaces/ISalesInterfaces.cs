@@ -28,6 +28,31 @@ public interface ISalesRepository
     void Add(SalesInvoice invoice);
 }
 
+public interface ISalesReturnRepository
+{
+    Task<IReadOnlyList<SalesReturn>> ListAsync(Guid? orderId, CancellationToken cancellationToken);
+
+    Task<SalesReturn?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    void Add(SalesReturn salesReturn);
+}
+
+public interface ISalesReturnService
+{
+    Task<IReadOnlyList<SalesReturnDto>> ListAsync(Guid? orderId, CancellationToken cancellationToken);
+
+    Task<Result<SalesReturnDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<SalesReturnDto>> CreateAsync(CreateSalesReturnRequest request, CancellationToken cancellationToken);
+
+    Task<Result<SalesReturnDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<SalesReturnDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    /// <summary>Books an approved return again after a refusal.</summary>
+    Task<Result<SalesReturnDto>> PostAsync(Guid id, CancellationToken cancellationToken);
+}
+
 public interface ISalesUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);

@@ -6,6 +6,7 @@ import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
 import { CorrectButton } from "@/components/documents/correct";
 import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
+import { CreditActions, CreditUses } from "@/components/ledger/credits";
 import { JournalLink } from "@/components/ledger/links";
 import { useAccounts } from "@/components/ledger/pickers";
 import { PartyLink, type Side, useParties } from "@/components/ledger/trade";
@@ -102,6 +103,12 @@ function SettlementPage({ side, settlement }: { side: Side; settlement: Settleme
               permission={`fin.${side.key}.edit`}
               path={`${side.paths.settlements}/${settlement.id}`}
             />
+            {settlement.journalId && (
+              <CreditActions
+                side={side}
+                credit={{ ...settlement, kind: "Settlement", available: settlement.unallocated }}
+              />
+            )}
             <ApprovalActions
               name={settlement.number}
               record={settlement}
@@ -155,6 +162,7 @@ function SettlementPage({ side, settlement }: { side: Side; settlement: Settleme
           searchable={false}
           empty={<EmptyState title={msg(`${side.key}.settledNone`)} />}
         />
+        <CreditUses side={side} recordId={settlement.id} />
       </div>
     </>
   );

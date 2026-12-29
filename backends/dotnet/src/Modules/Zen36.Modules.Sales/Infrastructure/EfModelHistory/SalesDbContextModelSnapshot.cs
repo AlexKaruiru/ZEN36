@@ -16,7 +16,7 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223182320_AddMaker";
+    public override string LastMigrationId => "20261228194850_AddSalesReturns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -510,6 +510,13 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("quantity");
 
+                b.Property<decimal>("Returned")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasDefaultValue(0m)
+                    .HasColumnName("returned");
+
                 b.Property<string>("TaxCode")
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
@@ -529,7 +536,216 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("sales_order_lines", "sales", t =>
                     {
-                        t.HasCheckConstraint("ck_sales_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND delivered >= 0 AND delivered <= quantity AND invoiced >= 0 AND invoiced <= delivered");
+                        t.HasCheckConstraint("ck_sales_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND delivered >= 0 AND delivered <= quantity AND invoiced >= 0 AND returned >= 0 AND invoiced + returned <= delivered");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Sales.Domain.SalesReturn", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<Guid?>("CreditNoteId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("credit_note_id");
+
+                b.Property<string>("CreditNoteNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("credit_note_number");
+
+                b.Property<string>("CustomerCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("customer_code");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<Guid>("DeliveryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("delivery_id");
+
+                b.Property<string>("DeliveryNumber")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("delivery_number");
+
+                b.Property<Guid?>("InvoiceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invoice_id");
+
+                b.Property<string>("InvoiceNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("invoice_number");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.Property<string>("OrderNumber")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("order_number");
+
+                b.Property<DateTimeOffset?>("PostedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("posted_at");
+
+                b.Property<string>("PostingError")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("posting_error");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<string>("StockDocumentNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("stock_document_number");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_sales_returns");
+
+                b.HasIndex("DeliveryId")
+                    .HasDatabaseName("ix_sales_returns_delivery_id");
+
+                b.HasIndex("InvoiceId")
+                    .HasDatabaseName("ix_sales_returns_invoice_id");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_sales_returns_number");
+
+                b.HasIndex("OrderId")
+                    .HasDatabaseName("ix_sales_returns_order_id");
+
+                b.ToTable("sales_returns", "sales");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Sales.Domain.SalesReturnLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<string>("ItemCode")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("item_code");
+
+                b.Property<int>("OrderLineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("order_line_no");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.Property<Guid>("ReturnId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("return_id");
+
+                b.Property<bool>("ToStock")
+                    .HasColumnType("boolean")
+                    .HasColumnName("to_stock");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(19, 6)
+                    .HasColumnType("numeric(19,6)")
+                    .HasColumnName("unit_price");
+
+                b.HasKey("Id")
+                    .HasName("pk_sales_return_lines");
+
+                b.HasIndex("ReturnId", "OrderLineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_sales_return_lines_return_id_order_line_no");
+
+                b.ToTable("sales_return_lines", "sales", t =>
+                    {
+                        t.HasCheckConstraint("ck_sales_return_lines_quantity", "quantity > 0");
                     });
             });
 
@@ -658,6 +874,39 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_sales_order_lines_sales_orders_order_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Sales.Domain.SalesReturn", b =>
+            {
+                b.HasOne("Zen36.Modules.Sales.Domain.Delivery", null)
+                    .WithMany()
+                    .HasForeignKey("DeliveryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_sales_returns_deliveries_delivery_id");
+
+                b.HasOne("Zen36.Modules.Sales.Domain.SalesInvoice", null)
+                    .WithMany()
+                    .HasForeignKey("InvoiceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_sales_returns_sales_invoices_invoice_id");
+
+                b.HasOne("Zen36.Modules.Sales.Domain.SalesOrder", null)
+                    .WithMany()
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_sales_returns_sales_orders_order_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Sales.Domain.SalesReturnLine", b =>
+            {
+                b.HasOne("Zen36.Modules.Sales.Domain.SalesReturn", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("ReturnId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_sales_return_lines_sales_returns_return_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Sales.Domain.Delivery", b =>
             {
                 b.Navigation("Lines");
@@ -669,6 +918,11 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("Zen36.Modules.Sales.Domain.SalesOrder", b =>
+            {
+                b.Navigation("Lines");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Sales.Domain.SalesReturn", b =>
             {
                 b.Navigation("Lines");
             });

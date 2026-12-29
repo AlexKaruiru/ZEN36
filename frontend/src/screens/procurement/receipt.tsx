@@ -6,13 +6,13 @@ import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
 import { PreviewButton } from "@/components/documents/preview";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
-import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
-import { useScreenTab } from "@/components/workspace/workspace";
+import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
+import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { type GoodsReceipt, purchasingApi } from "@/lib/api/procurement/purchasing";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { receiptPaper } from "./papers";
-import { OrderLink } from "./shared";
+import { OrderLink, paths } from "./shared";
 
 const refresh = [["proc"], ["inv"], ["ledger"]];
 
@@ -43,6 +43,8 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(receipt.number), [setTitle, receipt.number]);
   const queries = useQueryClient();
+  const { open } = useWorkspace();
+  const canReturn = useCan("proc.receipts.edit");
   const asPaper = async () => {
     const order = await queries.ensureQueryData({
       queryKey: ["proc", "order", receipt.orderId],
@@ -63,6 +65,11 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
         actions={
           <>
             <PreviewButton of={asPaper} />
+            {canReturn && receipt.postedAt && (
+              <Button variant="secondary" onClick={() => open(`${paths.receipts}/${receipt.id}/return`)}>
+                {msg("prt.fromReceipt")}
+              </Button>
+            )}
             <ApprovalActions
               name={receipt.number}
               record={receipt}

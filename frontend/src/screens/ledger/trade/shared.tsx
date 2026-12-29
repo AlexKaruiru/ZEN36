@@ -2,7 +2,7 @@
 
 import type { Side } from "@/components/ledger/trade";
 import { Badge, type Column, StatusBadge, type Tone } from "@/components/ui";
-import type { Settlement, TradeDocument } from "@/lib/api/ledger/trade";
+import type { Refund, Settlement, TradeDocument, TradeNote } from "@/lib/api/ledger/trade";
 import { formatDate, formatMoney, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
@@ -95,6 +95,64 @@ export function settlementColumns(side: Side, names?: Names): Column<Settlement>
       header: msg("doc.unallocated"),
       meta: { numeric: true },
       cell: ({ row }) => formatMoney(row.original.unallocated),
+    },
+    {
+      accessorKey: "status",
+      header: msg("ledger.col.status"),
+      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+    },
+  ];
+}
+
+export function noteColumns(side: Side, names?: Names): Column<TradeNote>[] {
+  return [
+    { accessorKey: "number", header: msg("ledger.col.number"), meta: { primary: true } },
+    ...(names ? [partyColumn<TradeNote>(side, names)] : []),
+    { accessorKey: "documentNumber", header: msg(`${side.key}.document`) },
+    { accessorKey: "description", header: msg("note.why") },
+    {
+      accessorKey: "date",
+      header: msg("ledger.journal.date"),
+      cell: ({ row }) => formatDate(row.original.date),
+    },
+    { accessorKey: "currencyCode", header: msg("doc.currency") },
+    {
+      accessorKey: "grossTotal",
+      header: msg("ledger.col.total"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatMoney(row.original.grossTotal),
+    },
+    {
+      accessorKey: "available",
+      header: msg("credit.left"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatMoney(row.original.available),
+    },
+    {
+      accessorKey: "status",
+      header: msg("ledger.col.status"),
+      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+    },
+  ];
+}
+
+export function refundColumns(side: Side, names?: Names): Column<Refund>[] {
+  return [
+    { accessorKey: "number", header: msg("ledger.col.number"), meta: { primary: true } },
+    ...(names ? [partyColumn<Refund>(side, names)] : []),
+    { accessorKey: "sourceNumber", header: msg("credit.from") },
+    {
+      accessorKey: "date",
+      header: msg("ledger.journal.date"),
+      cell: ({ row }) => formatDate(row.original.date),
+    },
+    { accessorKey: "reference", header: msg("ledger.journal.reference") },
+    { accessorKey: "currencyCode", header: msg("doc.currency") },
+    {
+      accessorKey: "amount",
+      header: msg("doc.amount"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatMoney(row.original.amount),
     },
     {
       accessorKey: "status",

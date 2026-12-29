@@ -17,7 +17,7 @@ namespace Zen36.Modules.Procurement.Application.Services;
 /// and our PI number as reference, if our own save was lost). No distributed transactions.
 /// </summary>
 // Not yet: requisitions, RFQs/tenders, price tolerance and price variance, foreign-currency stock orders,
-// returns to supplier, landed cost, budget commitments.
+// landed cost, budget commitments.
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class PurchasingService(
     IProcRepository store,
@@ -38,7 +38,6 @@ public sealed class PurchasingService(
     public const string SourceModule = "proc";
 
     private static readonly string[] ExpenseOrAsset = ["Expense", "Asset"];
-    private static readonly string[] Liability = ["Liability"];
 
     public async Task<IReadOnlyList<PurchaseOrderDto>> ListOrdersAsync(string? supplierCode, OrderState? state, CancellationToken cancellationToken) =>
         (await store.ListOrdersAsync(supplierCode?.Trim().ToUpperInvariant(), state, cancellationToken)).Select(o => o.ToDto()).ToList();
@@ -238,7 +237,7 @@ public sealed class PurchasingService(
             var grni = string.Empty;
             if (invoice.Lines.Any(l => order.Line(l.OrderLineNo).Value.IsStock))
             {
-                var account = await GrniAccountAsync(ct);
+                var account = await chart.GrniAsync(options.CurrentValue, ct);
                 if (account.IsFailure)
                 {
                     return account.Error;
@@ -303,7 +302,7 @@ public sealed class PurchasingService(
         string? stockNumber = null;
         if (receipt.HasStock)
         {
-            var grni = await GrniAccountAsync(ct);
+            var grni = await chart.GrniAsync(options.CurrentValue, ct);
             if (grni.IsFailure)
             {
                 return grni.Error;
@@ -334,18 +333,6 @@ public sealed class PurchasingService(
         receipt.MarkPosted(stockNumber, clock.UtcNow);
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
-    }
-
-    private async Task<Result<string>> GrniAccountAsync(CancellationToken ct)
-    {
-        var code = options.CurrentValue.GoodsReceivedNotInvoicedAccountCode?.Trim();
-        if (string.IsNullOrEmpty(code))
-        {
-            return ProcErrors.GrniAccountNotSet;
-        }
-
-        var account = await CheckAccountsAsync([(code, Liability)], ct);
-        return account.IsFailure ? account.Error : code;
     }
 
     private async Task<Result> CheckReferencesAsync(CreatePurchaseOrderRequest request, SupplierInfo supplier, CancellationToken ct)
@@ -382,7 +369,7 @@ public sealed class PurchasingService(
             .Select(l => (l.ExpenseAccountCode!.Trim(), ExpenseOrAsset)).Distinct().ToList();
         if (accounts.Count > 0)
         {
-            var checkedAccounts = await CheckAccountsAsync(accounts, ct);
+            var checkedAccounts = await chart.CheckAsync(accounts, ct);
             if (checkedAccounts.IsFailure)
             {
                 return checkedAccounts;
@@ -395,30 +382,6 @@ public sealed class PurchasingService(
             if (tax.IsFailure)
             {
                 return tax.Error;
-            }
-        }
-
-        return Result.Success();
-    }
-
-    private async Task<Result> CheckAccountsAsync(IReadOnlyList<(string Code, string[] Types)> wanted, CancellationToken ct)
-    {
-        var found = (await chart.GetAsync(wanted.Select(w => w.Code).Distinct().ToList(), ct)).ToDictionary(a => a.Code);
-        foreach (var (code, types) in wanted)
-        {
-            if (!found.TryGetValue(code, out var account))
-            {
-                return ProcErrors.AccountNotFound(code);
-            }
-
-            if (!account.IsActive)
-            {
-                return ProcErrors.AccountInactive(code);
-            }
-
-            if (!types.Contains(account.Type))
-            {
-                return ProcErrors.AccountWrongType(code, string.Join(" or ", types));
             }
         }
 

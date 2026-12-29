@@ -13,7 +13,7 @@ public sealed record CreateSalesOrderRequest(
     string CustomerCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines);
 
 public sealed record SalesOrderLineDto(
-    int LineNo, string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Delivered, decimal Invoiced);
+    int LineNo, string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Delivered, decimal Invoiced, decimal Returned);
 
 public sealed record SalesOrderDto(
     Guid Id, string Number, string CustomerCode, string CustomerName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
@@ -41,13 +41,33 @@ public sealed record SalesInvoiceDto(
     Guid Id, string Number, Guid OrderId, string OrderNumber, string CustomerCode, DateOnly InvoiceDate,
     Guid ArInvoiceId, string ArInvoiceNumber, decimal GrossTotal, string CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<SalesInvoiceLineDto> Lines);
 
+/// <param name="ToStock">False: cannot be sold again.</param>
+public sealed record ReturnLineRequest(int LineNo, decimal Quantity, bool ToStock);
+
+/// <param name="InvoiceId">The sales invoice to credit; null when it was not invoiced yet.</param>
+public sealed record CreateSalesReturnRequest(Guid DeliveryId, Guid? InvoiceId, DateOnly Date, string Reason, IReadOnlyList<ReturnLineRequest> Lines);
+
+public sealed record SalesReturnLineDto(int OrderLineNo, string? ItemCode, string Description, decimal Quantity, decimal UnitPrice, bool ToStock);
+
+public sealed record SalesReturnDto(
+    Guid Id, string Number, Guid OrderId, string OrderNumber, string CustomerCode, Guid DeliveryId, string DeliveryNumber, Guid? InvoiceId, string? InvoiceNumber,
+    DateOnly Date, string Reason, Guid? CreditNoteId, string? CreditNoteNumber, string? StockDocumentNumber, DateTimeOffset? PostedAt, string? PostingError,
+    ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks, string CreatedBy, DateTimeOffset CreatedAt,
+    IReadOnlyList<SalesReturnLineDto> Lines);
+
 internal static class SalesMappings
 {
+    public static SalesReturnDto ToDto(this SalesReturn r) => new(
+        r.Id, r.Number, r.OrderId, r.OrderNumber, r.CustomerCode, r.DeliveryId, r.DeliveryNumber, r.InvoiceId, r.InvoiceNumber,
+        r.Date, r.Reason, r.CreditNoteId, r.CreditNoteNumber, r.StockDocumentNumber, r.PostedAt, r.PostingError,
+        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt,
+        r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new SalesReturnLineDto(l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.ToStock)).ToList());
+
     public static SalesOrderDto ToDto(this SalesOrder o) => new(
         o.Id, o.Number, o.CustomerCode, o.CustomerName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.State, o.NetTotal,
         o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt, o.Maker, o.ChangedAt,
         o.Lines.OrderBy(l => l.LineNo).Select(l => new SalesOrderLineDto(
-            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Delivered, l.Invoiced)).ToList());
+            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Delivered, l.Invoiced, l.Returned)).ToList());
 
     public static DeliveryDto ToDto(this Delivery r) => new(
         r.Id, r.Number, r.OrderId, r.OrderNumber, r.Date, r.WarehouseCode, r.Notes, r.StockDocumentNumber, r.PostedAt, r.PostingError,

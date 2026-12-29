@@ -30,7 +30,7 @@ public sealed class ProcurementModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<SettingDefinition> Settings =>
     [
-        Setting.Approval(PurchaseOrder.RecordType), Setting.Approval(GoodsReceipt.RecordType),
+        Setting.Approval(PurchaseOrder.RecordType), Setting.Approval(GoodsReceipt.RecordType), Setting.Approval(PurchaseReturn.RecordType),
         Setting.Account("Procurement:GoodsReceivedNotInvoicedAccountCode", "Liability"),
     ];
 
@@ -39,6 +39,7 @@ public sealed class ProcurementModule : IModule
     [
         ApprovalNotice.For<PurchaseOrder>("proc.orders.approve", "/proc/purchase-orders/:id", PurchaseOrder.RecordType, r => r.Number),
         ApprovalNotice.For<GoodsReceipt>("proc.receipts.approve", "/proc/goods-receipts/:id", GoodsReceipt.RecordType, r => r.Number),
+        ApprovalNotice.For<PurchaseReturn>("proc.receipts.approve", "/proc/returns/:id", PurchaseReturn.RecordType, r => r.Number),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -49,6 +50,8 @@ public sealed class ProcurementModule : IModule
         services.AddScoped<IProcRepository, EfProcRepository>();
         services.AddScoped<IProcUnitOfWork, EfProcUnitOfWork>();
         services.AddScoped<IPurchasingService, PurchasingService>();
+        services.AddScoped<IPurchaseReturnRepository, EfPurchaseReturnRepository>();
+        services.AddScoped<IPurchaseReturnService, PurchaseReturnService>();
 
         services.AddValidatorsFromAssemblyContaining<ProcurementModule>(includeInternalTypes: true);
     }

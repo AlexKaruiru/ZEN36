@@ -8,6 +8,7 @@
   "menus": [
     { "id": "sales.orders", "label": "menu.sales.orders", "route": "/sales/sales-orders" },
     { "id": "sales.deliveries", "label": "menu.sales.deliveries", "route": "/sales/deliveries" },
+    { "id": "sales.returns", "label": "menu.sales.returns", "route": "/sales/returns" },
     { "id": "sales.invoices", "label": "menu.sales.invoices", "route": "/sales/sales-invoices" }
   ]
 }

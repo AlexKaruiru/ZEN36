@@ -34,7 +34,7 @@ internal sealed class SalesOrderLineConfiguration : IEntityTypeConfiguration<Sal
     {
         b.ToTable("sales_order_lines", t =>
         {
-            t.HasCheckConstraint("ck_sales_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND delivered >= 0 AND delivered <= quantity AND invoiced >= 0 AND invoiced <= delivered");
+            t.HasCheckConstraint("ck_sales_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND delivered >= 0 AND delivered <= quantity AND invoiced >= 0 AND returned >= 0 AND invoiced + returned <= delivered");
         b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         });
         b.HasKey(x => x.Id);
@@ -47,6 +47,8 @@ internal sealed class SalesOrderLineConfiguration : IEntityTypeConfiguration<Sal
         b.Property(x => x.Net).HasPrecision(19, 4);
         b.Property(x => x.Delivered).HasPrecision(19, 4);
         b.Property(x => x.Invoiced).HasPrecision(19, 4);
+        b.Property(x => x.Returned).HasPrecision(19, 4).HasDefaultValue(0m);
+        b.Ignore(x => x.IsDone);
         b.Ignore(x => x.IsStock);
         b.Ignore(x => x.ToDeliver);
         b.Ignore(x => x.ToInvoice);
@@ -125,6 +127,49 @@ internal sealed class SalesInvoiceLineConfiguration : IEntityTypeConfiguration<S
         b.Property(x => x.Quantity).HasPrecision(19, 4);
         b.Property(x => x.UnitPrice).HasPrecision(19, 6);
         b.HasIndex(x => new { x.InvoiceId, x.OrderLineNo }).IsUnique();
+    }
+}
+
+internal sealed class SalesReturnConfiguration : IEntityTypeConfiguration<SalesReturn>
+{
+    public void Configure(EntityTypeBuilder<SalesReturn> b)
+    {
+        b.ToTable("sales_returns");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.OrderNumber).HasMaxLength(20).IsRequired();
+        b.Property(x => x.CustomerCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.DeliveryNumber).HasMaxLength(20).IsRequired();
+        b.Property(x => x.InvoiceNumber).HasMaxLength(20);
+        b.Property(x => x.Reason).HasMaxLength(200).IsRequired();
+        b.Property(x => x.CreditNoteNumber).HasMaxLength(20);
+        b.Property(x => x.StockDocumentNumber).HasMaxLength(20);
+        b.Property(x => x.PostingError).HasMaxLength(SalesReturn.PostingErrorMaxLength);
+        b.Ignore(x => x.IsPosted);
+        b.Ignore(x => x.ReadyToPost);
+        b.Ignore(x => x.SourceKey);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => x.OrderId);
+        b.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Delivery>().WithMany().HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ReturnId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class SalesReturnLineConfiguration : IEntityTypeConfiguration<SalesReturnLine>
+{
+    public void Configure(EntityTypeBuilder<SalesReturnLine> b)
+    {
+        b.ToTable("sales_return_lines", t => t.HasCheckConstraint("ck_sales_return_lines_quantity", "quantity > 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
+        b.Property(x => x.ItemCode).HasMaxLength(30);
+        b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.Property(x => x.UnitPrice).HasPrecision(19, 6);
+        b.HasIndex(x => new { x.ReturnId, x.OrderLineNo }).IsUnique();
     }
 }
 

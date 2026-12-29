@@ -206,18 +206,33 @@ Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 **Notifications (2026-12-28).** `iam/012`; endpoints `iam/notifications` (own data, being signed in is enough). Every 10 s: changes, then mail; every hour: dates. The bell stops asking after 5 minutes without input, else no session would ever end for idleness. `Mail:OnlyTo` (trial): only those addresses get real mail, everything else goes to `Mail:PickupFolder`; on the office PC it is set to the user's own address. Tests blank the mail settings of the PC.
 
+**Credit and debit notes (2026-12-28, `ledger/023`-`024`).** One design for both sides (`TradeSide`): `CN-`/`DBN-` with or without an invoice or bill, maker-checker. A note for an invoice posts at that invoice's rate, settles what is still owed, the rest is credit. An invoice is cancelled with a note for all of it: there is no other void. Credit left from a note, receipt or payment is used for other documents at once (no approval: no money moves; only an exchange difference is posted, `Ledger:RealizedFxAccountCode`) or refunded (`RFC-`/`RFS-`, maker-checker). Lock order: record, source, documents. `amountPaid` of an invoice counts what notes settled; `amountCredited` is the total of its notes. VAT figures have notes as amounts below 0; the eTIMS queue skips them.
+
+**Returns (2026-12-29, `ledger/025`, `sales/005`-`006`, `proc/005`-`006`).** From a customer (`SRT-`, `sales/returns`, policy `sales.return`)
+against a delivery; to a supplier (`PRT-`, `proc/returns`, policy `proc.return`) against a goods receipt. With an invoice chosen: a credit or
+debit note through `ITradeNoteBooking` (finance approves it; whoever approved the return counts as its maker, so it needs another person; the
+note cannot be corrected). Without one: `returned` on the order line, which is then not invoiced and closes the order. Stock: `IStockTakeBack`
+puts goods back at the cost they left with (or not at all: "cannot be sold again"); `IStockSendBack` takes them out at average cost, clears GRNI
+at the order price, the difference goes to the item's adjustment account. Refusals (bill or invoice not approved, too little stock) are kept,
+"Post again" does nothing twice. Permissions: those of deliveries and receipts. Shared form: `components/orders/return-entry.tsx`.
+
 ## Pending (not done)
 Features left out of each module's v1, kept here until built. Tick and move to "Now" when done.
 
 **Ledger: AR**
-- [ ] Credit notes; void/cancel invoice (reverse journal)
-- [ ] Allocate customer credit later (+ FX); refunds; customer statement
+- [x] Credit notes, cancelling an invoice, use of credit (+ FX), refunds, statement with them (2026-12-28)
+- [ ] Both sides: undo a use of credit; a refund out of several credits at once; credit notes to eTIMS (KRA wants them); a part used in foreign currency may leave a cent on the control account
+- [ ] Both sides: aging and the credit limit look at unpaid invoices only, credit that is left is not taken off (it is on the customer's page)
+- [ ] Notes and refunds are not wired into school fees, hospital, projects and POS (their invoices can be credited in receivables, the module does not hear of it)
+- [ ] Java port does not know `credit_used` / `amount_credited`: a receipt's `unallocated` there is too high once credit is used
 - [ ] Unrealised FX revaluation; aging as of a past date
 
 **Ledger: AP**
 - [ ] AR receipts and AP payments: `bankAccountCode` is a GL account code (named like a Cash & bank account); accept a bank account code (resolve to its GL account) and rename, found in API testing 2026-12-22
-- [ ] Debit notes; void bill; withholding tax (VAT / income tax, Kenya)
-- [ ] Payment runs/batches; apply supplier advances later
+- [x] Debit notes, cancelling a bill, use of supplier credit, refunds (2026-12-28)
+- [ ] A supplier's credit note number used twice is not refused
+- [ ] Withholding tax (VAT / income tax, Kenya)
+- [ ] Payment runs/batches
 - [ ] Supplier bank details (sensitive: encrypt + approval)
 - [ ] Extract a shared invoice/settlement base if a third AR/AP-like document appears
 
@@ -254,7 +269,10 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Requisitions; RFQs/tenders; supplier evaluation
 - [ ] Price tolerance on invoice match + price variance account (v1: invoice price must equal order price)
 - [ ] Foreign-currency orders with stock lines (needs FX into inventory cost)
-- [ ] Returns to supplier (stock out + debit note); landed cost; partial over-delivery tolerance
+- [x] Returns to supplier (stock out + debit note) (2026-12-29)
+- [ ] Returns: the supplier's own credit note number, a printed return note; when finance rejects the debit note the return stays booked
+- [ ] Two order lines with the same item cannot be on one receipt or delivery (Inventory refuses the item twice)
+- [ ] Landed cost; partial over-delivery tolerance
 - [ ] Budget commitments from open orders (ties to Budgets pending item)
 - [ ] GRNI rounding: receipt and bill round per line separately, may leave cents in GRNI on split invoices
 - [ ] Licence check: `proc` needs `inv` enabled (manifest says so; host does not enforce dependencies yet)
@@ -263,7 +281,9 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Quotes (and convert quote → order)
 - [ ] Price lists, customer prices, line and order discounts
 - [ ] Credit-limit / overdue check when the order is approved (AR has ExposureAsync; not called from sales yet)
-- [ ] Returns from customer (stock back in + AR credit note)
+- [x] Returns from customer (stock back in + AR credit note) (2026-12-29)
+- [ ] Returns: one invoice per return; a waiting return is rejected, not corrected; a replacement is a new order; no printed return note; when finance rejects the credit note the return stays booked (enter a credit note by hand)
+- [ ] Decide: one person may not approve both the return and its credit or debit note, so a client with a single approver needs a second one (or approval switched off for one of the two)
 - [ ] Invoice service lines without a delivery; invoice before delivery (pro-forma / deposits)
 - [ ] Reserve stock on approved orders (v1: stock is only checked on delivery)
 - [ ] Licence check: `sales` needs `inv` enabled (same gap as proc)

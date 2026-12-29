@@ -141,7 +141,7 @@ public static class LedgerErrors
 
     public static readonly Error AllocationsExceedReceipt = Error.Validation("ledger.allocations_exceed_receipt", "Allocations add up to more than the receipt or payment.");
 
-    public static readonly Error FxAccountMissing = Error.Rule("ledger.fx_account_missing", "This receipt has a realised exchange difference; set Ledger:RealizedFxAccountCode in the configuration.");
+    public static readonly Error FxAccountMissing = Error.Rule("ledger.fx_account_missing", "This has a realised exchange difference; set Ledger:RealizedFxAccountCode in the configuration.");
 
     public static Error CustomerNotFound(string code) => Error.NotFound("ledger.customer_not_found", $"Customer '{code}' not found.");
 
@@ -221,6 +221,35 @@ public static class LedgerErrors
 
     public static Error BillDuplicate(string supplier, string supplierInvoiceNumber) =>
         Error.Conflict("ledger.bill_duplicate", $"Supplier '{supplier}' invoice '{supplierInvoiceNumber}' is already booked.");
+
+    public static readonly Error NoteDescriptionRequired = Error.Validation("ledger.note_description_required", "Say why: the description is required.");
+
+    public static readonly Error NoteNeedsLines = Error.Validation("ledger.note_needs_lines", "A note needs at least one line.");
+
+    public static readonly Error NoteZero = Error.Validation("ledger.note_zero", "The note's total must be above 0.");
+
+    public static Error NoteLineInvalid(int lineNo) =>
+        Error.Validation("ledger.note_line_invalid", $"Line {lineNo}: description and account are required, quantity above 0, price 0 or more.");
+
+    public static Error NoteTooLarge(string document, decimal left) =>
+        Error.Rule("ledger.note_too_large", $"Only {left:0.00##} of {document} can still be credited.");
+
+    public static Error CreditTooSmall(string number, decimal available) =>
+        Error.Rule("ledger.credit_too_small", $"{number} has {available:0.00##} left to use.");
+
+    public static Error DocumentOfAnotherParty(string number) => Error.Rule("ledger.document_of_another_party", $"{number} belongs to another customer or supplier.");
+
+    public static Error DocumentNotPosted(string number) => Error.Rule("ledger.document_not_posted", $"{number} is not posted yet.");
+
+    public static Error DateBefore(string number, DateOnly date) => Error.Rule("ledger.date_before", $"The date cannot be before that of {number}, {date:yyyy-MM-dd}.");
+
+    public static Error NotPostable(string number) => Error.Conflict("ledger.not_postable", $"{number} is not approved or is already posted.");
+
+    public static Error NoteNotFound(Guid id) => Error.NotFound("ledger.note_not_found", $"Note '{id}' not found.");
+
+    public static Error RefundNotFound(Guid id) => Error.NotFound("ledger.refund_not_found", $"Refund '{id}' not found.");
+
+    public static Error CreditNotFound(Guid id) => Error.NotFound("ledger.credit_not_found", $"There is no credit '{id}'.");
 
     public static readonly Error BankCodeInvalid = Error.Validation("ledger.bank_code_invalid", "Bank account code is required (max 20 characters).");
 

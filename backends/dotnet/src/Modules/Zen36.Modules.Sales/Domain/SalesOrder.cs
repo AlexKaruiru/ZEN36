@@ -215,7 +215,7 @@ public sealed class SalesOrder : ApprovableEntity
         return Result.Success();
     }
 
-    /// <summary>Records an invoice; the order closes itself once every line is fully invoiced.</summary>
+    /// <summary>Records an invoice; the order closes itself once every line is fully invoiced or returned.</summary>
     public Result Invoice(IReadOnlyList<(int LineNo, decimal Quantity, decimal UnitPrice)> lines)
     {
         var check = CanInvoice(lines);
@@ -229,12 +229,27 @@ public sealed class SalesOrder : ApprovableEntity
             Line(lineNo).Value.AddInvoiced(quantity);
         }
 
-        if (_lines.All(l => l.Invoiced == l.Quantity))
+        CloseWhenDone();
+        return Result.Success();
+    }
+
+    /// <summary>Goods that came back before they were invoiced (checked by the return).</summary>
+    public void TakeBack(IEnumerable<(int LineNo, decimal Quantity)> lines)
+    {
+        foreach (var (lineNo, quantity) in lines)
+        {
+            Line(lineNo).Value.AddReturned(quantity);
+        }
+
+        CloseWhenDone();
+    }
+
+    private void CloseWhenDone()
+    {
+        if (State == OrderState.Open && _lines.All(l => l.IsDone))
         {
             State = OrderState.Closed;
         }
-
-        return Result.Success();
     }
 
     /// <summary>Short-close: what was not delivered is no longer expected.</summary>
@@ -298,7 +313,12 @@ public sealed class SalesOrderLine : Entity
 
     public decimal ToDeliver => Quantity - Delivered;
 
-    public decimal ToInvoice => Delivered - Invoiced;
+    /// <summary>Came back before it was invoiced, so it never will be.</summary>
+    public decimal Returned { get; private set; }
+
+    public decimal ToInvoice => Delivered - Returned - Invoiced;
+
+    public bool IsDone => Invoiced + Returned == Quantity;
 
     internal void MoveTo(Guid orderId) => OrderId = orderId;
 
@@ -332,4 +352,6 @@ public sealed class SalesOrderLine : Entity
     internal void AddDelivered(decimal quantity) => Delivered += quantity;
 
     internal void AddInvoiced(decimal quantity) => Invoiced += quantity;
+
+    internal void AddReturned(decimal quantity) => Returned += quantity;
 }

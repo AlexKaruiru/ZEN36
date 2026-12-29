@@ -1018,6 +1018,266 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/credit-notes:
+    get:
+      tags: [ledger]
+      operationId: listArCreditNotes
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: customer, in: query, required: false, schema: { type: string } }
+        - { name: documentId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TradeNoteDto" } }
+    post:
+      tags: [ledger]
+      operationId: createArCreditNote
+      summary: 'Number CN-nnnnnn. Takes back all or part of a posted invoice, or gives credit without one. Posts when Approved (policy fin.ar_credit_note): Dr income and output tax, Cr receivable at the invoice''s rate. It settles what the invoice still owes; the rest is credit.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveTradeNoteRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/credit-notes/{id}:
+    get:
+      tags: [ledger]
+      operationId: getArCreditNote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctArCreditNote
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveTradeNoteRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/credit-notes/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveArCreditNote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/credit-notes/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectArCreditNote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/refunds:
+    get:
+      tags: [ledger]
+      operationId: listArRefunds
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: customer, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RefundDto" } }
+    post:
+      tags: [ledger]
+      operationId: createArRefund
+      summary: 'Number RFC-nnnnnn. Pays leftover credit back to a customer. Posts when Approved (policy fin.ar_refund): Dr receivable, Cr bank, realised FX to Ledger:RealizedFxAccountCode.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveRefundRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/refunds/{id}:
+    get:
+      tags: [ledger]
+      operationId: getArRefund
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctArRefund
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveRefundRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/refunds/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveArRefund
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/refunds/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectArRefund
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ar/credits:
+    get:
+      tags: [ledger]
+      operationId: listArCredits
+      summary: What is left over from receipts or payments and from notes, oldest first.
+      parameters:
+        - { name: customer, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OpenCreditDto" } }
+  /api/v1/ledger/ar/credits/uses:
+    get:
+      tags: [ledger]
+      operationId: listArCreditUses
+      summary: What credit was used for, newest first, at most 1000. Without the part of a receipt or payment used when it was entered (its allocations). recordId is any record it came from or went to.
+      parameters:
+        - { name: customer, in: query, required: false, schema: { type: string } }
+        - { name: recordId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CreditUseDto" } }
+  /api/v1/ledger/ar/credits/use:
+    post:
+      tags: [ledger]
+      operationId: useArCredit
+      summary: Settles posted invoices of the same customer with leftover credit. At once, without approval; posts only an exchange difference. Gives what is left of the credit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UseCreditRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OpenCreditDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/ar/aging:
     get:
       tags: [ledger]
@@ -1328,6 +1588,266 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PaymentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/debit-notes:
+    get:
+      tags: [ledger]
+      operationId: listApDebitNotes
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: supplier, in: query, required: false, schema: { type: string } }
+        - { name: documentId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TradeNoteDto" } }
+    post:
+      tags: [ledger]
+      operationId: createApDebitNote
+      summary: 'Number DBN-nnnnnn. Takes back all or part of a posted bill, or books credit from the supplier without one. Posts when Approved (policy fin.ap_debit_note): Dr payable at the bill''s rate, Cr expense and input tax. It settles what is still owed on the bill; the rest is credit.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveTradeNoteRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/debit-notes/{id}:
+    get:
+      tags: [ledger]
+      operationId: getApDebitNote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctApDebitNote
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveTradeNoteRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/debit-notes/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveApDebitNote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/debit-notes/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectApDebitNote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TradeNoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/refunds:
+    get:
+      tags: [ledger]
+      operationId: listApRefunds
+      summary: Newest first, at most 1000.
+      parameters:
+        - { name: supplier, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RefundDto" } }
+    post:
+      tags: [ledger]
+      operationId: createApRefund
+      summary: 'Number RFS-nnnnnn. Leftover credit a supplier pays back. Posts when Approved (policy fin.ap_refund): Dr bank, Cr payable, realised FX to Ledger:RealizedFxAccountCode.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveRefundRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/refunds/{id}:
+    get:
+      tags: [ledger]
+      operationId: getApRefund
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ledger]
+      operationId: correctApRefund
+      summary: Corrects one that still waits for approval, with the same checks as a new one. It keeps its number and waits again, for someone other than whoever corrected it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveRefundRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/refunds/{id}/approve:
+    post:
+      tags: [ledger]
+      operationId: approveApRefund
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/refunds/{id}/reject:
+    post:
+      tags: [ledger]
+      operationId: rejectApRefund
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/ap/credits:
+    get:
+      tags: [ledger]
+      operationId: listApCredits
+      summary: What is left over from receipts or payments and from notes, oldest first.
+      parameters:
+        - { name: supplier, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OpenCreditDto" } }
+  /api/v1/ledger/ap/credits/uses:
+    get:
+      tags: [ledger]
+      operationId: listApCreditUses
+      summary: What credit was used for, newest first, at most 1000. Without the part of a receipt or payment used when it was entered (its allocations). recordId is any record it came from or went to.
+      parameters:
+        - { name: supplier, in: query, required: false, schema: { type: string } }
+        - { name: recordId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CreditUseDto" } }
+  /api/v1/ledger/ap/credits/use:
+    post:
+      tags: [ledger]
+      operationId: useApCredit
+      summary: Settles posted bills of the same supplier with leftover credit. At once, without approval; posts only an exchange difference. Gives what is left of the credit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UseCreditRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OpenCreditDto" }
+        "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
@@ -2996,6 +3516,106 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/returns:
+    get:
+      tags: [procurement]
+      operationId: listPurchaseReturns
+      parameters:
+        - { name: orderId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PurchaseReturnDto" } }
+    post:
+      tags: [procurement]
+      operationId: createPurchaseReturn
+      summary: 'Number PRT-nnnnnn, against a posted goods receipt, never more than it received and was not returned yet; one waiting return per order. Approval per policy proc.return. When approved, stock lines leave the warehouse at average cost: Dr Procurement:GoodsReceivedNotInvoicedAccountCode at the order price, Cr inventory, the difference to the item adjustment account. With invoiceId also a debit note for that bill (finance approves it per fin.ap_debit_note); without it the quantity is no longer expected on an invoice. A refusal (e.g. the bill waits for approval, not enough stock) is kept in postingError.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePurchaseReturnRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseReturnDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/returns/{id}:
+    get:
+      tags: [procurement]
+      operationId: getPurchaseReturn
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseReturnDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/returns/{id}/approve:
+    post:
+      tags: [procurement]
+      operationId: approvePurchaseReturn
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseReturnDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/returns/{id}/reject:
+    post:
+      tags: [procurement]
+      operationId: rejectPurchaseReturn
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseReturnDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/returns/{id}/post:
+    post:
+      tags: [procurement]
+      operationId: postPurchaseReturn
+      summary: Book an approved return that was refused earlier (see postingError) again. Safe to repeat.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseReturnDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/proc/supplier-invoices:
     get:
       tags: [procurement]
@@ -3275,6 +3895,106 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DeliveryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/returns:
+    get:
+      tags: [sales]
+      operationId: listSalesReturns
+      parameters:
+        - { name: orderId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SalesReturnDto" } }
+    post:
+      tags: [sales]
+      operationId: createSalesReturn
+      summary: 'Number SRT-nnnnnn, against a posted delivery, never more than it delivered and was not returned yet; one waiting return per order. Approval per policy sales.return. When approved: with invoiceId a credit note for that invoice (finance approves it per fin.ar_credit_note), without it the quantity is no longer invoiced; lines with toStock go back to the warehouse at the cost they left with (Dr inventory, Cr Sales:CostOfSalesAccountCode). A refusal (e.g. the customer invoice waits for approval, closed period) is kept in postingError.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSalesReturnRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReturnDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/returns/{id}:
+    get:
+      tags: [sales]
+      operationId: getSalesReturn
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReturnDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/returns/{id}/approve:
+    post:
+      tags: [sales]
+      operationId: approveSalesReturn
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReturnDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/returns/{id}/reject:
+    post:
+      tags: [sales]
+      operationId: rejectSalesReturn
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReturnDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/returns/{id}/post:
+    post:
+      tags: [sales]
+      operationId: postSalesReturn
+      summary: Book an approved return that was refused earlier (see postingError) again. Safe to repeat.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReturnDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
@@ -9900,7 +10620,7 @@ components:
         tax: { type: number }
     InvoiceDto:
       type: object
-      required: [id, number, customerCode, invoiceDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, sourceModule, lines]
+      required: [id, number, customerCode, invoiceDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, amountCredited, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, sourceModule, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [INV-000001] }
@@ -9914,6 +10634,7 @@ components:
         taxTotal: { type: number }
         grossTotal: { type: number }
         amountPaid: { type: number }
+        amountCredited: { type: number, description: "Total of the posted notes for it; no more than grossTotal can be credited. amountPaid counts what they settled." }
         outstanding: { type: number }
         exchangeRate: { type: [number, "null"], description: "Set when posted." }
         rateDate: { type: [string, "null"], format: date }
@@ -9960,7 +10681,7 @@ components:
         receiptDate: { type: string, format: date }
         currencyCode: { type: string }
         amount: { type: number }
-        unallocated: { type: number, description: "Stays as credit on the customer's account." }
+        unallocated: { type: number, description: "Credit on the customer's account that is not used or refunded yet." }
         bankAccountCode: { type: string }
         reference: { type: [string, "null"] }
         exchangeRate: { type: [number, "null"] }
@@ -9975,6 +10696,152 @@ components:
         changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
         changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
         allocations: { type: array, items: { $ref: "#/components/schemas/AllocationDto" } }
+    TradeNoteLineRequest:
+      type: object
+      required: [description, accountCode, quantity, unitPrice]
+      properties:
+        description: { type: string, maxLength: 200 }
+        accountCode: { type: string, maxLength: 20, description: "Income for credit notes, expense or asset for debit notes." }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitPrice: { type: number, minimum: 0, description: Without tax. }
+        taxCode: { type: [string, "null"], maxLength: 20 }
+    SaveTradeNoteRequest:
+      type: object
+      required: [partyCode, date, description, lines]
+      properties:
+        partyCode: { type: string, maxLength: 20, description: "Customer (credit note) or supplier (debit note)." }
+        date: { type: string, format: date }
+        documentId: { type: [string, "null"], format: uuid, description: "The posted invoice or bill it is for. Null: credit on its own." }
+        partyNumber: { type: [string, "null"], maxLength: 50, description: "The supplier's own credit note number; ignored on credit notes." }
+        description: { type: string, maxLength: 200 }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/TradeNoteLineRequest" } }
+    TradeNoteLineDto:
+      type: object
+      required: [lineNo, description, accountCode, quantity, unitPrice, taxCode, net, tax]
+      properties:
+        lineNo: { type: integer }
+        description: { type: string }
+        accountCode: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        taxCode: { type: [string, "null"] }
+        net: { type: number }
+        tax: { type: number }
+    TradeNoteDto:
+      type: object
+      required: [id, number, partyCode, date, documentId, documentNumber, partyNumber, sourceModule, reference, currencyCode, description, netTotal, taxTotal, grossTotal, available, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [CN-000001] }
+        partyCode: { type: string }
+        date: { type: string, format: date }
+        documentId: { type: [string, "null"], format: uuid }
+        documentNumber: { type: [string, "null"] }
+        partyNumber: { type: [string, "null"] }
+        sourceModule: { type: [string, "null"], description: "Module it comes from, e.g. sales; it cannot be corrected here. Null when entered here." }
+        reference: { type: [string, "null"], description: "That module's own number." }
+        currencyCode: { type: string }
+        description: { type: string }
+        netTotal: { type: number }
+        taxTotal: { type: number }
+        grossTotal: { type: number }
+        available: { type: number, description: "Credit not used yet; 0 until it is posted." }
+        exchangeRate: { type: [number, "null"] }
+        rateDate: { type: [string, "null"], format: date }
+        journalId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string, description: The maker; someone else must approve. }
+        createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
+        lines: { type: array, items: { $ref: "#/components/schemas/TradeNoteLineDto" } }
+    CreditKind:
+      type: string
+      enum: [Settlement, Note]
+      description: "Settlement: a receipt or a payment. Note: a credit note or a debit note."
+    OpenCreditDto:
+      type: object
+      required: [kind, id, number, partyCode, date, currencyCode, amount, available]
+      properties:
+        kind: { $ref: "#/components/schemas/CreditKind" }
+        id: { type: string, format: uuid }
+        number: { type: string }
+        partyCode: { type: string }
+        date: { type: string, format: date }
+        currencyCode: { type: string }
+        amount: { type: number }
+        available: { type: number }
+    CreditAllocationRequest:
+      type: object
+      required: [documentId, amount]
+      properties:
+        documentId: { type: string, format: uuid }
+        amount: { type: number, exclusiveMinimum: 0 }
+    UseCreditRequest:
+      type: object
+      required: [kind, sourceId, date, allocations]
+      properties:
+        kind: { $ref: "#/components/schemas/CreditKind" }
+        sourceId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        allocations: { type: array, minItems: 1, items: { $ref: "#/components/schemas/CreditAllocationRequest" } }
+    CreditUseDto:
+      type: object
+      required: [id, partyCode, date, sourceKind, sourceId, sourceNumber, documentId, refundId, targetNumber, currencyCode, amount, journalId, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        partyCode: { type: string }
+        date: { type: string, format: date }
+        sourceKind: { $ref: "#/components/schemas/CreditKind" }
+        sourceId: { type: string, format: uuid }
+        sourceNumber: { type: string }
+        documentId: { type: [string, "null"], format: uuid, description: "The invoice or bill it settled; null when it was refunded." }
+        refundId: { type: [string, "null"], format: uuid }
+        targetNumber: { type: string, description: "Of the invoice, bill or refund." }
+        currencyCode: { type: string }
+        amount: { type: number }
+        journalId: { type: [string, "null"], format: uuid, description: "The refund, or the exchange difference if there was one." }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    SaveRefundRequest:
+      type: object
+      required: [kind, sourceId, date, amount, bankAccountCode]
+      properties:
+        kind: { $ref: "#/components/schemas/CreditKind" }
+        sourceId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        amount: { type: number, exclusiveMinimum: 0, description: "At most what is left of the credit, in its currency." }
+        bankAccountCode: { type: string, maxLength: 20, description: "An Asset account (bank or cash)." }
+        reference: { type: [string, "null"], maxLength: 50 }
+    RefundDto:
+      type: object
+      required: [id, number, partyCode, date, sourceKind, sourceId, sourceNumber, currencyCode, amount, bankAccountCode, reference, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [RFC-000001] }
+        partyCode: { type: string }
+        date: { type: string, format: date }
+        sourceKind: { $ref: "#/components/schemas/CreditKind" }
+        sourceId: { type: string, format: uuid }
+        sourceNumber: { type: string }
+        currencyCode: { type: string }
+        amount: { type: number }
+        bankAccountCode: { type: string }
+        reference: { type: [string, "null"] }
+        exchangeRate: { type: [number, "null"] }
+        rateDate: { type: [string, "null"], format: date }
+        journalId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string, description: The maker; someone else must approve. }
+        createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it." }
+        changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
     AgingRowDto:
       type: object
       required: [customerCode, customerName, currencyCode, current, days1To30, days31To60, days61To90, over90, total]
@@ -10053,7 +10920,7 @@ components:
         tax: { type: number }
     BillDto:
       type: object
-      required: [id, number, supplierInvoiceNumber, supplierCode, billDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, sourceModule, lines]
+      required: [id, number, supplierInvoiceNumber, supplierCode, billDate, dueDate, currencyCode, reference, description, netTotal, taxTotal, grossTotal, amountPaid, amountCredited, outstanding, exchangeRate, rateDate, journalId, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, sourceModule, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [BILL-000001] }
@@ -10068,6 +10935,7 @@ components:
         taxTotal: { type: number }
         grossTotal: { type: number }
         amountPaid: { type: number }
+        amountCredited: { type: number, description: "Total of the posted notes for it; no more than grossTotal can be credited. amountPaid counts what they settled." }
         outstanding: { type: number }
         exchangeRate: { type: [number, "null"], description: "Set when posted." }
         rateDate: { type: [string, "null"], format: date }
@@ -10809,7 +11677,7 @@ components:
         lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/OrderLineRequest" } }
     PurchaseOrderLineDto:
       type: object
-      required: [lineNo, itemCode, expenseAccountCode, description, quantity, unitPrice, taxCode, net, received, invoiced]
+      required: [lineNo, itemCode, expenseAccountCode, description, quantity, unitPrice, taxCode, net, received, invoiced, returned]
       properties:
         lineNo: { type: integer }
         itemCode: { type: [string, "null"] }
@@ -10821,6 +11689,7 @@ components:
         net: { type: number }
         received: { type: number }
         invoiced: { type: number }
+        returned: { type: number, description: "Went back before it was invoiced; still to invoice = received - returned - invoiced." }
     PurchaseOrderDto:
       type: object
       required: [id, number, supplierCode, supplierName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
@@ -10890,6 +11759,51 @@ components:
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/GoodsReceiptLineDto" } }
+    CreatePurchaseReturnRequest:
+      type: object
+      required: [receiptId, invoiceId, date, reason, lines]
+      properties:
+        receiptId: { type: string, format: uuid }
+        invoiceId: { type: [string, "null"], format: uuid, description: "The supplier invoice to debit; null when what goes back was not invoiced yet." }
+        date: { type: string, format: date }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/ReceiptLineRequest" } }
+    PurchaseReturnLineDto:
+      type: object
+      required: [orderLineNo, itemCode, description, quantity, unitPrice]
+      properties:
+        orderLineNo: { type: integer }
+        itemCode: { type: [string, "null"] }
+        description: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+    PurchaseReturnDto:
+      type: object
+      required: [id, number, orderId, orderNumber, supplierCode, receiptId, receiptNumber, invoiceId, invoiceNumber, date, reason, debitNoteId, debitNoteNumber, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [PRT-000001] }
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        supplierCode: { type: string }
+        receiptId: { type: string, format: uuid }
+        receiptNumber: { type: string }
+        invoiceId: { type: [string, "null"], format: uuid }
+        invoiceNumber: { type: [string, "null"] }
+        date: { type: string, format: date }
+        reason: { type: string }
+        debitNoteId: { type: [string, "null"], format: uuid }
+        debitNoteNumber: { type: [string, "null"] }
+        stockDocumentNumber: { type: [string, "null"], description: "Inventory issue (SI-...) when there were stock lines." }
+        postedAt: { type: [string, "null"], format: date-time }
+        postingError: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        lines: { type: array, items: { $ref: "#/components/schemas/PurchaseReturnLineDto" } }
     SupplierInvoiceLineRequest:
       type: object
       required: [lineNo, quantity, unitPrice]
@@ -10953,7 +11867,7 @@ components:
         lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/SalesOrderLineRequest" } }
     SalesOrderLineDto:
       type: object
-      required: [lineNo, itemCode, incomeAccountCode, description, quantity, unitPrice, taxCode, net, delivered, invoiced]
+      required: [lineNo, itemCode, incomeAccountCode, description, quantity, unitPrice, taxCode, net, delivered, invoiced, returned]
       properties:
         lineNo: { type: integer }
         itemCode: { type: [string, "null"] }
@@ -10965,6 +11879,7 @@ components:
         net: { type: number }
         delivered: { type: number }
         invoiced: { type: number }
+        returned: { type: number, description: "Came back before it was invoiced; still to invoice = delivered - returned - invoiced." }
     SalesOrderDto:
       type: object
       required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
@@ -11034,6 +11949,59 @@ components:
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/DeliveryLineDto" } }
+    SalesReturnLineRequest:
+      type: object
+      required: [lineNo, quantity, toStock]
+      properties:
+        lineNo: { type: integer }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        toStock: { type: boolean, description: "False for goods that cannot be sold again: credited, but not put back into stock." }
+    CreateSalesReturnRequest:
+      type: object
+      required: [deliveryId, invoiceId, date, reason, lines]
+      properties:
+        deliveryId: { type: string, format: uuid }
+        invoiceId: { type: [string, "null"], format: uuid, description: "The sales invoice to credit; null when what comes back was not invoiced yet." }
+        date: { type: string, format: date }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/SalesReturnLineRequest" } }
+    SalesReturnLineDto:
+      type: object
+      required: [orderLineNo, itemCode, description, quantity, unitPrice, toStock]
+      properties:
+        orderLineNo: { type: integer }
+        itemCode: { type: [string, "null"] }
+        description: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        toStock: { type: boolean }
+    SalesReturnDto:
+      type: object
+      required: [id, number, orderId, orderNumber, customerCode, deliveryId, deliveryNumber, invoiceId, invoiceNumber, date, reason, creditNoteId, creditNoteNumber, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [SRT-000001] }
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        customerCode: { type: string }
+        deliveryId: { type: string, format: uuid }
+        deliveryNumber: { type: string }
+        invoiceId: { type: [string, "null"], format: uuid }
+        invoiceNumber: { type: [string, "null"] }
+        date: { type: string, format: date }
+        reason: { type: string }
+        creditNoteId: { type: [string, "null"], format: uuid }
+        creditNoteNumber: { type: [string, "null"] }
+        stockDocumentNumber: { type: [string, "null"], description: "Inventory receipt (SR-...) when goods went back into stock." }
+        postedAt: { type: [string, "null"], format: date-time }
+        postingError: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        lines: { type: array, items: { $ref: "#/components/schemas/SalesReturnLineDto" } }
     SalesInvoiceLineRequest:
       type: object
       required: [lineNo, quantity]

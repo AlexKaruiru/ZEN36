@@ -229,12 +229,27 @@ public sealed class PurchaseOrder : ApprovableEntity
             Line(lineNo).Value.AddInvoiced(quantity);
         }
 
-        if (_lines.All(l => l.Invoiced == l.Quantity))
+        CloseWhenDone();
+        return Result.Success();
+    }
+
+    /// <summary>Goods that went back before they were invoiced (checked by the return).</summary>
+    public void SendBack(IEnumerable<(int LineNo, decimal Quantity)> lines)
+    {
+        foreach (var (lineNo, quantity) in lines)
+        {
+            Line(lineNo).Value.AddReturned(quantity);
+        }
+
+        CloseWhenDone();
+    }
+
+    private void CloseWhenDone()
+    {
+        if (State == OrderState.Open && _lines.All(l => l.IsDone))
         {
             State = OrderState.Closed;
         }
-
-        return Result.Success();
     }
 
     /// <summary>Short-close: what was not received is no longer expected.</summary>
@@ -294,11 +309,16 @@ public sealed class PurchaseOrderLine : Entity
 
     public decimal Invoiced { get; private set; }
 
+    /// <summary>Went back before it was invoiced, so no invoice is expected for it.</summary>
+    public decimal Returned { get; private set; }
+
     public bool IsStock => ItemCode is not null;
 
     public decimal ToReceive => Quantity - Received;
 
-    public decimal ToInvoice => Received - Invoiced;
+    public decimal ToInvoice => Received - Returned - Invoiced;
+
+    public bool IsDone => Invoiced + Returned == Quantity;
 
     internal void MoveTo(Guid orderId) => OrderId = orderId;
 
@@ -332,4 +352,6 @@ public sealed class PurchaseOrderLine : Entity
     internal void AddReceived(decimal quantity) => Received += quantity;
 
     internal void AddInvoiced(decimal quantity) => Invoiced += quantity;
+
+    internal void AddReturned(decimal quantity) => Returned += quantity;
 }

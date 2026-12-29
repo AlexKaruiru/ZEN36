@@ -43,7 +43,7 @@ public static class LedgerMappings
 
     public static InvoiceDto ToDto(this ArInvoice i) => new(
         i.Id, i.Number, i.CustomerCode, i.InvoiceDate, i.DueDate, i.CurrencyCode, i.Reference, i.Description,
-        i.NetTotal, i.TaxTotal, i.GrossTotal, i.AmountPaid, i.Outstanding, i.ExchangeRate, i.RateDate, i.JournalId,
+        i.NetTotal, i.TaxTotal, i.GrossTotal, i.AmountPaid, i.AmountCredited, i.Outstanding, i.ExchangeRate, i.RateDate, i.JournalId,
         i.Status, i.VerifiedBy, i.VerifiedAt, i.VerifierRemarks, i.CreatedBy, i.CreatedAt, i.Maker, i.ChangedAt, i.SourceModule,
         i.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineDto(l.LineNo, l.Description, l.IncomeAccountCode, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Tax)).ToList());
 
@@ -57,7 +57,7 @@ public static class LedgerMappings
 
     public static BillDto ToDto(this ApBill i) => new(
         i.Id, i.Number, i.SupplierInvoiceNumber, i.SupplierCode, i.BillDate, i.DueDate, i.CurrencyCode, i.Reference, i.Description,
-        i.NetTotal, i.TaxTotal, i.GrossTotal, i.AmountPaid, i.Outstanding, i.ExchangeRate, i.RateDate, i.JournalId,
+        i.NetTotal, i.TaxTotal, i.GrossTotal, i.AmountPaid, i.AmountCredited, i.Outstanding, i.ExchangeRate, i.RateDate, i.JournalId,
         i.Status, i.VerifiedBy, i.VerifiedAt, i.VerifierRemarks, i.CreatedBy, i.CreatedAt, i.Maker, i.ChangedAt, i.SourceModule,
         i.Lines.OrderBy(l => l.LineNo).Select(l => new BillLineDto(l.LineNo, l.Description, l.ExpenseAccountCode, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Tax)).ToList());
 

@@ -34,6 +34,12 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options) :
 
     public DbSet<ApPayment> ApPayments => Set<ApPayment>();
 
+    public DbSet<TradeNote> TradeNotes => Set<TradeNote>();
+
+    public DbSet<TradeRefund> TradeRefunds => Set<TradeRefund>();
+
+    public DbSet<CreditUse> CreditUses => Set<CreditUse>();
+
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
 
     public DbSet<BankEntry> BankEntries => Set<BankEntry>();

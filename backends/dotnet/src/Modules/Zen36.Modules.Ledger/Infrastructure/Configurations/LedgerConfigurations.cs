@@ -204,6 +204,7 @@ internal sealed class ArInvoiceConfiguration : IEntityTypeConfiguration<ArInvoic
         {
             t.HasCheckConstraint("ck_ar_invoices_totals", "gross_total = net_total + tax_total AND gross_total > 0");
             t.HasCheckConstraint("ck_ar_invoices_paid", "amount_paid >= 0 AND amount_paid <= gross_total");
+            t.HasCheckConstraint("ck_ar_invoices_credited", "amount_credited >= 0 AND amount_credited <= gross_total");
             t.HasCheckConstraint("ck_ar_invoices_due", "due_date >= invoice_date");
         });
         b.HasKey(x => x.Id);
@@ -216,6 +217,7 @@ internal sealed class ArInvoiceConfiguration : IEntityTypeConfiguration<ArInvoic
         b.Property(x => x.TaxTotal).HasPrecision(19, 4);
         b.Property(x => x.GrossTotal).HasPrecision(19, 4);
         b.Property(x => x.AmountPaid).HasPrecision(19, 4);
+        b.Property(x => x.AmountCredited).HasPrecision(19, 4);
         b.Property(x => x.ExchangeRate).HasPrecision(18, Domain.ExchangeRate.RateDecimals);
         b.Ignore(x => x.Outstanding);
         b.Ignore(x => x.IsPosted);
@@ -260,6 +262,8 @@ internal sealed class ArReceiptConfiguration : IEntityTypeConfiguration<ArReceip
         b.Property(x => x.Reference).HasMaxLength(50);
         b.Property(x => x.ExchangeRate).HasPrecision(18, Domain.ExchangeRate.RateDecimals);
         b.Ignore(x => x.Unallocated);
+        b.Ignore(x => x.Available);
+        b.Property(x => x.CreditUsed).HasPrecision(19, 4);
         b.Ignore(x => x.IsPosted);
         b.HasIndex(x => x.Number).IsUnique();
         b.HasIndex(x => new { x.CustomerId, x.ReceiptDate });
@@ -309,6 +313,7 @@ internal sealed class ApBillConfiguration : IEntityTypeConfiguration<ApBill>
         {
             t.HasCheckConstraint("ck_ap_bills_totals", "gross_total = net_total + tax_total AND gross_total > 0");
             t.HasCheckConstraint("ck_ap_bills_paid", "amount_paid >= 0 AND amount_paid <= gross_total");
+            t.HasCheckConstraint("ck_ap_bills_credited", "amount_credited >= 0 AND amount_credited <= gross_total");
             t.HasCheckConstraint("ck_ap_bills_due", "due_date >= bill_date");
         });
         b.HasKey(x => x.Id);
@@ -322,6 +327,7 @@ internal sealed class ApBillConfiguration : IEntityTypeConfiguration<ApBill>
         b.Property(x => x.TaxTotal).HasPrecision(19, 4);
         b.Property(x => x.GrossTotal).HasPrecision(19, 4);
         b.Property(x => x.AmountPaid).HasPrecision(19, 4);
+        b.Property(x => x.AmountCredited).HasPrecision(19, 4);
         b.Property(x => x.ExchangeRate).HasPrecision(18, Domain.ExchangeRate.RateDecimals);
         b.Ignore(x => x.Outstanding);
         b.Ignore(x => x.IsPosted);
@@ -367,6 +373,8 @@ internal sealed class ApPaymentConfiguration : IEntityTypeConfiguration<ApPaymen
         b.Property(x => x.Reference).HasMaxLength(50);
         b.Property(x => x.ExchangeRate).HasPrecision(18, Domain.ExchangeRate.RateDecimals);
         b.Ignore(x => x.Unallocated);
+        b.Ignore(x => x.Available);
+        b.Property(x => x.CreditUsed).HasPrecision(19, 4);
         b.Ignore(x => x.IsPosted);
         b.HasIndex(x => x.Number).IsUnique();
         b.HasIndex(x => new { x.SupplierId, x.PaymentDate });

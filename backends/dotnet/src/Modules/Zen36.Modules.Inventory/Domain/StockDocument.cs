@@ -87,7 +87,7 @@ public sealed class StockDocument : ApprovableEntity
 
     public static Result<StockDocument> Create(
         string number, StockDocumentKind kind, DateOnly date, Warehouse warehouse, Warehouse? toWarehouse, string? contraAccount,
-        string? reference, string? notes, IReadOnlyList<(Item Item, decimal Quantity, decimal? UnitCost)> lines)
+        string? reference, string? notes, IReadOnlyList<(Item Item, decimal Quantity, decimal? UnitCost)> lines, bool sendsBack = false)
     {
         if (!warehouse.IsActive)
         {
@@ -159,7 +159,7 @@ public sealed class StockDocument : ApprovableEntity
                 return InvErrors.UnitCostRequired(item.Code);
             }
 
-            if (unitCost is not null && kind is not (StockDocumentKind.Receipt or StockDocumentKind.Count))
+            if (unitCost is not null && kind is not (StockDocumentKind.Receipt or StockDocumentKind.Count) && !(sendsBack && kind == StockDocumentKind.Issue))
             {
                 return InvErrors.UnitCostNotAllowed(item.Code);
             }
@@ -246,6 +246,7 @@ public sealed class StockDocumentLine : Entity
     /// <summary>Moved quantity; for a count, the counted quantity.</summary>
     public decimal Quantity { get; private set; }
 
+    /// <summary>For an issue only when goods go back to a supplier: what the supplier charged. They leave at average cost.</summary>
     public decimal? UnitCost { get; private set; }
 
     /// <summary>Signed change in the (source) warehouse; set when posted. For a count: counted minus on hand.</summary>

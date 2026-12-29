@@ -59,6 +59,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
             b.UseSetting("Database:MigrateOnStartup", "true");
             b.UseSetting("Procurement:GoodsReceivedNotInvoicedAccountCode", "2150"); // used by the sales and procurement tests
             b.UseSetting("Ledger:RetainedEarningsAccountCode", "3100");
+            b.UseSetting("Ledger:RealizedFxAccountCode", "7000");
             b.UseSetting("Sales:CostOfSalesAccountCode", "5100");
             b.UseSetting("Hr:SalariesExpenseAccountCode", "6000");
             b.UseSetting("Hr:NetPayAccountCode", "2300");

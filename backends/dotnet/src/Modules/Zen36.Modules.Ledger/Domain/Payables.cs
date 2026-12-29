@@ -106,7 +106,7 @@ public sealed record BillLineSpec(string Description, string ExpenseAccountCode,
 /// moment it becomes Approved, at the bill date's exchange rate, which it keeps.
 /// Amounts are in the bill (supplier) currency.
 /// </summary>
-public sealed class ApBill : ApprovableEntity
+public sealed class ApBill : ApprovableEntity, IOpenDocument
 {
     public const string RecordType = "fin.ap_bill";
 
@@ -139,7 +139,14 @@ public sealed class ApBill : ApprovableEntity
 
     public decimal GrossTotal { get; private set; }
 
+    /// <summary>Settled so far: by money, by credit left over and by notes.</summary>
     public decimal AmountPaid { get; private set; }
+
+    public decimal AmountCredited { get; private set; }
+
+    Guid IOpenDocument.PartyId => SupplierId;
+
+    DateOnly IOpenDocument.Date => BillDate;
 
     /// <summary>Set when posted: base units per 1 bill-currency unit, and the rate's date (null for the base currency).</summary>
     public decimal? ExchangeRate { get; private set; }
@@ -280,6 +287,18 @@ public sealed class ApBill : ApprovableEntity
         AmountPaid += amount;
         return Result.Success();
     }
+
+    /// <inheritdoc />
+    public Result AddCredited(decimal amount)
+    {
+        if (amount <= 0 || amount > GrossTotal - AmountCredited)
+        {
+            return LedgerErrors.NoteTooLarge(Number, GrossTotal - AmountCredited);
+        }
+
+        AmountCredited += amount;
+        return Result.Success();
+    }
 }
 
 public sealed class ApBillLine : Entity
@@ -321,7 +340,7 @@ public sealed class ApBillLine : Entity
 /// Money paid to a supplier, in its currency, from a bank/cash account. Allocations settle bills;
 /// any rest is an advance to the supplier. Maker-checker per policy ("fin.ap_payment"); posts when Approved.
 /// </summary>
-public sealed class ApPayment : ApprovableEntity
+public sealed class ApPayment : ApprovableEntity, ICreditSource
 {
     public const string RecordType = "fin.ap_payment";
 
@@ -353,7 +372,32 @@ public sealed class ApPayment : ApprovableEntity
 
     public IReadOnlyList<ApPaymentAllocation> Allocations => _allocations;
 
-    public decimal Unallocated => Amount - _allocations.Sum(a => a.Amount);
+    /// <summary>What was left over and used or refunded since (see <see cref="CreditUse"/>).</summary>
+    public decimal CreditUsed { get; private set; }
+
+    /// <summary>Not used for anything yet.</summary>
+    public decimal Unallocated => Amount - _allocations.Sum(a => a.Amount) - CreditUsed;
+
+    public decimal Available => IsPosted ? Unallocated : 0;
+
+    CreditKind ICreditSource.Kind => CreditKind.Settlement;
+
+    Guid ICreditSource.PartyId => SupplierId;
+
+    string ICreditSource.PartyCode => SupplierCode;
+
+    DateOnly ICreditSource.Date => PaymentDate;
+
+    public Result UseCredit(decimal amount)
+    {
+        if (amount <= 0 || amount > Available)
+        {
+            return LedgerErrors.CreditTooSmall(Number, Available);
+        }
+
+        CreditUsed += amount;
+        return Result.Success();
+    }
 
     public bool IsPosted => JournalId is not null;
 

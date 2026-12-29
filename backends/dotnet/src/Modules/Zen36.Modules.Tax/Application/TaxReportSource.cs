@@ -67,7 +67,7 @@ public sealed class TaxReportSource(ITaxRegister register, ITaxRepository store,
             ? (await store.ListAsync<EtimsDocument>(e => numbers.Contains(e.DocumentNumber), cancellationToken)).ToDictionary(e => e.DocumentNumber, e => e.ControlNumber)
             : [];
         var rows = documents.SelectMany(d => d.Lines.Where(l => l.TaxCode is not null).GroupBy(l => l.TaxCode).Select(g => (Doc: d, TaxCode: g.Key!, Net: g.Sum(l => l.Net), Tax: g.Sum(l => l.Tax))))
-            .Where(r => sale || r.Tax > 0).ToList();
+            .Where(r => sale || r.Tax != 0).ToList();
         IReadOnlyList<object?> Row((TaxDocument Doc, string TaxCode, decimal Net, decimal Tax) r) => sale
             ? [r.Doc.PartyPin, r.Doc.PartyName, control.GetValueOrDefault(r.Doc.Number), r.Doc.Date, r.Doc.Number, r.Doc.Description, r.TaxCode, r.Net, r.Tax]
             : [r.Doc.PartyPin, r.Doc.PartyName, r.Doc.Date, r.Doc.PartyInvoiceNumber, r.Doc.Number, r.Doc.Description, r.TaxCode, r.Net, r.Tax];

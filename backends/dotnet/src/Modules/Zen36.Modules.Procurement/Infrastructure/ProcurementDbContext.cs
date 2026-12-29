@@ -14,6 +14,8 @@ public sealed class ProcurementDbContext(DbContextOptions<ProcurementDbContext> 
 
     public DbSet<SupplierInvoice> Invoices => Set<SupplierInvoice>();
 
+    public DbSet<PurchaseReturn> Returns => Set<PurchaseReturn>();
+
     internal DbSet<ProcDocumentCounter> DocumentCounters => Set<ProcDocumentCounter>();
 
     protected override string Schema => SchemaName;
@@ -22,7 +24,7 @@ public sealed class ProcurementDbContext(DbContextOptions<ProcurementDbContext> 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ProcurementDbContext).Assembly);
 }
 
-/// <summary>Gap-free numbers per document series (PO, GRN, PI). Used only through raw SQL.</summary>
+/// <summary>Gap-free numbers per document series (PO, GRN, PI, PRT). Used only through raw SQL.</summary>
 internal sealed class ProcDocumentCounter
 {
     public string Series { get; set; } = string.Empty;

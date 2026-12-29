@@ -47,6 +47,21 @@ internal sealed class EfSalesRepository(SalesDbContext db) : ISalesRepository
     public void Add(SalesInvoice invoice) => db.Invoices.Add(invoice);
 }
 
+internal sealed class EfSalesReturnRepository(SalesDbContext db) : ISalesReturnRepository
+{
+    public async Task<IReadOnlyList<SalesReturn>> ListAsync(Guid? orderId, CancellationToken cancellationToken) =>
+        await db.Returns.AsNoTracking().Include(r => r.Lines).Where(r => orderId == null || r.OrderId == orderId)
+            .OrderByDescending(r => r.Number).Take(500).ToListAsync(cancellationToken);
+
+    public Task<SalesReturn?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.Returns.Include(r => r.Lines).Where(r => r.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public void Add(SalesReturn salesReturn) => db.Returns.Add(salesReturn);
+}
+
 internal sealed class EfSalesUnitOfWork(SalesDbContext db) : ISalesUnitOfWork
 {
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);

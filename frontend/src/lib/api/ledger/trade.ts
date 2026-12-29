@@ -51,6 +51,14 @@ export type NewSettlement = Pick<
   "partyCode" | "date" | "amount" | "bankAccountCode" | "reference" | "allocations"
 >;
 
+/** A credit note to a customer or a debit note to a supplier. */
+export type TradeNote = Schemas["TradeNoteDto"];
+export type NewNote = Schemas["SaveTradeNoteRequest"];
+/** What is left over from a receipt, a payment or a note. */
+export type OpenCredit = Schemas["OpenCreditDto"];
+export type CreditUse = Schemas["CreditUseDto"];
+export type Refund = Schemas["RefundDto"];
+
 /** What one customer or supplier owes or is owed, by how late it is. */
 export type AgingRow = Omit<Schemas["ApAgingRowDto"], "supplierCode" | "supplierName"> & {
   code: string;
@@ -63,6 +71,7 @@ interface Shapes<P, D, S, A> {
   parties: string;
   documents: string;
   settlements: string;
+  notes: string;
   party: string;
   toParty: (dto: P) => Party;
   toDocument: (dto: D) => TradeDocument;
@@ -78,6 +87,9 @@ function tradeApi<P, D, S, A>(s: Shapes<P, D, S, A>) {
   const parties = `/v1/ledger/${s.base}/${s.parties}`;
   const documents = `/v1/ledger/${s.base}/${s.documents}`;
   const settlements = `/v1/ledger/${s.base}/${s.settlements}`;
+  const notes = `/v1/ledger/${s.base}/${s.notes}`;
+  const credits = `/v1/ledger/${s.base}/credits`;
+  const refunds = `/v1/ledger/${s.base}/refunds`;
   const one = (code: string) => `${parties}/${encodeURIComponent(code)}`;
   return {
     parties: async () => (await get<P[]>(parties)).map(s.toParty),
@@ -111,6 +123,26 @@ function tradeApi<P, D, S, A>(s: Shapes<P, D, S, A>) {
       remarks: string | null,
     ) => s.toSettlement(await send<S>("POST", `${settlements}/${id}/${decision}`, { remarks, changedAt })),
 
+    notes: (party?: string) => get<TradeNote[]>(notes + query({ [s.party]: party })),
+    note: (id: string) => get<TradeNote>(`${notes}/${id}`),
+    /** `id`: of one that waits for approval, to correct it; null for a new one. */
+    saveNote: (id: string | null, note: NewNote) =>
+      id ? send<TradeNote>("PUT", `${notes}/${id}`, note) : send<TradeNote>("POST", notes, note),
+    decideNote: ({ id, changedAt }: Seen, decision: "approve" | "reject", remarks: string | null) =>
+      send<TradeNote>("POST", `${notes}/${id}/${decision}`, { remarks, changedAt }),
+
+    credits: (party?: string) => get<OpenCredit[]>(credits + query({ [s.party]: party })),
+    /** Of the record the credit came from, or of one it went to. */
+    creditUses: (recordId: string) => get<CreditUse[]>(`${credits}/uses${query({ recordId })}`),
+    spendCredit: (use: Schemas["UseCreditRequest"]) => send<OpenCredit>("POST", `${credits}/use`, use),
+
+    refunds: (party?: string) => get<Refund[]>(refunds + query({ [s.party]: party })),
+    refund: (id: string) => get<Refund>(`${refunds}/${id}`),
+    saveRefund: (id: string | null, refund: Schemas["SaveRefundRequest"]) =>
+      id ? send<Refund>("PUT", `${refunds}/${id}`, refund) : send<Refund>("POST", refunds, refund),
+    decideRefund: ({ id, changedAt }: Seen, decision: "approve" | "reject", remarks: string | null) =>
+      send<Refund>("POST", `${refunds}/${id}/${decision}`, { remarks, changedAt }),
+
     aging: async (asOf: string) =>
       (await get<A[]>(`/v1/ledger/${s.base}/aging${query({ asOf })}`)).map(s.toAging),
   };
@@ -122,6 +154,7 @@ export const receivablesApi: TradeApi = tradeApi({
   parties: "customers",
   documents: "invoices",
   settlements: "receipts",
+  notes: "credit-notes",
   party: "customer",
   toParty: ({ receivableAccountCode, ...dto }: Schemas["CustomerDto"]) => ({
     ...dto,
@@ -170,6 +203,7 @@ export const payablesApi: TradeApi = tradeApi({
   parties: "suppliers",
   documents: "bills",
   settlements: "payments",
+  notes: "debit-notes",
   party: "supplier",
   toParty: ({ payableAccountCode, ...dto }: Schemas["SupplierDto"]) => ({
     ...dto,

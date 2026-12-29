@@ -13,7 +13,7 @@ public sealed record CreatePurchaseOrderRequest(
     string SupplierCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines);
 
 public sealed record PurchaseOrderLineDto(
-    int LineNo, string? ItemCode, string? ExpenseAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Received, decimal Invoiced);
+    int LineNo, string? ItemCode, string? ExpenseAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Received, decimal Invoiced, decimal Returned);
 
 public sealed record PurchaseOrderDto(
     Guid Id, string Number, string SupplierCode, string SupplierName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
@@ -43,13 +43,30 @@ public sealed record SupplierInvoiceDto(
     Guid Id, string Number, Guid OrderId, string OrderNumber, string SupplierCode, string SupplierInvoiceNumber, DateOnly InvoiceDate,
     Guid BillId, string BillNumber, decimal GrossTotal, string CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<SupplierInvoiceLineDto> Lines);
 
+/// <param name="InvoiceId">The supplier invoice to debit; null when it was not invoiced yet.</param>
+public sealed record CreatePurchaseReturnRequest(Guid ReceiptId, Guid? InvoiceId, DateOnly Date, string Reason, IReadOnlyList<ReceiptLineRequest> Lines);
+
+public sealed record PurchaseReturnLineDto(int OrderLineNo, string? ItemCode, string Description, decimal Quantity, decimal UnitPrice);
+
+public sealed record PurchaseReturnDto(
+    Guid Id, string Number, Guid OrderId, string OrderNumber, string SupplierCode, Guid ReceiptId, string ReceiptNumber, Guid? InvoiceId, string? InvoiceNumber,
+    DateOnly Date, string Reason, Guid? DebitNoteId, string? DebitNoteNumber, string? StockDocumentNumber, DateTimeOffset? PostedAt, string? PostingError,
+    ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks, string CreatedBy, DateTimeOffset CreatedAt,
+    IReadOnlyList<PurchaseReturnLineDto> Lines);
+
 internal static class ProcMappings
 {
+    public static PurchaseReturnDto ToDto(this PurchaseReturn r) => new(
+        r.Id, r.Number, r.OrderId, r.OrderNumber, r.SupplierCode, r.ReceiptId, r.ReceiptNumber, r.InvoiceId, r.InvoiceNumber,
+        r.Date, r.Reason, r.DebitNoteId, r.DebitNoteNumber, r.StockDocumentNumber, r.PostedAt, r.PostingError,
+        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt,
+        r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new PurchaseReturnLineDto(l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice)).ToList());
+
     public static PurchaseOrderDto ToDto(this PurchaseOrder o) => new(
         o.Id, o.Number, o.SupplierCode, o.SupplierName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.State, o.NetTotal,
         o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt, o.Maker, o.ChangedAt,
         o.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineDto(
-            l.LineNo, l.ItemCode, l.ExpenseAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Received, l.Invoiced)).ToList());
+            l.LineNo, l.ItemCode, l.ExpenseAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Received, l.Invoiced, l.Returned)).ToList());
 
     public static GoodsReceiptDto ToDto(this GoodsReceipt r) => new(
         r.Id, r.Number, r.OrderId, r.OrderNumber, r.Date, r.WarehouseCode, r.Notes, r.StockDocumentNumber, r.PostedAt, r.PostingError,

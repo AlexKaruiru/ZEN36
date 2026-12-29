@@ -10,7 +10,6 @@ using Zen36.SharedKernel.Auditing;
 namespace Zen36.Modules.Ledger.Application.Services;
 
 // TODO(auth): approve/reject should also need a permission once roles exist.
-// Not yet: edit of a Returned invoice, credit notes, void/cancel (reverse the journal). See STATE.md.
 public sealed class ArInvoiceService(
     IArInvoiceRepository invoices,
     ICustomerRepository customers,

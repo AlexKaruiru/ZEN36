@@ -45,6 +45,7 @@ public sealed record BillDto(
     decimal TaxTotal,
     decimal GrossTotal,
     decimal AmountPaid,
+    decimal AmountCredited,
     decimal Outstanding,
     decimal? ExchangeRate,
     DateOnly? RateDate,

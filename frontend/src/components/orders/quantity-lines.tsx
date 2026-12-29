@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { AmountInput, Field } from "@/components/ui";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
@@ -14,6 +15,8 @@ export interface QuantityLine {
   open: number;
   /** Shown when given. */
   unitPrice?: number;
+  /** A choice about this line, under it. */
+  below?: ReactNode;
 }
 
 interface QuantityLinesProps {
@@ -23,6 +26,8 @@ interface QuantityLinesProps {
   onChange: (value: Record<number, string>) => void;
   /** Above what can still be entered: "Still to come". */
   openLabel: string;
+  /** Above the full quantity, when it is not what was ordered. */
+  orderedLabel?: string;
   /** Above what is entered: "Received now". */
   label: string;
 }
@@ -30,10 +35,17 @@ interface QuantityLinesProps {
 const grid = "lg:grid-cols-[1fr_7rem_8rem_8rem_9rem]";
 
 /** How much of each line of an order: received, delivered or invoiced now. */
-export function QuantityLines({ lines, value, onChange, openLabel, label }: QuantityLinesProps) {
+export function QuantityLines({
+  lines,
+  value,
+  onChange,
+  openLabel,
+  orderedLabel,
+  label,
+}: QuantityLinesProps) {
   const priced = lines.some((l) => l.unitPrice !== undefined);
   const facts = (l: QuantityLine) => [
-    { label: msg("doc.ordered"), text: formatNumber(l.ordered) },
+    { label: orderedLabel ?? msg("doc.ordered"), text: formatNumber(l.ordered) },
     ...(priced ? [{ label: msg("doc.unitPrice"), text: formatMoney(l.unitPrice ?? 0) }] : []),
     { label: openLabel, text: formatNumber(l.open) },
   ];
@@ -80,6 +92,7 @@ export function QuantityLines({ lines, value, onChange, openLabel, label }: Quan
                 onChange={(e) => onChange({ ...value, [line.lineNo]: e.target.value })}
               />
             </Field>
+            {line.below && <div className="col-span-full">{line.below}</div>}
           </li>
         ))}
       </ul>

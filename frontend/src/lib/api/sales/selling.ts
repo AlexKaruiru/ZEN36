@@ -7,10 +7,12 @@ type Schemas = components["schemas"];
 export type SalesOrder = Schemas["SalesOrderDto"];
 export type Delivery = Schemas["DeliveryDto"];
 export type SalesInvoice = Schemas["SalesInvoiceDto"];
+export type SalesReturn = Schemas["SalesReturnDto"];
 
 const orders = "/v1/sales/sales-orders";
 const deliveries = "/v1/sales/deliveries";
 const invoices = "/v1/sales/sales-invoices";
+const returns = "/v1/sales/returns";
 type Decision = "approve" | "reject";
 
 /** Lists: the newest 500. */
@@ -38,4 +40,12 @@ export const sellingApi = {
   invoice: (id: string) => get<SalesInvoice>(`${invoices}/${id}`),
   createInvoice: (request: Schemas["CreateSalesInvoiceRequest"]) =>
     send<SalesInvoice>("POST", invoices, request),
+
+  returns: (orderId?: string) => get<SalesReturn[]>(`${returns}${query({ orderId })}`),
+  salesReturn: (id: string) => get<SalesReturn>(`${returns}/${id}`),
+  createReturn: (request: Schemas["CreateSalesReturnRequest"]) => send<SalesReturn>("POST", returns, request),
+  decideReturn: (id: string, decision: Decision, remarks: string | null) =>
+    send<SalesReturn>("POST", `${returns}/${id}/${decision}`, { remarks }),
+  /** Once more to receivables and inventory, after one of them refused. */
+  postReturn: (id: string) => send<SalesReturn>("POST", `${returns}/${id}/post`, {}),
 };

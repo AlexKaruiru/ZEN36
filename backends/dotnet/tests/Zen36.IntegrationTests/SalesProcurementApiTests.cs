@@ -39,8 +39,8 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
         return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
     }
 
-    private async Task<JsonElement> Approve(string path) =>
-        await Expect(await Checker.PostAsJsonAsync($"/api/v1/{path}/approve", new { remarks = "ok" }, Ct), HttpStatusCode.OK);
+    private async Task<JsonElement> Approve(string path, string by = "checker") =>
+        await Expect(await As(by).PostAsJsonAsync($"/api/v1/{path}/approve", new { remarks = "ok" }, Ct), HttpStatusCode.OK);
 
     private async Task SetUpAsync()
     {
@@ -207,7 +207,129 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
             orderId = soId, invoiceDate = "2026-12-12", lines = new[] { new { lineNo = 1, quantity = 1m } },
         }, Ct)).StatusCode); // can't invoice more than delivered
 
+        // ---- 5 of the 30 come back: 4 good ones, then a wet one that is credited but not put back.
+        var invId = inv.GetProperty("id").GetGuid();
+        var dnId = dn.GetProperty("id").GetGuid();
+        async Task<HttpResponseMessage> Return(string user, Guid deliveryId, Guid? invoiceId, decimal quantity, bool toStock, string date = "2026-12-14") =>
+            await As(user).PostAsJsonAsync("/api/v1/sales/returns", new { deliveryId, invoiceId, date, reason = "Wrong size", lines = new[] { new { lineNo = 1, quantity, toStock } } }, Ct);
+        async Task<string?> Code(HttpResponseMessage r) => (await r.Content.ReadFromJsonAsync<JsonElement>(Json, Ct)).GetProperty("code").GetString();
+
+        Assert.Equal("sales.return_needs_invoice", await Code(await Return("maker", dnId, null, 1m, true))); // all of it is invoiced
+        Assert.Equal("sales.over_return", await Code(await Return("maker", dnId, invId, 31m, true)));
+        Assert.Equal("sales.return_too_early", await Code(await Return("maker", dnId, invId, 1m, true, "2026-12-10")));
+        var back = await Expect(await Return("maker", dnId, invId, 4m, true), HttpStatusCode.Created);
+        Assert.Equal("sales.return_open", await Code(await Return("maker", dnId, invId, 1m, true)));
+        var backPath = $"sales/returns/{back.GetProperty("id").GetGuid()}";
+        Assert.Equal("audit.maker_cannot_check", await Code(await Maker.PostAsJsonAsync($"/api/v1/{backPath}/approve", new { remarks = "mine" }, Ct)));
+        Assert.Equal((70m, 35_000m), await Stock());
+        back = await Approve(backPath);
+        Assert.StartsWith("CN-", back.GetProperty("creditNoteNumber").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("SR-", back.GetProperty("stockDocumentNumber").GetString(), StringComparison.Ordinal);
+        Assert.Equal((74m, 37_000m), await Stock());
+        Assert.Equal((13_000m, 37_000m), (await Balance("5100"), await Balance("1200")));
+        Assert.Equal(27_840m, await Balance("1100")); // finance has not approved the credit note yet
+        var notePath = $"ledger/ar/credit-notes/{back.GetProperty("creditNoteId").GetGuid()}";
+        var note = await Expect(await Checker.GetAsync($"/api/v1/{notePath}", Ct), HttpStatusCode.OK);
+        Assert.Equal(("sales", back.GetProperty("number").GetString(), 3_712m), (note.GetProperty("sourceModule").GetString(), note.GetProperty("reference").GetString(), note.GetProperty("grossTotal").GetDecimal()));
+        var changed = await Checker.PutAsJsonAsync($"/api/v1/{notePath}", new
+        {
+            partyCode = "C1", date = "2026-12-14", documentId = (Guid?)null, partyNumber = (string?)null, description = "Other",
+            lines = new[] { new { description = "Other", accountCode = "4000", quantity = 1m, unitPrice = 1m, taxCode = (string?)null } },
+        }, Ct);
+        Assert.False(changed.IsSuccessStatusCode); // it belongs to the return
+        Assert.Equal("audit.maker_cannot_check", await Code(await Checker.PostAsJsonAsync($"/api/v1/{notePath}/approve", new { remarks = "ok" }, Ct))); // approved the return
+        await Approve(notePath, "finance");
+        Assert.Equal((24_128m, -20_800m, -3_328m), (await Balance("1100"), await Balance("4000"), await Balance("2200")));
+
+        var wet = await Expect(await Return("maker", dnId, invId, 1m, false), HttpStatusCode.Created);
+        wet = await Approve($"sales/returns/{wet.GetProperty("id").GetGuid()}");
+        Assert.Equal(JsonValueKind.Null, wet.GetProperty("stockDocumentNumber").ValueKind);
+        await Approve($"ledger/ar/credit-notes/{wet.GetProperty("creditNoteId").GetGuid()}", "finance");
+        Assert.Equal(((74m, 37_000m), 23_200m), (await Stock(), await Balance("1100")));
+        Assert.Equal("sales.over_return", await Code(await Return("maker", dnId, invId, 26m, true)));
+
+        // ---- Another order: 3 of 10 come back before they are invoiced, so 7 are; one of those comes back while its invoice still waits.
+        var so2 = await Expect(await Maker.PostAsJsonAsync("/api/v1/sales/sales-orders", new
+        {
+            customerCode = "C1", orderDate = "2026-12-14", expectedDate = (string?)null, warehouseCode = "MAIN", reference = (string?)null, notes = (string?)null,
+            lines = new[] { new { itemCode = (string?)"PAPER", incomeAccountCode = "4000", description = "A4 paper", quantity = 10m, unitPrice = 800m, taxCode = (string?)null } },
+        }, Ct), HttpStatusCode.Created);
+        var so2Id = so2.GetProperty("id").GetGuid();
+        await Approve($"sales/sales-orders/{so2Id}");
+        var dn2 = await Expect(await Maker.PostAsJsonAsync("/api/v1/sales/deliveries", new { orderId = so2Id, date = "2026-12-15", notes = (string?)null, lines = new[] { new { lineNo = 1, quantity = 10m } } }, Ct), HttpStatusCode.Created);
+        var dn2Id = dn2.GetProperty("id").GetGuid();
+        Assert.Equal("sales.not_delivered", await Code(await Return("maker", dn2Id, null, 1m, true, "2026-12-16")));
+        await Approve($"sales/deliveries/{dn2Id}");
+        var unbilled = await Approve($"sales/returns/{(await Expect(await Return("maker", dn2Id, null, 3m, true, "2026-12-16"), HttpStatusCode.Created)).GetProperty("id").GetGuid()}");
+        Assert.Equal((JsonValueKind.Null, 67m), (unbilled.GetProperty("creditNoteNumber").ValueKind, (await Stock()).Qty));
+        var inv2 = await Expect(await Maker.PostAsJsonAsync("/api/v1/sales/sales-invoices", new { orderId = so2Id, invoiceDate = "2026-12-16", lines = new[] { new { lineNo = 1, quantity = 7m } } }, Ct), HttpStatusCode.Created);
+        var done = await Expect(await Maker.GetAsync($"/api/v1/sales/sales-orders/{so2Id}", Ct), HttpStatusCode.OK);
+        Assert.Equal(("Closed", 3m), (done.GetProperty("state").GetString(), done.GetProperty("lines")[0].GetProperty("returned").GetDecimal()));
+
+        var early2 = await Expect(await Return("maker", dn2Id, inv2.GetProperty("id").GetGuid(), 1m, true, "2026-12-17"), HttpStatusCode.Created);
+        var early2Path = $"sales/returns/{early2.GetProperty("id").GetGuid()}";
+        early2 = await Approve(early2Path);
+        Assert.Contains("INV-", early2.GetProperty("postingError").GetString(), StringComparison.Ordinal); // finance has not approved the invoice
+        Assert.Equal(67m, (await Stock()).Qty);
+        Assert.Equal("sales.return_posting_failed", await Code(await Checker.PostAsJsonAsync($"/api/v1/{early2Path}/post", new { }, Ct)));
+        await Approve($"ledger/ar/invoices/{inv2.GetProperty("arInvoiceId").GetGuid()}");
+        early2 = await Expect(await Checker.PostAsJsonAsync($"/api/v1/{early2Path}/post", new { }, Ct), HttpStatusCode.OK);
+        Assert.Equal((JsonValueKind.Null, 68m, 34_000m), (early2.GetProperty("postingError").ValueKind, (await Stock()).Qty, (await Stock()).Value));
+
+        // ---- Buying again, 32 at 600: 2 go back before they are invoiced, 2 after. They leave at average cost, the supplier owes what was charged.
+        var before = (Grni: await Balance("2150"), Payable: await Balance("2100"), Tax: await Balance("1300"), Adjusted: await Balance("5900"));
+        var po2 = await Expect(await Maker.PostAsJsonAsync("/api/v1/proc/purchase-orders", new
+        {
+            supplierCode = "S1", orderDate = "2026-12-18", expectedDate = (string?)null, warehouseCode = "MAIN", reference = (string?)null, notes = (string?)null,
+            lines = new[] { new { itemCode = (string?)"PAPER", expenseAccountCode = (string?)null, description = "A4 paper", quantity = 32m, unitPrice = 600m, taxCode = (string?)"V16" } },
+        }, Ct), HttpStatusCode.Created);
+        var po2Id = po2.GetProperty("id").GetGuid();
+        await Approve($"proc/purchase-orders/{po2Id}");
+        var in2 = await Expect(await Maker.PostAsJsonAsync("/api/v1/proc/goods-receipts", new { orderId = po2Id, date = "2026-12-18", notes = (string?)null, lines = new[] { new { lineNo = 1, quantity = 32m } } }, Ct), HttpStatusCode.Created);
+        var in2Id = in2.GetProperty("id").GetGuid();
+        async Task<HttpResponseMessage> SendBack(Guid? invoiceId, decimal quantity) =>
+            await Maker.PostAsJsonAsync("/api/v1/proc/returns", new { receiptId = in2Id, invoiceId, date = "2026-12-19", reason = "Damp", lines = new[] { new { lineNo = 1, quantity } } }, Ct);
+        Assert.Equal("proc.not_received", await Code(await SendBack(null, 1m)));
+        await Approve($"proc/goods-receipts/{in2Id}");
+        Assert.Equal((100m, 53_200m), await Stock());
+        var pi2 = await Expect(await Maker.PostAsJsonAsync("/api/v1/proc/supplier-invoices", new
+        {
+            orderId = po2Id, supplierInvoiceNumber = "PM-900", invoiceDate = "2026-12-19", lines = new[] { new { lineNo = 1, quantity = 30m, unitPrice = 600m } },
+        }, Ct), HttpStatusCode.Created);
+        Assert.Equal("proc.return_needs_invoice", await Code(await SendBack(null, 3m)));
+        var out1 = await Approve($"proc/returns/{(await Expect(await SendBack(null, 2m), HttpStatusCode.Created)).GetProperty("id").GetGuid()}");
+        Assert.StartsWith("SI-", out1.GetProperty("stockDocumentNumber").GetString(), StringComparison.Ordinal);
+        Assert.Equal((98m, 52_136m), await Stock());
+        Assert.Equal(before.Adjusted - 136m, await Balance("5900")); // 2 x (600 - 532)
+        var closed = await Expect(await Maker.GetAsync($"/api/v1/proc/purchase-orders/{po2Id}", Ct), HttpStatusCode.OK);
+        Assert.Equal(("Closed", 2m), (closed.GetProperty("state").GetString(), closed.GetProperty("lines")[0].GetProperty("returned").GetDecimal()));
+
+        var pi2Id = pi2.GetProperty("id").GetGuid();
+        Assert.Equal("proc.over_return", await Code(await SendBack(pi2Id, 31m)));
+        var out2 = await Expect(await SendBack(pi2Id, 2m), HttpStatusCode.Created);
+        var out2Path = $"proc/returns/{out2.GetProperty("id").GetGuid()}";
+        Assert.Equal("audit.maker_cannot_check", await Code(await Maker.PostAsJsonAsync($"/api/v1/{out2Path}/approve", new { remarks = "mine" }, Ct)));
+        out2 = await Approve(out2Path);
+        Assert.Contains("BILL-", out2.GetProperty("postingError").GetString(), StringComparison.Ordinal); // finance has not approved the bill
+        Assert.Equal(98m, (await Stock()).Qty);
+        await Approve($"ledger/ap/bills/{pi2.GetProperty("billId").GetGuid()}");
+        out2 = await Expect(await Checker.PostAsJsonAsync($"/api/v1/{out2Path}/post", new { }, Ct), HttpStatusCode.OK);
+        Assert.Equal((96m, 51_072m), await Stock());
+        Assert.StartsWith("DBN-", out2.GetProperty("debitNoteNumber").GetString(), StringComparison.Ordinal);
+        await Approve($"ledger/ap/debit-notes/{out2.GetProperty("debitNoteId").GetGuid()}", "finance");
+        Assert.Equal(
+            (before.Grni, before.Payable - 20_880m + 1_392m, before.Tax + 2_880m - 192m, before.Adjusted - 272m),
+            (await Balance("2150"), await Balance("2100"), await Balance("1300"), await Balance("5900")));
+        Assert.True(await SqlRefused("UPDATE proc.purchase_returns SET reason = 'x'"));
+        Assert.True(await SqlRefused("UPDATE proc.purchase_return_lines SET quantity = 1"));
+        Assert.True(await SqlRefused("DELETE FROM proc.purchase_returns"));
+        Assert.True(await SqlRefused("UPDATE proc.purchase_order_lines SET returned = 0 WHERE returned > 0"));
+
         // ---- The database keeps these as they are.
+        Assert.True(await SqlRefused("UPDATE sales.sales_returns SET reason = 'x'"));
+        Assert.True(await SqlRefused("UPDATE sales.sales_return_lines SET quantity = 1"));
+        Assert.True(await SqlRefused("DELETE FROM sales.sales_returns"));
+        Assert.True(await SqlRefused("UPDATE sales.sales_order_lines SET returned = 0 WHERE returned > 0"));
         Assert.True(await SqlRefused("UPDATE proc.purchase_orders SET supplier_code = 'S2'"));
         Assert.True(await SqlRefused("UPDATE proc.purchase_order_lines SET unit_price = 1"));
         Assert.True(await SqlRefused("UPDATE proc.purchase_order_lines SET received = 0"));

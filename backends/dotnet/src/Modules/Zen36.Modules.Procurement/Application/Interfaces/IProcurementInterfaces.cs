@@ -28,6 +28,31 @@ public interface IProcRepository
     void Add(SupplierInvoice invoice);
 }
 
+public interface IPurchaseReturnRepository
+{
+    Task<IReadOnlyList<PurchaseReturn>> ListAsync(Guid? orderId, CancellationToken cancellationToken);
+
+    Task<PurchaseReturn?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    void Add(PurchaseReturn purchaseReturn);
+}
+
+public interface IPurchaseReturnService
+{
+    Task<IReadOnlyList<PurchaseReturnDto>> ListAsync(Guid? orderId, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseReturnDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseReturnDto>> CreateAsync(CreatePurchaseReturnRequest request, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseReturnDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<PurchaseReturnDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    /// <summary>Books an approved return again after a refusal.</summary>
+    Task<Result<PurchaseReturnDto>> PostAsync(Guid id, CancellationToken cancellationToken);
+}
+
 public interface IProcUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);

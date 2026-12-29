@@ -16,18 +16,28 @@ import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { orderPaper } from "./papers";
-import { canDeliver, canInvoice, deliveryColumns, invoiceColumns, isOpen, OrderBadge, paths } from "./shared";
+import {
+  canDeliver,
+  canInvoice,
+  deliveryColumns,
+  invoiceColumns,
+  isOpen,
+  OrderBadge,
+  paths,
+  returnColumns,
+} from "./shared";
 
 type Line = SalesOrder["lines"][number];
 
-const quantity = (key: "quantity" | "delivered" | "invoiced", header: string): Column<Line> => ({
+const quantity = (key: "quantity" | "delivered" | "invoiced" | "returned", header: string): Column<Line> => ({
   accessorKey: key,
   header,
   meta: { numeric: true },
   cell: ({ row }) => formatNumber(row.original[key]),
 });
 
-const columns: Column<Line>[] = [
+/** Most orders have nothing back before it was invoiced: the column shows only when there is. */
+const columnsOf = (order: SalesOrder): Column<Line>[] => [
   { accessorKey: "description", header: msg("doc.line"), meta: { primary: true } },
   {
     id: "target",
@@ -37,6 +47,7 @@ const columns: Column<Line>[] = [
   quantity("quantity", msg("doc.ordered")),
   quantity("delivered", msg("so.delivered")),
   quantity("invoiced", msg("order.invoiced")),
+  ...(order.lines.some((l) => l.returned > 0) ? [quantity("returned", msg("return.uninvoiced"))] : []),
   {
     accessorKey: "unitPrice",
     header: msg("doc.unitPrice"),
@@ -70,6 +81,10 @@ function OrderPage({ order }: { order: SalesOrder }) {
   const { data: invoices = [] } = useQuery({
     queryKey: ["sales", "invoices", { orderId: order.id }],
     queryFn: () => sellingApi.invoices(order.id),
+  });
+  const { data: returns = [] } = useQuery({
+    queryKey: ["sales", "returns", { orderId: order.id }],
+    queryFn: () => sellingApi.returns(order.id),
   });
   const mayEdit = useCan("sales.orders.edit");
   const mayDeliver = useCan("sales.deliveries.edit");
@@ -150,7 +165,7 @@ function OrderPage({ order }: { order: SalesOrder }) {
         </Card>
         <DataTable
           label={msg("order.lines")}
-          columns={columns}
+          columns={columnsOf(order)}
           rows={order.lines}
           rowId={(l) => String(l.lineNo)}
           searchable={false}
@@ -176,6 +191,18 @@ function OrderPage({ order }: { order: SalesOrder }) {
               rows={invoices}
               rowId={(i) => i.id}
               onRowClick={(i) => open(`${paths.invoices}/${i.id}`)}
+              searchable={false}
+            />
+          </Section>
+        )}
+        {returns.length > 0 && (
+          <Section title={msg("menu.sales.returns")}>
+            <DataTable
+              label={msg("menu.sales.returns")}
+              columns={returnColumns(true)}
+              rows={returns}
+              rowId={(r) => r.id}
+              onRowClick={(r) => open(`${paths.returns}/${r.id}`)}
               searchable={false}
             />
           </Section>
