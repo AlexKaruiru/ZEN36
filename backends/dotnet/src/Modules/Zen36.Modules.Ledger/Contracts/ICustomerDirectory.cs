@@ -15,6 +15,6 @@ public interface ICustomerList
     Task<IReadOnlyList<CustomerName>> ListNamesAsync(CancellationToken cancellationToken);
 }
 
-public sealed record CustomerName(string Code, string Name, bool IsActive);
+public sealed record CustomerName(string Code, string Name, bool IsActive, string CurrencyCode = "");
 
 public sealed record EnsureCustomerCommand(string Code, string Name, string CurrencyCode, string ReceivableAccountCode);

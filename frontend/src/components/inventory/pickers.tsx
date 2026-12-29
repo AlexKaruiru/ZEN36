@@ -72,33 +72,51 @@ export const splitTarget = (value: string) => ({
 export const targetOf = (itemCode: string | null, accountCode: string | null) =>
   itemCode ? `item:${itemCode}` : `account:${accountCode ?? ""}`;
 
+interface ItemOrAccountProps {
+  value: string;
+  onChange: (value: string) => void;
+}
+
 /** One list with the stock items first, then the accounts for what is not kept in stock. */
 export function ItemOrAccountSelect({
   accountType,
+  ...props
+}: ItemOrAccountProps & { accountType: AccountType[] }) {
+  const { data: items } = useItems();
+  const { data: accounts = [] } = useStockAccounts();
+  return (
+    <ItemOrAccountPicker
+      items={items}
+      accounts={accounts.filter((a) => accountType.includes(a.type))}
+      {...props}
+    />
+  );
+}
+
+/** The same from a module's own lists: its users may see neither the inventory nor the ledger. */
+export function ItemOrAccountPicker({
+  items,
+  accounts,
   value,
   onChange,
-}: {
-  accountType: AccountType[];
-  value: string;
-  onChange: (value: string) => void;
+}: ItemOrAccountProps & {
+  /** Undefined while loading. */
+  items: { code: string; name: string; isActive: boolean }[] | undefined;
+  accounts: { code: string; name: string }[];
 }) {
-  const { data: items = [], isLoading } = useItems();
-  const { data: accounts = [] } = useStockAccounts();
   return (
     <Combobox
       options={[
-        ...items
+        ...(items ?? [])
           .filter((i) => i.isActive)
           .map((i) => ({ value: `item:${i.code}`, label: i.name, hint: i.code })),
-        ...accounts
-          .filter((a) => accountType.includes(a.type))
-          .map((a) => ({
-            value: `account:${a.code}`,
-            label: `${a.code} ${a.name}`,
-            hint: msg("stock.account"),
-          })),
+        ...accounts.map((a) => ({
+          value: `account:${a.code}`,
+          label: `${a.code} ${a.name}`,
+          hint: msg("stock.account"),
+        })),
       ]}
-      placeholder={msg(isLoading ? "common.loading" : "stock.pickItemOrAccount")}
+      placeholder={msg(items ? "stock.pickItemOrAccount" : "common.loading")}
       value={value}
       onChange={onChange}
     />

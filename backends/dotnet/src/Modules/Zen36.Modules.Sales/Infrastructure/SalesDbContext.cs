@@ -16,6 +16,12 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : M
 
     public DbSet<SalesReturn> Returns => Set<SalesReturn>();
 
+    public DbSet<SalesQuote> Quotes => Set<SalesQuote>();
+
+    public DbSet<PriceList> PriceLists => Set<PriceList>();
+
+    public DbSet<CustomerTerms> CustomerTerms => Set<CustomerTerms>();
+
     internal DbSet<SalesDocumentCounter> DocumentCounters => Set<SalesDocumentCounter>();
 
     protected override string Schema => SchemaName;
@@ -24,7 +30,7 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : M
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SalesDbContext).Assembly);
 }
 
-/// <summary>Gap-free numbers per document series (SO, DN, SIV, SRT). Used only through raw SQL.</summary>
+/// <summary>Gap-free numbers per document series (QUO, SO, DN, SIV, SRT). Used only through raw SQL.</summary>
 internal sealed class SalesDocumentCounter
 {
     public string Series { get; set; } = string.Empty;

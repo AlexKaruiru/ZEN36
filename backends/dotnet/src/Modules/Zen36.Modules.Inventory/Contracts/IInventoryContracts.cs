@@ -11,6 +11,15 @@ public interface IInventoryCatalog
     Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken);
 }
 
+/// <summary>The items and warehouses to choose from in another module's forms: names only, for users who may not see Inventory itself.</summary>
+public interface IInventoryList
+{
+    /// <summary>By code, those no longer in use included.</summary>
+    Task<IReadOnlyList<InventoryItemInfo>> ListItemsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<InventoryWarehouseInfo>> ListWarehousesAsync(CancellationToken cancellationToken);
+}
+
 /// <summary>What one warehouse holds, for modules that sell from it (POS) to users who may not see Inventory itself.</summary>
 public interface IStockOnHand
 {

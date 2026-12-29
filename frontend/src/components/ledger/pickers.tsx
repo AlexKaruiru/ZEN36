@@ -8,7 +8,8 @@ import { msg } from "@/lib/i18n/msg";
 
 /** Lists the whole app shares: loaded once, reloaded when a screen changes them. */
 export const useAccounts = () => useQuery({ queryKey: ["ledger", "accounts"], queryFn: clientApi.accounts });
-export const useTaxCodes = () => useQuery({ queryKey: ["ledger", "tax-codes"], queryFn: clientApi.taxCodes });
+export const useTaxCodes = (enabled = true) =>
+  useQuery({ queryKey: ["ledger", "tax-codes"], queryFn: clientApi.taxCodes, enabled });
 export const useCurrencies = () =>
   useQuery({ queryKey: ["ledger", "currencies"], queryFn: clientApi.currencies });
 

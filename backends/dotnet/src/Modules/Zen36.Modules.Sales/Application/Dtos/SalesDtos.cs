@@ -7,17 +7,23 @@ namespace Zen36.Modules.Sales.Application.Dtos;
 public sealed record ApprovalDecisionRequest(string? Remarks, DateTimeOffset? ChangedAt = null);
 
 /// <summary>Every line has an income account; a stock line also has an item code.</summary>
-public sealed record OrderLineRequest(string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
+/// <param name="UnitPrice">Before the discount.</param>
+public sealed record OrderLineRequest(
+    string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal DiscountPercent = 0);
 
+/// <param name="QuoteId">Made from this quote, which is then accepted. Kept when the order is corrected.</param>
 public sealed record CreateSalesOrderRequest(
-    string CustomerCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines);
+    string CustomerCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines,
+    Guid? QuoteId = null);
 
+/// <param name="BasePrice">Before the discount; <c>UnitPrice</c> is after it.</param>
+/// <param name="AgreedPrice">What the customer pays by price list and terms; null: no price is kept.</param>
 public sealed record SalesOrderLineDto(
-    int LineNo, string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Delivered, decimal Invoiced, decimal Returned);
+    int LineNo, string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal BasePrice, decimal DiscountPercent, decimal UnitPrice, decimal? AgreedPrice, string? TaxCode, decimal Net, decimal Delivered, decimal Invoiced, decimal Returned);
 
 public sealed record SalesOrderDto(
     Guid Id, string Number, string CustomerCode, string CustomerName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
-    string? Reference, string? Notes, OrderState State, decimal NetTotal, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
+    string? Reference, string? Notes, Guid? QuoteId, string? QuoteNumber, OrderState State, decimal NetTotal, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
     string CreatedBy, DateTimeOffset CreatedAt, string? ChangedBy, DateTimeOffset ChangedAt, IReadOnlyList<SalesOrderLineDto> Lines);
 
 public sealed record DeliveryLineRequest(int LineNo, decimal Quantity);
@@ -64,10 +70,10 @@ internal static class SalesMappings
         r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new SalesReturnLineDto(l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.ToStock)).ToList());
 
     public static SalesOrderDto ToDto(this SalesOrder o) => new(
-        o.Id, o.Number, o.CustomerCode, o.CustomerName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.State, o.NetTotal,
+        o.Id, o.Number, o.CustomerCode, o.CustomerName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.QuoteId, o.QuoteNumber, o.State, o.NetTotal,
         o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt, o.Maker, o.ChangedAt,
         o.Lines.OrderBy(l => l.LineNo).Select(l => new SalesOrderLineDto(
-            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Delivered, l.Invoiced, l.Returned)).ToList());
+            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.BasePrice, l.DiscountPercent, l.UnitPrice, l.AgreedPrice, l.TaxCode, l.Net, l.Delivered, l.Invoiced, l.Returned)).ToList());
 
     public static DeliveryDto ToDto(this Delivery r) => new(
         r.Id, r.Number, r.OrderId, r.OrderNumber, r.Date, r.WarehouseCode, r.Notes, r.StockDocumentNumber, r.PostedAt, r.PostingError,

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PostingBadge } from "@/components/posting";
 import { Badge, type Column, StatusBadge, TextLink, type Tone } from "@/components/ui";
 import { ScreenLink } from "@/components/workspace/workspace";
+import type { SalesQuote } from "@/lib/api/sales/quotes";
 import {
   type Delivery,
   type SalesInvoice,
@@ -11,14 +12,16 @@ import {
   type SalesReturn,
   sellingApi,
 } from "@/lib/api/sales/selling";
-import { formatDate, formatMoney, today } from "@/lib/format";
+import { addDays, formatDate, formatMoney, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
 export const paths = {
+  quotes: "/sales/quotes",
   orders: "/sales/sales-orders",
   deliveries: "/sales/deliveries",
   invoices: "/sales/sales-invoices",
   returns: "/sales/returns",
+  priceLists: "/sales/price-lists",
 };
 
 /** Open orders only, or old ones would be missing: the backend sends the newest 500. */
@@ -64,10 +67,67 @@ export function OrderBadge({ order }: { order: SalesOrder }) {
   return <Badge tone={tones[progress]}>{msg(`so.progress.${progress}`)}</Badge>;
 }
 
+const quoteTones = {
+  open: "primary",
+  ending: "warning",
+  expired: "danger",
+  ordered: "success",
+  declined: "neutral",
+} satisfies Record<string, Tone>;
+
+/** Where an approved quote stands. */
+export function quoteState(q: SalesQuote, now = today()): keyof typeof quoteTones {
+  if (q.outcome === "Ordered") return "ordered";
+  if (q.outcome === "Declined") return "declined";
+  if (q.validUntil < now) return "expired";
+  return q.validUntil <= addDays(now, 3) ? "ending" : "open";
+}
+
+export function QuoteBadge({ quote }: { quote: SalesQuote }) {
+  if (quote.status !== "Approved") return <StatusBadge status={quote.status} />;
+  const state = quoteState(quote);
+  return <Badge tone={quoteTones[state]}>{msg(`quote.state.${state}`)}</Badge>;
+}
+
+type PricedLine = Pick<Line, "basePrice" | "discountPercent" | "unitPrice" | "agreedPrice">;
+
+/** The price paid, how it came about, and what the customer usually pays when that is more. */
+export function priceColumn<L extends PricedLine>(): Column<L> {
+  return {
+    id: "unitPrice",
+    accessorFn: (l) => l.unitPrice,
+    header: msg("doc.unitPrice"),
+    meta: { numeric: true },
+    cell: ({ row: { original: l } }) => (
+      <>
+        {formatMoney(l.unitPrice)}
+        {l.discountPercent > 0 && (
+          <span className="block text-muted text-xs">
+            {msg("price.less", { price: formatMoney(l.basePrice), percent: l.discountPercent })}
+          </span>
+        )}
+        {l.agreedPrice !== null && l.unitPrice < l.agreedPrice && (
+          <span className="block text-warning text-xs">
+            {msg("price.belowUsual", { price: formatMoney(l.agreedPrice) })}
+          </span>
+        )}
+      </>
+    ),
+  };
+}
+
 export function OrderLink({ id, number }: { id: string; number: string }) {
   return (
     <TextLink asChild>
       <ScreenLink href={`${paths.orders}/${id}`}>{number}</ScreenLink>
+    </TextLink>
+  );
+}
+
+export function QuoteLink({ id, number }: { id: string; number: string }) {
+  return (
+    <TextLink asChild>
+      <ScreenLink href={`${paths.quotes}/${id}`}>{number}</ScreenLink>
     </TextLink>
   );
 }

@@ -4,11 +4,13 @@
   "alwaysOn": false,
   "dependsOn": ["core", "fin", "inv"],
   "dbSchema": "sales",
-  "permissions": ["sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit", "sales.deliveries.approve", "sales.invoices.create"],
+  "permissions": ["sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit", "sales.deliveries.approve", "sales.invoices.create", "sales.prices.edit"],
   "menus": [
+    { "id": "sales.quotes", "label": "menu.sales.quotes", "route": "/sales/quotes" },
     { "id": "sales.orders", "label": "menu.sales.orders", "route": "/sales/sales-orders" },
     { "id": "sales.deliveries", "label": "menu.sales.deliveries", "route": "/sales/deliveries" },
     { "id": "sales.returns", "label": "menu.sales.returns", "route": "/sales/returns" },
-    { "id": "sales.invoices", "label": "menu.sales.invoices", "route": "/sales/sales-invoices" }
+    { "id": "sales.invoices", "label": "menu.sales.invoices", "route": "/sales/sales-invoices" },
+    { "id": "sales.price_lists", "label": "menu.sales.price_lists", "route": "/sales/price-lists" }
   ]
 }

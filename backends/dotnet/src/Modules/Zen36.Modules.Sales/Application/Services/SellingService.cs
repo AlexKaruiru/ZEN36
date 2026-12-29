@@ -16,16 +16,17 @@ namespace Zen36.Modules.Sales.Application.Services;
 /// source key); invoices become AR invoices through <see cref="IReceivablesService"/> (found again by our SIV number as
 /// reference, if our own save was lost). No distributed transactions.
 /// </summary>
-// Not yet: quotes, price lists and discounts, credit-limit check on the order,
+// Not yet: credit-limit check on the order,
 // invoicing straight from an order without a delivery (services), drop-ship.
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class SellingService(
     ISalesRepository store,
     IReceivablesService receivables,
-    IInventoryCatalog catalog,
+    SaleLineChecks checks,
+    IPriceService prices,
+    IQuoteRepository quotes,
     IStockIssuing issuing,
     IChartOfAccounts chart,
-    ITaxService taxes,
     ISalesUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IClock clock,
@@ -36,8 +37,6 @@ public sealed class SellingService(
     IValidator<CreateSalesInvoiceRequest> invoiceValidator) : ISellingService
 {
     public const string SourceModule = "sales";
-
-    private static readonly string[] Income = ["Income"];
 
     public async Task<IReadOnlyList<SalesOrderDto>> ListOrdersAsync(string? customerCode, OrderState? state, CancellationToken cancellationToken) =>
         (await store.ListOrdersAsync(customerCode?.Trim().ToUpperInvariant(), state, cancellationToken)).Select(o => o.ToDto()).ToList();
@@ -71,11 +70,18 @@ public sealed class SellingService(
             return SalesErrors.CustomerInactive(customer.Code);
         }
 
-        var checkedRefs = await CheckReferencesAsync(request, customer, cancellationToken);
+        var checkedRefs = await checks.CheckAsync(request.Lines, cancellationToken);
+        if (checkedRefs.IsSuccess)
+        {
+            checkedRefs = await checks.CheckWarehouseAsync(request.Lines, request.WarehouseCode, cancellationToken);
+        }
+
         if (checkedRefs.IsFailure)
         {
             return checkedRefs.Error;
         }
+
+        var agreed = await prices.ForAsync(customer.Code, customer.CurrencyCode, request.OrderDate, cancellationToken);
 
         return await unitOfWork.InTransactionAsync<SalesOrderDto>(async ct =>
         {
@@ -94,7 +100,7 @@ public sealed class SellingService(
             var created = SalesOrder.Create(
                 number, customer.Code, customer.Name, customer.CurrencyCode, request.OrderDate, request.ExpectedDate, request.WarehouseCode,
                 request.Reference, request.Notes,
-                request.Lines.Select(l => new OrderLineInput(l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.UnitPrice, l.TaxCode)).ToList(),
+                SaleLineChecks.Inputs(request.Lines, agreed),
                 options.CurrentValue.AmountDecimals);
             if (created.IsFailure)
             {
@@ -104,6 +110,21 @@ public sealed class SellingService(
             var order = existing ?? created.Value;
             if (existing is null)
             {
+                if (request.QuoteId is { } quoteId)
+                {
+                    await unitOfWork.LockAsync<SalesQuote>([quoteId], ct);
+                    if (await quotes.GetAsync(quoteId, true, ct) is not { } quote)
+                    {
+                        return SalesErrors.QuoteNotFound(quoteId);
+                    }
+
+                    var made = order.MadeFrom(quote, clock.Today);
+                    if (made.IsFailure)
+                    {
+                        return made.Error;
+                    }
+                }
+
                 store.Add(order);
             }
             else
@@ -318,54 +339,6 @@ public sealed class SellingService(
         return Result.Success();
     }
 
-    private async Task<Result> CheckReferencesAsync(CreateSalesOrderRequest request, CustomerInfo customer, CancellationToken ct)
-    {
-        var itemCodes = request.Lines.Where(l => !string.IsNullOrWhiteSpace(l.ItemCode)).Select(l => l.ItemCode!.Trim().ToUpperInvariant()).Distinct().ToList();
-        if (itemCodes.Count > 0)
-        {
-            var found = (await catalog.GetItemsAsync(itemCodes, ct)).ToDictionary(i => i.Code);
-            foreach (var code in itemCodes)
-            {
-                if (!found.TryGetValue(code, out var item))
-                {
-                    return SalesErrors.ItemNotFound(code);
-                }
-
-                if (!item.IsActive)
-                {
-                    return SalesErrors.ItemInactive(code);
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(request.WarehouseCode) || await catalog.GetWarehouseAsync(request.WarehouseCode, ct) is not { IsActive: true })
-            {
-                return string.IsNullOrWhiteSpace(request.WarehouseCode) ? SalesErrors.WarehouseRequired : SalesErrors.WarehouseNotFound(request.WarehouseCode);
-            }
-        }
-
-        var accounts = request.Lines.Where(l => !string.IsNullOrWhiteSpace(l.IncomeAccountCode))
-            .Select(l => (l.IncomeAccountCode.Trim(), Income)).Distinct().ToList();
-        if (accounts.Count > 0)
-        {
-            var checkedAccounts = await chart.CheckAsync(accounts, ct);
-            if (checkedAccounts.IsFailure)
-            {
-                return checkedAccounts;
-            }
-        }
-
-        foreach (var taxCode in request.Lines.Where(l => !string.IsNullOrWhiteSpace(l.TaxCode)).Select(l => l.TaxCode!.Trim().ToUpperInvariant()).Distinct())
-        {
-            var tax = await taxes.CalculateAsync(taxCode, 100m, inclusive: false, ct);
-            if (tax.IsFailure)
-            {
-                return tax.Error;
-            }
-        }
-
-        return Result.Success();
-    }
-
     private Task<Result<SalesOrderDto>> WithOrderAsync(Guid id, Func<SalesOrder, Result> change, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<SalesOrderDto>(async ct =>
         {
@@ -380,6 +353,12 @@ public sealed class SellingService(
             if (done.IsFailure)
             {
                 return done.Error;
+            }
+
+            if (order.QuoteId is { } quoteId && (order.Status == ApprovalStatus.Rejected || order.State == OrderState.Cancelled))
+            {
+                await unitOfWork.LockAsync<SalesQuote>([quoteId], ct);
+                (await quotes.GetAsync(quoteId, true, ct))?.Reopen(order.Id);
             }
 
             await unitOfWork.SaveChangesAsync(ct);

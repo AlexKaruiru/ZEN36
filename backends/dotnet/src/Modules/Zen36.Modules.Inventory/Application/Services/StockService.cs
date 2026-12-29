@@ -31,7 +31,7 @@ public sealed class StockService(
     IClock clock,
     IApprovalPolicy approvals,
     IOptionsMonitor<InventoryOptions> options,
-    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IInventoryCatalog, IStockOnHand
+    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IInventoryCatalog, IInventoryList, IStockOnHand
 {
     public const string SourceModule = "inv";
 
@@ -158,6 +158,12 @@ public sealed class StockService(
 
     public async Task<IReadOnlyList<InventoryItemInfo>> GetItemsAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
         (await items.GetByCodesAsync(codes.Select(Normalize).Distinct().ToList(), cancellationToken)).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive)).ToList();
+
+    public async Task<IReadOnlyList<InventoryItemInfo>> ListItemsAsync(CancellationToken cancellationToken) =>
+        (await items.ListAsync(true, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive)).ToList();
+
+    public async Task<IReadOnlyList<InventoryWarehouseInfo>> ListWarehousesAsync(CancellationToken cancellationToken) =>
+        (await warehouses.ListAsync(cancellationToken)).OrderBy(w => w.Code, StringComparer.Ordinal).Select(w => new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive)).ToList();
 
     async Task<IReadOnlyList<StockOnHandInfo>> IStockOnHand.ListAsync(string warehouseCode, CancellationToken cancellationToken)
     {

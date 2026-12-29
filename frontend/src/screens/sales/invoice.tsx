@@ -2,13 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { PartyLink, receivables } from "@/components/ledger/trade";
+import { receivables } from "@/components/ledger/trade";
 import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader, TextLink } from "@/components/ui";
 import { ScreenLink, useCan, useScreenTab } from "@/components/workspace/workspace";
 import { type SalesInvoice, sellingApi } from "@/lib/api/sales/selling";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { CustomerName } from "./pickers";
 import { OrderLink } from "./shared";
 
 export default function SalesInvoiceScreen() {
@@ -56,7 +57,7 @@ function InvoicePage({ invoice }: { invoice: SalesInvoice }) {
               items={[
                 {
                   label: msg("ar.party"),
-                  value: <PartyLink side={receivables} code={invoice.customerCode} />,
+                  value: <CustomerName code={invoice.customerCode} />,
                 },
                 { label: msg("si.date"), value: formatDate(invoice.invoiceDate) },
                 {

@@ -27,7 +27,7 @@ public sealed class CustomerService(
     }
 
     public async Task<IReadOnlyList<Contracts.CustomerName>> ListNamesAsync(CancellationToken cancellationToken) =>
-        [.. (await customers.ListAsync(cancellationToken)).Select(c => new Contracts.CustomerName(c.Code, c.Name, c.IsActive))];
+        [.. (await customers.ListAsync(cancellationToken)).Select(c => new Contracts.CustomerName(c.Code, c.Name, c.IsActive, c.CurrencyCode))];
 
     public async Task<IReadOnlyList<CustomerDto>> ListAsync(CancellationToken cancellationToken) =>
         (await customers.ListAsync(cancellationToken)).Select(c => c.ToDto()).ToList();

@@ -7,6 +7,8 @@ type Schemas = components["schemas"];
 export type SalesOrder = Schemas["SalesOrderDto"];
 export type Delivery = Schemas["DeliveryDto"];
 export type SalesInvoice = Schemas["SalesInvoiceDto"];
+/** Names only, for users who may see neither the ledger nor the inventory. */
+export type SalesChoices = Schemas["SalesChoicesDto"];
 export type SalesReturn = Schemas["SalesReturnDto"];
 
 const orders = "/v1/sales/sales-orders";
@@ -17,6 +19,7 @@ type Decision = "approve" | "reject";
 
 /** Lists: the newest 500. */
 export const sellingApi = {
+  choices: () => get<SalesChoices>("/v1/sales/choices"),
   orders: (state?: Schemas["OrderState"]) => get<SalesOrder[]>(`${orders}${query({ state })}`),
   order: (id: string) => get<SalesOrder>(`${orders}/${id}`),
   createOrder: (request: Schemas["CreateSalesOrderRequest"]) => send<SalesOrder>("POST", orders, request),

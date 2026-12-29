@@ -19,6 +19,18 @@ public sealed class CreateSalesOrderRequestValidator : AbstractValidator<CreateS
     }
 }
 
+public sealed class CreateSalesQuoteRequestValidator : AbstractValidator<CreateSalesQuoteRequest>
+{
+    public CreateSalesQuoteRequestValidator()
+    {
+        RuleFor(x => x.CustomerCode).MaximumLength(20);
+        RuleFor(x => x.CustomerName).MaximumLength(200);
+        RuleFor(x => x.Reference).MaximumLength(50);
+        RuleFor(x => x.Notes).MaximumLength(500);
+        RuleFor(x => x.Lines).NotEmpty().Must(l => l is null || l.Count <= SalesOrder.MaxLines);
+    }
+}
+
 public sealed class CreateDeliveryRequestValidator : AbstractValidator<CreateDeliveryRequest>
 {
     public CreateDeliveryRequestValidator()

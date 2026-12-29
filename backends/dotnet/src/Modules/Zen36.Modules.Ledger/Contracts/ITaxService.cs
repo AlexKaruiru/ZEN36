@@ -17,7 +17,8 @@ public interface ITaxCodeList
 }
 
 /// <param name="Rate">Percent, e.g. 16.</param>
-public sealed record TaxCodeInfo(string Code, string Name, decimal Rate);
+/// <param name="ForSales">It has an account for tax on sales.</param>
+public sealed record TaxCodeInfo(string Code, string Name, decimal Rate, bool ForSales = true);
 
 /// <summary>Net + Tax = Gross exactly. Post tax to OutputAccountCode on sales, InputAccountCode on purchases.</summary>
 public sealed record TaxCalculation(

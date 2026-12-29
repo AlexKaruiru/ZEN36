@@ -6,7 +6,7 @@ import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
 import { CorrectButton } from "@/components/documents/correct";
 import { EmailButton } from "@/components/documents/email";
 import { PreviewButton } from "@/components/documents/preview";
-import { PartyLink, partyEmail, receivables } from "@/components/ledger/trade";
+import { partyEmail, receivables } from "@/components/ledger/trade";
 import { EndOrder } from "@/components/orders/end-order";
 import { QueryState } from "@/components/query-state";
 import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader, Section } from "@/components/ui";
@@ -16,6 +16,7 @@ import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { orderPaper } from "./papers";
+import { CustomerName } from "./pickers";
 import {
   canDeliver,
   canInvoice,
@@ -24,6 +25,8 @@ import {
   isOpen,
   OrderBadge,
   paths,
+  priceColumn,
+  QuoteLink,
   returnColumns,
 } from "./shared";
 
@@ -48,12 +51,7 @@ const columnsOf = (order: SalesOrder): Column<Line>[] => [
   quantity("delivered", msg("so.delivered")),
   quantity("invoiced", msg("order.invoiced")),
   ...(order.lines.some((l) => l.returned > 0) ? [quantity("returned", msg("return.uninvoiced"))] : []),
-  {
-    accessorKey: "unitPrice",
-    header: msg("doc.unitPrice"),
-    meta: { numeric: true },
-    cell: ({ row }) => formatMoney(row.original.unitPrice),
-  },
+  priceColumn<Line>(),
   { accessorKey: "taxCode", header: msg("doc.taxCode") },
   {
     accessorKey: "net",
@@ -148,11 +146,20 @@ function OrderPage({ order }: { order: SalesOrder }) {
           <CardBody>
             <Facts
               items={[
-                { label: msg("ar.party"), value: <PartyLink side={receivables} code={order.customerCode} /> },
+                {
+                  label: msg("ar.party"),
+                  value: <CustomerName code={order.customerCode} name={order.customerName} />,
+                },
                 { label: msg("order.date"), value: formatDate(order.orderDate) },
                 { label: msg("so.expected"), value: order.expectedDate && formatDate(order.expectedDate) },
                 { label: msg("so.deliverFrom"), value: order.warehouseCode },
                 { label: msg("ledger.journal.reference"), value: order.reference },
+                {
+                  label: msg("quote.one"),
+                  value: order.quoteId && order.quoteNumber && (
+                    <QuoteLink id={order.quoteId} number={order.quoteNumber} />
+                  ),
+                },
                 {
                   label: msg("order.beforeTax"),
                   value: `${formatMoney(order.netTotal)} ${order.currencyCode}`,

@@ -16,7 +16,7 @@ namespace Zen36.UnitTests.Sales;
 /// Order → deliver → invoice with in-memory fakes for the sales store, AR, inventory, chart and tax.
 /// Real locks, rollback, SQL and triggers need PostgreSQL (see TEST_LOG).
 /// </summary>
-public sealed class SellingTests
+public sealed partial class SellingTests
 {
     private static readonly DateOnly Day = new(2027, 5, 3);
 
@@ -26,8 +26,15 @@ public sealed class SellingTests
     private readonly Policy policy = new() { Required = false };
     private readonly Options options = new();
 
+    private readonly Quotes quotes = new();
+    private readonly Prices prices = new();
+
+    private PriceService Pricing => new(prices, store, ledger, inventory, new Rates(), new Clock());
+
+    private SaleLineChecks Checks => new(inventory, ledger, ledger);
+
     private SellingService Service => new(
-        store, ledger, inventory, inventory, ledger, ledger, store, new User("checker"), new Clock(), policy, options,
+        store, ledger, Checks, Pricing, quotes, inventory, ledger, store, new User("checker"), new Clock(), policy, options,
         new CreateSalesOrderRequestValidator(), new CreateDeliveryRequestValidator(), new CreateSalesInvoiceRequestValidator());
 
     private static CreateSalesOrderRequest Order(string customer = "SHOP", string? warehouse = "MAIN", params OrderLineRequest[] lines) =>

@@ -283,14 +283,14 @@ public static class NotificationText
         ["fin.budget"] = "Budget", ["fin.exchange_rate"] = "Exchange rate", ["fin.tax_code"] = "Tax code", ["fin.posting_rule"] = "Posting rule",
         ["fa.asset"] = "Asset", ["fa.depreciation_run"] = "Depreciation run", ["fa.adjustment"] = "Asset change", ["fa.disposal"] = "Asset disposal",
         ["inv.receipt"] = "Stock receipt", ["inv.issue"] = "Stock issue", ["inv.transfer"] = "Stock transfer", ["inv.count"] = "Stock count",
-        ["proc.purchase_order"] = "Purchase order", ["proc.goods_receipt"] = "Goods receipt", ["proc.return"] = "Return to supplier", ["hr.leave_request"] = "Leave", ["sales.sales_order"] = "Sales order", ["sales.delivery"] = "Delivery", ["sales.return"] = "Return from customer",
+        ["proc.purchase_order"] = "Purchase order", ["proc.goods_receipt"] = "Goods receipt", ["proc.return"] = "Return to supplier", ["hr.leave_request"] = "Leave", ["sales.quote"] = "Quote", ["sales.sales_order"] = "Sales order", ["sales.delivery"] = "Delivery", ["sales.return"] = "Return from customer",
         ["hr.payroll_run"] = "Payroll run", ["legal.contract"] = "Contract",
     };
 
     public static readonly IReadOnlyDictionary<string, string> Reminders = new Dictionary<string, string>
     {
         ["legal.contract"] = "Contract notice", ["legal.obligation"] = "Obligation", ["legal.case"] = "Next step of case", ["tax.return"] = "Tax return",
-        ["crm.activity"] = "Activity", ["crm.ticket"] = "Customer ticket", ["prj.milestone"] = "Milestone of",
+        ["crm.activity"] = "Activity", ["crm.ticket"] = "Customer ticket", ["sales.quote"] = "Quote ends", ["prj.milestone"] = "Milestone of",
     };
 
     public static readonly IReadOnlyDictionary<string, string> Tickets = new Dictionary<string, string>

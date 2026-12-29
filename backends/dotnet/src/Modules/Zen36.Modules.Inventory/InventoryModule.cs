@@ -60,6 +60,7 @@ public sealed class InventoryModule : IModule
         services.AddScoped<IStockTakeBack>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IStockSendBack>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IInventoryCatalog>(sp => sp.GetRequiredService<StockService>());
+        services.AddScoped<IInventoryList>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IStockOnHand>(sp => sp.GetRequiredService<StockService>());
 
         services.AddValidatorsFromAssemblyContaining<InventoryModule>(includeInternalTypes: true);

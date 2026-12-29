@@ -16,6 +16,39 @@ public static class SalesErrors
         "sales.cost_of_sales_account_not_set", "Set Sales:CostOfSalesAccountCode (an Expense account) before delivering stock items.");
 
 
+    public static readonly Error DiscountInvalid = Error.Validation("sales.discount_invalid", "A discount is 0 to 100 percent, with at most 2 decimals.");
+
+    public static readonly Error PriceListInvalid = Error.Validation(
+        "sales.price_list_invalid", "A price list needs a code (1 to 20 letters, digits, '-' or '_'), a name (max 100) and a currency.");
+
+    public static readonly Error PriceListIsFixed = Error.Validation("sales.price_list_currency", "The price list must be active and in the customer's currency.");
+
+    public static readonly Error PricesRequired = Error.Validation("sales.prices_required", "Send 1 to 2,000 prices at a time.");
+
+    public static readonly Error ValidUntilInvalid = Error.Validation("sales.valid_until_invalid", "The last day cannot be before the quote or today, and extending must make it later.");
+
+    public static readonly Error QuoteNeedsName = Error.Validation("sales.quote_needs_name", "Choose a customer, or say who the quote is for (max 200) and in which currency.");
+
+    public static readonly Error DeclineReasonRequired = Error.Validation("sales.decline_reason_required", "Say why it was declined (max 200).");
+
+    public static Error PriceInvalid(string item) =>
+        Error.Validation("sales.price_invalid", $"{item}: a price is 0 or more (6 decimals), from a quantity of 0 or more (4 decimals).");
+
+    public static Error PriceListNotFound(string code) => Error.NotFound("sales.price_list_not_found", $"Price list {code} was not found.");
+
+    public static Error PriceListExists(string code) => Error.Conflict("sales.price_list_exists", $"Price list {code} already exists.");
+
+    public static Error PriceNotFound(Guid id) => Error.NotFound("sales.price_not_found", $"Price {id} was not found.");
+
+    public static Error QuoteNotFound(Guid id) => Error.NotFound("sales.quote_not_found", $"Quote {id} was not found.");
+
+    public static Error QuoteNotOpen(string number) => Error.Rule("sales.quote_not_open", $"Quote {number} is not approved and open.");
+
+    public static Error QuoteExpired(string number, DateOnly day) => Error.Rule("sales.quote_expired", $"Quote {number} was valid until {day:yyyy-MM-dd}. Extend it first.");
+
+    public static Error QuoteForOther(string number, string customer, string currency) =>
+        Error.Rule("sales.quote_for_other", $"Quote {number} is for {customer} in {currency}: the order must be for the same.");
+
     public static Error LineInvalid(int lineNo) => Error.Validation(
         "sales.line_invalid", $"Line {lineNo}: give an income account (and an item code for stock), a description (max 200), quantity above 0 (4 decimals) and unit price 0 or more (6 decimals).");
 

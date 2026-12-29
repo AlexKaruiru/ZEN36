@@ -3,24 +3,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDocumentForm } from "@/components/documents/correct";
-import {
-  ItemOrAccountSelect,
-  StockAccountSelect,
-  splitTarget,
-  targetOf,
-  useItems,
-  WarehouseSelect,
-} from "@/components/inventory/pickers";
-import { DocumentLines, draftLines, emptyLine } from "@/components/ledger/document-lines";
-import { PartySelect, receivables, useParties } from "@/components/ledger/trade";
 import { ProblemMessage } from "@/components/problem-message";
 import { QueryState } from "@/components/query-state";
-import { Button, Card, CardBody, CardFooter, Field, Input } from "@/components/ui";
+import { Alert, Button, Card, CardBody, CardFooter, Field, Input } from "@/components/ui";
 import { useSubmit } from "@/components/use-submit";
 import { useScreenTab } from "@/components/workspace/workspace";
+import { quotesApi, type SalesQuote } from "@/lib/api/sales/quotes";
 import { type SalesOrder, sellingApi } from "@/lib/api/sales/selling";
-import { parseAmount, today } from "@/lib/format";
+import { today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { ChoiceSelect, useChoices } from "./pickers";
+import { SaleLines, useSaleLines } from "./sale-lines";
 import { paths } from "./shared";
 
 const blank = () => ({
@@ -28,23 +21,24 @@ const blank = () => ({
   orderDate: today(),
   expectedDate: "",
   warehouseCode: "",
-  itemAccountCode: "",
   reference: "",
   notes: "",
 });
 
-/** The form has one income account for all stock lines. */
-const itemAccountOf = (o: SalesOrder) => o.lines.find((l) => l.itemCode)?.incomeAccountCode ?? "";
 const draftOf = (o: SalesOrder): ReturnType<typeof blank> => ({
   customerCode: o.customerCode,
   orderDate: o.orderDate,
   expectedDate: o.expectedDate ?? "",
   warehouseCode: o.warehouseCode ?? "",
-  itemAccountCode: itemAccountOf(o),
   reference: o.reference ?? "",
   notes: o.notes ?? "",
 });
-const linesOf = (o: SalesOrder) => draftLines(o.lines, (l) => targetOf(l.itemCode, l.incomeAccountCode));
+const orderOf = (q: SalesQuote): ReturnType<typeof blank> => ({
+  ...blank(),
+  customerCode: q.customerCode ?? "",
+  reference: q.reference ?? "",
+  notes: q.notes ?? "",
+});
 
 export default function NewOrderScreen() {
   return <OrderForm />;
@@ -56,50 +50,44 @@ export function CorrectOrderScreen() {
   return <QueryState query={order}>{(o) => <OrderForm correcting={o} />}</QueryState>;
 }
 
-function OrderForm({ correcting }: { correcting?: SalesOrder }) {
-  const [order, setOrder] = useState(() => (correcting ? draftOf(correcting) : blank()));
-  const [lines, setLines] = useState(() => (correcting ? linesOf(correcting) : [emptyLine()]));
+/** The customer accepted: an order with what was quoted. */
+export function OrderFromQuoteScreen() {
+  const id = useScreenTab().params.id ?? "";
+  const quote = useQuery({ queryKey: ["sales", "quote", id], queryFn: () => quotesApi.one(id) });
+  return <QueryState query={quote}>{(q) => <OrderForm quote={q} />}</QueryState>;
+}
+
+function OrderForm({ correcting, quote }: { correcting?: SalesOrder; quote?: SalesQuote }) {
+  const [order, setOrder] = useState(() =>
+    correcting ? draftOf(correcting) : quote ? orderOf(quote) : blank(),
+  );
+  const lines = useSaleLines({
+    saved: (correcting ?? quote)?.lines,
+    customerCode: order.customerCode,
+    date: order.orderDate,
+  });
   const { busy, problem, run } = useSubmit();
   const form = useDocumentForm(correcting);
-  const { setUnsaved } = useScreenTab();
-  const { data: customers = [] } = useParties(receivables);
-  const { data: items = [] } = useItems();
-  const itemName = (target: string) => items.find((i) => i.code === splitTarget(target).itemCode)?.name ?? "";
+  const { setUnsaved, close } = useScreenTab();
+  const quoteNumber = quote?.number ?? correcting?.quoteNumber;
+  const customers = useChoices().data?.customers;
   const set = (patch: Partial<typeof order>) => setOrder((o) => ({ ...o, ...patch }));
-  const hasStock = lines.some((l) => splitTarget(l.accountCode).itemCode);
-
-  /** An order made otherwise can have one per item: those stay, unless another one is chosen here. */
-  const itemAccount = (itemCode: string) =>
-    (correcting &&
-      order.itemAccountCode === itemAccountOf(correcting) &&
-      correcting.lines.find((l) => l.itemCode === itemCode)?.incomeAccountCode) ||
-    order.itemAccountCode;
-
   const save = run(async () => {
-    const { itemAccountCode: _, ...details } = order;
     const request = {
-      ...details,
+      ...order,
       expectedDate: order.expectedDate || null,
-      warehouseCode: (hasStock && order.warehouseCode) || null,
+      warehouseCode: (lines.hasStock && order.warehouseCode) || null,
       reference: order.reference || null,
       notes: order.notes || null,
-      lines: lines.map((l) => {
-        const { itemCode, accountCode } = splitTarget(l.accountCode);
-        return {
-          itemCode,
-          incomeAccountCode: accountCode ?? (itemCode ? itemAccount(itemCode) : ""),
-          description: l.description,
-          quantity: parseAmount(l.quantity),
-          unitPrice: parseAmount(l.unitPrice),
-          taxCode: l.taxCode || null,
-        };
-      }),
+      lines: lines.request(),
+      quoteId: quote?.id ?? null,
     };
     const saved = await (correcting
       ? sellingApi.correctOrder(correcting.id, request)
       : sellingApi.createOrder(request));
     setOrder(blank());
-    setLines([emptyLine()]);
+    lines.reset();
+    if (quote) close(); // it is ordered now
     form.done(saved, {
       path: `${paths.orders}/${saved.id}`,
       queryKey: ["sales", "order", saved.id],
@@ -114,13 +102,24 @@ function OrderForm({ correcting }: { correcting?: SalesOrder }) {
       <Card>
         <form onSubmit={save}>
           <CardBody className="space-y-6">
+            {quote && (
+              <Alert title={msg("quote.orderFrom", { number: quote.number })}>
+                {msg(quote.customerCode ? "quote.orderFromBody" : "quote.orderFromNew", {
+                  name: quote.customerName,
+                })}
+              </Alert>
+            )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
               <Field label={msg("ar.party")} required>
-                <PartySelect
-                  side={receivables}
-                  value={order.customerCode}
-                  onChange={(customerCode) => set({ customerCode })}
-                />
+                {quoteNumber && order.customerCode && (correcting || quote?.customerCode) ? (
+                  <Input value={quote?.customerName ?? correcting?.customerName} readOnly />
+                ) : (
+                  <ChoiceSelect
+                    of="customers"
+                    value={order.customerCode}
+                    onChange={(customerCode) => set({ customerCode })}
+                  />
+                )}
               </Field>
               <Field label={msg("order.date")} required>
                 <Input
@@ -137,19 +136,20 @@ function OrderForm({ correcting }: { correcting?: SalesOrder }) {
                   onChange={(e) => set({ expectedDate: e.target.value })}
                 />
               </Field>
-              {hasStock && (
+              {lines.hasStock && (
                 <>
                   <Field label={msg("so.deliverFrom")} required>
-                    <WarehouseSelect
+                    <ChoiceSelect
+                      of="warehouses"
                       value={order.warehouseCode}
                       onChange={(warehouseCode) => set({ warehouseCode })}
                     />
                   </Field>
                   <Field label={msg("so.itemAccount")} required className="lg:col-span-2">
-                    <StockAccountSelect
-                      type={receivables.lineAccounts}
-                      value={order.itemAccountCode}
-                      onChange={(itemAccountCode) => set({ itemAccountCode })}
+                    <ChoiceSelect
+                      of="incomeAccounts"
+                      value={lines.itemAccountCode}
+                      onChange={lines.setItemAccountCode}
                     />
                   </Field>
                 </>
@@ -165,32 +165,10 @@ function OrderForm({ correcting }: { correcting?: SalesOrder }) {
                 <Input value={order.notes} maxLength={500} onChange={(e) => set({ notes: e.target.value })} />
               </Field>
             </div>
-            <DocumentLines
-              lines={lines}
-              onChange={(next) => {
-                setLines(next);
-                setUnsaved(true);
-              }}
-              tax="output"
-              currency={customers.find((s) => s.code === order.customerCode)?.currencyCode}
-              target={{
-                label: msg("stock.itemOrAccount"),
-                render: (line, change) => (
-                  <ItemOrAccountSelect
-                    accountType={receivables.lineAccounts}
-                    value={line.accountCode}
-                    onChange={(accountCode) =>
-                      change({
-                        accountCode,
-                        // The item's name, unless the user typed something of their own.
-                        ...((!line.description || line.description === itemName(line.accountCode)) && {
-                          description: itemName(accountCode),
-                        }),
-                      })
-                    }
-                  />
-                ),
-              }}
+            <SaleLines
+              of={lines}
+              onChange={() => setUnsaved(true)}
+              currency={customers?.find((s) => s.code === order.customerCode)?.currencyCode}
             />
             <ProblemMessage problem={problem} />
           </CardBody>

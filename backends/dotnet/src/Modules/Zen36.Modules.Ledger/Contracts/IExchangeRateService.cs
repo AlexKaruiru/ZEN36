@@ -12,6 +12,13 @@ public interface IExchangeRateService
     Task<Result<CurrencyConversion>> ConvertToBaseAsync(string currencyCode, decimal amount, DateOnly date, CancellationToken cancellationToken);
 }
 
+/// <summary>The currency the books are kept in, to propose in another module's forms.</summary>
+public interface IBaseCurrency
+{
+    /// <summary>Null: no currency is set up yet.</summary>
+    Task<string?> GetCodeAsync(CancellationToken cancellationToken);
+}
+
 public sealed record CurrencyConversion(
     string CurrencyCode,
     decimal Amount,

@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
-import { PartyLink, receivables } from "@/components/ledger/trade";
+import { receivables } from "@/components/ledger/trade";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader, TextLink } from "@/components/ui";
@@ -11,6 +11,7 @@ import { ScreenLink, useCan, useScreenTab } from "@/components/workspace/workspa
 import { type SalesReturn, sellingApi } from "@/lib/api/sales/selling";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { CustomerName } from "./pickers";
 import { OrderLink, paths } from "./shared";
 
 const refresh = [["sales"], ["inv"], ["ledger"]];
@@ -90,7 +91,7 @@ function ReturnPage({ back }: { back: SalesReturn }) {
               items={[
                 {
                   label: msg("ar.party"),
-                  value: <PartyLink side={receivables} code={back.customerCode} />,
+                  value: <CustomerName code={back.customerCode} />,
                 },
                 { label: msg("srt.date"), value: formatDate(back.date) },
                 { label: msg("so.one"), value: <OrderLink id={back.orderId} number={back.orderNumber} /> },

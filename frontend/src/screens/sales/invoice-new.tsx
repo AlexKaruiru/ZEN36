@@ -2,18 +2,18 @@
 
 import { useState } from "react";
 import { estimate, Totals } from "@/components/ledger/document-lines";
-import { useTaxCodes } from "@/components/ledger/pickers";
 import { OrderEntry } from "@/components/orders/order-entry";
 import { Field, Input, toast } from "@/components/ui";
 import { sellingApi } from "@/lib/api/sales/selling";
 import { today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { useChoices } from "./pickers";
 import { canInvoice, paths, toInvoice, useOrders } from "./shared";
 
 export default function NewSalesInvoiceScreen() {
   const [invoiceDate, setInvoiceDate] = useState(today);
   const orders = useOrders();
-  const { data: taxCodes } = useTaxCodes();
+  const taxCodes = useChoices().data?.taxCodes;
   return (
     <OrderEntry
       title={msg("si.new")}

@@ -24,19 +24,20 @@ public sealed class SalesModule : IModule
     public IReadOnlyList<string> Permissions =>
     [
         "sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit",
-        "sales.deliveries.approve", "sales.invoices.create",
+        "sales.deliveries.approve", "sales.invoices.create", "sales.prices.edit",
     ];
 
     /// <inheritdoc />
     public IReadOnlyList<SettingDefinition> Settings =>
     [
-        Setting.Approval(SalesOrder.RecordType), Setting.Approval(Delivery.RecordType), Setting.Approval(SalesReturn.RecordType),
+        Setting.Approval(SalesQuote.RecordType), Setting.Approval(SalesOrder.RecordType), Setting.Approval(Delivery.RecordType), Setting.Approval(SalesReturn.RecordType),
         Setting.Account("Sales:CostOfSalesAccountCode", "Expense"),
     ];
 
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
+        ApprovalNotice.For<SalesQuote>("sales.orders.approve", "/sales/quotes/:id", SalesQuote.RecordType, r => r.Number),
         ApprovalNotice.For<SalesOrder>("sales.orders.approve", "/sales/sales-orders/:id", SalesOrder.RecordType, r => r.Number),
         ApprovalNotice.For<Delivery>("sales.deliveries.approve", "/sales/deliveries/:id", Delivery.RecordType, r => r.Number),
         ApprovalNotice.For<SalesReturn>("sales.deliveries.approve", "/sales/returns/:id", SalesReturn.RecordType, r => r.Number),
@@ -49,6 +50,13 @@ public sealed class SalesModule : IModule
 
         services.AddScoped<ISalesRepository, EfSalesRepository>();
         services.AddScoped<ISalesUnitOfWork, EfSalesUnitOfWork>();
+        services.AddScoped<IQuoteRepository, EfQuoteRepository>();
+        services.AddScoped<IPriceRepository, EfPriceRepository>();
+        services.AddScoped<SaleLineChecks>();
+        services.AddScoped<SalesChoicesService>();
+        services.AddScoped<IPriceService, PriceService>();
+        services.AddScoped<IQuoteService, QuoteService>();
+        services.AddScoped<IReminderSource, QuoteReminders>();
         services.AddScoped<ISellingService, SellingService>();
         services.AddScoped<ISalesReturnRepository, EfSalesReturnRepository>();
         services.AddScoped<ISalesReturnService, SalesReturnService>();

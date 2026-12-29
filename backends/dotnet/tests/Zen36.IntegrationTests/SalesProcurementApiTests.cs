@@ -341,6 +341,56 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
     }
 
     [Fact]
+    public async Task Price_list_to_quote_to_order()
+    {
+        await SetUpAsync();
+        var m = Maker;
+        await Expect(await m.PostAsJsonAsync("/api/v1/sales/price-lists", new { code = "RETAIL", name = "Retail", currencyCode = "KES", isDefault = true }, Ct), HttpStatusCode.Created);
+        await Expect(await m.PostAsJsonAsync("/api/v1/sales/price-lists", new { code = "TRADE", name = "Trade", currencyCode = "KES", isDefault = true }, Ct), HttpStatusCode.Created);
+        await Expect(await m.PutAsJsonAsync("/api/v1/sales/price-lists/RETAIL", new { name = "Retail", isDefault = true, isActive = true }, Ct), HttpStatusCode.OK); // takes the default back
+        var choices = await Expect(await m.GetAsync("/api/v1/sales/choices", Ct), HttpStatusCode.OK);
+        Assert.Equal(("KES", "KES"), (choices.GetProperty("baseCurrencyCode").GetString(), choices.GetProperty("customers")[0].GetProperty("currencyCode").GetString()));
+        Assert.All(["items", "warehouses", "incomeAccounts", "taxCodes"], list => Assert.NotEqual(0, choices.GetProperty(list).GetArrayLength()));
+        var prices = await Expect(await m.PostAsJsonAsync("/api/v1/sales/price-lists/RETAIL/prices", new
+        {
+            prices = new[]
+            {
+                new { itemCode = "PAPER", minQuantity = 0m, effectiveFrom = "2026-12-01", unitPrice = 800m },
+                new { itemCode = "PAPER", minQuantity = 20m, effectiveFrom = "2026-12-01", unitPrice = 760m },
+                new { itemCode = "PAPER", minQuantity = 100m, effectiveFrom = "2026-12-01", unitPrice = 1m },
+            },
+        }, Ct), HttpStatusCode.OK);
+        var wrong = prices.GetProperty("prices")[2].GetProperty("id").GetGuid();
+        await Expect(await m.DeleteAsync($"/api/v1/sales/price-lists/RETAIL/prices/{wrong}", Ct), HttpStatusCode.OK);
+        await Expect(await m.PutAsJsonAsync("/api/v1/sales/customer-terms/C1", new { priceListCode = (string?)null, discountPercent = 5m }, Ct), HttpStatusCode.OK);
+        var proposed = await Expect(await m.GetAsync("/api/v1/sales/prices?customerCode=C1&date=2026-12-10", Ct), HttpStatusCode.OK);
+        Assert.Equal(("RETAIL", 5m, 2), (proposed.GetProperty("priceListCode").GetString(), proposed.GetProperty("discountPercent").GetDecimal(), proposed.GetProperty("prices").GetArrayLength()));
+
+        var day = DateOnly.FromDateTime(DateTime.UtcNow);
+        object Lines(decimal discount) => new[] { new { itemCode = "PAPER", incomeAccountCode = "4000", description = "A4 paper", quantity = 20m, unitPrice = 760m, taxCode = "V16", discountPercent = discount } };
+        var quote = await Expect(await m.PostAsJsonAsync("/api/v1/sales/quotes", new { customerCode = "C1", quoteDate = day, validUntil = day.AddDays(7), lines = Lines(50m) }, Ct), HttpStatusCode.Created);
+        var path = $"sales/quotes/{quote.GetProperty("id").GetGuid()}";
+        var corrected = await Expect(await m.PutAsJsonAsync($"/api/v1/{path}", new { customerCode = "C1", quoteDate = day, validUntil = day.AddDays(7), lines = Lines(10m) }, Ct), HttpStatusCode.OK);
+        Assert.Equal((13_680m, 2_188.80m), (corrected.GetProperty("netTotal").GetDecimal(), corrected.GetProperty("taxTotal").GetDecimal()));
+        Assert.Equal(722m, corrected.GetProperty("lines")[0].GetProperty("agreedPrice").GetDecimal()); // 760 less 5%
+        await Approve(path);
+        Assert.True(await SqlRefused("UPDATE sales.sales_quotes SET net_total = 1"));
+        Assert.True(await SqlRefused("DELETE FROM sales.sales_quote_lines"));
+
+        object Order() => new { customerCode = "C1", orderDate = day, warehouseCode = "MAIN", quoteId = quote.GetProperty("id").GetGuid(), lines = Lines(10m) };
+        var order = await Expect(await m.PostAsJsonAsync("/api/v1/sales/sales-orders", Order(), Ct), HttpStatusCode.Created);
+        Assert.Equal(684m, order.GetProperty("lines")[0].GetProperty("unitPrice").GetDecimal());
+        Assert.NotEqual(HttpStatusCode.Created, (await m.PostAsJsonAsync("/api/v1/sales/sales-orders", Order(), Ct)).StatusCode); // once
+        Assert.True(await SqlRefused("UPDATE sales.sales_order_lines SET discount_percent = 0 WHERE discount_percent = 10"));
+
+        await Expect(await Checker.PostAsJsonAsync($"/api/v1/sales/sales-orders/{order.GetProperty("id").GetGuid()}/reject", new { remarks = "Too low" }, Ct), HttpStatusCode.OK);
+        Assert.Equal("Open", (await Expect(await m.GetAsync($"/api/v1/{path}", Ct), HttpStatusCode.OK)).GetProperty("outcome").GetString());
+        await Expect(await m.PostAsJsonAsync($"/api/v1/{path}/extend", new { validUntil = day.AddDays(30) }, Ct), HttpStatusCode.OK);
+        await Expect(await m.PostAsJsonAsync($"/api/v1/{path}/decline", new { reason = "Bought elsewhere" }, Ct), HttpStatusCode.OK);
+        Assert.True(await SqlRefused("UPDATE sales.sales_quotes SET outcome = 'Open', decline_reason = NULL"));
+    }
+
+    [Fact]
     public async Task Service_purchase_without_stock_and_cancelled_orders()
     {
         await SetUpAsync();

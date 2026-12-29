@@ -225,8 +225,15 @@ Rates checked on 2026-12-29: PAYE bands, relief 2,400 and the levy (KRA PAYE gui
 NITA 50 (KRA notice, seen through search only). Not confirmed at the source: that the Finance Act 2026 left PAYE alone (third-party guides), KRA's P10 columns (S24's order used),
 whether "two thirds" is of basic or of all wages. Watch: Feb 2027 NSSF year 5; a Treasury bill to change the first PAYE band.
 
+**Quotes and price lists (2026-12-29, `sales/007`-`008`).** Quote `QUO-` (policy `sales.quote`), also for someone who is not a customer yet; outcome open, ordered or
+declined, expired by date. "Make order" copies it with prices as quoted; the quote opens again when that order is rejected or cancelled. Price lists: a price has a first
+day and a quantity it starts at, one list is the default; a customer can have another list and a percentage off. A line keeps list price, discount and the price
+after it; a price below the agreed one shows "Usually ..." to the approver, it is not refused. Prices: `sales.prices.edit`; quotes use the permissions of orders.
+Forms read `GET sales/choices` (names only, through contracts), so a seller needs no ledger or inventory permission.
+
 ## Progress score (70 / 100 on 2026-12-29)
 
+Changed 2026-12-29: Sales 65 to 74 (quotes, price lists, customer prices, line discounts built and tried); the total stays 70.
 Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 built and tried), Tax 60 to 64 (payroll taxes start from payroll).
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
@@ -242,7 +249,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Fixed assets | 75% | part-month depreciation, partial disposal, maintenance |
 | Inventory | 68% | basics missing: batches and expiry, units, item groups |
 | Procurement | 72% | no requisitions or quotations from suppliers; no price tolerance |
-| Sales | 65% | basics missing: quotes, price lists, discounts |
+| Sales | 74% | no credit-limit check, no reserved stock, no deposits or pro-forma |
 | Point of sale | 62% | no price list or barcode, no refund after cash-up, no offline tills |
 | HR, leave, attendance, payroll | 77% | no bank file, loans or KRA upload files; an accountant has not checked a month |
 | Tax | 64% | live eTIMS and iTax files (outside: KRA) |
@@ -320,11 +327,13 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [ ] Landed cost; partial over-delivery tolerance
 - [ ] Budget commitments from open orders (ties to Budgets pending item)
 - [ ] GRNI rounding: receipt and bill round per line separately, may leave cents in GRNI on split invoices
+- [ ] The purchase forms still need `fin.ap.view`, `inv.stock.view` and `fin.accounts.view` to fill their lists; give Procurement its own `choices` like Sales
 - [ ] Licence check: `proc` needs `inv` enabled (manifest says so; host does not enforce dependencies yet)
 
 **Sales (sales)**
-- [ ] Quotes (and convert quote → order)
-- [ ] Price lists, customer prices, line and order discounts
+- [x] Quotes and quote → order; price lists, prices per customer, line discounts (2026-12-29)
+- [ ] Prices: a discount on the whole order, prices for services (only stock items have one), promotions with an end date, prices with tax included, approval of a price change
+- [ ] Quotes: copy or new version of one, customer accepts on-line, quote from a CRM opportunity, making the customer from a quote
 - [ ] Credit-limit / overdue check when the order is approved (AR has ExposureAsync; not called from sales yet)
 - [x] Returns from customer (stock back in + AR credit note) (2026-12-29)
 - [ ] Returns: one invoice per return; a waiting return is rejected, not corrected; a replacement is a new order; no printed return note; when finance rejects the credit note the return stays booked (enter a credit note by hand)
@@ -403,7 +412,7 @@ Works today: everything goes through the API in `contracts/openapi.yaml`; an app
 - [ ] The shift list reads every sale of up to 500 shifts to add up totals: slow in a busy shop, needs a summary query
 - [ ] Item codes longer than 20 characters (Inventory allows 30) cannot be sold at a till
 - [ ] Refunds/returns after cash-up (credit receipt, stock back in), exchanges
-- [ ] Price lists and item prices from Inventory/Sales (today the till sends the price; `GET pos/tills/{code}/catalog` offers the price last sold for in 90 days), discounts and promotions, barcode lookup
+- [ ] Use the price lists of Sales (today the till sends the price; `GET pos/tills/{code}/catalog` offers the price last sold for in 90 days), discounts and promotions, barcode lookup
 - [ ] Customers on account (sale to an AR customer via `IReceivablesService`), loyalty points
 - [ ] Cash drops / pay-outs / float top-ups during a shift; denomination count at cash-up; variance approval above a limit
 - [ ] Offline mode proper: device registration, per-device receipt series, sync endpoint for a batch of sales
@@ -576,7 +585,7 @@ Works today: everything goes through the API in `contracts/openapi.yaml`; an app
 - [x] Inventory screens (2026-12-23): items (own page with stock per warehouse and stock card), warehouses, stock documents (receive, issue, move, count; approve, post again), balances, reorder list. API: `createdBy`/`createdAt` on stock documents, `documentId` on moves, `GET inv/accounts` (account names for people without the ledger; `Ledger.Contracts.IAccountList`)
 - [ ] Inventory: print a count sheet or document, make a purchase order from the reorder list with its items filled in, search beyond the newest 500 documents, item categories, barcode, batches and expiry dates, balances as at a past date, stock per branch
 - [x] Sales screens (2026-12-24): sales orders (new, approve, close, cancel; views still to deliver, late, delivered but not invoiced), deliveries (part deliveries, what is in stock beside each line, post again), invoices from deliveries into Receivables. API: sales orders are numbered `SO-` (were `PO-`), `createdBy`/`createdAt` on orders and deliveries. Order form and close/cancel shared with Procurement (`components/orders`)
-- [ ] Sales: quotations, returns and credit notes from a delivery, prices kept per item or customer, discounts, an own income account per stock line (the form uses one for all; the API can), search beyond the newest 500, a demo user for selling (a seller also needs `fin.ar.view`, `inv.stock.view` and `fin.accounts.view` for the tax codes)
+- [ ] Sales: an own income account per stock line (the form uses one for all; the API can), search beyond the newest 500
 - [x] Point of sale screens (2026-12-24): Sell (open a shift, tap/search/scan items, last price and tax filled in, stock left, split payment, change, receipt), shifts (cash-up without showing what is expected, short/over, post again, void a sale), tills, payment methods
 - [ ] Point of sale screens: names of the ledger account and warehouse need `inv.stock.view` as well as `pos.setup.manage`; the ledger journal is shown as a number, without a link
 - [x] Fixed assets screens (2026-12-24): register with totals, new asset (also taken on from an old register), depreciation to come, moves, additions/revaluations/write-downs, disposals with gain or loss, depreciation runs month by month with a preview, categories; journals and post again

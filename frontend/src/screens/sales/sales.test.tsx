@@ -32,7 +32,10 @@ const line = {
   incomeAccountCode: "4000",
   description: "Soda 500ml",
   quantity: 100,
+  basePrice: 80,
+  discountPercent: 0,
   unitPrice: 80,
+  agreedPrice: null as number | null,
   taxCode: "V16",
   net: 8000,
   delivered: 0,
@@ -50,6 +53,8 @@ const order: SalesOrder = {
   warehouseCode: "SHOP",
   reference: null,
   notes: null,
+  quoteId: null,
+  quoteNumber: null,
   state: "Open",
   netTotal: 8000,
   status: "Approved",
@@ -83,20 +88,19 @@ const delivery = {
 };
 const ordersPath = "GET /api/v1/sales/sales-orders";
 const lists = {
-  "GET /api/v1/ledger/ar/customers": [
-    { id: "c1", code: "C1", name: "Hill Hotel", currencyCode: "KES", isActive: true, paymentTermsDays: 30 },
-  ],
-  "GET /api/v1/inv/items": [{ id: "i1", code: "SODA", name: "Soda 500ml", isActive: true }],
-  "GET /api/v1/inv/warehouses": [{ id: "w1", code: "SHOP", name: "Shop floor", isActive: true }],
-  "GET /api/v1/inv/accounts": [
-    { code: "4000", name: "Sales", type: "Income" },
-    { code: "4100", name: "Transport", type: "Income" },
-    { code: "6100", name: "Repairs", type: "Expense" },
-  ],
+  "GET /api/v1/sales/choices": {
+    baseCurrencyCode: "KES",
+    customers: [{ code: "C1", name: "Hill Hotel", currencyCode: "KES", isActive: true }],
+    items: [{ code: "SODA", name: "Soda 500ml", isActive: true }],
+    warehouses: [{ code: "SHOP", name: "Shop floor", isActive: true }],
+    incomeAccounts: [
+      { code: "4000", name: "Sales", isActive: true },
+      { code: "4100", name: "Transport", isActive: true },
+    ],
+    taxCodes: [{ code: "V16", name: "VAT", rate: 16 }],
+  },
   "GET /api/v1/inv/balances": [{ itemCode: "SODA", warehouseCode: "SHOP", quantity: 40 }],
-  "GET /api/v1/ledger/tax-codes": [
-    { code: "V16", rate: 16, outputAccountCode: "2200", isActive: true, status: "Approved" },
-  ],
+  "GET /api/v1/sales/prices": { priceListCode: null, priceListName: null, discountPercent: 0, prices: [] },
   "GET /api/v1/sales/deliveries": [],
   "GET /api/v1/sales/sales-invoices": [],
   "GET /api/v1/sales/returns": [],

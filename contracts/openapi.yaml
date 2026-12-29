@@ -3660,6 +3660,308 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SupplierInvoiceDto" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/quotes:
+    get:
+      tags: [sales]
+      operationId: listSalesQuotes
+      summary: 'Newest 500.'
+      parameters:
+        - { name: outcome, in: query, required: false, schema: { $ref: "#/components/schemas/QuoteOutcome" } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SalesQuoteDto" } }
+    post:
+      tags: [sales]
+      operationId: createSalesQuote
+      summary: 'Number QUO-nnnnnn. Nothing is booked or reserved. For a customer, or for a name and a currency when they are not one yet. Approval per policy sales.quote.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSalesQuoteRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesQuoteDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/quotes/{id}:
+    get:
+      tags: [sales]
+      operationId: getSalesQuote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesQuoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [sales]
+      operationId: correctSalesQuote
+      summary: 'Corrects one that still waits for approval. It keeps its number and waits again.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSalesQuoteRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesQuoteDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/quotes/{id}/approve:
+    post:
+      tags: [sales]
+      operationId: approveSalesQuote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesQuoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/quotes/{id}/reject:
+    post:
+      tags: [sales]
+      operationId: rejectSalesQuote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesQuoteDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/quotes/{id}/decline:
+    post:
+      tags: [sales]
+      operationId: declineSalesQuote
+      summary: 'The customer said no. Final.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeclineQuoteRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesQuoteDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/quotes/{id}/extend:
+    post:
+      tags: [sales]
+      operationId: extendSalesQuote
+      summary: 'The same prices for longer.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExtendQuoteRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesQuoteDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/choices:
+    get:
+      tags: [sales]
+      operationId: getSalesChoices
+      summary: What the sales forms offer (names only), for users who may see neither the ledger nor the inventory.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesChoicesDto" }
+  /api/v1/sales/prices:
+    get:
+      tags: [sales]
+      operationId: proposeSalePrices
+      summary: 'What to propose on a quote or order: the prices in force on a day, from the customer own list and the default one, and the discount of the customer.'
+      parameters:
+        - { name: customerCode, in: query, required: false, schema: { type: string } }
+        - { name: currencyCode, in: query, required: false, description: Without a customer., schema: { type: string } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalePricesDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/price-lists:
+    get:
+      tags: [sales]
+      operationId: listPriceLists
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PriceListDto" } }
+    post:
+      tags: [sales]
+      operationId: createPriceList
+      summary: 'As the default it takes the place of the one before, in its currency.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePriceListRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceListPricesDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/price-lists/{code}:
+    get:
+      tags: [sales]
+      operationId: getPriceList
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceListPricesDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [sales]
+      operationId: updatePriceList
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdatePriceListRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceListPricesDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/price-lists/{code}/prices:
+    post:
+      tags: [sales]
+      operationId: setListPrices
+      summary: 'Adds prices, or corrects those with the same item, quantity and day. All of them or none.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetPricesRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceListPricesDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/price-lists/{code}/prices/{priceId}:
+    delete:
+      tags: [sales]
+      operationId: removeListPrice
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: priceId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceListPricesDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/customer-terms:
+    get:
+      tags: [sales]
+      operationId: listCustomerTerms
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CustomerTermsDto" } }
+  /api/v1/sales/customer-terms/{customerCode}:
+    put:
+      tags: [sales]
+      operationId: setCustomerTerms
+      summary: 'No list and no discount: back to what everybody has.'
+      parameters:
+        - { name: customerCode, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetCustomerTermsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerTermsDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/sales/sales-orders:
     get:
       tags: [sales]
@@ -12807,6 +13109,191 @@ components:
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/SupplierInvoiceLineDto" } }
+    QuoteOutcome:
+      type: string
+      description: Ordered = an order was made from it. Open again when that order is rejected or cancelled.
+      enum: [Open, Ordered, Declined]
+    CreateSalesQuoteRequest:
+      type: object
+      required: [quoteDate, validUntil, lines]
+      properties:
+        customerCode: { type: [string, "null"], maxLength: 20, description: "Null: not a customer yet." }
+        customerName: { type: [string, "null"], maxLength: 200, description: "Without a customer." }
+        currencyCode: { type: [string, "null"], maxLength: 3, description: "Without a customer." }
+        quoteDate: { type: string, format: date }
+        validUntil: { type: string, format: date, description: "The last day it can be accepted." }
+        reference: { type: [string, "null"], maxLength: 50 }
+        notes: { type: [string, "null"], maxLength: 500 }
+        lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/SalesOrderLineRequest" } }
+    DeclineQuoteRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 200 }
+    ExtendQuoteRequest:
+      type: object
+      required: [validUntil]
+      properties:
+        validUntil: { type: string, format: date }
+    SalesQuoteLineDto:
+      type: object
+      required: [lineNo, itemCode, incomeAccountCode, description, quantity, basePrice, discountPercent, unitPrice, agreedPrice, taxCode, net, tax]
+      properties:
+        lineNo: { type: integer }
+        itemCode: { type: [string, "null"] }
+        incomeAccountCode: { type: string }
+        description: { type: string }
+        quantity: { type: number }
+        basePrice: { type: number, description: "Before the discount." }
+        discountPercent: { type: number }
+        unitPrice: { type: number, description: "After the discount, 6 decimals." }
+        agreedPrice: { type: [number, "null"], description: "What the customer pays by price list and terms on the day of the document; null when no price is kept." }
+        taxCode: { type: [string, "null"] }
+        net: { type: number }
+        tax: { type: number }
+    SalesQuoteDto:
+      type: object
+      required: [id, number, customerCode, customerName, currencyCode, quoteDate, validUntil, reference, notes, outcome, declineReason, orderId, orderNumber, netTotal, taxTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        customerCode: { type: [string, "null"] }
+        customerName: { type: string }
+        currencyCode: { type: string }
+        quoteDate: { type: string, format: date }
+        validUntil: { type: string, format: date }
+        reference: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        outcome: { $ref: "#/components/schemas/QuoteOutcome" }
+        declineReason: { type: [string, "null"] }
+        orderId: { type: [string, "null"], format: uuid }
+        orderNumber: { type: [string, "null"] }
+        netTotal: { type: number }
+        taxTotal: { type: number, description: "With the tax rates of the day it was made." }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        changedBy: { type: [string, "null"] }
+        changedAt: { type: string, format: date-time }
+        lines: { type: array, items: { $ref: "#/components/schemas/SalesQuoteLineDto" } }
+    CreatePriceListRequest:
+      type: object
+      required: [code, name, currencyCode, isDefault]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 100 }
+        currencyCode: { type: string, maxLength: 3 }
+        isDefault: { type: boolean }
+    UpdatePriceListRequest:
+      type: object
+      required: [name, isDefault, isActive]
+      properties:
+        name: { type: string, maxLength: 100 }
+        isDefault: { type: boolean }
+        isActive: { type: boolean }
+    PriceRequest:
+      type: object
+      required: [itemCode, minQuantity, effectiveFrom, unitPrice]
+      properties:
+        itemCode: { type: string, maxLength: 30 }
+        minQuantity: { type: number, minimum: 0, description: "0 for any quantity." }
+        effectiveFrom: { type: string, format: date }
+        unitPrice: { type: number, minimum: 0, description: "Before tax, up to 6 decimals." }
+    SetPricesRequest:
+      type: object
+      required: [prices]
+      properties:
+        prices: { type: array, minItems: 1, maxItems: 2000, items: { $ref: "#/components/schemas/PriceRequest" } }
+    PriceListDto:
+      type: object
+      required: [code, name, currencyCode, isDefault, isActive, customers]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        currencyCode: { type: string }
+        isDefault: { type: boolean }
+        isActive: { type: boolean }
+        customers: { type: integer, description: "How many customers have it as their own." }
+    ListPriceDto:
+      type: object
+      required: [id, itemCode, minQuantity, effectiveFrom, unitPrice, lastChangedBy]
+      properties:
+        id: { type: string, format: uuid }
+        itemCode: { type: string }
+        minQuantity: { type: number }
+        effectiveFrom: { type: string, format: date }
+        unitPrice: { type: number }
+        lastChangedBy: { type: string }
+    PriceListPricesDto:
+      type: object
+      required: [list, prices]
+      properties:
+        list: { $ref: "#/components/schemas/PriceListDto" }
+        prices: { type: array, items: { $ref: "#/components/schemas/ListPriceDto" } }
+    SetCustomerTermsRequest:
+      type: object
+      required: [discountPercent]
+      properties:
+        priceListCode: { type: [string, "null"], maxLength: 20 }
+        discountPercent: { type: number, minimum: 0, maximum: 100 }
+    CustomerTermsDto:
+      type: object
+      required: [customerCode, priceListCode, discountPercent]
+      properties:
+        customerCode: { type: string }
+        priceListCode: { type: [string, "null"] }
+        discountPercent: { type: number }
+    SalesChoiceDto:
+      type: object
+      required: [code, name, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+    SalesCustomerChoiceDto:
+      type: object
+      required: [code, name, currencyCode, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        currencyCode: { type: string }
+        isActive: { type: boolean }
+    SalesTaxChoiceDto:
+      type: object
+      required: [code, name, rate]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        rate: { type: number }
+    SalesChoicesDto:
+      type: object
+      required: [baseCurrencyCode, customers, items, warehouses, incomeAccounts, taxCodes]
+      description: Customers, items and warehouses also when no longer in use, as old records still name them.
+      properties:
+        baseCurrencyCode: { type: [string, "null"] }
+        customers: { type: array, items: { $ref: "#/components/schemas/SalesCustomerChoiceDto" } }
+        items: { type: array, items: { $ref: "#/components/schemas/SalesChoiceDto" } }
+        warehouses: { type: array, items: { $ref: "#/components/schemas/SalesChoiceDto" } }
+        incomeAccounts: { type: array, items: { $ref: "#/components/schemas/SalesChoiceDto" } }
+        taxCodes: { type: array, items: { $ref: "#/components/schemas/SalesTaxChoiceDto" } }
+    SalePriceDto:
+      type: object
+      required: [itemCode, minQuantity, unitPrice]
+      properties:
+        itemCode: { type: string }
+        minQuantity: { type: number }
+        unitPrice: { type: number }
+    SalePricesDto:
+      type: object
+      required: [priceListCode, priceListName, discountPercent, prices]
+      properties:
+        priceListCode: { type: [string, "null"] }
+        priceListName: { type: [string, "null"] }
+        discountPercent: { type: number, description: "Of the customer, for every line." }
+        prices: { type: array, items: { $ref: "#/components/schemas/SalePriceDto" } }
     SalesOrderLineRequest:
       type: object
       required: [incomeAccountCode, description, quantity, unitPrice]
@@ -12816,7 +13303,8 @@ components:
         incomeAccountCode: { type: string, maxLength: 20 }
         description: { type: string, maxLength: 200 }
         quantity: { type: number, exclusiveMinimum: 0 }
-        unitPrice: { type: number, minimum: 0, description: "Customer currency, net of tax, up to 6 decimals." }
+        unitPrice: { type: number, minimum: 0, description: "Customer currency, net of tax, before the discount, up to 6 decimals." }
+        discountPercent: { type: number, minimum: 0, maximum: 100, default: 0, description: "Taken off the unit price; at most 2 decimals." }
         taxCode: { type: [string, "null"], maxLength: 20 }
     CreateSalesOrderRequest:
       type: object
@@ -12828,17 +13316,21 @@ components:
         warehouseCode: { type: [string, "null"], maxLength: 30, description: "Warehouse stock leaves from; required when there are stock lines." }
         reference: { type: [string, "null"], maxLength: 50 }
         notes: { type: [string, "null"], maxLength: 500 }
+        quoteId: { type: [string, "null"], format: uuid, description: "Made from this quote, which is then accepted. Not read when an order is corrected." }
         lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/SalesOrderLineRequest" } }
     SalesOrderLineDto:
       type: object
-      required: [lineNo, itemCode, incomeAccountCode, description, quantity, unitPrice, taxCode, net, delivered, invoiced, returned]
+      required: [lineNo, itemCode, incomeAccountCode, description, quantity, basePrice, discountPercent, unitPrice, agreedPrice, taxCode, net, delivered, invoiced, returned]
       properties:
         lineNo: { type: integer }
         itemCode: { type: [string, "null"] }
         incomeAccountCode: { type: string }
         description: { type: string }
         quantity: { type: number }
-        unitPrice: { type: number }
+        basePrice: { type: number, description: "Before the discount." }
+        discountPercent: { type: number }
+        unitPrice: { type: number, description: "After the discount, 6 decimals; what is invoiced." }
+        agreedPrice: { type: [number, "null"], description: "What the customer pays by price list and terms on the day of the order; null when no price is kept." }
         taxCode: { type: [string, "null"] }
         net: { type: number }
         delivered: { type: number }
@@ -12846,7 +13338,7 @@ components:
         returned: { type: number, description: "Came back before it was invoiced; still to invoice = delivered - returned - invoiced." }
     SalesOrderDto:
       type: object
-      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
+      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, quoteId, quoteNumber, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [SO-000001] }
@@ -12858,6 +13350,8 @@ components:
         warehouseCode: { type: [string, "null"] }
         reference: { type: [string, "null"] }
         notes: { type: [string, "null"] }
+        quoteId: { type: [string, "null"], format: uuid }
+        quoteNumber: { type: [string, "null"] }
         state: { $ref: "#/components/schemas/OrderState" }
         netTotal: { type: number }
         status: { $ref: "#/components/schemas/ApprovalStatus" }

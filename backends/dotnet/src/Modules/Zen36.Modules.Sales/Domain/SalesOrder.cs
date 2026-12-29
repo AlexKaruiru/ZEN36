@@ -14,10 +14,6 @@ public enum OrderState
     Cancelled,
 }
 
-/// <param name="ItemCode">Stock line (issued from inventory on delivery); null for a service line.</param>
-/// <param name="IncomeAccountCode">Income account credited when invoiced (every line).</param>
-public sealed record OrderLineInput(string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
-
 /// <summary>
 /// A sales order (approval per policy "sales.sales_order"). No journal: stock leaves at cost on delivery (Dr cost of
 /// sales, Cr inventory) and revenue is booked when the delivered quantity is invoiced (an AR invoice). Prices are in
@@ -50,6 +46,11 @@ public sealed class SalesOrder : ApprovableEntity
     public string? Reference { get; private set; }
 
     public string? Notes { get; private set; }
+
+    /// <summary>The quote it was made from.</summary>
+    public Guid? QuoteId { get; private set; }
+
+    public string? QuoteNumber { get; private set; }
 
     public OrderState State { get; private set; } = OrderState.Open;
 
@@ -112,6 +113,17 @@ public sealed class SalesOrder : ApprovableEntity
         return order;
     }
 
+    public Result MadeFrom(SalesQuote quote, DateOnly today)
+    {
+        var ordered = quote.Order(this, today);
+        if (ordered.IsSuccess)
+        {
+            (QuoteId, QuoteNumber) = (quote.Id, quote.Number);
+        }
+
+        return ordered;
+    }
+
     /// <summary>Takes over everything but the number from a freshly checked copy, while this one still waits for approval.</summary>
     public Result Correct(SalesOrder copy)
     {
@@ -119,6 +131,11 @@ public sealed class SalesOrder : ApprovableEntity
         if (allowed.IsFailure)
         {
             return allowed;
+        }
+
+        if (QuoteNumber is not null && (copy.CustomerCode != CustomerCode || copy.CurrencyCode != CurrencyCode))
+        {
+            return SalesErrors.QuoteForOther(QuoteNumber, CustomerCode, CurrencyCode);
         }
 
         CustomerCode = copy.CustomerCode;
@@ -299,7 +316,16 @@ public sealed class SalesOrderLine : Entity
 
     public decimal Quantity { get; private set; }
 
+    /// <summary>Before the discount.</summary>
+    public decimal BasePrice { get; private set; }
+
+    public decimal DiscountPercent { get; private set; }
+
+    /// <summary>What is paid for one: the price less the discount.</summary>
     public decimal UnitPrice { get; private set; }
+
+    /// <summary>What the customer pays by price list and terms on the day of the order, for the approver to compare; null: no price is kept for it.</summary>
+    public decimal? AgreedPrice { get; private set; }
 
     public string? TaxCode { get; private set; }
 
@@ -324,28 +350,17 @@ public sealed class SalesOrderLine : Entity
 
     internal static Result<SalesOrderLine> Create(Guid orderId, int lineNo, OrderLineInput input, int decimals)
     {
-        var item = string.IsNullOrWhiteSpace(input.ItemCode) ? null : input.ItemCode.Trim().ToUpperInvariant();
-        var account = string.IsNullOrWhiteSpace(input.IncomeAccountCode) ? null : input.IncomeAccountCode.Trim();
-        if (account is null || item?.Length > 30 || account?.Length > 20
-            || string.IsNullOrWhiteSpace(input.Description) || input.Description.Trim().Length > 200
-            || input.Quantity <= 0 || decimal.Round(input.Quantity, 4) != input.Quantity
-            || input.UnitPrice < 0 || decimal.Round(input.UnitPrice, 6) != input.UnitPrice
-            || input.TaxCode?.Trim().Length > 20)
+        var line = LinePrice.Check(input, lineNo, decimals);
+        if (line.IsFailure)
         {
-            return SalesErrors.LineInvalid(lineNo);
+            return line.Error;
         }
 
+        var l = line.Value;
         return new SalesOrderLine
         {
-            OrderId = orderId,
-            LineNo = lineNo,
-            ItemCode = item,
-            IncomeAccountCode = account!,
-            Description = input.Description.Trim(),
-            Quantity = input.Quantity,
-            UnitPrice = input.UnitPrice,
-            TaxCode = string.IsNullOrWhiteSpace(input.TaxCode) ? null : input.TaxCode.Trim().ToUpperInvariant(),
-            Net = decimal.Round(input.Quantity * input.UnitPrice, decimals, MidpointRounding.AwayFromZero),
+            OrderId = orderId, LineNo = lineNo, ItemCode = l.ItemCode, IncomeAccountCode = l.IncomeAccountCode, Description = l.Description, Quantity = l.Quantity,
+            BasePrice = l.BasePrice, DiscountPercent = l.DiscountPercent, UnitPrice = l.UnitPrice, AgreedPrice = l.AgreedPrice, TaxCode = l.TaxCode, Net = l.Net,
         };
     }
 

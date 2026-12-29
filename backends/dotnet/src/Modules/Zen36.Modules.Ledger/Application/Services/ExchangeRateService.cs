@@ -17,7 +17,7 @@ public sealed class ExchangeRateService(
     ICurrentUser currentUser,
     IClock clock,
     IApprovalPolicy approvals,
-    IValidator<CreateExchangeRateRequest> validator) : IExchangeRateAdminService, IExchangeRateService
+    IValidator<CreateExchangeRateRequest> validator) : IExchangeRateAdminService, IExchangeRateService, IBaseCurrency
 {
     public async Task<IReadOnlyList<ExchangeRateDto>> ListAsync(string? currencyCode, DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
         (await rates.ListAsync(currencyCode?.Trim().ToUpperInvariant(), from, to, cancellationToken)).Select(r => r.ToDto()).ToList();
@@ -92,6 +92,8 @@ public sealed class ExchangeRateService(
         var c = result.Value;
         return new ConversionDto(c.CurrencyCode, c.Amount, c.BaseCurrencyCode, c.Rate, c.RateDate, c.BaseAmount);
     }
+
+    public async Task<string?> GetCodeAsync(CancellationToken cancellationToken) => (await currencies.GetBaseAsync(cancellationToken))?.Code;
 
     public async Task<Result<CurrencyConversion>> ConvertToBaseAsync(string currencyCode, decimal amount, DateOnly date, CancellationToken cancellationToken)
     {

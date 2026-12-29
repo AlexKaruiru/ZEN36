@@ -19,6 +19,7 @@ internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOr
         b.Property(x => x.Reference).HasMaxLength(50);
         b.Property(x => x.Notes).HasMaxLength(500);
         b.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.QuoteNumber).HasMaxLength(20);
         b.Property(x => x.NetTotal).HasPrecision(19, 4);
         b.Ignore(x => x.IsOpen);
         b.HasIndex(x => x.Number).IsUnique();
@@ -45,6 +46,9 @@ internal sealed class SalesOrderLineConfiguration : IEntityTypeConfiguration<Sal
         b.Property(x => x.UnitPrice).HasPrecision(19, 6);
         b.Property(x => x.TaxCode).HasMaxLength(20);
         b.Property(x => x.Net).HasPrecision(19, 4);
+        b.Property(x => x.BasePrice).HasPrecision(19, 6);
+        b.Property(x => x.DiscountPercent).HasPrecision(5, 2);
+        b.Property(x => x.AgreedPrice).HasPrecision(19, 6);
         b.Property(x => x.Delivered).HasPrecision(19, 4);
         b.Property(x => x.Invoiced).HasPrecision(19, 4);
         b.Property(x => x.Returned).HasPrecision(19, 4).HasDefaultValue(0m);

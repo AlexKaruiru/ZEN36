@@ -17,6 +17,8 @@ export interface DraftLine {
   quantity: string;
   unitPrice: string;
   taxCode: string;
+  /** Percent off the unit price; only with `discount`. */
+  discount?: string;
 }
 
 export const emptyLine = (key = 1): DraftLine => ({
@@ -49,16 +51,21 @@ interface SavedLine {
 
 const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
+/** The unit price less a discount in percent, to 6 decimals as the backend keeps it. */
+export const afterDiscount = (price: number, percent: number) =>
+  Math.round(price * (100 - percent) * 1e4) / 1e6;
+
 /** What the lines come to while typing. Only a help: the backend works out the amounts that count. */
 export function estimate(
-  lines: Pick<DraftLine, "quantity" | "unitPrice" | "taxCode">[],
+  lines: Pick<DraftLine, "quantity" | "unitPrice" | "taxCode" | "discount">[],
   taxCodes: Pick<TaxCode, "code" | "rate">[],
 ) {
   const rates = new Map(taxCodes.map((t) => [t.code, t.rate]));
   let net = 0;
   let tax = 0;
   for (const l of lines) {
-    const amount = cents((parseAmount(l.quantity) || 0) * (parseAmount(l.unitPrice) || 0));
+    const price = afterDiscount(parseAmount(l.unitPrice) || 0, parseAmount(l.discount ?? "") || 0);
+    const amount = cents((parseAmount(l.quantity) || 0) * price);
     net += amount;
     tax += cents((amount * (rates.get(l.taxCode) ?? 0)) / 100);
   }
@@ -73,6 +80,12 @@ interface DocumentLinesProps {
   /** Which side of the tax code applies. */
   tax: "output" | "input";
   currency?: string;
+  /** Also asks a discount on each line. */
+  discount?: boolean;
+  /** Of a module whose users may not see the ledger; otherwise the ledger's own. */
+  taxCodes?: Pick<TaxCode, "code" | "rate">[];
+  /** A remark under the price of a line. */
+  priceHint?: (line: DraftLine) => string | undefined;
   /** Asks something else than an account, before the description: a stock item, say. */
   target?: {
     label: string;
@@ -80,15 +93,30 @@ interface DocumentLinesProps {
   };
 }
 
-const grid = "lg:grid-cols-[2fr_1.6fr_5rem_8rem_8rem_2.25rem]";
+const grids = {
+  plain: "lg:grid-cols-[2fr_1.6fr_5rem_8rem_8rem_2.25rem]",
+  discount: "lg:grid-cols-[2fr_1.6fr_5rem_8rem_5rem_8rem_2.25rem]",
+};
 
 /** The lines of an invoice, bill or order: what, which account, how many, price, tax; with totals. */
-export function DocumentLines({ lines, onChange, accountType, tax, currency, target }: DocumentLinesProps) {
-  const { data = [] } = useTaxCodes();
-  const taxCodes = data.filter(
+export function DocumentLines({
+  lines,
+  onChange,
+  accountType,
+  tax,
+  currency,
+  discount,
+  priceHint,
+  target,
+  taxCodes: own,
+}: DocumentLinesProps) {
+  const grid = grids[discount ? "discount" : "plain"];
+  const { data = [] } = useTaxCodes(!own);
+  const usable = data.filter(
     (t) =>
       t.isActive && t.status === "Approved" && (tax === "output" ? t.outputAccountCode : t.inputAccountCode),
   );
+  const taxCodes = own ?? usable;
   const totals = estimate(lines, taxCodes);
   const update = (key: number, patch: Partial<DraftLine>) =>
     onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -116,6 +144,7 @@ export function DocumentLines({ lines, onChange, accountType, tax, currency, tar
         ))}
         <span className="text-right">{msg("doc.quantity")}</span>
         <span className="text-right">{msg("doc.unitPrice")}</span>
+        {discount && <span className="text-right">{msg("doc.discount")}</span>}
         <span>{msg("doc.tax")}</span>
       </div>
       <ul className="space-y-4 lg:space-y-2">
@@ -152,12 +181,20 @@ export function DocumentLines({ lines, onChange, accountType, tax, currency, tar
                 onChange={(e) => update(line.key, { quantity: e.target.value })}
               />
             </Field>
-            <Field label={msg("doc.unitPrice")} required className={label}>
+            <Field label={msg("doc.unitPrice")} required hint={priceHint?.(line)} className={label}>
               <AmountInput
                 value={line.unitPrice}
                 onChange={(e) => update(line.key, { unitPrice: e.target.value })}
               />
             </Field>
+            {discount && (
+              <Field label={msg("doc.discount")} className={label}>
+                <AmountInput
+                  value={line.discount ?? ""}
+                  onChange={(e) => update(line.key, { discount: e.target.value })}
+                />
+              </Field>
+            )}
             <Field label={msg("doc.tax")} className={label}>
               <Select value={line.taxCode} onChange={(e) => update(line.key, { taxCode: e.target.value })}>
                 <option value="">{msg("doc.noTax")}</option>
