@@ -1,5 +1,6 @@
 package com.zen36.ledger.api;
 
+import org.springframework.web.bind.annotation.PutMapping;
 import com.zen36.infrastructure.security.RequirePermission;
 import com.zen36.ledger.application.LedgerDtos.ApprovalDecisionRequest;
 import com.zen36.ledger.application.ReceivablesDtos.*;
@@ -71,6 +72,10 @@ public final class ReceivablesControllers {
         @RequirePermission("fin.ar.edit")
         public InvoiceDto create(@Valid @RequestBody CreateInvoiceRequest request) { return service.createInvoice(request); }
 
+        @PutMapping("/{id}")
+        @RequirePermission("fin.ar.edit")
+        public InvoiceDto correct(@PathVariable UUID id, @Valid @RequestBody CreateInvoiceRequest request) { return service.correctInvoice(id, request); }
+
         @PostMapping("/{id}/approve")
         @RequirePermission("fin.ar.approve")
         public InvoiceDto approve(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest decision) { return service.approveInvoice(id, decision); }
@@ -100,6 +105,10 @@ public final class ReceivablesControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("fin.ar.edit")
         public ReceiptDto create(@Valid @RequestBody CreateReceiptRequest request) { return service.createReceipt(request); }
+
+        @PutMapping("/{id}")
+        @RequirePermission("fin.ar.edit")
+        public ReceiptDto correct(@PathVariable UUID id, @Valid @RequestBody CreateReceiptRequest request) { return service.correctReceipt(id, request); }
 
         @PostMapping("/{id}/approve")
         @RequirePermission("fin.ar.approve")

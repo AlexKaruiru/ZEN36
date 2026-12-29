@@ -32,6 +32,12 @@ public class ArReceiptAllocation {
         this.amount = amount;
     }
 
+    /** Moved from a checked copy to the record that is corrected. */
+    ArReceiptAllocation of(ArReceipt other) {
+        parent = other;
+        return this;
+    }
+
     public UUID getArInvoiceId() { return arInvoiceId; }
     public BigDecimal getAmount() { return amount; }
 }

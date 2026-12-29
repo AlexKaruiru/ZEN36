@@ -13,7 +13,7 @@ import org.hibernate.annotations.SQLRestriction;
 @Entity
 @Table(name = "ap_payments", schema = "ledger")
 @SQLRestriction("is_deleted = false")
-public class ApPayment extends ApprovableEntity {
+public class ApPayment extends ApprovableEntity implements CreditSource {
 
     public static final String RECORD_TYPE = "fin.ap_payment";
 
@@ -41,6 +41,10 @@ public class ApPayment extends ApprovableEntity {
     @Column(name = "reference", length = 50)
     private String reference;
 
+    /** What was left over and used or refunded since (see {@link CreditUse}). */
+    @Column(name = "credit_used", nullable = false, precision = 19, scale = 4)
+    private BigDecimal creditUsed = BigDecimal.ZERO;
+
     @Column(name = "exchange_rate", precision = 18, scale = 8)
     private BigDecimal exchangeRate;
 
@@ -50,7 +54,7 @@ public class ApPayment extends ApprovableEntity {
     @Column(name = "journal_id")
     private UUID journalId;
 
-    @OneToMany(mappedBy = "parent", cascade = CascadeType.PERSIST)
+    @OneToMany(mappedBy = "parent", cascade = CascadeType.PERSIST, orphanRemoval = true)
     @OrderBy("id")
     private List<ApPaymentAllocation> allocations = new ArrayList<>();
 
@@ -81,6 +85,43 @@ public class ApPayment extends ApprovableEntity {
         return payment;
     }
 
+    /** Takes over everything but the number from a freshly checked copy, while this one still waits. flush: the old rows must go before the new ones. */
+    public void correct(ApPayment copy, Runnable flush) {
+        checkCanCorrect();
+        allocations.clear();
+        flush.run();
+        supplierId = copy.supplierId;
+        supplierCode = copy.supplierCode;
+        paymentDate = copy.paymentDate;
+        currencyCode = copy.currencyCode;
+        amount = copy.amount;
+        bankAccountCode = copy.bankAccountCode;
+        reference = copy.reference;
+        copy.allocations.forEach(a -> allocations.add(a.of(this)));
+        markEdited();
+    }
+
+    @Override
+    public Kind kind() { return Kind.Settlement; }
+
+    @Override
+    public UUID partyId() { return supplierId; }
+
+    @Override
+    public String partyCode() { return supplierCode; }
+
+    @Override
+    public LocalDate date() { return paymentDate; }
+
+    @Override
+    public BigDecimal available() { return isPosted() ? unallocated() : BigDecimal.ZERO; }
+
+    @Override
+    public void useCredit(BigDecimal used) {
+        checkCredit(used);
+        creditUsed = creditUsed.add(used);
+    }
+
     public void markPosted(UUID journal, BigDecimal rate, LocalDate dateOfRate) {
         if (!isApproved() || isPosted()) {
             throw LedgerErrors.paymentNotPostable(number).toException();
@@ -92,7 +133,7 @@ public class ApPayment extends ApprovableEntity {
 
     public boolean isPosted() { return journalId != null; }
 
-    public BigDecimal unallocated() { return amount.subtract(Rules.sum(allocations, ApPaymentAllocation::getAmount)); }
+    public BigDecimal unallocated() { return amount.subtract(Rules.sum(allocations, ApPaymentAllocation::getAmount)).subtract(creditUsed); }
 
     public String getNumber() { return number; }
     public UUID getSupplierId() { return supplierId; }

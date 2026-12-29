@@ -1,5 +1,6 @@
 package com.zen36.identity.application;
 
+import com.zen36.infrastructure.settings.Live;
 import com.zen36.identity.application.AuthDtos.ChangePasswordRequest;
 import com.zen36.identity.application.AuthDtos.LoginRequest;
 import com.zen36.identity.application.AuthDtos.MeDto;
@@ -33,7 +34,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.UUID;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +43,6 @@ import org.springframework.transaction.annotation.Transactional;
  * recorded (failed logins, lockouts, reuse detection) are kept: a refused request still commits its security event.
  */
 @Service
-@EnableConfigurationProperties(IamOptions.class)
 @Transactional(noRollbackFor = Error.DomainException.class)
 public class AuthService {
 
@@ -58,12 +57,12 @@ public class AuthService {
     private final EntityManager em;
     private final TokenService tokens;
     private final ModuleRegistry registry;
-    private final IamOptions options;
+    private final Live<IamOptions> options;
     private final OrganisationService organisation;
     private final PasswordHasher hasher;
 
     public AuthService(UserRepository users, RoleRepository roles, CredentialRepository credentials, RefreshTokenRepository refreshTokens,
-                       PasswordHistoryRepository history, EntityManager em, TokenService tokens, ModuleRegistry registry, IamOptions options,
+                       PasswordHistoryRepository history, EntityManager em, TokenService tokens, ModuleRegistry registry, Live<IamOptions> options,
                        OrganisationService organisation) {
         this.users = users;
         this.roles = roles;
@@ -75,7 +74,7 @@ public class AuthService {
         this.registry = registry;
         this.options = options;
         this.organisation = organisation;
-        this.hasher = new PasswordHasher(options.passwordHashIterations());
+        this.hasher = new PasswordHasher(options.get().passwordHashIterations());
     }
 
     private static OffsetDateTime now() {
@@ -97,7 +96,7 @@ public class AuthService {
 
         var check = hasher.verify(credential.getPasswordHash(), password);
         if (!check.ok()) {
-            var locked = credential.recordFailure(options.maxFailedLogins(), now);
+            var locked = credential.recordFailure(options.get().maxFailedLogins(), now);
             em.persist(new SecurityEvent(SecurityEvent.Kind.LoginFailed, user.getId(), user.getUserName(), null, ip, "Attempt " + credential.getFailedAttempts(), now));
             if (locked) {
                 em.persist(new SecurityEvent(SecurityEvent.Kind.LockedOut, user.getId(), user.getUserName(), null, ip, credential.getLockReason(), now));
@@ -115,7 +114,7 @@ public class AuthService {
         if (check.needsRehash()) {
             credential.rehash(hasher.hash(password));
         }
-        credential.recordSuccess(now, options.passwordExpiryDays());
+        credential.recordSuccess(now, options.get().passwordExpiryDays());
         em.persist(new SecurityEvent(SecurityEvent.Kind.LoginSucceeded, user.getId(), user.getUserName(), null, ip, null, now));
         return issue(user, credential, Ids.newId());
     }
@@ -142,9 +141,9 @@ public class AuthService {
             throw IdentityErrors.REFRESH_INVALID.toException();
         }
 
-        var idle = options.idleTimeoutMinutes() > 0 && token.getCreatedAt().plusMinutes(options.idleTimeoutMinutes()).isBefore(now);
+        var idle = options.get().idleTimeoutMinutes() > 0 && token.getCreatedAt().plusMinutes(options.get().idleTimeoutMinutes()).isBefore(now);
         var started = refreshTokens.familyStartedAt(token.getFamilyId());
-        var tooOld = options.sessionMaxHours() > 0 && started != null && started.plusHours(options.sessionMaxHours()).isBefore(now);
+        var tooOld = options.get().sessionMaxHours() > 0 && started != null && started.plusHours(options.get().sessionMaxHours()).isBefore(now);
         if (idle || tooOld) {
             var reason = idle ? "Idle timeout" : "Session limit";
             refreshTokens.active(token.getUserId(), token.getFamilyId()).forEach(t -> t.revoke(reason, now));
@@ -187,7 +186,7 @@ public class AuthService {
         if (problem != null) {
             throw problem.toException();
         }
-        var keep = options.passwordHistory();
+        var keep = options.get().passwordHistory();
         var recent = history.findByUserIdOrderByChangedAtDesc(user.getId(), Limit.of(Math.max(1, keep)));
         if (hasher.verify(credential.getPasswordHash(), password).ok() || recent.stream().anyMatch(h -> hasher.verify(h.getPasswordHash(), password).ok())) {
             throw IdentityErrors.passwordReused(keep).toException();
@@ -231,12 +230,12 @@ public class AuthService {
             // Dev user without a local user: the token's (header's) view only.
             var caller = CurrentUser.get();
             var granted = registry.permissions().stream().filter(caller::has).sorted().toList();
-            return new MeDto(caller.userName(), null, null, false, granted, modules, caller.orgUnits(), options.branches());
+            return new MeDto(caller.userName(), null, null, false, granted, modules, caller.orgUnits(), options.get().branches());
         }
         var credential = credentials.findById(user.getId()).orElse(null);
         var mustChange = credential != null && credential.mustChangePassword();
         return new MeDto(user.getUserName(), user.getDisplayName(), user.getEmail(), mustChange, mustChange ? List.of() : permissionsFor(user), modules,
-            organisation.effectiveScope(user.getId()), options.branches());
+            organisation.effectiveScope(user.getId()), options.get().branches());
     }
 
     /** What the user's approved, live roles grant among the switched-on modules ("*" = all), like PermissionResolver. */
@@ -255,22 +254,22 @@ public class AuthService {
     }
 
     Error passwordProblem(String password, String userName) {
-        var min = Math.max(8, options.passwordMinLength());
+        var min = Math.max(8, options.get().passwordMinLength());
         var weak = password == null || password.length() < min || password.length() > 128 || password.toLowerCase().contains(userName.toLowerCase())
-            || (options.passwordRequireLetter() && password.chars().noneMatch(Character::isLetter))
-            || (options.passwordRequireDigit() && password.chars().noneMatch(Character::isDigit))
-            || (options.passwordRequireUppercase() && password.chars().noneMatch(Character::isUpperCase))
-            || (options.passwordRequireLowercase() && password.chars().noneMatch(Character::isLowerCase))
-            || (options.passwordRequireSymbol() && password.chars().allMatch(Character::isLetterOrDigit));
+            || (options.get().passwordRequireLetter() && password.chars().noneMatch(Character::isLetter))
+            || (options.get().passwordRequireDigit() && password.chars().noneMatch(Character::isDigit))
+            || (options.get().passwordRequireUppercase() && password.chars().noneMatch(Character::isUpperCase))
+            || (options.get().passwordRequireLowercase() && password.chars().noneMatch(Character::isLowerCase))
+            || (options.get().passwordRequireSymbol() && password.chars().allMatch(Character::isLetterOrDigit));
         if (!weak) {
             return null;
         }
         var needs = new ArrayList<String>(List.of("at least " + min + " characters"));
-        if (options.passwordRequireLetter()) needs.add("a letter");
-        if (options.passwordRequireUppercase()) needs.add("an upper-case letter");
-        if (options.passwordRequireLowercase()) needs.add("a lower-case letter");
-        if (options.passwordRequireDigit()) needs.add("a digit");
-        if (options.passwordRequireSymbol()) needs.add("a symbol");
+        if (options.get().passwordRequireLetter()) needs.add("a letter");
+        if (options.get().passwordRequireUppercase()) needs.add("an upper-case letter");
+        if (options.get().passwordRequireLowercase()) needs.add("a lower-case letter");
+        if (options.get().passwordRequireDigit()) needs.add("a digit");
+        if (options.get().passwordRequireSymbol()) needs.add("a symbol");
         return IdentityErrors.passwordWeak(String.join(", ", needs));
     }
 
@@ -282,7 +281,7 @@ public class AuthService {
     private TokenResponse issue(AppUser user, UserCredential credential, UUID familyId) {
         var now = now();
         var granted = credential.mustChangePassword() ? List.<String>of() : permissionsFor(user);
-        var expires = now.plusMinutes(Math.clamp(options.accessTokenMinutes(), 1, 60));
+        var expires = now.plusMinutes(Math.clamp(options.get().accessTokenMinutes(), 1, 60));
         var claims = new LinkedHashMap<String, Object>();
         claims.put("sub", user.getId().toString());
         claims.put("name", user.getUserName());
@@ -300,7 +299,7 @@ public class AuthService {
         var bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         var refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        var refreshExpires = now.plusDays(options.refreshTokenDays());
+        var refreshExpires = now.plusDays(options.get().refreshTokenDays());
         em.persist(new RefreshToken(user.getId(), familyId, PasswordHasher.hashToken(refresh), now, refreshExpires, CurrentUser.ip()));
         return new TokenResponse(access, expires, refresh, refreshExpires, "Bearer", credential.mustChangePassword());
     }

@@ -30,13 +30,17 @@ public class Customer extends AuditableEntity {
     @Column(name = "tax_number", length = 30)
     private String taxNumber;
 
+    /** Where papers are sent. */
+    @Column(name = "email", length = 200)
+    private String email;
+
     @Column(name = "is_active", nullable = false)
     private boolean isActive;
 
     protected Customer() { }
 
     public static Customer create(String code, String name, String currencyCode, String receivableAccountCode, int paymentTermsDays, BigDecimal creditLimit,
-                                  String taxNumber) {
+                                  String taxNumber, String email) {
         var customer = new Customer();
         customer.code = Rules.code(code);
         if (customer.code.isEmpty() || customer.code.length() > 20) {
@@ -48,12 +52,12 @@ public class Customer extends AuditableEntity {
         customer.currencyCode = Rules.code(currencyCode);
         customer.receivableAccountCode = receivableAccountCode.trim();
         customer.isActive = true;
-        customer.update(name, paymentTermsDays, creditLimit, taxNumber);
+        customer.update(name, paymentTermsDays, creditLimit, taxNumber, email);
         return customer;
     }
 
     /** creditLimit: most the customer may owe, in its currency; null = no limit. */
-    public void update(String newName, int termsDays, BigDecimal limit, String newTaxNumber) {
+    public void update(String newName, int termsDays, BigDecimal limit, String newTaxNumber, String newEmail) {
         if (Rules.blank(newName)) {
             throw LedgerErrors.CUSTOMER_NAME_REQUIRED.toException();
         }
@@ -64,6 +68,7 @@ public class Customer extends AuditableEntity {
         paymentTermsDays = termsDays;
         creditLimit = limit;
         taxNumber = Rules.clean(newTaxNumber);
+        email = Rules.clean(newEmail);
     }
 
     public void deactivate() {
@@ -87,5 +92,6 @@ public class Customer extends AuditableEntity {
     public int getPaymentTermsDays() { return paymentTermsDays; }
     public BigDecimal getCreditLimit() { return creditLimit; }
     public String getTaxNumber() { return taxNumber; }
+    public String getEmail() { return email; }
     public boolean isActive() { return isActive; }
 }

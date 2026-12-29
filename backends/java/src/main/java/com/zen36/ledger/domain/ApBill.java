@@ -13,7 +13,7 @@ import org.hibernate.annotations.SQLRestriction;
 @Entity
 @Table(name = "ap_bills", schema = "ledger")
 @SQLRestriction("is_deleted = false")
-public class ApBill extends ApprovableEntity {
+public class ApBill extends ApprovableEntity implements OpenDocument {
 
     public static final String RECORD_TYPE = "fin.ap_bill";
 
@@ -59,6 +59,14 @@ public class ApBill extends ApprovableEntity {
     @Column(name = "amount_paid", nullable = false, precision = 19, scale = 4)
     private BigDecimal amountPaid;
 
+    /** Total of the posted credit (debit) notes made for it. */
+    @Column(name = "amount_credited", nullable = false, precision = 19, scale = 4)
+    private BigDecimal amountCredited = BigDecimal.ZERO;
+
+    /** Set when another module made it: its content belongs to a record there and is not corrected here. */
+    @Column(name = "source_module", length = 20)
+    private String sourceModule;
+
     @Column(name = "exchange_rate", precision = 18, scale = 8)
     private BigDecimal exchangeRate;
 
@@ -68,7 +76,7 @@ public class ApBill extends ApprovableEntity {
     @Column(name = "journal_id")
     private UUID journalId;
 
-    @OneToMany(mappedBy = "parent", cascade = CascadeType.PERSIST)
+    @OneToMany(mappedBy = "parent", cascade = CascadeType.PERSIST, orphanRemoval = true)
     @OrderBy("lineNo")
     private List<ApBillLine> lines = new ArrayList<>();
 
@@ -115,6 +123,46 @@ public class ApBill extends ApprovableEntity {
         return bill;
     }
 
+    public void setSource(String module) { sourceModule = module; }
+
+    /** Takes over everything but the number from a freshly checked copy, while this one still waits. flush: the old lines must go before the new ones. */
+    public void correct(ApBill copy, Runnable flush) {
+        if (sourceModule != null) {
+            throw LedgerErrors.fromOtherModule(number).toException();
+        }
+        checkCanCorrect();
+        lines.clear();
+        flush.run();
+        supplierId = copy.supplierId;
+        supplierCode = copy.supplierCode;
+        supplierInvoiceNumber = copy.supplierInvoiceNumber;
+        billDate = copy.billDate;
+        dueDate = copy.dueDate;
+        currencyCode = copy.currencyCode;
+        reference = copy.reference;
+        description = copy.description;
+        netTotal = copy.netTotal;
+        taxTotal = copy.taxTotal;
+        grossTotal = copy.grossTotal;
+        copy.lines.forEach(l -> lines.add(l.of(this)));
+        markEdited();
+    }
+
+    @Override
+    public UUID partyId() { return supplierId; }
+
+    @Override
+    public LocalDate date() { return billDate; }
+
+    @Override
+    public void addCredited(BigDecimal amount) {
+        var left = grossTotal.subtract(amountCredited);
+        if (amount.signum() <= 0 || amount.compareTo(left) > 0) {
+            throw LedgerErrors.noteTooLarge(number, left).toException();
+        }
+        amountCredited = amountCredited.add(amount);
+    }
+
     public void markPosted(UUID journal, BigDecimal rate, LocalDate dateOfRate) {
         if (!isApproved() || isPosted()) {
             throw LedgerErrors.billNotPostable(number).toException();
@@ -154,6 +202,8 @@ public class ApBill extends ApprovableEntity {
     public BigDecimal getNetTotal() { return netTotal; }
     public BigDecimal getTaxTotal() { return taxTotal; }
     public BigDecimal getGrossTotal() { return grossTotal; }
+    public BigDecimal getAmountCredited() { return amountCredited; }
+    public String getSourceModule() { return sourceModule; }
     public BigDecimal getAmountPaid() { return amountPaid; }
     public BigDecimal getExchangeRate() { return exchangeRate; }
     public LocalDate getRateDate() { return rateDate; }

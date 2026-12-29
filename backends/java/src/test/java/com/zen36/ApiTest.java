@@ -50,6 +50,7 @@ public abstract class ApiTest {
         registry.add("spring.datasource.username", () -> db.user);
         registry.add("spring.datasource.password", () -> db.password);
         registry.add("zen36.database.migrate-on-startup", () -> "true");
+        registry.add("zen36.workers.enabled", () -> "false"); // tests call them themselves
         registry.add("zen36.auth.dev-mode", () -> "true");
         registry.add("zen36.iam.password-hash-iterations", () -> "100000");
         registry.add("zen36.iam.bootstrap-token", () -> "integration-setup-token");

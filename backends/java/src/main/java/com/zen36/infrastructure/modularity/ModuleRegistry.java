@@ -20,6 +20,7 @@ public class ModuleRegistry {
 
     private final List<Module> enabled = new ArrayList<>();
     private final Set<String> permissions = new TreeSet<>();
+    private final Set<String> known = new TreeSet<>();
 
     public ModuleRegistry(Environment environment) throws IOException {
         var wanted = Binder.get(environment).bind("zen36.licensing.enabled-modules", Bindable.listOf(String.class)).orElse(List.of());
@@ -30,6 +31,7 @@ public class ModuleRegistry {
                 node.path("permissions").forEach(p -> perms.add(p.asString()));
                 var module = new Module(node.path("code").asString(), node.path("name").asString(), node.path("dbSchema").asString(),
                     node.path("alwaysOn").asBoolean(false), List.copyOf(perms));
+                known.add(module.code());
                 if (module.alwaysOn() || wanted.contains(module.code())) {
                     enabled.add(module);
                     permissions.addAll(perms);
@@ -43,6 +45,9 @@ public class ModuleRegistry {
 
     /** Every permission of the switched-on modules. */
     public Set<String> permissions() { return Set.copyOf(permissions); }
+
+    /** Every module code of the product, switched on or not. */
+    public Set<String> known() { return Set.copyOf(known); }
 
     public boolean isEnabled(String code) { return enabled.stream().anyMatch(m -> m.code().equals(code)); }
 }

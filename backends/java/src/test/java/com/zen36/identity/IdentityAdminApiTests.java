@@ -163,7 +163,7 @@ class IdentityAdminApiTests extends ApiTest {
 
     private void demoUsers() throws Exception {
         var seeder = context.getBean(DemoUserSeeder.class);
-        assertEquals(8, seeder.seed("123456").size()); // 9 levels; "admin" exists already
+        assertEquals(20, seeder.seed("123456").size()); // 21 levels; "admin" exists already
         assertEquals(List.of(), seeder.seed("123456"));
         var accountant = bearer("accountant", "123456");
         expect(200, accountant, "GET", "ledger/accounts", null);

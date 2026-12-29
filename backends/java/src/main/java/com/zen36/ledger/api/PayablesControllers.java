@@ -1,5 +1,6 @@
 package com.zen36.ledger.api;
 
+import org.springframework.web.bind.annotation.PutMapping;
 import com.zen36.infrastructure.security.RequirePermission;
 import com.zen36.ledger.application.LedgerDtos.ApprovalDecisionRequest;
 import com.zen36.ledger.application.PayablesDtos.*;
@@ -71,6 +72,10 @@ public final class PayablesControllers {
         @RequirePermission("fin.ap.edit")
         public BillDto create(@Valid @RequestBody CreateBillRequest request) { return service.createBill(request); }
 
+        @PutMapping("/{id}")
+        @RequirePermission("fin.ap.edit")
+        public BillDto correct(@PathVariable UUID id, @Valid @RequestBody CreateBillRequest request) { return service.correctBill(id, request); }
+
         @PostMapping("/{id}/approve")
         @RequirePermission("fin.ap.approve")
         public BillDto approve(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest decision) { return service.approveBill(id, decision); }
@@ -100,6 +105,10 @@ public final class PayablesControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("fin.ap.edit")
         public PaymentDto create(@Valid @RequestBody CreatePaymentRequest request) { return service.createPayment(request); }
+
+        @PutMapping("/{id}")
+        @RequirePermission("fin.ap.edit")
+        public PaymentDto correct(@PathVariable UUID id, @Valid @RequestBody CreatePaymentRequest request) { return service.correctPayment(id, request); }
 
         @PostMapping("/{id}/approve")
         @RequirePermission("fin.ap.approve")

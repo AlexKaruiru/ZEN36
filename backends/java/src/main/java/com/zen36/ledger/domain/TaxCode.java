@@ -86,11 +86,16 @@ public class TaxCode extends ApprovableEntity {
 
     /** Exclusive: the amount is net, tax is added. Inclusive: it is gross, tax is taken out. Net + tax = gross exactly. */
     public Breakdown calculate(BigDecimal amount, boolean inclusive, int decimals) {
+        if (isApproved() && !isActive) {
+            throw LedgerErrors.taxCodeInactive(code).toException();
+        }
+        return calculateEvenIfInactive(amount, inclusive, decimals);
+    }
+
+    /** For what is taken back: its tax code may no longer be in use for new documents. */
+    public Breakdown calculateEvenIfInactive(BigDecimal amount, boolean inclusive, int decimals) {
         if (!isApproved()) {
             throw LedgerErrors.taxCodeNotApproved(code, getStatus()).toException();
-        }
-        if (!isActive) {
-            throw LedgerErrors.taxCodeInactive(code).toException();
         }
         if (amount == null || amount.signum() < 0 || !Rules.fits(amount, decimals)) {
             throw LedgerErrors.TAX_AMOUNT_INVALID.toException();

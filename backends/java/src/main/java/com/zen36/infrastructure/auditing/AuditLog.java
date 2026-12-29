@@ -94,6 +94,7 @@ public class AuditLog implements PostInsertEventListener, PostUpdateEventListene
             case Enum<?> e -> e.ordinal();
             case Number n -> n;
             case Boolean b -> b;
+            case byte[] file -> file.length + " bytes";
             default -> value.toString();
         };
     }
@@ -102,7 +103,7 @@ public class AuditLog implements PostInsertEventListener, PostUpdateEventListene
         var schema = entity.getClass().getAnnotation(Table.class).schema();
         jdbc.sql("INSERT INTO " + schema + ".audit_log (id, entity_type, entity_id, action, changed_by, changed_at, old_values, new_values, trace_id)"
                 + " VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?)")
-            .params(Ids.newId(), entity.getClass().getSimpleName(), entity.getId(), action, CurrentUser.userName(), OffsetDateTime.now(ZoneOffset.UTC),
+            .params(Ids.newId(), entity instanceof AuditNamed named ? named.auditName() : entity.getClass().getSimpleName(), entity.getId(), action, CurrentUser.userName(), OffsetDateTime.now(ZoneOffset.UTC),
                 json(oldValues), json(newValues), CurrentUser.traceId())
             .update();
     }

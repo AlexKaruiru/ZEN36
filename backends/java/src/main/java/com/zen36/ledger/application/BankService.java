@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class BankService {
 
-    private static final String BOOK_LINES = "SELECT l.id, e.number, e.entry_date, e.description, l.debit - l.credit AS amount"
+    private static final String BOOK_LINES = "SELECT l.id, e.number, e.entry_date, e.description, l.debit - l.credit AS amount,"
+        + " EXISTS (SELECT 1 FROM ledger.bank_statement_lines m WHERE m.matched_journal_line_id = l.id) AS matched"
         + " FROM ledger.journal_lines l JOIN ledger.journal_entries e ON e.id = l.journal_entry_id JOIN ledger.accounts a ON a.id = l.account_id";
 
     private final Store store;
@@ -89,14 +90,27 @@ public class BankService {
         return BankEntryDto.of(entry);
     }
 
-    public BankEntryDto createEntry(CreateBankEntryRequest r) {
+    public BankEntryDto createEntry(CreateBankEntryRequest r) { return save(null, r); }
+
+    /** Corrects one that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it. */
+    public BankEntryDto correctEntry(UUID id, CreateBankEntryRequest r) { return save(id, r); }
+
+    private BankEntryDto save(UUID correctId, CreateBankEntryRequest r) {
         var bank = find(r.bankAccountCode());
         var toBank = r.kind() == BankEntry.Kind.Transfer && !Rules.blank(r.toBankAccountCode()) ? find(r.toBankAccountCode()) : null;
         var currency = SetupServices.currency(store, bank.getCurrencyCode());
-        var entry = BankEntry.create(documents.nextNumber("bank_entry", "BNK"), bank, r.kind(), r.entryDate(), r.amount(), currency.getDecimalPlaces(),
+        var existing = correctId == null ? null : lockEntry(correctId);
+        var created = BankEntry.create(existing == null ? documents.nextNumber("bank_entry", "BNK") : existing.getNumber(), bank, r.kind(), r.entryDate(), r.amount(), currency.getDecimalPlaces(),
             r.counterAccountCode(), toBank, r.description(), r.reference());
+        var entry = existing == null ? created : existing;
+        if (existing != null) {
+            existing.correct(created);
+            store.flush();
+        }
         approvals.apply(entry, BankEntry.RECORD_TYPE);
-        store.add(entry);
+        if (existing == null) {
+            store.add(entry);
+        }
         if (entry.isApproved()) {
             post(entry);
         }
@@ -106,14 +120,14 @@ public class BankService {
 
     public BankEntryDto approveEntry(UUID id, ApprovalDecisionRequest decision) {
         var entry = lockEntry(id);
-        entry.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        entry.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         post(entry);
         return BankEntryDto.of(entry);
     }
 
     public BankEntryDto rejectEntry(UUID id, ApprovalDecisionRequest decision) {
         var entry = lockEntry(id);
-        entry.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        entry.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         store.flush();
         return BankEntryDto.of(entry);
     }
@@ -199,18 +213,18 @@ public class BankService {
     private static final LocalDate FAR = LocalDate.of(9999, 12, 31);
 
     private List<BookLine> unmatchedBooks(BankAccount bank, LocalDate asOf) {
-        return books(BOOK_LINES + " WHERE a.code = ? AND e.entry_date <= ? AND NOT EXISTS (SELECT 1 FROM ledger.bank_statement_lines s WHERE s.matched_journal_line_id = l.id)"
-            + " ORDER BY e.entry_date, e.number", bank.getGlAccountCode(), asOf);
+        return books(BOOK_LINES + " WHERE a.code = ? AND e.entry_date <= ? AND NOT EXISTS (SELECT 1 FROM ledger.bank_statement_lines s WHERE s.matched_journal_line_id = l.id AND s.line_date <= ?)"
+            + " ORDER BY e.entry_date, e.number", bank.getGlAccountCode(), asOf, asOf);
     }
 
     private List<BookLine> books(String sql, Object... args) {
         return jdbc.sql(sql).params(args).query((rs, n) -> new BookLine(rs.getObject(1, UUID.class), rs.getLong(2), rs.getObject(3, LocalDate.class), rs.getString(4),
-            rs.getBigDecimal(5))).list();
+            rs.getBigDecimal(5), rs.getBoolean(6))).list();
     }
 
     private List<BankStatementLine> statement(BankAccount bank, LocalDate asOf, boolean unmatchedOnly) {
         return store.list(BankStatementLine.class, "select l from BankStatementLine l where l.bankAccountId = ?1 and l.lineDate <= ?2"
-            + (unmatchedOnly ? " and l.matchedJournalLineId is null" : "") + " order by l.lineDate, l.id", bank.getId(), asOf == null ? FAR : asOf);
+            + (unmatchedOnly ? " and (l.matchedJournalLineId is null or exists (select 1 from JournalLine j where j.id = l.matchedJournalLineId and j.journalEntry.entryDate > ?2))" : "") + " order by l.lineDate, l.id", bank.getId(), asOf == null ? FAR : asOf);
     }
 
     private BankAccount find(String code) {

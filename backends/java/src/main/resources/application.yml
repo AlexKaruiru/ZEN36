@@ -6,6 +6,10 @@ spring:
   config:
     # Connection string and other local values: git-ignored application-local.yml next to the jar / in backends/java.
     import: optional:file:./application-local.yml
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
   mvc:
     format:
       date: iso

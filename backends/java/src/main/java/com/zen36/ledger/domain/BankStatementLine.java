@@ -14,8 +14,8 @@ import java.util.UUID;
 @Table(name = "bank_statement_lines", schema = "ledger")
 public class BankStatementLine extends AuditableEntity {
 
-    /** A journal line on a bank's GL account as reconciliation sees it (signed: debit minus credit). */
-    public record BookLine(UUID journalLineId, long journalNumber, LocalDate entryDate, String description, BigDecimal amount) { }
+    /** A journal line on a bank's GL account (signed: debit minus credit). matched: to a statement line dated after the reconciliation day, so still open on that day. */
+    public record BookLine(UUID journalLineId, long journalNumber, LocalDate entryDate, String description, BigDecimal amount, boolean matched) { }
 
     @Column(name = "bank_account_id", nullable = false)
     private UUID bankAccountId;

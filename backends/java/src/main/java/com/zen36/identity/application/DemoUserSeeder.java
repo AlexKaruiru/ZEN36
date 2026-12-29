@@ -1,5 +1,6 @@
 package com.zen36.identity.application;
 
+import com.zen36.infrastructure.settings.Live;
 import com.zen36.identity.domain.AppUser;
 import com.zen36.identity.domain.IdentityErrors;
 import com.zen36.identity.domain.Role;
@@ -30,24 +31,36 @@ public class DemoUserSeeder {
 
     public static final List<Level> LEVELS = List.of(
         new Level("ADMIN", "Administrator", "admin", List.of("*")),
-        new Level("ACCOUNTANT", "Accountant", "accountant", List.of("fin.", "tax.view", "tax.returns.prepare", "prj.billing", "-fin.periods.close", "-.approve")),
-        new Level("APPROVER", "Approver (checker)", "approver", List.of(".approve", ".view", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify")),
-        new Level("HR_OFFICER", "HR officer", "hrofficer", List.of("hr.", "-hr.payroll.approve")),
-        new Level("STOREKEEPER", "Storekeeper", "store", List.of("inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve")),
-        new Level("CASHIER", "Cashier", "cashier", List.of("pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create")),
-        new Level("TEACHER", "Teacher", "teacher", List.of("edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view")),
-        new Level("DOCTOR", "Doctor", "doctor", List.of("hms.patients.view", "hms.appointments", "hms.triage", "hms.clinical")),
-        new Level("VIEWER", "Read only", "viewer", List.of(".view", "-core.")));
+        new Level("ACCOUNTANT", "Accountant", "accountant", List.of("fin.", "fa.", "tax.", "-tax.returns.file", "prj.billing", "rpt.schedules.manage", "core.mail.send", "-fin.periods.close", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("APPROVER", "Approver (checker)", "approver", List.of(".approve", ".view", "pos.shifts.view_all", "crm.opportunities.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("HR_OFFICER", "HR officer", "hrofficer", List.of("hr.", "-.approve", "desk.")),
+        new Level("PROJECT_MANAGER", "Project manager", "manager", List.of("prj.", "-prj.time.approve", "-prj.billing", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("TEAM_MEMBER", "Project team member", "member", List.of("prj.time.log", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("SALES_MANAGER", "Sales manager", "salesmanager", List.of("crm.", "sales.", "-.approve", "core.mail.send", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("SALESPERSON", "Salesperson", "sales", List.of("crm.", "-crm.opportunities.view_all", "sales.orders.view", "core.mail.send", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("LEGAL_OFFICER", "Legal officer", "legal", List.of("legal.", "edms.", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("BANK_OPERATIONS", "Bank operations officer", "banking", List.of("bnk.", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("BUYER", "Purchasing officer", "buyer", List.of("proc.", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("STOREKEEPER", "Storekeeper", "store", List.of("inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("CASHIER", "Cashier", "cashier", List.of("pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("SCHOOL_ADMIN", "School administrator", "school", List.of("edu.", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("TEACHER", "Teacher", "teacher", List.of("edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("DOCTOR", "Doctor", "doctor", List.of("hms.patients.view", "hms.appointments", "hms.triage", "hms.clinical", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("HOSPITAL_FRONT_DESK", "Hospital front desk", "reception", List.of("hms.patients.", "hms.appointments", "hms.billing", "hms.claims", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("NURSE", "Nurse", "nurse", List.of("hms.patients.view", "hms.triage", "hms.wards", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("LAB_TECHNICIAN", "Laboratory technician", "labtech", List.of("hms.patients.view", "hms.lab", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("PHARMACIST", "Pharmacist", "pharmacist", List.of("hms.patients.view", "hms.pharmacy", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")),
+        new Level("VIEWER", "Read only", "viewer", List.of(".view", "pos.shifts.view_all", "crm.opportunities.view_all", "-core.", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock")));
 
     private final Store store;
     private final ModuleRegistry registry;
     private final PasswordHasher hasher;
     private final boolean devMode;
 
-    public DemoUserSeeder(Store store, ModuleRegistry registry, IamOptions options, @Value("${zen36.auth.dev-mode:false}") boolean devMode) {
+    public DemoUserSeeder(Store store, ModuleRegistry registry, Live<IamOptions> options, @Value("${zen36.auth.dev-mode:false}") boolean devMode) {
         this.store = store;
         this.registry = registry;
-        this.hasher = new PasswordHasher(options.passwordHashIterations());
+        this.hasher = new PasswordHasher(options.get().passwordHashIterations());
         this.devMode = devMode;
     }
 

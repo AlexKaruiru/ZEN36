@@ -1,5 +1,9 @@
 package com.zen36.identity.application;
 
+import com.zen36.identity.domain.CompanyDetails;
+import com.zen36.infrastructure.settings.Live;
+import com.zen36.identity.application.IdentityDtos.CompanyDto;
+import com.zen36.identity.application.IdentityDtos.SetCompanyRequest;
 import com.zen36.identity.application.IdentityDtos.CreateOrgUnitRequest;
 import com.zen36.identity.application.IdentityDtos.OrgUnitDto;
 import com.zen36.identity.application.IdentityDtos.UserScopeDto;
@@ -20,20 +24,18 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Company, branches and departments, plus which of them each user may see. Same behaviour as OrganisationService in .NET. */
 @Service
 @Transactional
-@EnableConfigurationProperties(IamOptions.class)
 public class OrganisationService implements Organisation {
 
     private final Store store;
-    private final IamOptions options;
+    private final Live<IamOptions> options;
 
-    public OrganisationService(Store store, IamOptions options) {
+    public OrganisationService(Store store, Live<IamOptions> options) {
         this.store = store;
         this.options = options;
     }
@@ -44,7 +46,7 @@ public class OrganisationService implements Organisation {
     }
 
     public OrgUnitDto create(CreateOrgUnitRequest request) {
-        if (request.kind() == OrgUnit.Kind.Branch && !options.branches()) {
+        if (request.kind() == OrgUnit.Kind.Branch && !options.get().branches()) {
             throw IdentityErrors.BRANCHES_OFF.toException();
         }
         var units = units();
@@ -85,6 +87,31 @@ public class OrganisationService implements Organisation {
         });
     }
 
+    /** What papers print about the client; the name is that of the company, null when there is none yet. */
+    public CompanyDto company() {
+        var company = units().stream().filter(u -> u.getKind() == OrgUnit.Kind.Company).findFirst().orElse(null);
+        return companyDto(company, company == null ? null : store.find(CompanyDetails.class, company.getId()));
+    }
+
+    public CompanyDto setCompany(SetCompanyRequest r) {
+        var company = units().stream().filter(u -> u.getKind() == OrgUnit.Kind.Company).findFirst().orElseThrow(IdentityErrors.NO_COMPANY::toException);
+        store.lock(OrgUnit.class, company.getId());
+        var found = store.find(CompanyDetails.class, company.getId());
+        var details = found == null ? new CompanyDetails(company.getId()) : found;
+        details.change(r.address(), r.phone(), r.email(), r.website(), r.taxPin(), r.logo(), r.paymentDetails());
+        if (found == null) {
+            store.add(details);
+        }
+        store.flush();
+        return companyDto(company, details);
+    }
+
+    private static CompanyDto companyDto(OrgUnit company, CompanyDetails d) {
+        var name = company == null ? null : company.getName();
+        return d == null ? new CompanyDto(name, null, null, null, null, null, null, null)
+            : new CompanyDto(name, d.getAddress(), d.getPhone(), d.getEmail(), d.getWebsite(), d.getTaxPin(), d.getLogo(), d.getPaymentDetails());
+    }
+
     public UserScopeDto getUserScope(UUID userId) {
         var user = store.find(AppUser.class, userId);
         if (user == null) {
@@ -95,7 +122,7 @@ public class OrganisationService implements Organisation {
 
     /** Replaces the user's units (empty = every unit). Never on yourself: widening a view is sensitive. */
     public UserScopeDto setUserScope(UUID userId, List<String> unitCodes) {
-        if (!options.branches()) {
+        if (!options.get().branches()) {
             throw IdentityErrors.BRANCHES_OFF.toException();
         }
         var user = store.lock(AppUser.class, userId);
@@ -122,7 +149,7 @@ public class OrganisationService implements Organisation {
 
     /** Codes the user may see, sub-units included; null = every unit. Goes into the access token. */
     public List<String> effectiveScope(UUID userId) {
-        if (!options.branches()) {
+        if (!options.get().branches()) {
             return null;
         }
         var assigned = assigned(userId);

@@ -1,5 +1,6 @@
 package com.zen36.infrastructure.auditing;
 
+import java.time.Duration;
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -70,12 +71,24 @@ public abstract class ApprovableEntity extends AuditableEntity {
     @PrePersist
     void stampMaker() { maker = CurrentUser.userName(); }
 
-    public void approve(String checker, String remarks) { decide(ApprovalStatus.Approved, checker, remarks); }
+    public void approve(String checker, String remarks) { approve(checker, remarks, null); }
 
-    public void reject(String checker, String remarks) { decide(ApprovalStatus.Rejected, checker, remarks); }
+    public void reject(String checker, String remarks) { reject(checker, remarks, null); }
+
+    /** seen: the {@link #changedAt} the checker looked at; refused when the record was corrected since. Null: not checked. */
+    public void approve(String checker, String remarks, OffsetDateTime seen) { decide(ApprovalStatus.Approved, checker, remarks, seen); }
+
+    public void reject(String checker, String remarks, OffsetDateTime seen) { decide(ApprovalStatus.Rejected, checker, remarks, seen); }
+
+    /** A document is corrected only while it waits for approval; decided ones stay as they are. */
+    protected void checkCanCorrect() {
+        if (status != ApprovalStatus.Pending && status != ApprovalStatus.Returned) {
+            throw AuditErrors.wrongStatus(status, "correct").toException();
+        }
+    }
 
     /** Send back to the maker for changes. */
-    public void sendBack(String checker, String remarks) { decide(ApprovalStatus.Returned, checker, remarks); }
+    public void sendBack(String checker, String remarks) { decide(ApprovalStatus.Returned, checker, remarks, null); }
 
     /** For records that skip maker-checker; the reason is kept in the remarks so the record explains itself. */
     public void autoApprove(String userName, String reason) {
@@ -85,7 +98,7 @@ public abstract class ApprovableEntity extends AuditableEntity {
         verifierRemarks = cap(reason);
     }
 
-    private void decide(ApprovalStatus outcome, String checker, String remarks) {
+    private void decide(ApprovalStatus outcome, String checker, String remarks, OffsetDateTime seen) {
         if (status != ApprovalStatus.Pending) {
             throw AuditErrors.wrongStatus(status, outcome.name().toLowerCase()).toException();
         }
@@ -96,10 +109,22 @@ public abstract class ApprovableEntity extends AuditableEntity {
         if (checker.equalsIgnoreCase(maker) || checker.equalsIgnoreCase(lastChangedBy())) {
             throw AuditErrors.MAKER_CANNOT_CHECK.toException();
         }
+        // The database keeps microseconds: a difference below that is no change.
+        if (seen != null && Duration.between(changedAt(), seen).abs().compareTo(Duration.ofNanos(1_000)) >= 0) {
+            throw AuditErrors.CHANGED_SINCE_SEEN.toException();
+        }
         status = outcome;
         verifiedBy = checker;
         verifiedAt = OffsetDateTime.now(ZoneOffset.UTC);
         verifierRemarks = cap(remarks);
+    }
+
+    /** Taken back while it still waits: the row stays, nobody sees it any more. */
+    public void withdraw() {
+        checkCanCorrect();
+        isDeleted = true;
+        deletedBy = CurrentUser.userName();
+        deletedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     private static String cap(String remarks) {

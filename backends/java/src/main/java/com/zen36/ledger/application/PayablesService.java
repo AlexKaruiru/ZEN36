@@ -59,7 +59,7 @@ public class PayablesService implements Payables {
 
     public SupplierDto createSupplier(CreateSupplierRequest r) {
         var supplier = Supplier.create(r.code(), r.name(), r.currencyCode(), r.payableAccountCode(), r.paymentTermsDays() == null ? 0 : r.paymentTermsDays(),
-            r.taxNumber());
+            r.taxNumber(), r.email());
         if (store.byCode(Supplier.class, supplier.getCode()) != null) {
             throw LedgerErrors.supplierCodeTaken(supplier.getCode()).toException();
         }
@@ -71,7 +71,7 @@ public class PayablesService implements Payables {
     }
 
     public SupplierDto updateSupplier(String code, UpdateSupplierRequest r) {
-        return changeSupplier(code, c -> c.update(r.name(), r.paymentTermsDays() == null ? 0 : r.paymentTermsDays(), r.taxNumber()));
+        return changeSupplier(code, c -> c.update(r.name(), r.paymentTermsDays() == null ? 0 : r.paymentTermsDays(), r.taxNumber(), r.email()));
     }
 
     public SupplierDto activateSupplier(String code) { return changeSupplier(code, Supplier::activate); }
@@ -92,21 +92,26 @@ public class PayablesService implements Payables {
         return BillDto.of(bill);
     }
 
-    public BillDto createBill(CreateBillRequest r) {
-        return BillDto.of(create(r.supplierCode(), r.supplierInvoiceNumber(), r.billDate(), r.reference(), r.description(),
+    public BillDto createBill(CreateBillRequest r) { return save(null, r); }
+
+    /** Corrects one that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it. */
+    public BillDto correctBill(UUID id, CreateBillRequest r) { return save(id, r); }
+
+    private BillDto save(UUID correctId, CreateBillRequest r) {
+        return BillDto.of(save(correctId, null, r.supplierCode(), r.supplierInvoiceNumber(), r.billDate(), r.reference(), r.description(),
             r.lines().stream().map(l -> new Input(l.description(), l.expenseAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList()));
     }
 
     public BillDto approveBill(UUID id, ApprovalDecisionRequest decision) {
         var bill = lockBill(id);
-        bill.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        bill.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         post(bill);
         return BillDto.of(bill);
     }
 
     public BillDto rejectBill(UUID id, ApprovalDecisionRequest decision) {
         var bill = lockBill(id);
-        bill.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        bill.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         store.flush();
         return BillDto.of(bill);
     }
@@ -123,19 +128,30 @@ public class PayablesService implements Payables {
             }).sorted(java.util.Comparator.comparing(ApAgingRowDto::supplierCode)).toList();
     }
 
-    private ApBill create(String supplierCode, String supplierInvoiceNumber, LocalDate billDate, String reference, String description, List<Input> input) {
+    private ApBill save(UUID correctId, String sourceModule, String supplierCode, String supplierInvoiceNumber, LocalDate billDate, String reference, String description, List<Input> input) {
         var supplier = findSupplier(supplierCode);
         var currency = SetupServices.currency(store, supplier.getCurrencyCode());
         var theirNumber = supplierInvoiceNumber == null ? "" : supplierInvoiceNumber.trim();
         var duplicate = LedgerErrors.billDuplicate(supplier.getCode(), theirNumber);
-        if (bySupplierInvoice(supplier.getCode(), theirNumber) != null) {
+        var same = bySupplierInvoice(supplier.getCode(), theirNumber);
+        if (same != null && !same.getId().equals(correctId)) {
             throw duplicate.toException();
         }
         var lines = documents.price(input, currency, LedgerErrors::billLineInvalid);
-        var bill = ApBill.create(documents.nextNumber("ap_bill", "BILL"), supplier, theirNumber, billDate, reference, description, lines.stream().map(l ->
+        var existing = correctId == null ? null : lockBill(correctId);
+        var created = ApBill.create(existing == null ? documents.nextNumber("ap_bill", "BILL") : existing.getNumber(), supplier, theirNumber, billDate, reference, description, lines.stream().map(l ->
             new ApBill.LineSpec(l.input().description(), l.input().accountCode(), l.input().quantity(), l.input().unitPrice(), l.taxCode(), l.net(), l.tax())).toList());
+        var bill = existing == null ? created : existing;
+        if (existing != null) {
+            existing.correct(created, store::flush);
+            store.flushOr(duplicate); // before it can be approved by policy: content changes only while it waits
+        } else {
+            created.setSource(sourceModule);
+        }
         approvals.apply(bill, ApBill.RECORD_TYPE);
-        store.add(bill);
+        if (existing == null) {
+            store.add(bill);
+        }
         store.flushOr(duplicate);
         if (bill.isApproved()) {
             post(bill);
@@ -185,18 +201,31 @@ public class PayablesService implements Payables {
         return PaymentDto.of(payment);
     }
 
-    public PaymentDto createPayment(CreatePaymentRequest r) {
+    public PaymentDto createPayment(CreatePaymentRequest r) { return save(null, r); }
+
+    /** Corrects one that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it. */
+    public PaymentDto correctPayment(UUID id, CreatePaymentRequest r) { return save(id, r); }
+
+    private PaymentDto save(UUID correctId, CreatePaymentRequest r) {
         var supplier = findSupplier(r.supplierCode());
         var currency = SetupServices.currency(store, supplier.getCurrencyCode());
         var bank = documents.moneyAccount(r.bankAccountCode());
         var allocations = (r.allocations() == null ? List.<PaymentAllocationRequest>of() : r.allocations()).stream()
             .map(a -> new Settlement.Allocation(a.billId(), a.amount())).toList();
-        var payment = ApPayment.create(documents.nextNumber("ap_payment", "PAY"), supplier, r.paymentDate(), r.amount(), currency.getDecimalPlaces(), bank.getCode(),
+        var existing = correctId == null ? null : lockPayment(correctId);
+        var created = ApPayment.create(existing == null ? documents.nextNumber("ap_payment", "PAY") : existing.getNumber(), supplier, r.paymentDate(), r.amount(), currency.getDecimalPlaces(), bank.getCode(),
             r.reference(), allocations);
         // Early check for a clear error; checked again under row locks when the payment posts.
         allocations.forEach(a -> allocatable(store.find(ApBill.class, a.documentId()), a, supplier));
+        var payment = existing == null ? created : existing;
+        if (existing != null) {
+            existing.correct(created, store::flush);
+            store.flush();
+        }
         approvals.apply(payment, ApPayment.RECORD_TYPE);
-        store.add(payment);
+        if (existing == null) {
+            store.add(payment);
+        }
         if (payment.isApproved()) {
             post(payment);
         }
@@ -206,14 +235,14 @@ public class PayablesService implements Payables {
 
     public PaymentDto approvePayment(UUID id, ApprovalDecisionRequest decision) {
         var payment = lockPayment(id);
-        payment.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        payment.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         post(payment);
         return PaymentDto.of(payment);
     }
 
     public PaymentDto rejectPayment(UUID id, ApprovalDecisionRequest decision) {
         var payment = lockPayment(id);
-        payment.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        payment.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         store.flush();
         return PaymentDto.of(payment);
     }
@@ -261,7 +290,7 @@ public class PayablesService implements Payables {
 
     @Override
     public BillCreated createBill(CreateBillCommand c) {
-        var bill = create(c.supplierCode(), c.supplierInvoiceNumber(), c.billDate(), c.reference(), c.description(),
+        var bill = save(null, c.sourceModule(), c.supplierCode(), c.supplierInvoiceNumber(), c.billDate(), c.reference(), c.description(),
             c.lines().stream().map(l -> new Input(l.description(), l.expenseAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList());
         return new BillCreated(bill.getId(), bill.getNumber(), bill.getGrossTotal(), bill.isPosted());
     }

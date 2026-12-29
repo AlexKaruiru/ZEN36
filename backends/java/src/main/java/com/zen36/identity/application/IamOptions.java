@@ -1,9 +1,6 @@
 package com.zen36.identity.application;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
 /** zen36.iam.*, the same settings and defaults as Iam:* in .NET. */
-@ConfigurationProperties("zen36.iam")
 public record IamOptions(
     Integer accessTokenMinutes, Integer refreshTokenDays, Integer maxFailedLogins, Integer passwordMinLength, Boolean passwordRequireLetter,
     Boolean passwordRequireDigit, Boolean passwordRequireUppercase, Boolean passwordRequireLowercase, Boolean passwordRequireSymbol,

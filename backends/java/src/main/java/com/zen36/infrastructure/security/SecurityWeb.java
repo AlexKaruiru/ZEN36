@@ -52,8 +52,8 @@ public class SecurityWeb implements WebMvcConfigurer {
                 if (needed == null) {
                     needed = method.getBeanType().getAnnotation(RequirePermission.class);
                 }
-                if (needed != null && !caller.has(needed.value())) {
-                    write(response, request, Error.forbidden("auth.permission_required", "You need the permission " + needed.value() + "."));
+                if (needed != null && java.util.Arrays.stream(needed.value()).noneMatch(caller::has)) {
+                    write(response, request, Error.forbidden("auth.permission_required", "You need the permission " + String.join(" or ", needed.value()) + "."));
                     return false;
                 }
 

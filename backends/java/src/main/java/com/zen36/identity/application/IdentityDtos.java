@@ -18,7 +18,7 @@ public final class IdentityDtos {
 
     public record SetRolesRequest(List<String> roleCodes) { }
 
-    public record ApprovalDecisionRequest(String remarks) { }
+    public record ApprovalDecisionRequest(String remarks, OffsetDateTime changedAt) { }
 
     public record ReasonRequest(String reason) { }
 
@@ -28,14 +28,14 @@ public final class IdentityDtos {
 
     public record UserDto(UUID id, String userName, String email, String displayName, boolean isDisabled, boolean isLocked, String lockReason,
                           boolean passwordNeverExpires, OffsetDateTime lastLoginAt, OffsetDateTime activatedAt, List<String> roles, List<String> proposedRoles,
-                          ApprovalStatus status, String createdBy, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks) { }
+                          ApprovalStatus status, String createdBy, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks, String changedBy) { }
 
     public record CreateRoleRequest(String code, String name, List<String> permissions) { }
 
     public record SetPermissionsRequest(List<String> permissions) { }
 
     public record RoleDto(UUID id, String code, String name, OffsetDateTime activatedAt, List<String> permissions, List<String> proposedPermissions,
-                          ApprovalStatus status, String createdBy, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks) { }
+                          ApprovalStatus status, String createdBy, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks, String changedBy) { }
 
     public record PermissionDto(String module, String permission) { }
 
@@ -52,6 +52,12 @@ public final class IdentityDtos {
     public record RenameOrgUnitRequest(String name) { }
 
     public record SetOrgUnitActiveRequest(Boolean isActive) { }
+
+    /** What papers print about the client. name: the company in the organisation; null when there is none yet. */
+    public record CompanyDto(String name, String address, String phone, String email, String website, String taxPin, String logo, String paymentDetails) { }
+
+    /** Replaces everything; leave out what is not to be printed. logo: a PNG or JPEG as a data URL. */
+    public record SetCompanyRequest(String address, String phone, String email, String website, String taxPin, String logo, String paymentDetails) { }
 
     public record SetUserScopeRequest(List<String> unitCodes) { }
 

@@ -1,5 +1,6 @@
 package com.zen36.ledger.application;
 
+import com.zen36.infrastructure.settings.Live;
 import com.zen36.infrastructure.auditing.ApprovalPolicy;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
@@ -93,9 +94,9 @@ public final class ReportingServices {
             });
         }
 
-        public BudgetDto approve(String code, ApprovalDecisionRequest d) { return change(code, b -> b.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
+        public BudgetDto approve(String code, ApprovalDecisionRequest d) { return change(code, b -> b.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d), ApprovalDecisionRequest.seen(d))); }
 
-        public BudgetDto reject(String code, ApprovalDecisionRequest d) { return change(code, b -> b.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
+        public BudgetDto reject(String code, ApprovalDecisionRequest d) { return change(code, b -> b.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d), ApprovalDecisionRequest.seen(d))); }
 
         public BudgetDto sendBack(String code, ApprovalDecisionRequest d) { return change(code, b -> b.sendBack(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
 
@@ -136,8 +137,9 @@ public final class ReportingServices {
             return new Availability(budget.getCode(), account.getCode(), from, to, planned, actual, planned.subtract(actual));
         }
 
+        /** Without the closing journal of a year: it would set every actual to 0. */
         private Function<String, BigDecimal> actuals(LocalDate from, LocalDate to) {
-            var byCode = balances.between(from, to, false).stream().collect(Collectors.toMap(AccountBalance::code, AccountBalance::natural));
+            var byCode = balances.between(from, to, true).stream().collect(Collectors.toMap(AccountBalance::code, AccountBalance::natural));
             return code -> byCode.getOrDefault(code, BigDecimal.ZERO);
         }
 
@@ -179,9 +181,9 @@ public final class ReportingServices {
         private final Store store;
         private final Balances balances;
         private final PostingService posting;
-        private final LedgerOptions options;
+        private final Live<LedgerOptions> options;
 
-        public Statements(Store store, Balances balances, PostingService posting, LedgerOptions options) {
+        public Statements(Store store, Balances balances, PostingService posting, Live<LedgerOptions> options) {
             this.store = store;
             this.balances = balances;
             this.posting = posting;
@@ -238,7 +240,7 @@ public final class ReportingServices {
         }
 
         private String retainedEarnings() {
-            var code = Rules.clean(options.retainedEarningsAccountCode());
+            var code = Rules.clean(options.get().retainedEarningsAccountCode());
             var account = code == null ? null : store.byCode(Account.class, code);
             if (account == null || !account.isActive() || account.getType() != AccountType.Equity) {
                 throw LedgerErrors.RETAINED_EARNINGS_NOT_SET.toException();
@@ -271,13 +273,22 @@ public final class ReportingServices {
                 var party = store.find(Customer.class, i.getCustomerId());
                 found.add(new TaxDocument(Kind.Sale, i.getNumber(), null, i.getInvoiceDate(), i.getCustomerCode(), party.getName(), party.getTaxNumber(), i.getCurrencyCode(),
                     i.getDescription(), i.getLines().stream().map(l -> new TaxLine(l.getDescription(), l.getTaxCode(), rate.apply(l.getTaxCode()),
-                        base(l.getNet(), i.getExchangeRate()), base(l.getTax(), i.getExchangeRate()))).toList()));
+                        base(l.getNet(), i.getExchangeRate()), base(l.getTax(), i.getExchangeRate()))).toList(), false));
             }
             for (var b : store.list(ApBill.class, "select b from ApBill b where b.journalId is not null and b.billDate between ?1 and ?2", from, to)) {
                 var party = store.find(Supplier.class, b.getSupplierId());
                 found.add(new TaxDocument(Kind.Purchase, b.getNumber(), b.getSupplierInvoiceNumber(), b.getBillDate(), b.getSupplierCode(), party.getName(),
                     party.getTaxNumber(), b.getCurrencyCode(), b.getDescription(), b.getLines().stream().map(l -> new TaxLine(l.getDescription(), l.getTaxCode(),
-                        rate.apply(l.getTaxCode()), base(l.getNet(), b.getExchangeRate()), base(l.getTax(), b.getExchangeRate()))).toList()));
+                        rate.apply(l.getTaxCode()), base(l.getNet(), b.getExchangeRate()), base(l.getTax(), b.getExchangeRate()))).toList(), false));
+            }
+            for (var n : store.list(TradeNote.class, "select n from TradeNote n where n.journalId is not null and n.date between ?1 and ?2", from, to)) {
+                var sale = n.getSide() == TradeSide.Receivable;
+                var customer = sale ? store.find(Customer.class, n.partyId()) : null;
+                var supplier = sale ? null : store.find(Supplier.class, n.partyId());
+                found.add(new TaxDocument(sale ? Kind.Sale : Kind.Purchase, n.getNumber(), n.getPartyNumber(), n.date(), n.partyCode(),
+                    sale ? customer.getName() : supplier.getName(), sale ? customer.getTaxNumber() : supplier.getTaxNumber(), n.getCurrencyCode(), n.getDescription(),
+                    n.getLines().stream().map(l -> new TaxLine(l.getDescription(), l.getTaxCode(), rate.apply(l.getTaxCode()),
+                        base(l.getNet(), n.getExchangeRate()).negate(), base(l.getTax(), n.getExchangeRate()).negate())).toList(), true));
             }
             found.sort(Comparator.comparing(TaxDocument::date).thenComparing(TaxDocument::kind).thenComparing(TaxDocument::number));
             return found;

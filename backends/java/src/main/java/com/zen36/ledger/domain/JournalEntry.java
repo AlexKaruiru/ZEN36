@@ -119,6 +119,8 @@ public class JournalEntry extends AuditableEntity {
 
     public Status getStatus() { return status; }
 
+    public UUID getReversedByJournalId() { return reversedByJournalId; }
+    public String getSourceModule() { return sourceModule; }
     public UUID getReversesJournalId() { return reversesJournalId; }
 
     public List<JournalLine> getLines() { return lines; }

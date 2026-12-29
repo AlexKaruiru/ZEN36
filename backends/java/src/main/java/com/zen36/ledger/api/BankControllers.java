@@ -1,5 +1,6 @@
 package com.zen36.ledger.api;
 
+import org.springframework.web.bind.annotation.PutMapping;
 import com.zen36.infrastructure.security.RequirePermission;
 import com.zen36.ledger.application.BankService;
 import com.zen36.ledger.application.LedgerDtos.*;
@@ -86,6 +87,10 @@ public final class BankControllers {
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("fin.bank.edit")
         public BankEntryDto create(@Valid @RequestBody CreateBankEntryRequest request) { return bank.createEntry(request); }
+
+        @PutMapping("/{id}")
+        @RequirePermission("fin.bank.edit")
+        public BankEntryDto correct(@PathVariable UUID id, @Valid @RequestBody CreateBankEntryRequest request) { return bank.correctEntry(id, request); }
 
         @PostMapping("/{id}/approve")
         @RequirePermission("fin.bank.approve")

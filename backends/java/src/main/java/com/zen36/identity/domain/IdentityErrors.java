@@ -7,7 +7,26 @@ import java.util.UUID;
 /** Same codes and messages as IdentityErrors in .NET. */
 public final class IdentityErrors {
 
+    public static final Error NO_COMPANY = Error.rule("iam.no_company", "Add the company to the organisation first.");
+    public static final Error MAIL_NOT_SET_UP = Error.validation("iam.mail_not_set_up", "Mail is not set up on the server yet.");
+    public static final Error MAIL_NOT_FAILED = Error.conflict("iam.mail_not_failed", "Only a message that failed can be sent again.");
+    public static final Error SETTINGS_EMPTY = Error.validation("iam.settings_empty", "Give at least one change, and each setting once.");
+    public static final Error SETTINGS_BUSY = Error.conflict("iam.settings_busy", "Someone else changed the same setting just now. Look at it again.");
+    public static final Error NOTIFICATION_DELIVERY = Error.validation("iam.notification_delivery", "Choose Off, App or AppAndMail.");
+
     private IdentityErrors() { }
+
+    public static Error companyInvalid(String why) { return Error.validation("iam.company_invalid", why); }
+
+    public static Error mailInvalid(String why) { return Error.validation("iam.mail_invalid", why); }
+
+    public static Error mailNotFound(UUID id) { return Error.notFound("iam.mail_not_found", "Message " + id + " was not found."); }
+
+    public static Error settingUnknown(String key) { return Error.validation("iam.setting_unknown", key + " cannot be changed here."); }
+
+    public static Error settingInvalid(String key, String why) { return Error.validation("iam.setting_invalid", key + ": " + why); }
+
+    public static Error settingChangeNotFound(UUID id) { return Error.notFound("iam.setting_change_not_found", "Setting change " + id + " was not found."); }
 
     private static Error unauthorized(String code, String message) { return new Error(code, message, Error.Type.UNAUTHORIZED); }
 

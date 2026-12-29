@@ -1,5 +1,6 @@
 package com.zen36.identity.application;
 
+import com.zen36.infrastructure.settings.Live;
 import com.zen36.identity.application.IdentityDtos.BootstrapRequest;
 import com.zen36.identity.application.IdentityDtos.CreateRoleRequest;
 import com.zen36.identity.application.IdentityDtos.CreateUserRequest;
@@ -45,9 +46,9 @@ public class UserAdminService {
     private final AuthService auth;
     private final ModuleRegistry registry;
     private final ApprovalPolicy approvals;
-    private final IamOptions options;
+    private final Live<IamOptions> options;
 
-    public UserAdminService(Store store, AuthService auth, ModuleRegistry registry, ApprovalPolicy approvals, IamOptions options) {
+    public UserAdminService(Store store, AuthService auth, ModuleRegistry registry, ApprovalPolicy approvals, Live<IamOptions> options) {
         this.store = store;
         this.auth = auth;
         this.registry = registry;
@@ -57,7 +58,7 @@ public class UserAdminService {
 
     /** First administrator, once: no users yet and the right zen36.iam.bootstrap-token. Creates role ADMIN ("*"). */
     public UserDto bootstrap(BootstrapRequest r) {
-        var expected = options.bootstrapToken();
+        var expected = options.get().bootstrapToken();
         if (expected.isEmpty() || r.setupToken() == null
             || !MessageDigest.isEqual(r.setupToken().getBytes(StandardCharsets.UTF_8), expected.getBytes(StandardCharsets.UTF_8))
             || store.first(AppUser.class, "select u from AppUser u") != null) {
@@ -335,11 +336,11 @@ public class UserAdminService {
         Function<List<UUID>, List<String>> names = ids -> ids.stream().map(id -> codes.getOrDefault(id, id.toString())).sorted().toList();
         return new UserDto(u.getId(), u.getUserName(), u.getEmail(), u.getDisplayName(), u.isDisabled(), c != null && c.isLocked(), c == null ? null : c.getLockReason(),
             c != null && c.isPasswordNeverExpires(), c == null ? null : c.getLastLoginAt(), u.getActivatedAt(), names.apply(u.activeRoleIds()), names.apply(u.proposedRoleIds()),
-            u.getStatus(), u.getCreatedBy(), u.getVerifiedBy(), u.getVerifiedAt(), u.getVerifierRemarks());
+            u.getStatus(), u.getCreatedBy(), u.getVerifiedBy(), u.getVerifiedAt(), u.getVerifierRemarks(), u.getMaker());
     }
 
     private static RoleDto dto(Role r) {
         return new RoleDto(r.getId(), r.getCode(), r.getName(), r.getActivatedAt(), r.activePermissions().stream().sorted().toList(),
-            r.proposedPermissions().stream().sorted().toList(), r.getStatus(), r.getCreatedBy(), r.getVerifiedBy(), r.getVerifiedAt(), r.getVerifierRemarks());
+            r.proposedPermissions().stream().sorted().toList(), r.getStatus(), r.getCreatedBy(), r.getVerifiedBy(), r.getVerifiedAt(), r.getVerifierRemarks(), r.getMaker());
     }
 }

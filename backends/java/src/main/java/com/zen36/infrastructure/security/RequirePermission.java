@@ -9,5 +9,6 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.METHOD, ElementType.TYPE})
 public @interface RequirePermission {
-    String value();
+    /** Several: any one of them is enough. */
+    String[] value();
 }

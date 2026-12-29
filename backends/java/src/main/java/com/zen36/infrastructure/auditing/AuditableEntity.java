@@ -46,6 +46,8 @@ public abstract class AuditableEntity implements Persistable<UUID> {
     public String getCreatedBy() { return createdBy; }
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
+    /** When the record was last changed: what a checker sends back to say which version they looked at. */
+    public OffsetDateTime changedAt() { return modifiedAt != null ? modifiedAt : createdAt; }
 
     /** The user who last changed the record in any way, deciding on it included. */
     public String lastChangedBy() { return modifiedBy != null ? modifiedBy : createdBy; }

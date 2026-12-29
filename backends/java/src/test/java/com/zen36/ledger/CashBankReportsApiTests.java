@@ -119,5 +119,12 @@ class CashBankReportsApiTests extends ApiTest {
         var sheet = expect(200, "maker", "GET", "ledger/reports/balance-sheet?asOf=2026-12-31", null);
         assertEquals(List.of(d("9750"), d("9750"), d("0"), d("0")), List.of(sheet.number("totalAssets"), sheet.number("totalEquity"), sheet.number("currentEarnings"), sheet.number("difference")));
         assertEquals(d("-70000"), expect(200, "maker", "GET", "ledger/reports/balance-sheet?asOf=2027-01-31", null).number("currentEarnings"));
+
+        // Closing the year empties the account, but the budget still shows what was spent.
+        expect(201, "maker", "POST", "ledger/periods", "{'code':'2027-12','startDate':'2027-12-01','endDate':'2027-12-31'}");
+        expect(200, "maker", "POST", "ledger/year-end-close", "{'yearEnd':'2027-12-31'}");
+        var rent = expect(200, "maker", "GET", "ledger/budgets/FY27/vs-actual", null).body().get("rows").valueStream()
+            .filter(r -> r.get("accountCode").asString().equals("6200")).findFirst().orElseThrow();
+        assertEquals(0, d("70000").compareTo(rent.get("actual").decimalValue()));
     }
 }

@@ -56,6 +56,12 @@ public class ApBillLine {
         this.tax = l.tax();
     }
 
+    /** Moved from a checked copy to the record that is corrected. */
+    ApBillLine of(ApBill other) {
+        parent = other;
+        return this;
+    }
+
     public int getLineNo() { return lineNo; }
     public String getDescription() { return description; }
     public String getExpenseAccountCode() { return expenseAccountCode; }

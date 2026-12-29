@@ -15,6 +15,9 @@ import java.util.UUID;
 /** Request and response shapes, checks included, field for field the same as the .NET DTOs (camelCase JSON). */
 public final class LedgerDtos {
 
+    /** Blank, or something@something.something. */
+    static final String EMAIL = "^\\s*$|^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$";
+
     private LedgerDtos() { }
 
     public record AccountDto(UUID id, String code, String name, AccountType type, boolean isActive) {
@@ -39,16 +42,23 @@ public final class LedgerDtos {
     public record JournalLineDto(UUID accountId, String accountCode, BigDecimal debit, BigDecimal credit, String memo) { }
 
     public record JournalEntryDto(UUID id, long number, LocalDate entryDate, String reference, String description, JournalEntry.Status status,
-                                  UUID reversesJournalId, BigDecimal totalDebit, BigDecimal totalCredit, List<JournalLineDto> lines) {
+                                  UUID reversesJournalId, BigDecimal totalDebit, BigDecimal totalCredit, List<JournalLineDto> lines,
+                                  UUID reversedByJournalId, String sourceModule, String postedBy, OffsetDateTime postedAt) {
         public static JournalEntryDto of(JournalEntry j) {
             return new JournalEntryDto(j.getId(), j.getNumber(), j.getEntryDate(), j.getReference(), j.getDescription(), j.getStatus(), j.getReversesJournalId(),
                 j.totalDebit(), j.totalCredit(),
-                j.getLines().stream().map(l -> new JournalLineDto(l.getAccountId(), l.getAccountCode(), l.getDebit(), l.getCredit(), l.getMemo())).toList());
+                j.getLines().stream().map(l -> new JournalLineDto(l.getAccountId(), l.getAccountCode(), l.getDebit(), l.getCredit(), l.getMemo())).toList(),
+                j.getReversedByJournalId(), j.getSourceModule(), j.getCreatedBy(), j.getCreatedAt());
         }
     }
 
-    public record ApprovalDecisionRequest(String remarks) {
+    public record JournalSummaryDto(UUID id, long number, LocalDate entryDate, String reference, String description, JournalEntry.Status status, BigDecimal total,
+                                    String sourceModule, String postedBy, OffsetDateTime postedAt) { }
+
+    public record ApprovalDecisionRequest(String remarks, OffsetDateTime changedAt) {
         static String remarks(ApprovalDecisionRequest request) { return request == null ? null : request.remarks(); }
+        /** The version the checker looked at, or null. */
+        static OffsetDateTime seen(ApprovalDecisionRequest request) { return request == null ? null : request.changedAt(); }
     }
 
     // ---- Currencies and exchange rates
@@ -61,9 +71,10 @@ public final class LedgerDtos {
                                         @NotNull @Min(0) @Max(4) Integer decimalPlaces, Boolean isBase) { }
 
     public record ExchangeRateDto(UUID id, String currencyCode, LocalDate rateDate, BigDecimal rate, ApprovalStatus status, String verifiedBy,
-                                  OffsetDateTime verifiedAt, String verifierRemarks) {
+                                  OffsetDateTime verifiedAt, String verifierRemarks, String changedBy) {
         static ExchangeRateDto of(ExchangeRate r) {
-            return new ExchangeRateDto(r.getId(), r.getCurrencyCode(), r.getRateDate(), r.getRate(), r.getStatus(), r.getVerifiedBy(), r.getVerifiedAt(), r.getVerifierRemarks());
+            return new ExchangeRateDto(r.getId(), r.getCurrencyCode(), r.getRateDate(), r.getRate(), r.getStatus(), r.getVerifiedBy(), r.getVerifiedAt(), r.getVerifierRemarks(),
+                r.getMaker());
         }
     }
 
@@ -78,10 +89,10 @@ public final class LedgerDtos {
     // ---- Tax codes
 
     public record TaxCodeDto(UUID id, String code, String name, BigDecimal rate, String outputAccountCode, String inputAccountCode, boolean isActive,
-                             ApprovalStatus status, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks) {
+                             ApprovalStatus status, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks, String changedBy) {
         static TaxCodeDto of(TaxCode t) {
             return new TaxCodeDto(t.getId(), t.getCode(), t.getName(), t.getRate(), t.getOutputAccountCode(), t.getInputAccountCode(), t.isActive(), t.getStatus(),
-                t.getVerifiedBy(), t.getVerifiedAt(), t.getVerifierRemarks());
+                t.getVerifiedBy(), t.getVerifiedAt(), t.getVerifierRemarks(), t.getMaker());
         }
     }
 
@@ -110,9 +121,9 @@ public final class LedgerDtos {
     public record PostingRuleLineDto(int lineNo, PostingRule.Side side, String accountCode, String amountKey, String memo) { }
 
     public record PostingRuleDto(UUID id, String code, String description, ApprovalStatus status, String verifiedBy, OffsetDateTime verifiedAt,
-                                 String verifierRemarks, List<PostingRuleLineDto> lines) {
+                                 String verifierRemarks, String changedBy, List<PostingRuleLineDto> lines) {
         static PostingRuleDto of(PostingRule r) {
-            return new PostingRuleDto(r.getId(), r.getCode(), r.getDescription(), r.getStatus(), r.getVerifiedBy(), r.getVerifiedAt(), r.getVerifierRemarks(),
+            return new PostingRuleDto(r.getId(), r.getCode(), r.getDescription(), r.getStatus(), r.getVerifiedBy(), r.getVerifiedAt(), r.getVerifierRemarks(), r.getMaker(),
                 r.getLines().stream().map(l -> new PostingRuleLineDto(l.getLineNo(), l.getSide(), l.getAccountCode(), l.getAmountKey(), l.getMemo())).toList());
         }
     }
@@ -135,10 +146,12 @@ public final class LedgerDtos {
 
     public record BankEntryDto(UUID id, String number, String bankAccountCode, BankEntry.Kind kind, LocalDate entryDate, BigDecimal amount, String counterAccountCode,
                                String toBankAccountCode, String description, String reference, UUID journalId, ApprovalStatus status, String verifiedBy,
-                               OffsetDateTime verifiedAt, String verifierRemarks) {
+                               OffsetDateTime verifiedAt, String verifierRemarks, String createdBy, OffsetDateTime createdAt, String changedBy,
+                               OffsetDateTime changedAt) {
         static BankEntryDto of(BankEntry e) {
             return new BankEntryDto(e.getId(), e.getNumber(), e.getBankAccountCode(), e.getKind(), e.getEntryDate(), e.getAmount(), e.getCounterAccountCode(),
-                e.getToBankAccountCode(), e.getDescription(), e.getReference(), e.getJournalId(), e.getStatus(), e.getVerifiedBy(), e.getVerifiedAt(), e.getVerifierRemarks());
+                e.getToBankAccountCode(), e.getDescription(), e.getReference(), e.getJournalId(), e.getStatus(), e.getVerifiedBy(), e.getVerifiedAt(), e.getVerifierRemarks(),
+                e.getCreatedBy(), e.getCreatedAt(), e.getMaker(), e.changedAt());
         }
     }
 
@@ -181,14 +194,14 @@ public final class LedgerDtos {
     public record BudgetLineDto(String accountCode, List<BigDecimal> amounts, BigDecimal total) { }
 
     public record BudgetDto(UUID id, String code, String name, LocalDate startMonth, int months, LocalDate endDate, BigDecimal total, ApprovalStatus status,
-                            String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks, List<BudgetLineDto> lines) {
+                            String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks, String changedBy, List<BudgetLineDto> lines) {
         static BudgetDto of(Budget b) {
             var byAccount = new TreeMap<String, List<BigDecimal>>();
             b.getLines().forEach(l -> byAccount.computeIfAbsent(l.getAccountCode(), a -> new java.util.ArrayList<>(java.util.Collections.nCopies(b.getMonths(), BigDecimal.ZERO)))
                 .set(l.getMonthIndex(), l.getAmount()));
             var lines = byAccount.entrySet().stream().map(e -> new BudgetLineDto(e.getKey(), e.getValue(), Rules.sum(e.getValue(), a -> a))).toList();
             return new BudgetDto(b.getId(), b.getCode(), b.getName(), b.getStartMonth(), b.getMonths(), b.endDate(), Rules.sum(lines, BudgetLineDto::total), b.getStatus(),
-                b.getVerifiedBy(), b.getVerifiedAt(), b.getVerifierRemarks(), lines);
+                b.getVerifiedBy(), b.getVerifiedAt(), b.getVerifierRemarks(), b.getMaker(), lines);
         }
     }
 

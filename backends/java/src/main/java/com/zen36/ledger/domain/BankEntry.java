@@ -101,6 +101,21 @@ public class BankEntry extends ApprovableEntity {
         return entry;
     }
 
+    /** Takes over everything but the number from a freshly checked copy, while this one still waits for approval. */
+    public void correct(BankEntry copy) {
+        checkCanCorrect();
+        bankAccountId = copy.bankAccountId;
+        bankAccountCode = copy.bankAccountCode;
+        kind = copy.kind;
+        entryDate = copy.entryDate;
+        amount = copy.amount;
+        counterAccountCode = copy.counterAccountCode;
+        toBankAccountCode = copy.toBankAccountCode;
+        description = copy.description;
+        reference = copy.reference;
+        markEdited();
+    }
+
     public void markPosted(UUID journal) {
         if (!isApproved() || isPosted()) {
             throw LedgerErrors.bankEntryNotPostable(number).toException();

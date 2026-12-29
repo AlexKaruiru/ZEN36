@@ -16,7 +16,7 @@ public class Zen36Application {
         if (Arrays.asList(args).contains("migrate") || Arrays.asList(args).contains("seed-demo")) {
             var app = new SpringApplication(Zen36Application.class);
             app.setWebApplicationType(WebApplicationType.NONE);
-            app.setDefaultProperties(java.util.Map.of("zen36.database.migrate-on-startup", "true"));
+            app.setDefaultProperties(java.util.Map.of("zen36.database.migrate-on-startup", "true", "zen36.workers.enabled", "false"));
             System.exit(SpringApplication.exit(app.run(args)));
         }
         SpringApplication.run(Zen36Application.class, args);

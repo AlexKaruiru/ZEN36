@@ -49,5 +49,5 @@ class LedgerRulesTests {
         assertEquals(books.getFirst().journalLineId(), one.getMatchedJournalLineId());
     }
 
-    private static BookLine book(String amount, LocalDate date) { return new BookLine(UUID.randomUUID(), 1, date, "x", n(amount)); }
+    private static BookLine book(String amount, LocalDate date) { return new BookLine(UUID.randomUUID(), 1, date, "x", n(amount), false); }
 }

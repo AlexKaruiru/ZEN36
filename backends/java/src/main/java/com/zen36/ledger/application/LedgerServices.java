@@ -34,7 +34,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** Accounts, fiscal periods and the posting engine (every journal goes through {@link #save}): the same behaviour as AccountService, FiscalPeriodService and JournalService in .NET. */
 @Service
 @Transactional
-@org.springframework.boot.context.properties.EnableConfigurationProperties(LedgerOptions.class)
 public class LedgerServices implements PostingService, ChartOfAccounts {
 
     private static final String LEDGER_MODULE = "fin";
@@ -102,6 +101,41 @@ public class LedgerServices implements PostingService, ChartOfAccounts {
         }
         periods.saveAndFlush(period);
         return FiscalPeriodDto.of(period);
+    }
+
+    /** Newest first. before: only numbers below it (the next part of a long list). */
+    @Transactional(readOnly = true)
+    public List<LedgerDtos.JournalSummaryDto> listJournals(LocalDate from, LocalDate to, UUID accountId, String search, Long before, int take) {
+        var sql = new StringBuilder("SELECT e.id, e.number, e.entry_date, e.reference, e.description, e.status, (SELECT SUM(l.debit) FROM ledger.journal_lines l"
+            + " WHERE l.journal_entry_id = e.id), e.source_module, e.created_by, e.created_at FROM ledger.journal_entries e WHERE true");
+        var args = new ArrayList<Object>();
+        if (from != null) {
+            sql.append(" AND e.entry_date >= ?");
+            args.add(from);
+        }
+        if (to != null) {
+            sql.append(" AND e.entry_date <= ?");
+            args.add(to);
+        }
+        if (before != null) {
+            sql.append(" AND e.number < ?");
+            args.add(before);
+        }
+        if (accountId != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM ledger.journal_lines l WHERE l.journal_entry_id = e.id AND l.account_id = ?)");
+            args.add(accountId);
+        }
+        if (search != null && !search.isBlank()) {
+            var text = search.trim();
+            var like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            sql.append(" AND (e.number = ? OR e.description ILIKE ? OR e.reference ILIKE ?)");
+            args.addAll(List.of(text.matches("\\d{1,18}") ? Long.parseLong(text) : -1L, like, like));
+        }
+        sql.append(" ORDER BY e.number DESC LIMIT ?");
+        args.add(Math.clamp(take, 1, 200));
+        return jdbc.sql(sql.toString()).params(args).query((rs, n) -> new LedgerDtos.JournalSummaryDto(rs.getObject(1, UUID.class), rs.getLong(2),
+            rs.getObject(3, LocalDate.class), rs.getString(4), rs.getString(5), JournalEntry.Status.valueOf(rs.getString(6)), rs.getBigDecimal(7), rs.getString(8),
+            rs.getString(9), rs.getObject(10, java.time.OffsetDateTime.class))).list();
     }
 
     @Transactional(readOnly = true)

@@ -151,9 +151,9 @@ public final class SetupServices {
             });
         }
 
-        public ExchangeRateDto approve(UUID id, ApprovalDecisionRequest d) { return change(id, r -> r.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
+        public ExchangeRateDto approve(UUID id, ApprovalDecisionRequest d) { return change(id, r -> r.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d), ApprovalDecisionRequest.seen(d))); }
 
-        public ExchangeRateDto reject(UUID id, ApprovalDecisionRequest d) { return change(id, r -> r.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
+        public ExchangeRateDto reject(UUID id, ApprovalDecisionRequest d) { return change(id, r -> r.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d), ApprovalDecisionRequest.seen(d))); }
 
         public ExchangeRateDto sendBack(UUID id, ApprovalDecisionRequest d) { return change(id, r -> r.sendBack(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
 
@@ -236,9 +236,9 @@ public final class SetupServices {
             });
         }
 
-        public TaxCodeDto approve(String code, ApprovalDecisionRequest d) { return change(code, t -> t.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
+        public TaxCodeDto approve(String code, ApprovalDecisionRequest d) { return change(code, t -> t.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d), ApprovalDecisionRequest.seen(d))); }
 
-        public TaxCodeDto reject(String code, ApprovalDecisionRequest d) { return change(code, t -> t.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
+        public TaxCodeDto reject(String code, ApprovalDecisionRequest d) { return change(code, t -> t.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d), ApprovalDecisionRequest.seen(d))); }
 
         public TaxCodeDto sendBack(String code, ApprovalDecisionRequest d) { return change(code, t -> t.sendBack(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
 
@@ -312,9 +312,9 @@ public final class SetupServices {
             });
         }
 
-        public PostingRuleDto approve(String code, ApprovalDecisionRequest d) { return change(code, r -> r.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
+        public PostingRuleDto approve(String code, ApprovalDecisionRequest d) { return change(code, r -> r.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d), ApprovalDecisionRequest.seen(d))); }
 
-        public PostingRuleDto reject(String code, ApprovalDecisionRequest d) { return change(code, r -> r.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
+        public PostingRuleDto reject(String code, ApprovalDecisionRequest d) { return change(code, r -> r.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d), ApprovalDecisionRequest.seen(d))); }
 
         public PostingRuleDto sendBack(String code, ApprovalDecisionRequest d) { return change(code, r -> r.sendBack(CurrentUser.userName(), ApprovalDecisionRequest.remarks(d))); }
 

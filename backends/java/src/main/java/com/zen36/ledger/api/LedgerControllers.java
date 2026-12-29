@@ -1,5 +1,8 @@
 package com.zen36.ledger.api;
 
+import com.zen36.ledger.application.LedgerDtos;
+import org.springframework.web.bind.annotation.RequestParam;
+import java.time.LocalDate;
 import com.zen36.infrastructure.security.RequirePermission;
 import com.zen36.ledger.application.LedgerDtos.AccountDto;
 import com.zen36.ledger.application.LedgerDtos.CreateAccountRequest;
@@ -77,6 +80,14 @@ public final class LedgerControllers {
         private final LedgerServices ledger;
 
         public Journals(LedgerServices ledger) { this.ledger = ledger; }
+
+        @GetMapping
+        @RequirePermission("fin.accounts.view")
+        public List<LedgerDtos.JournalSummaryDto> list(@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
+                                                       @RequestParam(required = false) UUID accountId, @RequestParam(required = false) String search,
+                                                       @RequestParam(required = false) Long before, @RequestParam(defaultValue = "50") int take) {
+            return ledger.listJournals(from, to, accountId, search, before, take);
+        }
 
         @PostMapping
         @ResponseStatus(HttpStatus.CREATED)

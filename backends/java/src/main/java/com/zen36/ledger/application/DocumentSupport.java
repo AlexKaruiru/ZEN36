@@ -1,5 +1,6 @@
 package com.zen36.ledger.application;
 
+import com.zen36.infrastructure.settings.Live;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.ledger.contracts.PostingService.PostingLine;
 import com.zen36.ledger.domain.Account;
@@ -32,9 +33,9 @@ class DocumentSupport {
 
     private final Store store;
     private final JdbcClient jdbc;
-    private final LedgerOptions options;
+    private final Live<LedgerOptions> options;
 
-    DocumentSupport(Store store, JdbcClient jdbc, LedgerOptions options) {
+    DocumentSupport(Store store, JdbcClient jdbc, Live<LedgerOptions> options) {
         this.store = store;
         this.jdbc = jdbc;
         this.options = options;
@@ -48,7 +49,12 @@ class DocumentSupport {
     }
 
     /** Net (rounded) and tax on top per line, in the document's currency; every account must exist. */
-    List<Priced> price(List<Input> lines, Currency currency, IntFunction<Error> lineInvalid) {
+    List<Priced> price(List<Input> lines, Currency currency, IntFunction<Error> lineInvalid) { return price(lines, currency, lineInvalid, false); }
+
+    /** For credit and debit notes: what is taken back may have a tax code that is no longer used for new documents. */
+    List<Priced> priceTakenBack(List<Input> lines, Currency currency) { return price(lines, currency, LedgerErrors::noteLineInvalid, true); }
+
+    private List<Priced> price(List<Input> lines, Currency currency, IntFunction<Error> lineInvalid, boolean inactiveTaxToo) {
         var priced = new java.util.ArrayList<Priced>();
         for (var i = 0; i < lines.size(); i++) {
             var l = lines.get(i);
@@ -57,7 +63,7 @@ class DocumentSupport {
             }
             var net = currency.round(l.quantity().multiply(l.unitPrice()));
             var code = Rules.blank(l.taxCode()) ? null : Rules.code(l.taxCode());
-            priced.add(new Priced(l, code, net, code == null ? BigDecimal.ZERO : tax(code).calculate(net, false, currency.getDecimalPlaces()).tax()));
+            priced.add(new Priced(l, code, net, code == null ? BigDecimal.ZERO : taxOn(net, tax(code), currency.getDecimalPlaces(), inactiveTaxToo)));
         }
         for (var l : lines) {
             if (store.byCode(Account.class, l.accountCode().trim()) == null) {
@@ -65,6 +71,10 @@ class DocumentSupport {
             }
         }
         return priced;
+    }
+
+    private static BigDecimal taxOn(BigDecimal net, TaxCode code, int decimals, boolean inactiveToo) {
+        return (inactiveToo ? code.calculateEvenIfInactive(net, false, decimals) : code.calculate(net, false, decimals)).tax();
     }
 
     TaxCode tax(String code) {
@@ -94,13 +104,17 @@ class DocumentSupport {
         return account;
     }
 
-    /** gain above 0 is credited to the realised FX account, a loss (below 0) debited. */
-    PostingLine realisedFx(BigDecimal gain) {
-        if (Rules.blank(options.realizedFxAccountCode())) {
+    String realisedFxAccount() {
+        if (Rules.blank(options.get().realizedFxAccountCode())) {
             throw LedgerErrors.FX_ACCOUNT_MISSING.toException();
         }
-        return gain.signum() > 0 ? new PostingLine(options.realizedFxAccountCode(), BigDecimal.ZERO, gain, "Realised FX gain")
-            : new PostingLine(options.realizedFxAccountCode(), gain.negate(), BigDecimal.ZERO, "Realised FX loss");
+        return options.get().realizedFxAccountCode();
+    }
+
+    /** gain above 0 is credited to the realised FX account, a loss (below 0) debited. */
+    PostingLine realisedFx(BigDecimal gain) {
+        return gain.signum() > 0 ? new PostingLine(realisedFxAccount(), BigDecimal.ZERO, gain, "Realised FX gain")
+            : new PostingLine(realisedFxAccount(), gain.negate(), BigDecimal.ZERO, "Realised FX loss");
     }
 
     static <T> Aging aging(Collection<T> open, LocalDate asOf, Function<T, LocalDate> due, Function<T, BigDecimal> outstanding) {

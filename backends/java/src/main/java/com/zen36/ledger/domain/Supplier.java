@@ -26,12 +26,16 @@ public class Supplier extends AuditableEntity {
     @Column(name = "tax_number", length = 30)
     private String taxNumber;
 
+    /** Where papers are sent. */
+    @Column(name = "email", length = 200)
+    private String email;
+
     @Column(name = "is_active", nullable = false)
     private boolean isActive;
 
     protected Supplier() { }
 
-    public static Supplier create(String code, String name, String currencyCode, String payableAccountCode, int paymentTermsDays, String taxNumber) {
+    public static Supplier create(String code, String name, String currencyCode, String payableAccountCode, int paymentTermsDays, String taxNumber, String email) {
         var supplier = new Supplier();
         supplier.code = Rules.code(code);
         if (supplier.code.isEmpty() || supplier.code.length() > 20) {
@@ -43,11 +47,11 @@ public class Supplier extends AuditableEntity {
         supplier.currencyCode = Rules.code(currencyCode);
         supplier.payableAccountCode = payableAccountCode.trim();
         supplier.isActive = true;
-        supplier.update(name, paymentTermsDays, taxNumber);
+        supplier.update(name, paymentTermsDays, taxNumber, email);
         return supplier;
     }
 
-    public void update(String newName, int termsDays, String newTaxNumber) {
+    public void update(String newName, int termsDays, String newTaxNumber, String newEmail) {
         if (Rules.blank(newName)) {
             throw LedgerErrors.SUPPLIER_NAME_REQUIRED.toException();
         }
@@ -57,6 +61,7 @@ public class Supplier extends AuditableEntity {
         name = newName.trim();
         paymentTermsDays = termsDays;
         taxNumber = Rules.clean(newTaxNumber);
+        email = Rules.clean(newEmail);
     }
 
     public void deactivate() {
@@ -79,5 +84,6 @@ public class Supplier extends AuditableEntity {
     public String getPayableAccountCode() { return payableAccountCode; }
     public int getPaymentTermsDays() { return paymentTermsDays; }
     public String getTaxNumber() { return taxNumber; }
+    public String getEmail() { return email; }
     public boolean isActive() { return isActive; }
 }

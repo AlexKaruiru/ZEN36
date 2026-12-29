@@ -12,9 +12,9 @@ public interface TaxRegister {
 
     enum Kind { Sale, Purchase }
 
-    /** partyInvoiceNumber: for purchases, the supplier's own number. partyPin: customer or supplier tax number, if recorded. */
+    /** isNote: a credit note to a customer or a debit note to a supplier; its amounts are below 0. partyInvoiceNumber: for purchases, the supplier's own number. partyPin: customer or supplier tax number, if recorded. */
     record TaxDocument(Kind kind, String number, String partyInvoiceNumber, LocalDate date, String partyCode, String partyName, String partyPin,
-                       String currencyCode, String description, List<TaxLine> lines) { }
+                       String currencyCode, String description, List<TaxLine> lines, boolean isNote) { }
 
     /** taxCode is null for untaxed lines. */
     record TaxLine(String description, String taxCode, BigDecimal taxRate, BigDecimal net, BigDecimal tax) { }

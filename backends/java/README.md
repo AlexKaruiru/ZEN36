@@ -1,10 +1,11 @@
 # backends/java
 
 Java 25 LTS + Spring Boot 4.2 + Spring Modulith 2.2 + Spring Data JPA (Hibernate, `ddl-auto=validate`). Same database,
-same routes, same JSON and error codes as `backends/dotnet`. Ported (2026-12-23): the SQL migration runner, identity
-(sign-in, users, roles, maker-checker, organisation units, demo users) and the whole ledger (accounts, periods, journals,
-currencies, rates, tax codes, posting rules, receivables, payables, cash and bank, budgets, statements, year-end). Every other
-module is still .NET only (`.claude/notes/STATE.md`, "Java backend"). With the same `zen36.auth.signing-key-path` PEM as .NET
+same routes, same JSON and error codes as `backends/dotnet`. Ported, level with .NET on 2026-12-29 (191 of the 705
+routes): the SQL migration runner; identity (sign-in, users, roles, maker-checker, organisation units, company details,
+settings that apply without a restart, notifications, the waiting list, mail to a folder, demo users); the client's modules and
+menu; and the whole ledger with credit and debit notes, refunds, use of credit and correcting what waits. Every other module is
+still .NET only (`.claude/notes/STATE.md`, "Gap register"). With the same `zen36.auth.signing-key-path` PEM as .NET
 `Auth:SigningKeyPath`, tokens work on both backends.
 
 | .NET | Java |
@@ -16,7 +17,10 @@ module is still .NET only (`.claude/notes/STATE.md`, "Java backend"). With the s
 | `Zen36.ArchitectureTests` (NetArchTest) | `ModularityTests` (Spring Modulith `verify()`) |
 | EF Core + Npgsql | Spring Data JPA / Hibernate + PostgreSQL driver |
 | `AuditSaveChangesInterceptor` | `AuditLog` (Hibernate listener) |
-| `Approvals`, `Iam`, `Ledger` settings | `zen36.approvals.*`, `zen36.iam.*`, `zen36.ledger.*` (kebab-case) |
+| `Approvals`, `Iam`, `Ledger`, `Mail`, `Notifications`, `Menu` settings | `zen36.approvals.*`, `zen36.iam.*`, `zen36.ledger.*`, `zen36.mail.*`, `zen36.notifications.*`, `zen36.menu.*` (kebab-case) |
+| `IOptionsMonitor<T>` + `SettingOverrides` | `Live<T>` + `SettingOverrides` (changed settings apply at once) |
+| `IModule.Settings`, `.ApprovalNotices` | a `ModuleParts` bean per module |
+| background workers | `identity/application/Workers` (`zen36.workers.enabled=false`: none) |
 | `SqlMigrator` | `SqlMigrator` (same files, history table and checksums; not Flyway, so both backends can continue each other's databases) |
 
 ## Build, test, run (from `backends/java`)
@@ -55,3 +59,9 @@ Only migrations: add `migrate` (and `--zen36.licensing.enabled-modules=fin,hr,..
 Demo roles and users (development only, password 123456): `seed-demo` instead of `migrate`. Demo business data comes from
 `Zen36.Host seed-demo` in .NET.
 Port 5081, so it can run next to the .NET backend (5080) on the same database.
+
+"Unable to establish loopback connection" at the start (seen when the server is started from inside the Claude desktop app):
+add `-Djdk.net.unixdomain.tmpdir=target` before `-jar`.
+
+The same screens on this backend: start the frontend with `ZEN36_API_URL=http://localhost:5081`; the menu shows only the modules
+this backend has. Only for trials: a client runs on one of the two backends, never both.

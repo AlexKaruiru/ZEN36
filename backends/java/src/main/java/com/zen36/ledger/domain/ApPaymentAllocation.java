@@ -32,6 +32,12 @@ public class ApPaymentAllocation {
         this.amount = amount;
     }
 
+    /** Moved from a checked copy to the record that is corrected. */
+    ApPaymentAllocation of(ApPayment other) {
+        parent = other;
+        return this;
+    }
+
     public UUID getApBillId() { return apBillId; }
     public BigDecimal getAmount() { return amount; }
 }

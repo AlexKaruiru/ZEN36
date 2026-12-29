@@ -56,6 +56,12 @@ public class ArInvoiceLine {
         this.tax = l.tax();
     }
 
+    /** Moved from a checked copy to the record that is corrected. */
+    ArInvoiceLine of(ArInvoice other) {
+        parent = other;
+        return this;
+    }
+
     public int getLineNo() { return lineNo; }
     public String getDescription() { return description; }
     public String getIncomeAccountCode() { return incomeAccountCode; }

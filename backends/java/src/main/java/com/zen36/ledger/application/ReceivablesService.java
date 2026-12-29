@@ -60,7 +60,7 @@ public class ReceivablesService implements Receivables {
 
     public CustomerDto createCustomer(CreateCustomerRequest r) {
         var customer = Customer.create(r.code(), r.name(), r.currencyCode(), r.receivableAccountCode(), r.paymentTermsDays() == null ? 0 : r.paymentTermsDays(),
-            r.creditLimit(), r.taxNumber());
+            r.creditLimit(), r.taxNumber(), r.email());
         if (store.byCode(Customer.class, customer.getCode()) != null) {
             throw LedgerErrors.customerCodeTaken(customer.getCode()).toException();
         }
@@ -72,7 +72,7 @@ public class ReceivablesService implements Receivables {
     }
 
     public CustomerDto updateCustomer(String code, UpdateCustomerRequest r) {
-        return changeCustomer(code, c -> c.update(r.name(), r.paymentTermsDays() == null ? 0 : r.paymentTermsDays(), r.creditLimit(), r.taxNumber()));
+        return changeCustomer(code, c -> c.update(r.name(), r.paymentTermsDays() == null ? 0 : r.paymentTermsDays(), r.creditLimit(), r.taxNumber(), r.email()));
     }
 
     public CustomerDto activateCustomer(String code) { return changeCustomer(code, Customer::activate); }
@@ -93,21 +93,26 @@ public class ReceivablesService implements Receivables {
         return InvoiceDto.of(invoice);
     }
 
-    public InvoiceDto createInvoice(CreateInvoiceRequest r) {
-        return InvoiceDto.of(create(r.customerCode(), r.invoiceDate(), r.reference(), r.description(),
+    public InvoiceDto createInvoice(CreateInvoiceRequest r) { return save(null, r); }
+
+    /** Corrects one that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it. */
+    public InvoiceDto correctInvoice(UUID id, CreateInvoiceRequest r) { return save(id, r); }
+
+    private InvoiceDto save(UUID correctId, CreateInvoiceRequest r) {
+        return InvoiceDto.of(save(correctId, null, r.customerCode(), r.invoiceDate(), r.reference(), r.description(),
             r.lines().stream().map(l -> new Input(l.description(), l.incomeAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList()));
     }
 
     public InvoiceDto approveInvoice(UUID id, ApprovalDecisionRequest decision) {
         var invoice = lockInvoice(id);
-        invoice.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        invoice.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         post(invoice);
         return InvoiceDto.of(invoice);
     }
 
     public InvoiceDto rejectInvoice(UUID id, ApprovalDecisionRequest decision) {
         var invoice = lockInvoice(id);
-        invoice.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        invoice.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         store.flush();
         return InvoiceDto.of(invoice);
     }
@@ -124,22 +129,32 @@ public class ReceivablesService implements Receivables {
             }).sorted(java.util.Comparator.comparing(AgingRowDto::customerCode)).toList();
     }
 
-    private ArInvoice create(String customerCode, LocalDate invoiceDate, String reference, String description, List<Input> input) {
+    private ArInvoice save(UUID correctId, String sourceModule, String customerCode, LocalDate invoiceDate, String reference, String description, List<Input> input) {
         var customer = findCustomer(customerCode);
         var currency = SetupServices.currency(store, customer.getCurrencyCode());
         var lines = documents.price(input, currency, LedgerErrors::invoiceLineInvalid);
         if (customer.getCreditLimit() != null) {
             var open = store.list(ArInvoice.class, "select i from ArInvoice i where i.customerId = ?1 and i.status in ?2 and i.amountPaid < i.grossTotal", customer.getId(),
-                List.of(ApprovalStatus.Pending, ApprovalStatus.Approved));
+                List.of(ApprovalStatus.Pending, ApprovalStatus.Approved)).stream().filter(i -> !i.getId().equals(correctId)).toList();
             var wouldOwe = Rules.sum(open, ArInvoice::outstanding).add(Rules.sum(lines, l -> l.net().add(l.tax())));
             if (wouldOwe.compareTo(customer.getCreditLimit()) > 0) {
                 throw LedgerErrors.creditLimitExceeded(customer.getCode(), customer.getCreditLimit(), wouldOwe).toException();
             }
         }
-        var invoice = ArInvoice.create(documents.nextNumber("ar_invoice", "INV"), customer, invoiceDate, reference, description, lines.stream().map(l ->
+        var existing = correctId == null ? null : lockInvoice(correctId);
+        var created = ArInvoice.create(existing == null ? documents.nextNumber("ar_invoice", "INV") : existing.getNumber(), customer, invoiceDate, reference, description, lines.stream().map(l ->
             new ArInvoice.LineSpec(l.input().description(), l.input().accountCode(), l.input().quantity(), l.input().unitPrice(), l.taxCode(), l.net(), l.tax())).toList());
+        var invoice = existing == null ? created : existing;
+        if (existing != null) {
+            existing.correct(created, store::flush);
+            store.flush(); // before it can be approved by policy: content changes only while it waits
+        } else {
+            created.setSource(sourceModule);
+        }
         approvals.apply(invoice, ArInvoice.RECORD_TYPE);
-        store.add(invoice);
+        if (existing == null) {
+            store.add(invoice);
+        }
         if (invoice.isApproved()) {
             post(invoice);
         }
@@ -187,18 +202,31 @@ public class ReceivablesService implements Receivables {
         return ReceiptDto.of(receipt);
     }
 
-    public ReceiptDto createReceipt(CreateReceiptRequest r) {
+    public ReceiptDto createReceipt(CreateReceiptRequest r) { return save(null, r); }
+
+    /** Corrects one that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it. */
+    public ReceiptDto correctReceipt(UUID id, CreateReceiptRequest r) { return save(id, r); }
+
+    private ReceiptDto save(UUID correctId, CreateReceiptRequest r) {
         var customer = findCustomer(r.customerCode());
         var currency = SetupServices.currency(store, customer.getCurrencyCode());
         var bank = documents.moneyAccount(r.bankAccountCode());
         var allocations = (r.allocations() == null ? List.<AllocationRequest>of() : r.allocations()).stream()
             .map(a -> new Settlement.Allocation(a.invoiceId(), a.amount())).toList();
-        var receipt = ArReceipt.create(documents.nextNumber("ar_receipt", "RCT"), customer, r.receiptDate(), r.amount(), currency.getDecimalPlaces(), bank.getCode(),
+        var existing = correctId == null ? null : lockReceipt(correctId);
+        var created = ArReceipt.create(existing == null ? documents.nextNumber("ar_receipt", "RCT") : existing.getNumber(), customer, r.receiptDate(), r.amount(), currency.getDecimalPlaces(), bank.getCode(),
             r.reference(), allocations);
         // Early check for a clear error; checked again under row locks when the receipt posts.
         allocations.forEach(a -> allocatable(store.find(ArInvoice.class, a.documentId()), a, customer));
+        var receipt = existing == null ? created : existing;
+        if (existing != null) {
+            existing.correct(created, store::flush);
+            store.flush();
+        }
         approvals.apply(receipt, ArReceipt.RECORD_TYPE);
-        store.add(receipt);
+        if (existing == null) {
+            store.add(receipt);
+        }
         if (receipt.isApproved()) {
             post(receipt);
         }
@@ -208,14 +236,14 @@ public class ReceivablesService implements Receivables {
 
     public ReceiptDto approveReceipt(UUID id, ApprovalDecisionRequest decision) {
         var receipt = lockReceipt(id);
-        receipt.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        receipt.approve(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         post(receipt);
         return ReceiptDto.of(receipt);
     }
 
     public ReceiptDto rejectReceipt(UUID id, ApprovalDecisionRequest decision) {
         var receipt = lockReceipt(id);
-        receipt.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision));
+        receipt.reject(CurrentUser.userName(), ApprovalDecisionRequest.remarks(decision), ApprovalDecisionRequest.seen(decision));
         store.flush();
         return ReceiptDto.of(receipt);
     }
@@ -263,7 +291,7 @@ public class ReceivablesService implements Receivables {
 
     @Override
     public InvoiceCreated createInvoice(CreateInvoiceCommand c) {
-        var invoice = create(c.customerCode(), c.invoiceDate(), c.reference(), c.description(),
+        var invoice = save(null, c.sourceModule(), c.customerCode(), c.invoiceDate(), c.reference(), c.description(),
             c.lines().stream().map(l -> new Input(l.description(), l.incomeAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList());
         return new InvoiceCreated(invoice.getId(), invoice.getNumber(), invoice.getGrossTotal(), invoice.isPosted());
     }
@@ -284,7 +312,7 @@ public class ReceivablesService implements Receivables {
     @Override
     public void ensureCustomer(String code, String name, String currencyCode, String receivableAccountCode) {
         if (store.byCode(Customer.class, Rules.code(code)) == null) {
-            createCustomer(new CreateCustomerRequest(code, name, currencyCode, receivableAccountCode, 0, null, null));
+            createCustomer(new CreateCustomerRequest(code, name, currencyCode, receivableAccountCode, 0, null, null, null));
         }
     }
 

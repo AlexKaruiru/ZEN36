@@ -19,8 +19,12 @@ import tools.jackson.databind.json.JsonMapper;
 /** Same rule as Every_endpoint_needs_a_permission in Zen36.ArchitectureTests. */
 class ArchitectureTests {
 
-    /** Signed in is enough: the user's own session and password. */
-    private static final Set<String> SIGN_IN_ONLY = Set.of("AuthControllers.me", "AuthControllers.changePassword");
+    /**
+     * Signed in is enough: the user's own session, password and notifications, what they may decide on, the letterhead of papers they print, and
+     * the client's modules for the menu.
+     */
+    private static final Set<String> SIGN_IN_ONLY = Set.of("AuthControllers.me", "AuthControllers.changePassword", "SystemController.modules", "Company.get", "Approvals.list",
+        "Notifications.list", "Notifications.count", "Notifications.read", "Notifications.preferences", "Notifications.setPreferences");
 
     @Test
     void every_endpoint_needs_a_known_permission() throws Exception {
@@ -46,8 +50,8 @@ class ArchitectureTests {
                 var open = method.isAnnotationPresent(AllowAnonymous.class) || type.isAnnotationPresent(AllowAnonymous.class) || SIGN_IN_ONLY.contains(name);
                 if (needed == null && !open) {
                     problems.add(name + " has no @RequirePermission");
-                } else if (needed != null && !known.contains(needed.value())) {
-                    problems.add(name + " needs " + needed.value() + ", which no modules/*.json declares");
+                } else if (needed != null && !known.containsAll(Set.of(needed.value()))) {
+                    problems.add(name + " needs " + String.join(" or ", needed.value()) + ", which no modules/*.json declares");
                 }
             }
         }

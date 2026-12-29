@@ -517,5 +517,51 @@ public final class LedgerErrors {
         return Error.rule("ledger.year_end_no_period", "No open fiscal period covers " + date + ".");
     }
 
+    public static Error fromOtherModule(String number) {
+        return Error.rule("ledger.from_other_module", number + " was made by another module, from a record there, so it cannot be corrected here.");
+    }
+
+    // ---- Credit and debit notes, refunds, leftover credit
+
+    public static final Error NOTE_DESCRIPTION_REQUIRED = Error.validation("ledger.note_description_required", "Say why: the description is required.");
+    public static final Error NOTE_NEEDS_LINES = Error.validation("ledger.note_needs_lines", "A note needs at least one line.");
+    public static final Error NOTE_ZERO = Error.validation("ledger.note_zero", "The note's total must be above 0.");
+
+    public static Error noteLineInvalid(int lineNo) {
+        return Error.validation("ledger.note_line_invalid", "Line " + lineNo + ": description and account are required, quantity above 0, price 0 or more.");
+    }
+
+    public static Error noteTooLarge(String document, BigDecimal left) {
+        return Error.rule("ledger.note_too_large", "Only " + money(left) + " of " + document + " can still be credited.");
+    }
+
+    public static Error creditTooSmall(String number, BigDecimal available) {
+        return Error.rule("ledger.credit_too_small", number + " has " + money(available) + " left to use.");
+    }
+
+    public static Error documentOfAnotherParty(String number) {
+        return Error.rule("ledger.document_of_another_party", number + " belongs to another customer or supplier.");
+    }
+
+    public static Error documentNotPosted(String number) { return Error.rule("ledger.document_not_posted", number + " is not posted yet."); }
+
+    public static Error dateBefore(String number, LocalDate date) {
+        return Error.rule("ledger.date_before", "The date cannot be before that of " + number + ", " + date + ".");
+    }
+
+    public static Error notPostable(String number) { return Error.conflict("ledger.not_postable", number + " is not approved or is already posted."); }
+
+    public static Error noteNotFound(UUID id) { return Error.notFound("ledger.note_not_found", "Note '" + id + "' not found."); }
+
+    public static Error refundNotFound(UUID id) { return Error.notFound("ledger.refund_not_found", "Refund '" + id + "' not found."); }
+
+    public static Error creditNotFound(UUID id) { return Error.notFound("ledger.credit_not_found", "There is no credit '" + id + "'."); }
+
+    /** At least two decimals, at most four. */
+    private static String money(BigDecimal value) {
+        var plain = value.stripTrailingZeros();
+        return plain.setScale(Math.max(2, plain.scale())).toPlainString();
+    }
+
     private static String n(BigDecimal value) { return value.stripTrailingZeros().toPlainString(); }
 }

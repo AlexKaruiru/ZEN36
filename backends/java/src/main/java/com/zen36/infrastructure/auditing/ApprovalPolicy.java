@@ -1,9 +1,10 @@
 package com.zen36.infrastructure.auditing;
 
+import com.zen36.infrastructure.settings.Live;
+import com.zen36.infrastructure.settings.SettingOverrides;
+import org.springframework.core.env.Environment;
 import com.zen36.infrastructure.security.CurrentUser;
 import java.util.Map;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
@@ -12,13 +13,11 @@ import org.springframework.stereotype.Component;
  * .NET. A user "supervised:fin" always needs a checker in that module.
  */
 @Component
-@EnableConfigurationProperties(ApprovalPolicy.Options.class)
 public class ApprovalPolicy {
 
     public static final String SUPERVISION_PREFIX = "supervised:";
     public static final String NOT_REQUIRED_REASON = "Auto-approved: approval not required by configuration.";
 
-    @ConfigurationProperties("zen36.approvals")
     public record Options(Boolean requiredByDefault, Map<String, ModuleOptions> modules) {
         public Options {
             requiredByDefault = requiredByDefault == null || requiredByDefault;
@@ -28,13 +27,14 @@ public class ApprovalPolicy {
 
     public record ModuleOptions(Boolean required, Map<String, Boolean> records) { }
 
-    private final Options options;
+    private final Live<Options> live;
 
-    public ApprovalPolicy(Options options) {
-        this.options = options;
+    public ApprovalPolicy(Environment environment, SettingOverrides overrides) {
+        live = new Live<>(Options.class, "zen36.approvals", environment, overrides);
     }
 
     public boolean isRequired(String recordType) {
+        var options = live.get();
         var dot = recordType.indexOf('.');
         var module = find(options.modules(), dot > 0 ? recordType.substring(0, dot) : recordType);
         if (module == null) {
