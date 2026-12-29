@@ -31,11 +31,13 @@ public class WaitingApprovals {
     private final Store store;
     private final List<ModuleParts> modules;
     private final ObjectProvider<PartyNames> partyNames;
+    private final List<WaitingSource> others;
 
-    WaitingApprovals(Store store, List<ModuleParts> modules, ModuleRegistry registry, ObjectProvider<PartyNames> partyNames) {
+    WaitingApprovals(Store store, List<ModuleParts> modules, ModuleRegistry registry, ObjectProvider<PartyNames> partyNames, List<WaitingSource> others) {
         this.store = store;
         this.modules = modules.stream().filter(m -> registry.isEnabled(m.code())).toList();
         this.partyNames = partyNames;
+        this.others = others;
     }
 
     /** The longest waiting first. mine: what the caller entered and others decide on; else what the caller may decide on now. */
@@ -50,6 +52,7 @@ public class WaitingApprovals {
                 }
             }
         }
+        others.forEach(o -> waiting.addAll(o.waiting(mine)));
         waiting.sort(Comparator.comparing(Waiting::since).thenComparing(Waiting::number));
         return waiting;
     }

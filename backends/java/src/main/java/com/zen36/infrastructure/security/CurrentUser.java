@@ -14,6 +14,9 @@ public final class CurrentUser {
         public boolean has(String permission) {
             return permissions.contains("*") || permissions.contains(permission);
         }
+
+        /** A record without a unit is for everyone. */
+        public boolean seesUnit(String code) { return code == null || orgUnits == null || orgUnits.stream().anyMatch(code::equalsIgnoreCase); }
     }
 
     private static final ThreadLocal<Caller> CURRENT = new ThreadLocal<>();

@@ -17,8 +17,10 @@ public final class SwitchedOn {
     private static final String ROOT = "com.zen36.";
 
     /** Package to licence code. A module without a line here stops the start. */
-    private static final Map<String, String> CODES = Map.of("identity", "core", "ledger", "fin", "fixedassets", "fa", "tax", "tax",
-        "inventory", "inv", "procurement", "proc", "sales", "sales", "pos", "pos", "hr", "hr", "crm", "crm");
+    private static final Map<String, String> CODES = Map.ofEntries(
+        Map.entry("identity", "core"), Map.entry("ledger", "fin"), Map.entry("fixedassets", "fa"), Map.entry("tax", "tax"),
+        Map.entry("inventory", "inv"), Map.entry("procurement", "proc"), Map.entry("sales", "sales"), Map.entry("pos", "pos"),
+        Map.entry("hr", "hr"), Map.entry("crm", "crm"), Map.entry("projects", "prj"));
 
     /** Always on, or no module at all. */
     private static final Set<String> ALWAYS = Set.of("core", "fin");
