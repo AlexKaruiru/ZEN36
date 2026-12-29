@@ -4299,5 +4299,22 @@
   "price.bad.quantity": "Row {row}: the quantity",
   "settings.item.Approvals:Modules:sales:Records:quote": "Quotes",
   "notification.record.sales.quote": "Quote",
-  "notification.reminder.sales.quote": "Quote ends"
+  "notification.reminder.sales.quote": "Quote ends",
+  "approvals.title": "Waiting for approval",
+  "approvals.find": "approve pending waiting decide checker to do",
+  "approvals.intro": "Everything that needs a decision, longest waiting first. Open one to see it and decide.",
+  "approvals.count": "Waiting for your approval: {count}",
+  "approvals.all": "Show all",
+  "approvals.sinceDay": "since {date}",
+  "approvals.record": "Record",
+  "approvals.amount": "Amount",
+  "approvals.maker": "Entered by",
+  "approvals.since": "Waiting since",
+  "approvals.show": "Show",
+  "approvals.forMe": "For me",
+  "approvals.forOthers": "Mine, for others",
+  "approvals.none": "Nothing waits for you",
+  "approvals.noneMine": "Nothing of yours waits for others",
+  "notification.record.prj.time": "Time on project",
+  "notification.record.bnk.access_request": "Core banking access"
 }

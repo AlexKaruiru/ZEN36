@@ -116,6 +116,8 @@ public sealed class ProjectsBankingApiTests(PostgresApiFixture fixture) : IClass
             projectCode = "PRJ1", taskCode = "SURVEY", date = "2026-12-15", hours = 2m, description = "Not on the team", billable = true, person = (string?)null,
         }, Ct)).IsSuccessStatusCode);
         await Expect(await m.PostAsync($"/api/v1/prj/time/{timeId}/submit", null, Ct), Saved);
+        Assert.Contains((await Expect(await Checker.GetAsync("/api/v1/iam/approvals", Ct), HttpStatusCode.OK)).EnumerateArray(), w => w.GetProperty("recordType").GetString() == "prj.time");
+        Assert.DoesNotContain((await Expect(await m.GetAsync("/api/v1/iam/approvals", Ct), HttpStatusCode.OK)).EnumerateArray(), w => w.GetProperty("recordType").GetString() == "prj.time");
         Assert.False((await m.PostAsync($"/api/v1/prj/time/{timeId}/approve", null, Ct)).IsSuccessStatusCode); // not your own
         await Expect(await Checker.PostAsync($"/api/v1/prj/time/{timeId}/approve", null, Ct), Saved);
         await Expect(await m.PostAsJsonAsync("/api/v1/prj/projects/PRJ1/costs", new
@@ -198,6 +200,8 @@ public sealed class ProjectsBankingApiTests(PostgresApiFixture fixture) : IClass
         Assert.Equal("Approved", raised.Single(r => r.GetProperty("kind").GetString() == "Disable").GetProperty("status").GetString()); // leavers are cut off at once
         foreach (var number in raised.Where(r => r.GetProperty("status").GetString() == "PendingApproval").Select(r => r.GetProperty("number").GetString()))
         {
+            Assert.Contains((await Expect(await Checker.GetAsync("/api/v1/iam/approvals", Ct), HttpStatusCode.OK)).EnumerateArray(), w => w.GetProperty("number").GetString() == number);
+            Assert.DoesNotContain((await Expect(await m.GetAsync("/api/v1/iam/approvals", Ct), HttpStatusCode.OK)).EnumerateArray(), w => w.GetProperty("number").GetString() == number);
             Assert.False((await m.PostAsync($"/api/v1/bnk/access/requests/{number}/approve", null, Ct)).IsSuccessStatusCode); // raised by maker
             await Expect(await Checker.PostAsync($"/api/v1/bnk/access/requests/{number}/approve", null, Ct), Saved);
         }

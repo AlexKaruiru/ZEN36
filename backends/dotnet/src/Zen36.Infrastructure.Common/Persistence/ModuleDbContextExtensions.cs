@@ -26,6 +26,7 @@ public static class ModuleDbContextExtensions
             Configure(options, connectionString).AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>()));
         services.AddScoped<ModuleDbContext>(sp => sp.GetRequiredService<TContext>()); // for what reads every module, see ApprovalChanges
         services.TryAddScoped<IApprovalChanges, ApprovalChanges>();
+        services.TryAddScoped<IWaitingApprovals, WaitingApprovals>();
         return services;
     }
 

@@ -45,19 +45,19 @@ public sealed class LedgerModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
-        ApprovalNotice.For<ArInvoice>("fin.ar.approve", "/ledger/receivables/invoices/:id", ArInvoice.RecordType, r => r.Number),
-        ApprovalNotice.For<ArReceipt>("fin.ar.approve", "/ledger/receivables/receipts/:id", ArReceipt.RecordType, r => r.Number),
-        ApprovalNotice.For<ApBill>("fin.ap.approve", "/ledger/payables/bills/:id", ApBill.RecordType, r => r.Number),
-        ApprovalNotice.For<ApPayment>("fin.ap.approve", "/ledger/payables/payments/:id", ApPayment.RecordType, r => r.Number),
-        ApprovalNotice.For<ArCreditNote>("fin.ar.approve", "/ledger/receivables/credit-notes/:id", ArCreditNote.RecordType, r => r.Number),
-        ApprovalNotice.For<ArRefund>("fin.ar.approve", "/ledger/receivables/refunds/:id", ArRefund.RecordType, r => r.Number),
-        ApprovalNotice.For<ApDebitNote>("fin.ap.approve", "/ledger/payables/debit-notes/:id", ApDebitNote.RecordType, r => r.Number),
-        ApprovalNotice.For<ApRefund>("fin.ap.approve", "/ledger/payables/refunds/:id", ApRefund.RecordType, r => r.Number),
-        ApprovalNotice.For<BankEntry>("fin.bank.approve", "/ledger/bank/entries/:id", BankEntry.RecordType, r => r.Number),
-        ApprovalNotice.For<Budget>("fin.budgets.approve", "/ledger/budgets/:code", Budget.RecordType, b => b.Code, b => b.Code),
+        ApprovalNotice.For<ArInvoice>("fin.ar.approve", "/ledger/receivables/invoices/:id", ArInvoice.RecordType, r => r.Number, about: r => r.CustomerCode, party: PartyKinds.Customer, amount: r => (r.GrossTotal, r.CurrencyCode)),
+        ApprovalNotice.For<ArReceipt>("fin.ar.approve", "/ledger/receivables/receipts/:id", ArReceipt.RecordType, r => r.Number, about: r => r.CustomerCode, party: PartyKinds.Customer, amount: r => (r.Amount, r.CurrencyCode)),
+        ApprovalNotice.For<ApBill>("fin.ap.approve", "/ledger/payables/bills/:id", ApBill.RecordType, r => r.Number, about: r => r.SupplierCode, party: PartyKinds.Supplier, amount: r => (r.GrossTotal, r.CurrencyCode)),
+        ApprovalNotice.For<ApPayment>("fin.ap.approve", "/ledger/payables/payments/:id", ApPayment.RecordType, r => r.Number, about: r => r.SupplierCode, party: PartyKinds.Supplier, amount: r => (r.Amount, r.CurrencyCode)),
+        ApprovalNotice.For<ArCreditNote>("fin.ar.approve", "/ledger/receivables/credit-notes/:id", ArCreditNote.RecordType, r => r.Number, about: r => r.PartyCode, party: PartyKinds.Customer, amount: r => (r.GrossTotal, r.CurrencyCode)),
+        ApprovalNotice.For<ArRefund>("fin.ar.approve", "/ledger/receivables/refunds/:id", ArRefund.RecordType, r => r.Number, about: r => r.PartyCode, party: PartyKinds.Customer, amount: r => (r.Amount, r.CurrencyCode)),
+        ApprovalNotice.For<ApDebitNote>("fin.ap.approve", "/ledger/payables/debit-notes/:id", ApDebitNote.RecordType, r => r.Number, about: r => r.PartyCode, party: PartyKinds.Supplier, amount: r => (r.GrossTotal, r.CurrencyCode)),
+        ApprovalNotice.For<ApRefund>("fin.ap.approve", "/ledger/payables/refunds/:id", ApRefund.RecordType, r => r.Number, about: r => r.PartyCode, party: PartyKinds.Supplier, amount: r => (r.Amount, r.CurrencyCode)),
+        ApprovalNotice.For<BankEntry>("fin.bank.approve", "/ledger/bank/entries/:id", BankEntry.RecordType, r => r.Number, about: r => r.Description, amount: r => (r.Amount, null)),
+        ApprovalNotice.For<Budget>("fin.budgets.approve", "/ledger/budgets/:code", Budget.RecordType, b => b.Code, b => b.Code, about: b => b.Name),
         ApprovalNotice.For<ExchangeRate>("fin.setup.approve", "/ledger/setup/currencies", ExchangeRate.RecordType, r => $"{r.CurrencyCode} {r.RateDate:yyyy-MM-dd}"),
-        ApprovalNotice.For<TaxCode>("fin.setup.approve", "/ledger/setup/tax-codes/:code", TaxCode.RecordType, c => c.Code, c => c.Code),
-        ApprovalNotice.For<PostingRule>("fin.setup.approve", "/ledger/setup/posting-rules/:code", PostingRule.RecordType, r => r.Code, r => r.Code),
+        ApprovalNotice.For<TaxCode>("fin.setup.approve", "/ledger/setup/tax-codes/:code", TaxCode.RecordType, c => c.Code, c => c.Code, about: c => c.Name),
+        ApprovalNotice.For<PostingRule>("fin.setup.approve", "/ledger/setup/posting-rules/:code", PostingRule.RecordType, r => r.Code, r => r.Code, about: r => r.Description),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -101,6 +101,7 @@ public sealed class LedgerModule : IModule
         services.AddScoped<TaxCodeService>();
         services.AddScoped<ITaxCodeService>(sp => sp.GetRequiredService<TaxCodeService>());
         services.AddScoped<ITaxService>(sp => sp.GetRequiredService<TaxCodeService>());
+        services.AddScoped<IPartyNames, PartyNames>();
         services.AddScoped<ITaxCodeList>(sp => sp.GetRequiredService<TaxCodeService>());
         services.AddScoped<ICurrencyService, CurrencyService>();
         services.AddScoped<ExchangeRateService>();

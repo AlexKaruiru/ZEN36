@@ -62,6 +62,7 @@ public sealed class ArchitectureRules
         "MeController.Me", "AuthController.ChangePassword", // the user's own session and password
         "NotificationsController.List", "NotificationsController.Count", "NotificationsController.MarkRead", "NotificationsController.Preferences",
         "NotificationsController.SetPreferences", // the user's own notifications
+        "ApprovalsController.List", // only what the user may decide on, checked per kind of record
         "CompanyController.Get", // printed on every document
         "TimetablesController.Mine", // the signed-in teacher's own timetable
         // Reporting checks each report's own permission, and lists only the user's own runs and schedules without rpt.runs.view_all.

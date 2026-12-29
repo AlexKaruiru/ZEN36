@@ -94,6 +94,9 @@ function Newest() {
         }
       </QueryState>
       <MenuItem asChild>
+        <ScreenLink href="/approvals">{msg("approvals.title")}</ScreenLink>
+      </MenuItem>
+      <MenuItem asChild>
         <ScreenLink href="/notifications">{msg("notifications.all")}</ScreenLink>
       </MenuItem>
     </>

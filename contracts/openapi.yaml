@@ -7859,6 +7859,19 @@ paths:
               schema: { $ref: "#/components/schemas/MailDto" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/approvals:
+    get:
+      tags: [iam]
+      operationId: listWaitingApprovals
+      summary: What waits for a decision in every module, longest waiting first. Being signed in is enough.
+      parameters:
+        - { name: mine, in: query, schema: { type: boolean, default: false }, description: "True: what the user entered and others decide on. False: what the user may decide on." }
+      responses:
+        "200":
+          description: OK. At most 200 per kind of record.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WaitingApprovalDto" } }
   /api/v1/iam/notifications:
     get:
       tags: [iam]
@@ -15508,6 +15521,18 @@ components:
     NotificationDelivery:
       type: string
       enum: [Off, App, AppAndMail]
+    WaitingApprovalDto:
+      type: object
+      required: [recordType, number, about, amount, currencyCode, path, maker, since]
+      properties:
+        recordType: { type: string, description: "As in the approval settings, e.g. fin.ar_invoice; also prj.time and bnk.access_request." }
+        number: { type: string }
+        about: { type: [string, "null"], description: Who or what it is about. }
+        amount: { type: [number, "null"] }
+        currencyCode: { type: [string, "null"], description: "Null: the base currency." }
+        path: { type: string, description: The screen where it is decided. }
+        maker: { type: [string, "null"] }
+        since: { type: string, format: date-time, description: When it was entered or last corrected. }
     NotificationDto:
       type: object
       required: [id, category, kind, recordType, number, name, actor, remarks, due, path, createdAt, readAt, closedAt]

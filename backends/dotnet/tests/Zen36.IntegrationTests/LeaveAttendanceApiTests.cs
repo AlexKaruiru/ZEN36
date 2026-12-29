@@ -245,6 +245,13 @@ public sealed class LeaveAttendanceApiTests(PostgresApiFixture fixture) : IClass
             await Expect(await without.CreateClient().SendAsync(call, Ct), HttpStatusCode.UnprocessableEntity, "hr.clock_method_off");
         }
 
+        // Cancelled while it waited: nobody has to decide on it any more.
+        async Task<List<string>> Waiting() => [.. (await Expect(await admin.GetAsync("/api/v1/iam/approvals", Ct))).EnumerateArray()
+            .Where(w => w.GetProperty("recordType").GetString() == "hr.leave_request").Select(w => w.GetProperty("path").GetString()!)];
+        var waiting = await Waiting();
+        await Expect(await hr.PostAsJsonAsync($"{Leave}/requests/{waiting[0].Split('/')[^1]}/cancel", new { reason = "Plans changed" }, Ct));
+        Assert.Equal(waiting.Skip(1), await Waiting());
+
         // The database keeps it so, and no secret is in the audit log.
         foreach (var sql in new[]
         {

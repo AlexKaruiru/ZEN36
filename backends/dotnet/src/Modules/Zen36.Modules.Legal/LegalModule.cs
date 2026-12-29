@@ -39,7 +39,7 @@ public sealed class LegalModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
-        ApprovalNotice.For<LegalContract>("legal.contracts.approve", "/legal/contracts/:id", LegalContract.RecordType, r => r.Number),
+        ApprovalNotice.For<LegalContract>("legal.contracts.approve", "/legal/contracts/:id", LegalContract.RecordType, r => r.Number, about: r => r.Counterparty, amount: r => (r.Value, r.CurrencyCode)),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

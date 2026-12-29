@@ -231,9 +231,14 @@ day and a quantity it starts at, one list is the default; a customer can have an
 after it; a price below the agreed one shows "Usually ..." to the approver, it is not refused. Prices: `sales.prices.edit`; quotes use the permissions of orders.
 Forms read `GET sales/choices` (names only, through contracts), so a seller needs no ledger or inventory permission.
 
+**Waiting for approval (2026-12-29).** One list over all modules: `GET iam/approvals` (`?mine=true`: what I entered and others decide on), screen `/approvals`, a card
+on the home page. `WaitingApprovals` (Infrastructure.Common) reads the pending records themselves through each module's `ApprovalNotices`, so it is right at once and has
+records from before notifications. A new kind of record: give its `ApprovalNotice` `about`, `amount` and, when a pending one can be over (cancelled leave), `waits`.
+Approval that is not an `ApprovableEntity` (project time, core banking access) registers an `IWaitingSource`. The decision is made on the record's own screen.
+
 ## Progress score (70 / 100 on 2026-12-29)
 
-Changed 2026-12-29: Sales 65 to 74 (quotes, price lists, customer prices, line discounts built and tried); the total stays 70.
+Changed 2026-12-29: Sales 65 to 74 (quotes, price lists, customer prices, line discounts built and tried), Screens 84 to 85 (waiting for approval); the total stays 70.
 Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 built and tried), Tax 60 to 64 (payroll taxes start from payroll).
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
@@ -264,7 +269,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Reporting | 65% | most modules have no reports in the catalogue; no delivery by mail |
 | Users, sign-in, settings | 75% | basics missing: forgot password, two-step sign-in, changing a user's e-mail |
 | Printing, mail, notifications | 72% | never sent through a real mail server; no SMS |
-| Screens and use | 84% | no drafts after a reload; no "waiting for me" list |
+| Screens and use | 85% | no drafts after a reload; no month walked end to end |
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
@@ -610,7 +615,8 @@ Works today: everything goes through the API in `contracts/openapi.yaml`; an app
 - [ ] .NET start-up on a domain PC can fail with "The operation has timed out" while the domain controller is slow (Npgsql tries GSS encryption first). Works with `;Gss Encryption Mode=Disable` in the local connection string; decide whether to make it the default
 - [ ] Receivables: credit notes, use a customer's leftover credit later (no backend for these yet)
 - [ ] Receivables: invoice and receipt lists stop at the newest 1000 (page them on the server like journals); amounts in backend messages show 4 decimals ("50000.0000")
-- [ ] One "waiting for my approval" list across modules
+- [x] One "waiting for my approval" list across modules (2026-12-29)
+- [ ] Waiting list: approve or reject several from the list; what was sent back to me; someone who stands in for an absent approver; at most 200 per kind are read; an approver whose own leave was entered by HR sees it although they may not decide on it; someone limited to one branch sees every branch (as with notifications)
 - [ ] Java: `GET /ledger/journals`, and sourceModule / postedBy / postedAt / reversedByJournalId on a journal (contract has them)
 - [ ] Journals: export, print, running balance per account (account statement); search on description has no text index yet (slow on millions)
 

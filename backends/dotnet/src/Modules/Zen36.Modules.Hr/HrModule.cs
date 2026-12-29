@@ -47,8 +47,8 @@ public sealed class HrModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
-        ApprovalNotice.For<PayrollRun>("hr.payroll.approve", "/hr/payroll-runs/:id", PayrollRun.RecordType, r => r.Number),
-        ApprovalNotice.For<LeaveRequest>("hr.leave.approve", "/hr/leave/:id", LeaveRequest.RecordType, r => r.Number),
+        ApprovalNotice.For<PayrollRun>("hr.payroll.approve", "/hr/payroll-runs/:id", PayrollRun.RecordType, r => r.Number, amount: r => (r.NetTotal, null)),
+        ApprovalNotice.For<LeaveRequest>("hr.leave.approve", "/hr/leave/:id", LeaveRequest.RecordType, r => r.Number, about: r => r.EmployeeName, waits: r => r.CancelledAt is null),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

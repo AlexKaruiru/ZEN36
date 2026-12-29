@@ -2338,6 +2338,13 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/settings/settings")),
   },
   {
+    path: "/approvals",
+    title: "approvals.title",
+    icon: ClipboardCheck,
+    find: "approvals.find",
+    component: lazy(() => import("@/screens/settings/approvals")),
+  },
+  {
     path: "/notifications",
     title: "notifications.title",
     icon: Bell,

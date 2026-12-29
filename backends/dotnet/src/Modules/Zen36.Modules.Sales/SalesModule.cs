@@ -37,10 +37,10 @@ public sealed class SalesModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
-        ApprovalNotice.For<SalesQuote>("sales.orders.approve", "/sales/quotes/:id", SalesQuote.RecordType, r => r.Number),
-        ApprovalNotice.For<SalesOrder>("sales.orders.approve", "/sales/sales-orders/:id", SalesOrder.RecordType, r => r.Number),
-        ApprovalNotice.For<Delivery>("sales.deliveries.approve", "/sales/deliveries/:id", Delivery.RecordType, r => r.Number),
-        ApprovalNotice.For<SalesReturn>("sales.deliveries.approve", "/sales/returns/:id", SalesReturn.RecordType, r => r.Number),
+        ApprovalNotice.For<SalesQuote>("sales.orders.approve", "/sales/quotes/:id", SalesQuote.RecordType, r => r.Number, about: r => r.CustomerName, amount: r => (r.NetTotal, r.CurrencyCode)),
+        ApprovalNotice.For<SalesOrder>("sales.orders.approve", "/sales/sales-orders/:id", SalesOrder.RecordType, r => r.Number, about: r => r.CustomerName, amount: r => (r.NetTotal, r.CurrencyCode)),
+        ApprovalNotice.For<Delivery>("sales.deliveries.approve", "/sales/deliveries/:id", Delivery.RecordType, r => r.Number, about: r => r.OrderNumber),
+        ApprovalNotice.For<SalesReturn>("sales.deliveries.approve", "/sales/returns/:id", SalesReturn.RecordType, r => r.Number, about: r => r.CustomerCode, party: PartyKinds.Customer),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

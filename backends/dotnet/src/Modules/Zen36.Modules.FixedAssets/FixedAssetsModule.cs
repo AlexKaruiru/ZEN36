@@ -38,10 +38,10 @@ public sealed class FixedAssetsModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
-        ApprovalNotice.For<FixedAsset>("fa.assets.approve", "/fa/assets/:id", FixedAsset.RecordType, r => r.Number),
-        ApprovalNotice.For<DepreciationRun>("fa.depreciation.approve", "/fa/depreciation-runs/:id", DepreciationRun.RecordType, r => r.Number),
-        ApprovalNotice.For<AssetAdjustment>("fa.adjustments.approve", "/fa/adjustments/:id", AssetAdjustment.RecordType, r => r.Number),
-        ApprovalNotice.For<AssetDisposal>("fa.disposals.approve", "/fa/disposals/:id", AssetDisposal.RecordType, r => r.Number),
+        ApprovalNotice.For<FixedAsset>("fa.assets.approve", "/fa/assets/:id", FixedAsset.RecordType, r => r.Number, about: r => r.Name, amount: r => (r.Cost, null)),
+        ApprovalNotice.For<DepreciationRun>("fa.depreciation.approve", "/fa/depreciation-runs/:id", DepreciationRun.RecordType, r => r.Number, amount: r => (r.Total, null)),
+        ApprovalNotice.For<AssetAdjustment>("fa.adjustments.approve", "/fa/adjustments/:id", AssetAdjustment.RecordType, r => r.Number, about: r => r.AssetNumber, amount: r => (r.Amount, null)),
+        ApprovalNotice.For<AssetDisposal>("fa.disposals.approve", "/fa/disposals/:id", AssetDisposal.RecordType, r => r.Number, about: r => r.AssetNumber, amount: r => (r.Proceeds, null)),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

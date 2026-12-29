@@ -44,6 +44,16 @@ public sealed class NotificationApiTests(PostgresApiFixture fixture) : IClassFix
             .Where(n => record is null || n.GetProperty("recordType").GetString() == record),
     ];
 
+    /// <summary>The list reads the records themselves, so it needs no run of the worker.</summary>
+    /// <remarks>Really signed in: the test header alone gives every permission.</remarks>
+    private async Task<List<JsonElement>> Waits(string user, bool mine = false)
+    {
+        var session = await Expect(await fixture.Factory.CreateClient().PostAsJsonAsync("/api/v1/iam/auth/login", new { userName = user, password = "123456" }, Ct));
+        var client = fixture.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", session.GetProperty("accessToken").GetString());
+        return [.. (await Expect(await client.GetAsync($"/api/v1/iam/approvals?mine={mine}", Ct))).EnumerateArray()];
+    }
+
     [Fact]
     public async Task Checkers_hear_what_waits_the_maker_what_was_decided_and_dates_are_told_once()
     {
@@ -68,6 +78,16 @@ public sealed class NotificationApiTests(PostgresApiFixture fixture) : IClassFix
         {
             await Expect(await maker.PostAsJsonAsync("/api/v1/ledger/tax-codes", new { code, name = "VAT", rate = 16m, outputAccountCode = "2200", inputAccountCode = "2200" }, Ct), HttpStatusCode.Created);
         }
+
+        // The list of what waits: who may decide sees them, the maker under their own, others nothing.
+        var list = await Waits("approver");
+        Assert.Equal(["V16", "V8"], list.Select(w => w.GetProperty("number").GetString())); // oldest first
+        Assert.Equal(("fin.tax_code", "VAT", "accountant", "/ledger/setup/tax-codes/V16"),
+            (list[0].GetProperty("recordType").GetString(), list[0].GetProperty("about").GetString(), list[0].GetProperty("maker").GetString(), list[0].GetProperty("path").GetString()));
+        Assert.Equal(2, (await Waits("admin")).Count);
+        Assert.Empty(await Waits("accountant"));
+        Assert.Equal(2, (await Waits("accountant", true)).Count);
+        Assert.Empty((await Waits("hrofficer")).Concat(await Waits("approver", true)));
 
         // Twice at once and once more: still told once.
         await Task.WhenAll(Run(d => d.TellChangesAsync(Ct)), Run(d => d.TellChangesAsync(Ct)));
@@ -104,6 +124,7 @@ public sealed class NotificationApiTests(PostgresApiFixture fixture) : IClassFix
         // Decided: the maker hears why, and nobody else is asked any more.
         await Expect(await checker.PostAsJsonAsync("/api/v1/ledger/tax-codes/V16/approve", new { }, Ct));
         await Expect(await checker.PostAsJsonAsync("/api/v1/ledger/tax-codes/V8/return", new { remarks = "8% is only for fuel" }, Ct));
+        Assert.Empty((await Waits("approver")).Concat(await Waits("accountant", true)));
         await Run(d => d.TellChangesAsync(Ct));
         Assert.Empty(await Of("admin", record: "fin.tax_code"));
         Assert.Equal(2, (await Of("admin", false, "fin.tax_code")).Count(n => n.GetProperty("closedAt").ValueKind != JsonValueKind.Null));

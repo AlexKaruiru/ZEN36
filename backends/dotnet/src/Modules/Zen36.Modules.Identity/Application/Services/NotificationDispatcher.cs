@@ -67,7 +67,7 @@ public sealed partial class NotificationDispatcher(
             people, cancellationToken);
         if (changed.Count > 0)
         {
-            var stillWaiting = changed.Where(c => c.Record?.Status == ApprovalStatus.Pending).ToDictionary(c => c.RecordKey, WaitingKey);
+            var stillWaiting = changed.Where(c => c.Record is { } r && c.Notice.IsWaiting(r)).ToDictionary(c => c.RecordKey, WaitingKey);
             foreach (var open in await store.OpenWaitingAsync([.. changed.Select(c => c.RecordKey)], cancellationToken))
             {
                 if (stillWaiting.GetValueOrDefault(open.RecordKey!) != open.Key)
@@ -182,7 +182,7 @@ public sealed partial class NotificationDispatcher(
                 RecordKey = c.RecordKey, Actor = actor, Remarks = remarks, ByMail = p.Wish(category) == NotificationDelivery.AppAndMail,
             };
 
-        if (record.Status == ApprovalStatus.Pending)
+        if (rule.IsWaiting(record))
         {
             // Those who may approve it: neither the maker nor whoever changed it last.
             return people.Where(p => p.Permissions.Contains(rule.Permission) && !Is(p, maker) && !Is(p, record.LastChangedBy))

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import { ApprovalsCard } from "@/components/approvals";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { BackendDown, ScreenLink, useWorkspace } from "@/components/workspace/workspace";
 import { msg } from "@/lib/i18n/msg";
@@ -12,6 +13,7 @@ export default function HomeScreen() {
     <>
       <PageHeader title={msg("nav.home")} description={msg("home.intro")} />
       {access === null && <BackendDown />}
+      {access && <ApprovalsCard />}
       <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {menuOf(access).map(({ code, title, icon: Icon, sections }) => (
           <Card key={code} className="overflow-hidden">

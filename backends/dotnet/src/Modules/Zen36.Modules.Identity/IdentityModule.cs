@@ -57,9 +57,9 @@ public sealed class IdentityModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
-        ApprovalNotice.For<AppUser>("core.users.approve", "/settings/users/:id", AppUser.RecordType, u => u.UserName),
-        ApprovalNotice.For<Role>("core.roles.approve", "/settings/roles/:id", Role.RecordType, r => r.Code),
-        ApprovalNotice.For<SettingChange>("core.settings.approve", "/settings", SettingChange.RecordType, c => c.Key),
+        ApprovalNotice.For<AppUser>("core.users.approve", "/settings/users/:id", AppUser.RecordType, u => u.UserName, about: u => u.DisplayName),
+        ApprovalNotice.For<Role>("core.roles.approve", "/settings/roles/:id", Role.RecordType, r => r.Code, about: r => r.Name),
+        ApprovalNotice.For<SettingChange>("core.settings.approve", "/settings", SettingChange.RecordType, c => c.Key, about: c => c.NewValue),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

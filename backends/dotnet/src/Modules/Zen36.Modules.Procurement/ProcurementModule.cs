@@ -37,9 +37,9 @@ public sealed class ProcurementModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
-        ApprovalNotice.For<PurchaseOrder>("proc.orders.approve", "/proc/purchase-orders/:id", PurchaseOrder.RecordType, r => r.Number),
-        ApprovalNotice.For<GoodsReceipt>("proc.receipts.approve", "/proc/goods-receipts/:id", GoodsReceipt.RecordType, r => r.Number),
-        ApprovalNotice.For<PurchaseReturn>("proc.receipts.approve", "/proc/returns/:id", PurchaseReturn.RecordType, r => r.Number),
+        ApprovalNotice.For<PurchaseOrder>("proc.orders.approve", "/proc/purchase-orders/:id", PurchaseOrder.RecordType, r => r.Number, about: r => r.SupplierName, amount: r => (r.NetTotal, r.CurrencyCode)),
+        ApprovalNotice.For<GoodsReceipt>("proc.receipts.approve", "/proc/goods-receipts/:id", GoodsReceipt.RecordType, r => r.Number, about: r => r.OrderNumber),
+        ApprovalNotice.For<PurchaseReturn>("proc.receipts.approve", "/proc/returns/:id", PurchaseReturn.RecordType, r => r.Number, about: r => r.SupplierCode, party: PartyKinds.Supplier),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)

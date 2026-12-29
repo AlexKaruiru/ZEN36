@@ -36,6 +36,7 @@ public sealed class BankingModule : IModule
         services.AddScoped<AccessService>();
         services.AddScoped<CoreGlService>();
         services.AddScoped<BankingChoicesService>();
+        services.AddScoped<Zen36.SharedKernel.Notifications.IWaitingSource, BankingWaiting>();
         services.AddScoped<Zen36.SharedKernel.Reporting.IReportSource, BankingReportSource>();
     }
 

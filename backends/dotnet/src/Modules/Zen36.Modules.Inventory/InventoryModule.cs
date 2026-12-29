@@ -37,7 +37,7 @@ public sealed class InventoryModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
-        ApprovalNotice.For<StockDocument>("inv.documents.approve", "/inv/stock-documents/:id", d => d.RecordType, d => d.Number),
+        ApprovalNotice.For<StockDocument>("inv.documents.approve", "/inv/stock-documents/:id", d => d.RecordType, d => d.Number, about: d => d.WarehouseCode),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
