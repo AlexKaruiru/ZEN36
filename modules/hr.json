@@ -4,11 +4,22 @@
   "alwaysOn": false,
   "dependsOn": ["core", "fin"],
   "dbSchema": "hr",
-  "features": ["hr.payroll"],
-  "permissions": ["hr.employees.view", "hr.employees.edit", "hr.pay_items.edit", "hr.payroll.view", "hr.payroll.run", "hr.payroll.approve"],
+  "features": ["hr.payroll", "hr.leave", "hr.attendance"],
+  "permissions": ["hr.employees.view", "hr.employees.edit", "hr.pay_items.edit", "hr.payroll.view", "hr.payroll.run", "hr.payroll.approve",
+    "hr.leave.request", "hr.leave.view", "hr.leave.manage", "hr.leave.approve",
+    "hr.attendance.clock", "hr.attendance.view", "hr.attendance.manage", "hr.attendance.screen",
+    "hr.leaving.view", "hr.leaving.manage", "hr.leaving.clear"],
   "menus": [
     { "id": "hr.employees", "label": "menu.hr.employees", "route": "/hr/employees" },
     { "id": "hr.pay_items", "label": "menu.hr.pay_items", "route": "/hr/pay-items" },
-    { "id": "hr.payroll", "label": "menu.hr.payroll", "route": "/hr/payroll-runs" }
+    { "id": "hr.payroll", "label": "menu.hr.payroll", "route": "/hr/payroll-runs" },
+    { "id": "hr.my_attendance", "label": "menu.hr.my_attendance", "route": "/hr/my-attendance" },
+    { "id": "hr.my_leave", "label": "menu.hr.my_leave", "route": "/hr/my-leave" },
+    { "id": "hr.leave", "label": "menu.hr.leave", "route": "/hr/leave" },
+    { "id": "hr.leave_balances", "label": "menu.hr.leave_balances", "route": "/hr/leave-balances" },
+    { "id": "hr.attendance", "label": "menu.hr.attendance", "route": "/hr/attendance" },
+    { "id": "hr.clock_screen", "label": "menu.hr.clock_screen", "route": "/hr/clock-screen" },
+    { "id": "hr.leaving", "label": "menu.hr.leaving", "route": "/hr/leaving" },
+    { "id": "hr.time_setup", "label": "menu.hr.time_setup", "route": "/hr/time-setup" }
   ]
 }

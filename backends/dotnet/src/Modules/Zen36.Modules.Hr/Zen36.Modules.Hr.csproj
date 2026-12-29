@@ -13,6 +13,8 @@
     <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
     <!-- For Zen36.Modules.Ledger.Contracts only (IPostingService, IChartOfAccounts); architecture tests enforce it. -->
     <ProjectReference Include="..\Zen36.Modules.Ledger\Zen36.Modules.Ledger.csproj" />
+    <!-- Contracts only (who an employee signs in as); core is always on. -->
+    <ProjectReference Include="..\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)db/postgres/migrations/hr/*.sql" LogicalName="migrations/hr/%(Filename)%(Extension)" Link="Migrations/%(Filename)%(Extension)" />

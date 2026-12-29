@@ -44,7 +44,7 @@ export async function proxy(request: NextRequest): Promise<Response> {
       return answer(NextResponse.redirect(new URL("/", request.url)));
   } else if (!session || session.mustChangePassword) {
     const login = new URL("/login", request.url);
-    if (pathname !== "/") login.searchParams.set("next", pathname);
+    if (pathname !== "/") login.searchParams.set("next", pathname + request.nextUrl.search);
     return answer(NextResponse.redirect(login));
   }
 

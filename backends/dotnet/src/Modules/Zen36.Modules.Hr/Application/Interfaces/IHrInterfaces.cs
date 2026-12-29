@@ -31,6 +31,25 @@ public interface IHrRepository
     void Add(PayrollRun run);
 }
 
+/// <summary>Leave and attendance records, tracked: what is changed is saved by <see cref="IHrUnitOfWork"/>.</summary>
+public interface IHrRecords
+{
+    Task<List<T>> ListAsync<T>(System.Linq.Expressions.Expression<Func<T, bool>>? where, CancellationToken cancellationToken)
+        where T : Entity;
+
+    void Add<T>(T entity)
+        where T : Entity;
+
+    void Remove<T>(T entity)
+        where T : Entity;
+
+    /// <summary>When each clocking device last sent something.</summary>
+    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> LastDeviceEventsAsync(CancellationToken cancellationToken);
+
+    /// <summary>The first day anybody clocked in or was marked by HR; null when that never happened.</summary>
+    Task<DateOnly?> FirstDayKeptAsync(CancellationToken cancellationToken);
+}
+
 public interface IHrUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);
@@ -89,6 +108,9 @@ public interface IPayrollService
     Task<Result<PayrollRunDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 
     Task<Result<PayrollRunDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    /// <summary>One run per month held for somebody who left and is cleared (or stays after all).</summary>
+    Task<Result<LeavingDto>> FinalPayAsync(Guid departureId, FinalPayRequest request, CancellationToken cancellationToken);
 
     Task<Result<PayrollRunDto>> PostAsync(Guid id, CancellationToken cancellationToken);
 }

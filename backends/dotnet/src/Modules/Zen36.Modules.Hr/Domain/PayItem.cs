@@ -68,6 +68,9 @@ public sealed partial class PayItem : AuditableEntity
     /// <summary>Statutory items apply to every employee without assigning them.</summary>
     public bool AppliesToAll { get; private set; }
 
+    /// <summary>Fixed earnings: less for days not paid, as the basic salary (a house allowance; not a one-off bonus).</summary>
+    public bool ByDaysPaid { get; private set; }
+
     /// <summary>Order within the same basis step (lower first).</summary>
     public int Sequence { get; private set; }
 
@@ -81,7 +84,7 @@ public sealed partial class PayItem : AuditableEntity
 
     public static Result<PayItem> Create(
         string code, string name, PayItemKind kind, PayMethod method, PayBasis basis, bool taxable, bool reducesTaxable, bool appliesToAll, int sequence,
-        string? expenseAccount, string? liabilityAccount)
+        string? expenseAccount, string? liabilityAccount, bool byDaysPaid = false)
     {
         var cleanCode = code?.Trim().ToUpperInvariant() ?? string.Empty;
         if (!CodePattern().IsMatch(cleanCode) || string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200)
@@ -102,16 +105,26 @@ public sealed partial class PayItem : AuditableEntity
             return HrErrors.PayItemSetupInvalid;
         }
 
+        if (byDaysPaid && (kind != PayItemKind.Earning || method != PayMethod.Fixed))
+        {
+            return HrErrors.ByDaysPaidInvalid;
+        }
+
         return new PayItem
         {
             Code = cleanCode, Name = name.Trim(), Kind = kind, Method = method, Basis = basis, Taxable = taxable, ReducesTaxable = reducesTaxable,
-            AppliesToAll = appliesToAll, Sequence = sequence, ExpenseAccountCode = expense, LiabilityAccountCode = liability,
+            AppliesToAll = appliesToAll, Sequence = sequence, ExpenseAccountCode = expense, LiabilityAccountCode = liability, ByDaysPaid = byDaysPaid,
         };
     }
 
     /// <summary>Name, order and accounts, from the next run on. How it is worked out never changes: that needs a new item.</summary>
-    public Result Update(string name, int sequence, string? expenseAccount, string? liabilityAccount)
+    public Result Update(string name, int sequence, string? expenseAccount, string? liabilityAccount, bool byDaysPaid = false)
     {
+        if (byDaysPaid && (Kind != PayItemKind.Earning || Method != PayMethod.Fixed))
+        {
+            return HrErrors.ByDaysPaidInvalid;
+        }
+
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200)
         {
             return HrErrors.CodeInvalid;
@@ -126,6 +139,7 @@ public sealed partial class PayItem : AuditableEntity
 
         Name = name.Trim();
         Sequence = sequence;
+        ByDaysPaid = byDaysPaid;
         ExpenseAccountCode = expense;
         LiabilityAccountCode = liability;
         return Result.Success();

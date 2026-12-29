@@ -26,6 +26,9 @@ public sealed class PayrollRun : ApprovableEntity
 
     public DateOnly PayDate { get; private set; }
 
+    /// <summary>The final pay of one person who left (<see cref="Departure"/>), not the month of everybody.</summary>
+    public Guid? DepartureId { get; private set; }
+
     public decimal GrossTotal { get; private set; }
 
     public decimal DeductionsTotal { get; private set; }
@@ -44,17 +47,18 @@ public sealed class PayrollRun : ApprovableEntity
 
     public IReadOnlyList<Payslip> Payslips => _payslips;
 
-    public static Result<PayrollRun> Create(string number, DateOnly period, DateOnly payDate, IReadOnlyList<Employee> employees, IReadOnlyList<PayItem> items, int decimals)
+    public static Result<PayrollRun> Create(string number, DateOnly period, DateOnly payDate, IReadOnlyList<Employee> employees, IReadOnlyList<PayItem> items, int decimals,
+        Func<Employee, PayDays>? daysOf = null, (Guid DepartureId, IReadOnlyList<PayCharge> Charges)? final = null)
     {
         if (period.Day != 1 || payDate < period)
         {
             return HrErrors.PeriodInvalid;
         }
 
-        var run = new PayrollRun { Number = number, Period = period, PayDate = payDate };
+        var run = new PayrollRun { Number = number, Period = period, PayDate = payDate, DepartureId = final?.DepartureId };
         foreach (var employee in employees.Where(e => e.IsActiveIn(period)).OrderBy(e => e.Code, StringComparer.Ordinal))
         {
-            var slip = PayrollCalculator.Calculate(run.Id, employee, items, period.AddMonths(1).AddDays(-1), decimals);
+            var slip = PayrollCalculator.Calculate(run.Id, employee, items, period.AddMonths(1).AddDays(-1), decimals, daysOf?.Invoke(employee) ?? PayDays.All, final?.Charges ?? []);
             if (slip.IsFailure)
             {
                 return slip.Error;
@@ -114,14 +118,31 @@ public sealed class PayrollRun : ApprovableEntity
         PostingError = reason.Length > PostingErrorMaxLength ? reason[..PostingErrorMaxLength] : reason;
 }
 
+/// <summary>The working days of a month, and those of them that are not paid.</summary>
+public sealed record PayDays(decimal Working, decimal NotEmployed, decimal UnpaidLeave, decimal Absent)
+{
+    public static readonly PayDays All = new(0, 0, 0, 0);
+
+    /// <summary>What part of a monthly amount is due.</summary>
+    public decimal Share => Working == 0 ? 1 : Math.Max(0, Working - NotEmployed - UnpaidLeave - Absent) / Working;
+}
+
+/// <summary>To take from a final pay: something not given back.</summary>
+public sealed record PayCharge(string Name, decimal Amount, string AccountCode);
+
 public sealed class Payslip : Entity
 {
     private readonly List<PayslipLine> _lines = [];
 
     private Payslip() { } // EF Core
 
-    internal Payslip(Guid runId, Employee employee, decimal basic, IEnumerable<PayslipLine> lines, decimal taxable)
+    internal Payslip(Guid runId, Employee employee, decimal basic, IEnumerable<PayslipLine> lines, decimal taxable, PayDays days)
     {
+        if (days.Share < 1)
+        {
+            (FullBasic, WorkingDays, NotEmployedDays, UnpaidLeaveDays, AbsentDays) = (employee.BasicSalary, days.Working, days.NotEmployed, days.UnpaidLeave, days.Absent);
+        }
+
         RunId = runId;
         EmployeeId = employee.Id;
         EmployeeCode = employee.Code;
@@ -150,6 +171,17 @@ public sealed class Payslip : Entity
 
     public decimal Basic { get; private set; }
 
+    /// <summary>The basic salary of a whole month, where days were not paid; else null, and the days are 0.</summary>
+    public decimal? FullBasic { get; private set; }
+
+    public decimal WorkingDays { get; private set; }
+
+    public decimal NotEmployedDays { get; private set; }
+
+    public decimal UnpaidLeaveDays { get; private set; }
+
+    public decimal AbsentDays { get; private set; }
+
     public decimal Gross { get; private set; }
 
     public decimal Taxable { get; private set; }
@@ -165,7 +197,19 @@ public sealed class Payslip : Entity
 
 public sealed class PayslipLine : Entity
 {
+    /// <summary>For what was not given back; no pay item can have it (codes have no dot).</summary>
+    public const string ChargeCode = "NOT.RETURNED";
+
     private PayslipLine() { } // EF Core
+
+    internal PayslipLine(PayCharge charge, decimal amount)
+    {
+        PayItemCode = ChargeCode;
+        PayItemName = charge.Name;
+        Kind = PayItemKind.Deduction;
+        Amount = amount;
+        LiabilityAccountCode = charge.AccountCode;
+    }
 
     internal PayslipLine(int lineNo, PayItem item, decimal amount)
     {
@@ -200,16 +244,19 @@ public sealed class PayslipLine : Entity
 /// (pre-tax deductions lower taxable pay) → taxable pay → items on Taxable (e.g. income tax bands less relief) → net.
 /// Within a step, items go by Sequence then code. Amounts are rounded per item.
 /// </summary>
-// Not yet: pro-rata for joiners/leavers, arrears, loans with balances, overtime from attendance, multi-currency pay.
+// Days not paid (joined or left during the month, unpaid leave, absence) lower the basic salary first; see PayDays.
+// Not yet: arrears, loans with balances, overtime from attendance, multi-currency pay.
 public static class PayrollCalculator
 {
-    public static Result<Payslip> Calculate(Guid runId, Employee employee, IReadOnlyList<PayItem> items, DateOnly asOf, int decimals)
+    public static Result<Payslip> Calculate(Guid runId, Employee employee, IReadOnlyList<PayItem> items, DateOnly asOf, int decimals, PayDays? paid = null, IReadOnlyList<PayCharge>? charges = null)
     {
+        var days = paid ?? PayDays.All;
+        decimal Due(decimal month) => days.Share == 1 ? month : decimal.Round(month * days.Share, decimals, MidpointRounding.AwayFromZero);
         var assigned = employee.PayItems.ToDictionary(a => a.PayItemCode, a => a.Amount);
         var applying = items.Where(i => i.IsActive && (i.AppliesToAll || assigned.ContainsKey(i.Code)))
             .OrderBy(i => i.Kind == PayItemKind.Earning ? 0 : 1).ThenBy(i => i.Basis).ThenBy(i => i.Sequence).ThenBy(i => i.Code, StringComparer.Ordinal).ToList();
 
-        var basic = employee.BasicSalary;
+        var basic = Due(employee.BasicSalary);
         var gross = basic;
         var taxable = basic;
         var lines = new List<PayslipLine>();
@@ -222,20 +269,32 @@ public static class PayrollCalculator
                 return amount.Error;
             }
 
-            if (amount.Value == 0)
+            var due = item.ByDaysPaid ? Due(amount.Value) : amount.Value;
+            if (due == 0)
             {
                 continue;
             }
 
-            lines.Add(new PayslipLine(lines.Count + 1, item, amount.Value));
+            lines.Add(new PayslipLine(lines.Count + 1, item, due));
             if (item.Kind == PayItemKind.Earning)
             {
-                gross += amount.Value;
-                taxable += item.Taxable ? amount.Value : 0;
+                gross += due;
+                taxable += item.Taxable ? due : 0;
             }
             else if (item.ReducesTaxable)
             {
-                taxable -= amount.Value;
+                taxable -= due;
+            }
+        }
+
+        // Last, and never more than there is.
+        var left = gross - lines.Where(l => l.Kind == PayItemKind.Deduction).Sum(l => l.Amount);
+        foreach (var charge in charges ?? [])
+        {
+            if (Math.Min(left, charge.Amount) is > 0 and var taken)
+            {
+                lines.Add(new PayslipLine(charge, taken));
+                left -= taken;
             }
         }
 
@@ -246,7 +305,7 @@ public static class PayrollCalculator
             shown[i].LineNo = i + 1;
         }
 
-        var slip = new Payslip(runId, employee, basic, shown, Math.Max(0, taxable));
+        var slip = new Payslip(runId, employee, basic, shown, Math.Max(0, taxable), days);
         return slip.Net < 0 ? HrErrors.NegativeNet(employee.Code) : slip;
     }
 

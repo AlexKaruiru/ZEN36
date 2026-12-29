@@ -39,6 +39,8 @@ export function formatSize(bytes: number): string {
     ? `${formatNumber(Math.round(inKb * 10) / 10)} KB`
     : `${formatNumber(Math.round(inKb / 102.4) / 10)} MB`;
 }
+const clock = new Intl.DateTimeFormat("en-KE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export const formatTime = (value: string) => clock.format(new Date(value));
 export const formatDateTime = (value: string) => moment.format(new Date(value));
 
 /** Today where the user is ("2026-12-23"); toISOString alone would still say yesterday in the early morning. */

@@ -27,7 +27,83 @@ public sealed class PayrollTests
 
     private HrSetupService Setup => new(store, ledger, ledger, store);
 
-    private PayrollService Payroll => new(store, ledger, ledger, store, new User("payroll.officer"), new Clock(), policy, options);
+    private PayrollService Payroll => new(store, records, Attendance, Leaving, ledger, ledger, store, new User("payroll.officer"), new Clock(), policy, options);
+
+    private readonly Records records = new();
+
+    private readonly HrOptions rules = new();
+
+    private LeaveService Leave => new(store, records, store, new WorkWeekService(records, store), new User("payroll.officer"), new Clock(), policy);
+
+    private AttendanceService Attendance => new(store, records, store, new WorkWeekService(records, store), null!, Leave, new Clock(), new User("payroll.officer"), Microsoft.Extensions.Options.Options.Create(rules));
+
+    private LeavingService Leaving => new(store, records, store, Leave, new Clock(), new User("payroll.officer"), options);
+
+    private sealed class Records : IHrRecords
+    {
+        public List<Entity> All { get; } = [];
+
+        public Task<List<T>> ListAsync<T>(System.Linq.Expressions.Expression<Func<T, bool>>? where, CancellationToken cancellationToken)
+            where T : Entity => Task.FromResult(All.OfType<T>().Where(where?.Compile() ?? (_ => true)).ToList());
+
+        public void Add<T>(T entity)
+            where T : Entity => All.Add(entity);
+
+        public void Remove<T>(T entity)
+            where T : Entity => All.Remove(entity);
+
+        public Task<IReadOnlyDictionary<Guid, DateTimeOffset>> LastDeviceEventsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<DateOnly?> FirstDayKeptAsync(CancellationToken cancellationToken) => Task.FromResult<DateOnly?>(null);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0, 50000, 10000)]
+    [InlineData(5, 0, 0, 37500, 7500)] // started or left: 15 of 20 days
+    [InlineData(0, 0.5, 1.5, 45000, 9000)] // unpaid leave and absence: 18 of 20
+    [InlineData(5, 10, 10, 0, 0)] // never below nothing
+    public void Days_not_paid_lower_the_basic_salary_and_what_goes_by_it(double notEmployed, double leave, double absent, double basic, double house)
+    {
+        PayItem[] items =
+        [
+            PayItem.Create("HOUSE", "House", PayItemKind.Earning, PayMethod.Fixed, PayBasis.Basic, true, false, false, 1, "6110", null, byDaysPaid: true).Value,
+            PayItem.Create("BONUS", "Bonus", PayItemKind.Earning, PayMethod.Fixed, PayBasis.Basic, true, false, false, 2, "6110", null).Value,
+        ];
+        var asha = Employee.Create("E001", "Asha", null, null, new(2025, 3, 1), null, 50000m).Value;
+        Assert.True(asha.SetPayItems([(items[0], 10000m), (items[1], 1000m)]).IsSuccess);
+        var slip = PayrollCalculator.Calculate(Guid.NewGuid(), asha, items, new(2027, 5, 31), 2, new(20, (decimal)notEmployed, (decimal)leave, (decimal)absent),
+            [new("Laptop", 45000m, "4900"), new("Phone", 20000m, "4900"), new("Badge", 500m, "4900")]).Value;
+        Assert.Equal(((decimal)basic, (decimal)house), (slip.Basic, slip.Lines.Where(l => l.PayItemCode == "HOUSE").Sum(l => l.Amount)));
+        Assert.Equal(basic == 50000 ? null : 50000m, slip.FullBasic);
+        Assert.Equal((decimal)(basic + house) + 1000m, slip.Gross); // the bonus stays whole
+        Assert.Equal(Math.Min(65500m, slip.Gross), slip.Deductions); // charges never take more than there is
+        Assert.Equal(slip.Gross - slip.Deductions, slip.Net);
+        Assert.False(PayItem.Create("X", "x", PayItemKind.Earning, PayMethod.Percent, PayBasis.Basic, true, false, false, 1, "6110", null, byDaysPaid: true).IsSuccess);
+    }
+
+    [Fact]
+    public void Leaving_goes_from_notice_to_clearance()
+    {
+        var asha = Employee.Create("E001", "Asha", null, null, new(2025, 3, 1), null, 50000m).Value;
+        Result<Departure> Notice(DateOnly on, DateOnly last, DateOnly? hold) => Departure.Create("LEA-1", asha, LeavingReason.Resigned, on, last, hold, null, [("ICT", "Laptop")]);
+        Assert.True(Notice(new(2027, 5, 10), new(2027, 5, 9), null).IsFailure);
+        Assert.True(Notice(new(2027, 5, 10), new(2027, 6, 15), new(2027, 4, 1)).IsFailure);
+        Assert.True(Notice(new(2027, 5, 10), new(2027, 6, 15), new(2027, 7, 1)).IsFailure);
+        var leaving = Notice(new(2027, 5, 10), new(2027, 6, 15), new(2027, 6, 1)).Value;
+        Assert.Equal((false, true, true), (leaving.Holds(new(2027, 5, 1)), leaving.Holds(new(2027, 6, 1)), leaving.Holds(new(2027, 7, 1))));
+        Assert.Equal(new DateOnly(2027, 6, 15), asha.ExitDate);
+        Assert.Equal("hr.last_day_from_notice", asha.Update("Asha", null, null, null, 50000m).Error.Code);
+
+        var (now, laptop) = (DateTimeOffset.UtcNow, leaving.Items[0].Id);
+        Assert.Equal("hr.leaving_not_ready", leaving.Clear("hr", new(2027, 6, 16), now).Error.Code);
+        Assert.True(leaving.Decide(laptop, ClearanceState.Charged, null, null, "ict", now).IsFailure);
+        Assert.True(leaving.Decide(laptop, ClearanceState.Done, 5m, null, "ict", now).IsFailure);
+        Assert.True(leaving.Decide(laptop, ClearanceState.Charged, 30000m, "Lost", "ict", now).IsSuccess);
+        Assert.Equal("hr.leaving_not_ready", leaving.Clear("hr", new(2027, 6, 14), now).Error.Code); // still serving
+        Assert.True(leaving.Clear("hr", new(2027, 6, 15), now).IsSuccess);
+        Assert.True(leaving.Decide(laptop, ClearanceState.Done, null, null, "ict", now).IsFailure);
+        Assert.True(leaving.Withdraw(asha, "Stays", "hr", now).IsFailure);
+    }
+
 
     private async Task SeedAsync()
     {

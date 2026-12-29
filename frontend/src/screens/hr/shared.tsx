@@ -1,7 +1,10 @@
 "use client";
 
-import { type QueryKey, useQuery } from "@tanstack/react-query";
+import { type QueryKey, type UseQueryResult, useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { AccountCodeSelect, accountLabel } from "@/components/ledger/account-select";
+import { QueryState } from "@/components/query-state";
+import { Card, EmptyState } from "@/components/ui";
 import {
   type Employee,
   type PayItem,
@@ -9,10 +12,20 @@ import {
   type PayItemRate,
   payrollApi,
 } from "@/lib/api/hr/payroll";
+import { toProblem } from "@/lib/api/problem";
 import { formatMoney, formatNumber, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
-export const paths = { employees: "/hr/employees", items: "/hr/pay-items", runs: "/hr/payroll-runs" };
+export const paths = {
+  employees: "/hr/employees",
+  items: "/hr/pay-items",
+  runs: "/hr/payroll-runs",
+  leave: "/hr/leave",
+  leaving: "/hr/leaving",
+  balances: "/hr/leave-balances",
+  attendance: "/hr/attendance",
+  screens: "/hr/clock-screen",
+};
 /** What is out of date after any change here. */
 export const refresh: QueryKey[] = [["hr"]];
 
@@ -60,4 +73,22 @@ export function howText(item: PayItem): string {
   if (item.method === "Fixed") return msg("pay.fixedEach");
   const rate = rateOn(item) ?? item.rates[0]; // the first may still have to start
   return rate ? rateText(item, rate) : msg("pay.noRate");
+}
+
+/** For one's own leave and attendance: says what to do while HR has not linked the user to an employee. */
+export function LinkedQuery<T>({
+  query,
+  children,
+}: {
+  query: UseQueryResult<T>;
+  children: (data: T) => ReactNode;
+}) {
+  if (query.error && toProblem(query.error).code === "hr.not_linked") {
+    return (
+      <Card>
+        <EmptyState title={msg("hr.notLinked")} description={msg("hr.notLinked.body")} />
+      </Card>
+    );
+  }
+  return <QueryState query={query}>{children}</QueryState>;
 }

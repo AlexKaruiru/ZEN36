@@ -16,7 +16,7 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223182311_AddMaker";
+    public override string LastMigrationId => "20261229063720_AddLeavingAndPayDays";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,531 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.AttendanceNote", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<string>("Mark")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("mark");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("note");
+
+                b.HasKey("Id")
+                    .HasName("pk_attendance_notes");
+
+                b.HasIndex("Day")
+                    .HasDatabaseName("ix_attendance_notes_day");
+
+                b.HasIndex("EmployeeId", "Day")
+                    .IsUnique()
+                    .HasDatabaseName("ix_attendance_notes_employee_id_day");
+
+                b.ToTable("attendance_notes", "hr");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClearanceCheck", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Area")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("area");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_clearance_checks");
+
+                b.ToTable("clearance_checks", "hr");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClearanceItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<string>("Area")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("area");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<string>("DecidedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("decided_by");
+
+                b.Property<Guid>("DepartureId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("departure_id");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("state");
+
+                b.HasKey("Id")
+                    .HasName("pk_clearance_items");
+
+                b.HasIndex("DepartureId", "LineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_clearance_items_departure_id_line_no");
+
+                b.ToTable("clearance_items", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_clearance_items_amount", "(state = 'Charged') = (amount > 0) AND amount >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClockDevice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("KeyHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("key_hash");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<Guid?>("PlaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("place_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_clock_devices");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_clock_devices_code");
+
+                b.HasIndex("PlaceId")
+                    .HasDatabaseName("ix_clock_devices_place_id");
+
+                b.ToTable("clock_devices", "hr");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClockEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int?>("AccuracyMeters")
+                    .HasColumnType("integer")
+                    .HasColumnName("accuracy_meters");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("clocked_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<Guid?>("DeviceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("device_id");
+
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasMaxLength(5)
+                    .HasColumnType("character varying(5)")
+                    .HasColumnName("direction");
+
+                b.Property<int?>("DistanceMeters")
+                    .HasColumnType("integer")
+                    .HasColumnName("distance_meters");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<string>("ExternalId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("external_id");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("double precision")
+                    .HasColumnName("latitude");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("double precision")
+                    .HasColumnName("longitude");
+
+                b.Property<string>("Method")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("method");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("note");
+
+                b.Property<Guid?>("PlaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("place_id");
+
+                b.Property<string>("VoidReason")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("void_reason");
+
+                b.Property<DateTimeOffset?>("VoidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voided_at");
+
+                b.Property<string>("VoidedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("voided_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_clock_events");
+
+                b.HasIndex("Day")
+                    .HasDatabaseName("ix_clock_events_day");
+
+                b.HasIndex("PlaceId")
+                    .HasDatabaseName("ix_clock_events_place_id");
+
+                b.HasIndex("DeviceId", "ExternalId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_clock_events_device_id_external_id")
+                    .HasFilter("external_id IS NOT NULL");
+
+                b.HasIndex("EmployeeId", "At")
+                    .HasDatabaseName("ix_clock_events_employee_id_clocked_at");
+
+                b.ToTable("clock_events", "hr");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClockPin", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("ClosedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_until");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<int>("Failures")
+                    .HasColumnType("integer")
+                    .HasColumnName("failures");
+
+                b.Property<string>("Hash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("hash");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_clock_pins");
+
+                b.HasIndex("EmployeeId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_clock_pins_employee_id");
+
+                b.ToTable("clock_pins", "hr");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.Departure", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("ClearedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cleared_at");
+
+                b.Property<string>("ClearedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("cleared_by");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("EmployeeCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("employee_code");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<string>("EmployeeName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("employee_name");
+
+                b.Property<DateOnly?>("HoldFrom")
+                    .HasColumnType("date")
+                    .HasColumnName("hold_from");
+
+                b.Property<DateOnly>("LastDay")
+                    .HasColumnType("date")
+                    .HasColumnName("last_day");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<DateOnly>("NoticeOn")
+                    .HasColumnType("date")
+                    .HasColumnName("notice_on");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("WithdrawReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("withdraw_reason");
+
+                b.Property<DateTimeOffset?>("WithdrawnAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("withdrawn_at");
+
+                b.Property<string>("WithdrawnBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("withdrawn_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_departures");
+
+                b.HasIndex("EmployeeId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_departures_employee_id")
+                    .HasFilter("withdrawn_at IS NULL");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_departures_number");
+
+                b.ToTable("departures", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_departures_dates", "last_day >= notice_on AND (hold_from IS NULL OR (EXTRACT(DAY FROM hold_from) = 1 AND hold_from <= last_day))");
+                    });
+            });
 
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.Employee", b =>
             {
@@ -61,9 +586,18 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("department");
 
+                b.Property<string>("DeviceNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("device_number");
+
                 b.Property<DateOnly?>("ExitDate")
                     .HasColumnType("date")
                     .HasColumnName("exit_date");
+
+                b.Property<bool>("HasGivenNotice")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_given_notice");
 
                 b.Property<DateOnly>("HireDate")
                     .HasColumnType("date")
@@ -73,6 +607,10 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("job_title");
+
+                b.Property<bool>("MayWorkRemotely")
+                    .HasColumnType("boolean")
+                    .HasColumnName("may_work_remotely");
 
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
@@ -89,12 +627,34 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<string>("Phone")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("phone");
+
+                b.Property<string>("UserName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_name");
+
                 b.HasKey("Id")
                     .HasName("pk_employees");
 
                 b.HasIndex("Code")
                     .IsUnique()
                     .HasDatabaseName("ix_employees_code");
+
+                b.HasIndex("DeviceNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ix_employees_device_number");
+
+                b.HasIndex("Phone")
+                    .IsUnique()
+                    .HasDatabaseName("ix_employees_phone");
+
+                b.HasIndex("UserName")
+                    .IsUnique()
+                    .HasDatabaseName("ix_employees_user_name");
 
                 b.ToTable("employees", "hr", t =>
                     {
@@ -133,6 +693,357 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("employee_pay_items", "hr");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.Holiday", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<bool>("EveryYear")
+                    .HasColumnType("boolean")
+                    .HasColumnName("every_year");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_holidays");
+
+                b.HasIndex("Date")
+                    .HasDatabaseName("ix_holidays_date");
+
+                b.ToTable("holidays", "hr");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.LeaveAdjustment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<decimal>("Days")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("days");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<bool>("IsCarryOver")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_carry_over");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("TypeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("type_id");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.HasKey("Id")
+                    .HasName("pk_leave_adjustments");
+
+                b.HasIndex("TypeId")
+                    .HasDatabaseName("ix_leave_adjustments_type_id");
+
+                b.HasIndex("Year")
+                    .HasDatabaseName("ix_leave_adjustments_year");
+
+                b.HasIndex("EmployeeId", "TypeId", "Year")
+                    .IsUnique()
+                    .HasDatabaseName("ix_leave_adjustments_employee_id_type_id_year")
+                    .HasFilter("is_carry_over");
+
+                b.ToTable("leave_adjustments", "hr");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.LeaveRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CancelReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("cancel_reason");
+
+                b.Property<DateTimeOffset?>("CancelledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cancelled_at");
+
+                b.Property<string>("CancelledBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("cancelled_by");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<decimal>("Days")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("days");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<string>("EmployeeCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("employee_code");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<string>("EmployeeName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("employee_name");
+
+                b.Property<DateOnly>("FromDate")
+                    .HasColumnType("date")
+                    .HasColumnName("from_date");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<decimal>("Portion")
+                    .HasPrecision(3, 2)
+                    .HasColumnType("numeric(3,2)")
+                    .HasColumnName("portion");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<TimeOnly?>("StartTime")
+                    .HasColumnType("time without time zone")
+                    .HasColumnName("start_time");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateOnly>("ToDate")
+                    .HasColumnType("date")
+                    .HasColumnName("to_date");
+
+                b.Property<Guid>("TypeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("type_id");
+
+                b.Property<string>("TypeName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("type_name");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_leave_requests");
+
+                b.HasIndex("FromDate")
+                    .HasDatabaseName("ix_leave_requests_from_date");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_leave_requests_number");
+
+                b.HasIndex("TypeId")
+                    .HasDatabaseName("ix_leave_requests_type_id");
+
+                b.HasIndex("EmployeeId", "FromDate")
+                    .HasDatabaseName("ix_leave_requests_employee_id_from_date");
+
+                b.ToTable("leave_requests", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_leave_requests_days", "from_date <= to_date AND days > 0 AND (portion = 1 OR (portion IN (0.25, 0.5, 0.75) AND from_date = to_date))");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.LeaveType", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("CarryOverDays")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("carry_over_days");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<bool>("CountsAllDays")
+                    .HasColumnType("boolean")
+                    .HasColumnName("counts_all_days");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<decimal?>("DaysPerYear")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("days_per_year");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<bool>("IsPaid")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_paid");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_leave_types");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_leave_types_code");
+
+                b.ToTable("leave_types", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_leave_types_days", "(days_per_year IS NULL OR days_per_year > 0) AND carry_over_days >= 0");
+                    });
+            });
+
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.PayItem", b =>
             {
                 b.Property<Guid>("Id")
@@ -149,6 +1060,10 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("basis");
+
+                b.Property<bool>("ByDaysPaid")
+                    .HasColumnType("boolean")
+                    .HasColumnName("by_days_paid");
 
                 b.Property<string>("Code")
                     .IsRequired()
@@ -339,6 +1254,10 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("deleted_by");
 
+                b.Property<Guid?>("DepartureId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("departure_id");
+
                 b.Property<decimal>("EmployerCostTotal")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
@@ -425,7 +1344,12 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Period")
                     .IsUnique()
                     .HasDatabaseName("ix_payroll_runs_period")
-                    .HasFilter("status <> 'Rejected'");
+                    .HasFilter("status <> 'Rejected' AND departure_id IS NULL");
+
+                b.HasIndex("DepartureId", "Period")
+                    .IsUnique()
+                    .HasDatabaseName("ix_payroll_runs_departure_id_period")
+                    .HasFilter("status <> 'Rejected' AND departure_id IS NOT NULL");
 
                 b.ToTable("payroll_runs", "hr", t =>
                     {
@@ -438,6 +1362,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<decimal>("AbsentDays")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("absent_days");
 
                 b.Property<decimal>("Basic")
                     .HasPrecision(19, 4)
@@ -470,6 +1399,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("employer_cost");
 
+                b.Property<decimal?>("FullBasic")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("full_basic");
+
                 b.Property<decimal>("Gross")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
@@ -480,6 +1414,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("net");
 
+                b.Property<decimal>("NotEmployedDays")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("not_employed_days");
+
                 b.Property<Guid>("RunId")
                     .HasColumnType("uuid")
                     .HasColumnName("run_id");
@@ -488,6 +1427,16 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("taxable");
+
+                b.Property<decimal>("UnpaidLeaveDays")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("unpaid_leave_days");
+
+                b.Property<decimal>("WorkingDays")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("working_days");
 
                 b.HasKey("Id")
                     .HasName("pk_payslips");
@@ -562,6 +1511,136 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("payslip_lines", "hr", t =>
                     {
                         t.HasCheckConstraint("ck_payslip_lines_amount", "amount >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.WorkDay", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Day")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("day");
+
+                b.Property<TimeOnly?>("FromTime")
+                    .HasColumnType("time without time zone")
+                    .HasColumnName("from_time");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<TimeOnly?>("ToTime")
+                    .HasColumnType("time without time zone")
+                    .HasColumnName("to_time");
+
+                b.HasKey("Id")
+                    .HasName("pk_work_days");
+
+                b.HasIndex("Day")
+                    .IsUnique()
+                    .HasDatabaseName("ix_work_days_day");
+
+                b.ToTable("work_days", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_work_days_times", "(from_time IS NULL AND to_time IS NULL) OR from_time < to_time");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.WorkPlace", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("double precision")
+                    .HasColumnName("latitude");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("double precision")
+                    .HasColumnName("longitude");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<int>("RadiusMeters")
+                    .HasColumnType("integer")
+                    .HasColumnName("radius_meters");
+
+                b.Property<bool>("ScanNeedsLocation")
+                    .HasColumnType("boolean")
+                    .HasColumnName("scan_needs_location");
+
+                b.Property<string>("ScanSecret")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("scan_secret");
+
+                b.HasKey("Id")
+                    .HasName("pk_work_places");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_work_places_code");
+
+                b.ToTable("work_places", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_work_places_point", "(latitude IS NULL) = (longitude IS NULL) AND radius_meters > 0");
                     });
             });
 
@@ -640,6 +1719,77 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "hr");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.AttendanceNote", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_attendance_notes_employees_employee_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClearanceItem", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Departure", null)
+                    .WithMany("Items")
+                    .HasForeignKey("DepartureId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_clearance_items_departure_departure_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClockDevice", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.WorkPlace", null)
+                    .WithMany()
+                    .HasForeignKey("PlaceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_clock_devices_work_place_place_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClockEvent", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.ClockDevice", null)
+                    .WithMany()
+                    .HasForeignKey("DeviceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_clock_events_clock_devices_device_id");
+
+                b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_clock_events_employees_employee_id");
+
+                b.HasOne("Zen36.Modules.Hr.Domain.WorkPlace", null)
+                    .WithMany()
+                    .HasForeignKey("PlaceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_clock_events_work_place_place_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ClockPin", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_clock_pins_employees_employee_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.Departure", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_departures_employees_employee_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.EmployeePayItem", b =>
             {
                 b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
@@ -648,6 +1798,40 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_employee_pay_items_employees_employee_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.LeaveAdjustment", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_leave_adjustments_employees_employee_id");
+
+                b.HasOne("Zen36.Modules.Hr.Domain.LeaveType", null)
+                    .WithMany()
+                    .HasForeignKey("TypeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_leave_adjustments_leave_type_type_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.LeaveRequest", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_leave_requests_employees_employee_id");
+
+                b.HasOne("Zen36.Modules.Hr.Domain.LeaveType", null)
+                    .WithMany()
+                    .HasForeignKey("TypeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_leave_requests_leave_type_type_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.PayItemBand", b =>
@@ -670,6 +1854,15 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_pay_item_rates_pay_items_pay_item_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.PayrollRun", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Departure", null)
+                    .WithMany()
+                    .HasForeignKey("DepartureId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_payroll_runs_departures_departure_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.Payslip", b =>
             {
                 b.HasOne("Zen36.Modules.Hr.Domain.PayrollRun", null)
@@ -688,6 +1881,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_payslip_lines_payslips_payslip_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.Departure", b =>
+            {
+                b.Navigation("Items");
             });
 
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.Employee", b =>

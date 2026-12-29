@@ -12,7 +12,7 @@ import type { PayItemKind, PayrollRun, Payslip } from "@/lib/api/hr/payroll";
 import { approvalLines, markOf } from "@/lib/documents/approval";
 import type { Doc } from "@/lib/documents/document";
 import { tableOf } from "@/lib/documents/from-columns";
-import { formatMoney, formatMonth } from "@/lib/format";
+import { formatMoney, formatMonth, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
 type Totals = Pick<
@@ -57,6 +57,28 @@ export function Payslips({ payslips, onOpen }: { payslips: Payslip[]; onOpen: (s
       searchable={payslips.length > 10}
     />
   );
+}
+
+/** Why the basic salary is less than usual; nothing when the whole month is paid. */
+export function payDaysText(slip: Payslip): string | null {
+  if (slip.fullBasic === null) return null;
+  const away = [
+    ["pay.days.notEmployed", slip.notEmployedDays],
+    ["pay.days.unpaidLeave", slip.unpaidLeaveDays],
+    ["pay.days.absent", slip.absentDays],
+  ] as const;
+  const less = away.filter(([, days]) => days > 0);
+  return msg("pay.days", {
+    basic: formatMoney(slip.fullBasic),
+    paid: formatNumber(
+      Math.max(
+        0,
+        less.reduce((left, [, days]) => left - days, slip.workingDays),
+      ),
+    ),
+    working: formatNumber(slip.workingDays),
+    less: less.map(([key, days]) => msg(key, { days: formatNumber(days) })).join(", "),
+  });
 }
 
 /** From the basic salary down to what is paid, line by line. */
@@ -112,6 +134,7 @@ export const payslipPaper = (run: PayrollRun, slip: Payslip): Doc => ({
     { label: msg("hr.staffNo"), value: slip.employeeCode },
     { label: msg("pay.payDate"), value: run.payDate },
     { label: msg("pay.taxablePay"), value: formatMoney(slip.taxable) },
+    { label: msg("pay.daysPaid"), value: payDaysText(slip) },
   ],
   tables: [statementDocTable(msg("pay.item"), [msg("doc.amount")], payslipParts(slip))],
 });

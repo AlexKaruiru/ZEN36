@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zen36.Modules.Hr.Application.Interfaces;
@@ -47,9 +48,36 @@ internal sealed class EfHrRepository(HrDbContext db) : IHrRepository
     }
 
     public Task<bool> RunExistsAsync(DateOnly period, CancellationToken cancellationToken) =>
-        db.Runs.AnyAsync(r => r.Period == period && r.Status != ApprovalStatus.Rejected, cancellationToken);
+        db.Runs.AnyAsync(r => r.Period == period && r.DepartureId == null && r.Status != ApprovalStatus.Rejected, cancellationToken);
 
     public void Add(PayrollRun run) => db.Runs.Add(run);
+}
+
+internal sealed class EfHrRecords(HrDbContext db) : IHrRecords
+{
+    public async Task<List<T>> ListAsync<T>(Expression<Func<T, bool>>? where, CancellationToken cancellationToken)
+        where T : Entity
+    {
+        IQueryable<T> query = db.Set<T>();
+        return await (where is null ? query : query.Where(where)).ToListAsync(cancellationToken);
+    }
+
+    public void Add<T>(T entity)
+        where T : Entity => db.Set<T>().Add(entity);
+
+    public void Remove<T>(T entity)
+        where T : Entity => db.Set<T>().Remove(entity);
+
+    public async Task<IReadOnlyDictionary<Guid, DateTimeOffset>> LastDeviceEventsAsync(CancellationToken cancellationToken) =>
+        await db.Set<ClockEvent>().Where(e => e.DeviceId != null).GroupBy(e => e.DeviceId!.Value)
+            .Select(g => new { g.Key, At = g.Max(e => e.At) }).ToDictionaryAsync(g => g.Key, g => g.At, cancellationToken);
+
+    public async Task<DateOnly?> FirstDayKeptAsync(CancellationToken cancellationToken)
+    {
+        var clocked = await db.Set<ClockEvent>().Where(e => e.VoidedAt == null).MinAsync(e => (DateOnly?)e.Day, cancellationToken);
+        var marked = await db.Set<AttendanceNote>().MinAsync(n => (DateOnly?)n.Day, cancellationToken);
+        return clocked is null || marked < clocked ? marked : clocked;
+    }
 }
 
 internal sealed class EfHrUnitOfWork(HrDbContext db) : IHrUnitOfWork

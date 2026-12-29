@@ -10,6 +10,7 @@ export * from "./facts";
 export * from "./field";
 export * from "./file-input";
 export * from "./menu";
+export * from "./month-grid";
 export * from "./month-input";
 export * from "./overlay";
 export * from "./page";

@@ -26,6 +26,7 @@ import {
   toast,
 } from "@/components/ui";
 import { useSubmit } from "@/components/use-submit";
+import { WorkingWeekForm } from "@/components/working-week";
 import { useScreenTab } from "@/components/workspace/workspace";
 import {
   type DeskCategory,
@@ -33,9 +34,7 @@ import {
   type SeverityLevel,
   type StageKind,
   type TicketStage,
-  type WorkingHours,
 } from "@/lib/api/desk/desk";
-import { formatDate } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { refresh, SeverityBadge, useChoices } from "./shared";
 
@@ -325,131 +324,25 @@ function SeverityDialog({ level, onClose }: { level: SeverityLevel; onClose: () 
 
 function Hours() {
   const hours = useQuery({ queryKey: ["desk", "working-hours"], queryFn: deskApi.workingHours });
-  return <QueryState query={hours}>{(h) => <HoursForm hours={h} />}</QueryState>;
-}
-
-type Day = WorkingHours["days"][number];
-/** A time travels with seconds; the browser's field has none. */
-const short = (time: string | null) => time?.slice(0, 5) ?? "";
-const long = (time: string | null) => time && `${short(time)}:00`;
-
-function HoursForm({ hours }: { hours: WorkingHours }) {
   const queries = useQueryClient();
-  const { setUnsaved } = useScreenTab();
-  const { busy, problem, run } = useSubmit();
-  const [days, setDays] = useState(hours.days);
-  const [closedDays, setClosedDays] = useState(hours.closedDays);
-  const [date, setDate] = useState("");
-  const [name, setName] = useState("");
-  const change = (day: Day["day"], patch: Partial<Day>) =>
-    setDays((all) => all.map((d) => (d.day === day ? { ...d, ...patch } : d)));
-  const save = async () => {
-    const saved = await deskApi.setWorkingHours({
-      days: days.map((d) => ({ ...d, from: long(d.from), to: long(d.to) })),
-      closedDays,
-    });
-    queries.setQueryData(["desk", "working-hours"], saved);
-    setUnsaved(false);
-    toast.success(msg("desk.hours.saved"));
-  };
   return (
-    <form onSubmit={run(save)} className="max-w-2xl space-y-6">
-      <p className="text-muted text-sm">{msg("desk.hours.intro", { zone: hours.timeZone })}</p>
-      <Card>
-        <CardBody>
-          <ul className="space-y-3">
-            {days.map((d) => {
-              const label = msg(`desk.day.${d.day}`);
-              const works = d.from !== null;
-              return (
-                <li key={d.day} className="flex min-h-10 flex-wrap items-center gap-3">
-                  <Checkbox
-                    className="w-36"
-                    label={label}
-                    checked={works}
-                    onCheckedChange={(on) =>
-                      change(d.day, on === true ? { from: "08:00", to: "17:00" } : { from: null, to: null })
-                    }
-                  />
-                  {works ? (
-                    <span className="flex items-center gap-2">
-                      <Input
-                        type="time"
-                        required
-                        aria-label={msg("desk.hours.from", { day: label })}
-                        value={short(d.from)}
-                        onChange={(e) => change(d.day, { from: e.target.value })}
-                      />
-                      <Input
-                        type="time"
-                        required
-                        aria-label={msg("desk.hours.to", { day: label })}
-                        value={short(d.to)}
-                        onChange={(e) => change(d.day, { to: e.target.value })}
-                      />
-                    </span>
-                  ) : (
-                    <span className="text-muted text-sm">{msg("desk.hours.closed")}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </CardBody>
-      </Card>
-      <Section title={msg("desk.closedDays")}>
-        <div className="space-y-3">
-          {closedDays.length === 0 && <p className="text-muted">{msg("desk.closedDays.empty")}</p>}
-          <ul className="space-y-1 text-sm">
-            {closedDays.map((d) => (
-              <li key={d.date} className="flex items-center gap-3">
-                <span className="w-28 shrink-0">{formatDate(d.date)}</span>
-                <span className="min-w-0 flex-1 break-words">{d.name}</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={msg("common.removeOne", { name: d.name })}
-                  onClick={() => {
-                    setClosedDays((all) => all.filter((x) => x.date !== d.date));
-                    setUnsaved(true);
-                  }}
-                >
-                  {msg("common.remove")}
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label={msg("desk.closedDay.date")}>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </Field>
-            <Field label={msg("desk.closedDay.name")} className="flex-1">
-              <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!date || !name.trim()}
-              onClick={() => {
-                const others = closedDays.filter((x) => x.date !== date);
-                setClosedDays(
-                  [...others, { date, name: name.trim() }].sort((a, b) => a.date.localeCompare(b.date)),
-                );
-                setDate("");
-                setName("");
-                setUnsaved(true);
-              }}
-            >
-              {msg("desk.closedDay.add")}
-            </Button>
-          </div>
-        </div>
-      </Section>
-      <ProblemMessage problem={problem} />
-      <Button type="submit" loading={busy}>
-        {msg("desk.hours.save")}
-      </Button>
-    </form>
+    <QueryState query={hours}>
+      {(h) => (
+        <WorkingWeekForm
+          intro={msg("desk.hours.intro", { zone: h.timeZone })}
+          days={h.days}
+          offDays={h.closedDays}
+          texts={{
+            title: msg("desk.closedDays"),
+            empty: msg("desk.closedDays.empty"),
+            add: msg("desk.closedDay.add"),
+          }}
+          save={async (days, closedDays) => {
+            const saved = await deskApi.setWorkingHours({ days, closedDays });
+            queries.setQueryData(["desk", "working-hours"], saved);
+          }}
+        />
+      )}
+    </QueryState>
   );
 }

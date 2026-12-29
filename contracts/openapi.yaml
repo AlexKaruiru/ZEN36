@@ -4368,6 +4368,884 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/work-week:
+    get:
+      tags: [hr]
+      operationId: getWorkWeek
+      summary: "Working hours per day of the week (Monday first), and the public holidays."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkWeekDto" }
+    put:
+      tags: [hr]
+      operationId: setWorkWeek
+      summary: "All seven days and all holidays, as they shall be. Leave already entered keeps its number of days."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkWeekDto" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkWeekDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/types:
+    get:
+      tags: [hr]
+      operationId: listLeaveTypes
+      summary: "All types, also those no longer in use."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LeaveTypeDto" } }
+    post:
+      tags: [hr]
+      operationId: createLeaveType
+      summary: "How days are counted cannot be changed later."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLeaveTypeRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveTypeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/types/{code}:
+    put:
+      tags: [hr]
+      operationId: updateLeaveType
+      summary: "Name, days a year, carry-over, paid or not, in use or not."
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateLeaveTypeRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveTypeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/days:
+    get:
+      tags: [hr]
+      operationId: countLeaveDays
+      summary: "How many days it would take: without rest days and holidays, unless the type counts them."
+      parameters:
+        - { name: typeCode, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: portion, in: query, required: false, schema: { type: number, default: 1 } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveDaysDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/mine:
+    get:
+      tags: [hr]
+      operationId: getMyLeave
+      summary: "The signed-in person's own year. 422 hr.not_linked while HR has not linked the user to an employee."
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveYearDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [hr]
+      operationId: askForLeave
+      summary: "Waits for approval. Refused when not enough days are left or there is leave on these days already."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AskLeaveRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveRequestDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/requests:
+    get:
+      tags: [hr]
+      operationId: listLeaveRequests
+      summary: "Leave that falls on any day from..to (at most 400 days), latest first."
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LeaveRequestDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [hr]
+      operationId: enterLeaveRequest
+      summary: "HR enters it for somebody."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EnterLeaveRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveRequestDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/requests/{id}:
+    get:
+      tags: [hr]
+      operationId: getLeaveRequest
+      summary: "One's own, or anybody's with hr.leave.view."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveRequestDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/requests/{id}/approve:
+    post:
+      tags: [hr]
+      operationId: approveLeaveRequest
+      summary: "Not by whoever entered it, and never for oneself."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveRequestDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/requests/{id}/reject:
+    post:
+      tags: [hr]
+      operationId: rejectLeaveRequest
+      summary: "The days come back."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveRequestDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/requests/{id}/cancel:
+    post:
+      tags: [hr]
+      operationId: cancelLeaveRequest
+      summary: "One's own until it starts; HR any time. The days come back."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CancelLeaveRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveRequestDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/balances:
+    get:
+      tags: [hr]
+      operationId: listLeaveBalances
+      summary: "Everybody who works here in that year."
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EmployeeLeaveDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/balances/{employeeCode}:
+    get:
+      tags: [hr]
+      operationId: getEmployeeLeave
+      summary: "One employee's year: balances, what was changed by hand, and all leave."
+      parameters:
+        - { name: employeeCode, in: path, required: true, schema: { type: string } }
+        - { name: year, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveYearDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/adjustments:
+    post:
+      tags: [hr]
+      operationId: adjustLeave
+      summary: "More or fewer days by hand: an opening balance or a correction."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdjustLeaveRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveYearDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leave/carry-over/{year}:
+    post:
+      tags: [hr]
+      operationId: carryOverLeave
+      summary: "What is left of a year goes to the next, up to what each type allows. Can be repeated."
+      parameters:
+        - { name: year, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CarryOverResultDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/attendance/mine:
+    get:
+      tags: [hr]
+      operationId: getMyAttendance
+      summary: "The signed-in person's own month, given by its first day, and whether they are in now."
+      parameters:
+        - { name: period, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyAttendanceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [hr]
+      operationId: clockMyself
+      summary: "In or out for oneself: with the code on the screen at a work place, or by location. The time is the server's."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClockRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockedDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/attendance/days/{day}:
+    get:
+      tags: [hr]
+      operationId: getAttendanceDay
+      summary: "Everybody's day."
+      parameters:
+        - { name: day, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceRegisterDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/attendance/days/{day}/employees/{employeeCode}:
+    get:
+      tags: [hr]
+      operationId: getAttendanceOf
+      summary: "One person's day with every clocking and where it was made."
+      parameters:
+        - { name: day, in: path, required: true, schema: { type: string, format: date } }
+        - { name: employeeCode, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceOneDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/attendance/days/{day}/employees/{employeeCode}/mark:
+    put:
+      tags: [hr]
+      operationId: markAttendance
+      summary: "What HR says wins over the clock; without a mark the clock counts again. Not for oneself."
+      parameters:
+        - { name: day, in: path, required: true, schema: { type: string, format: date } }
+        - { name: employeeCode, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MarkDayRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceOneDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/attendance/months/{period}:
+    get:
+      tags: [hr]
+      operationId: getAttendanceMonth
+      summary: "Everybody's month, given by its first day."
+      parameters:
+        - { name: period, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AttendanceMonthRowDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/attendance/employees/{employeeCode}/events:
+    post:
+      tags: [hr]
+      operationId: addClockEvent
+      summary: "A clocking that was missed. Not for oneself."
+      parameters:
+        - { name: employeeCode, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddClockEventRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceOneDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/attendance/events/{id}/void:
+    post:
+      tags: [hr]
+      operationId: voidClockEvent
+      summary: "A wrong clocking no longer counts, but stays in view. Not for oneself."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VoidClockEventRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceOneDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/choices:
+    get:
+      tags: [hr]
+      operationId: getClockChoices
+      summary: "Users to link employees to, and the ways of clocking in that are switched on."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockChoicesDto" }
+  /api/v1/hr/clock/places:
+    get:
+      tags: [hr]
+      operationId: listWorkPlaces
+      summary: "Offices, shops and sites."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WorkPlaceDto" } }
+    post:
+      tags: [hr]
+      operationId: createWorkPlace
+      summary: "With its location, or without when it only has a screen."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkPlaceRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkPlaceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/places/{code}:
+    put:
+      tags: [hr]
+      operationId: updateWorkPlace
+      summary: "The code stays."
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkPlaceRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkPlaceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/places/{code}/screen:
+    get:
+      tags: [hr]
+      operationId: getClockScreen
+      summary: "What the screen at a work place shows now: the code to scan (new every half minute) and whether a PIN can be typed."
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockScreenDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/pin:
+    post:
+      tags: [hr]
+      operationId: clockWithPin
+      summary: "In or out with staff number and PIN, on the shared tablet. Five wrong PINs in a row close it for 15 minutes."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PinClockRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockedDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/devices:
+    get:
+      tags: [hr]
+      operationId: listClockDevices
+      summary: "Fingerprint, face and card readers, and the USSD gateway."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ClockDeviceDto" } }
+    post:
+      tags: [hr]
+      operationId: createClockDevice
+      summary: "The key is in the answer this once."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClockDeviceRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockDeviceKeyDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/devices/{code}:
+    put:
+      tags: [hr]
+      operationId: updateClockDevice
+      summary: "Code and kind stay."
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClockDeviceRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockDeviceDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/devices/{code}/key:
+    post:
+      tags: [hr]
+      operationId: newClockDeviceKey
+      summary: "A new key; the old one stops working at once."
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockDeviceKeyDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/devices/{code}/events:
+    post:
+      tags: [hr]
+      operationId: sendClockEvents
+      summary: "For readers: 1 to 1000 clockings. Safe to repeat with external ids; what is refused is listed, the rest is taken."
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: X-Device-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeviceEventsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceEventsResultDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/staff:
+    get:
+      tags: [hr]
+      operationId: listStaffSignIn
+      summary: "How the clock knows each employee."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StaffSignInDto" } }
+  /api/v1/hr/clock/staff/{employeeCode}:
+    put:
+      tags: [hr]
+      operationId: setStaffSignIn
+      summary: "User, phone, number on the reader, PIN, and whether they may work remotely."
+      parameters:
+        - { name: employeeCode, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffSignInRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffSignInDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/clock/ussd/{code}:
+    post:
+      tags: [hr]
+      operationId: ussdClock
+      summary: One step of a USSD session, as the gateway of Africa's Talking sends it. Answers "CON ..." to ask on or "END ...".
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: key, in: query, required: true, schema: { type: string }, description: "The gateway cannot send headers." }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [phoneNumber]
+              properties:
+                sessionId: { type: string }
+                serviceCode: { type: string }
+                phoneNumber: { type: string }
+                text: { type: string, description: "All answers so far, joined by *." }
+      responses:
+        "200":
+          description: OK.
+          content:
+            text/plain:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leaving:
+    get:
+      tags: [hr]
+      operationId: listLeaving
+      summary: "Everybody who gave notice, the latest last day first."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LeavingRowDto" } }
+    post:
+      tags: [hr]
+      operationId: enterNotice
+      summary: "Enters a notice. The employee gets the last day, and the list of what to clear."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EnterNoticeRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leaving/setup:
+    get:
+      tags: [hr]
+      operationId: getLeavingSetup
+      summary: "What everybody who leaves has to clear."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingSetupDto" }
+    put:
+      tags: [hr]
+      operationId: setClearanceChecks
+      summary: "The whole list, as it shall be. Notices already entered keep theirs."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetClearanceChecksRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingSetupDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leaving/{id}:
+    get:
+      tags: [hr]
+      operationId: getLeaving
+      summary: "The notice, the clearance and the final pay."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [hr]
+      operationId: changeNotice
+      summary: "Until it is cleared. Which months wait cannot change once their payroll is made."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeNoticeRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leaving/{id}/withdraw:
+    post:
+      tags: [hr]
+      operationId: withdrawNotice
+      summary: "They stay after all; the last day is taken away."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WithdrawNoticeRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leaving/{id}/items:
+    post:
+      tags: [hr]
+      operationId: addClearanceItem
+      summary: "One more thing to give back or settle."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClearanceCheckDto" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leaving/{id}/items/{itemId}:
+    put:
+      tags: [hr]
+      operationId: decideClearanceItem
+      summary: "Given back or settled, or not: then with the amount to take from the final pay."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DecideClearanceRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leaving/{id}/clear:
+    post:
+      tags: [hr]
+      operationId: clearLeaving
+      summary: "After the last day, once everything on the list is decided."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/leaving/{id}/final-pay:
+    post:
+      tags: [hr]
+      operationId: makeFinalPay
+      summary: "One payroll run per month held, less what was not given back (never more than there is). Each waits for approval."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FinalPayRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeavingDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/edms/folders:
     get:
       tags: [edms]
@@ -12063,6 +12941,7 @@ components:
         sequence: { type: integer, description: "Order within the same basis step." }
         expenseAccountCode: { type: [string, "null"], maxLength: 20 }
         liabilityAccountCode: { type: [string, "null"], maxLength: 20 }
+        byDaysPaid: { type: boolean, description: "Fixed earnings: less for days not paid, as the basic salary." }
     UpdatePayItemRequest:
       type: object
       required: [name, sequence]
@@ -12071,6 +12950,7 @@ components:
         sequence: { type: integer }
         expenseAccountCode: { type: [string, "null"], maxLength: 20 }
         liabilityAccountCode: { type: [string, "null"], maxLength: 20 }
+        byDaysPaid: { type: boolean, description: "Fixed earnings: less for days not paid, as the basic salary." }
     PayAccountDto:
       type: object
       required: [code, name, type]
@@ -12105,7 +12985,7 @@ components:
         bands: { type: array, items: { $ref: "#/components/schemas/BandRequest" } }
     PayItemDto:
       type: object
-      required: [id, code, name, kind, method, basis, taxable, reducesTaxable, appliesToAll, sequence, expenseAccountCode, liabilityAccountCode, isActive, rates]
+      required: [id, code, name, kind, method, basis, taxable, reducesTaxable, appliesToAll, sequence, expenseAccountCode, liabilityAccountCode, byDaysPaid, isActive, rates]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -12119,6 +12999,7 @@ components:
         sequence: { type: integer }
         expenseAccountCode: { type: [string, "null"] }
         liabilityAccountCode: { type: [string, "null"] }
+        byDaysPaid: { type: boolean, description: "Fixed earnings: less for days not paid, as the basic salary." }
         isActive: { type: boolean }
         rates: { type: array, items: { $ref: "#/components/schemas/PayItemRateDto" } }
     CreateEmployeeRequest:
@@ -12161,7 +13042,7 @@ components:
         amount: { type: [number, "null"] }
     EmployeeDto:
       type: object
-      required: [id, code, name, department, jobTitle, hireDate, exitDate, basicSalary, payItems]
+      required: [id, code, name, department, jobTitle, hireDate, exitDate, basicSalary, hasGivenNotice, payItems]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -12171,7 +13052,547 @@ components:
         hireDate: { type: string, format: date }
         exitDate: { type: [string, "null"], format: date }
         basicSalary: { type: number }
+        hasGivenNotice: { type: boolean, description: "The last day comes from the notice and is changed there." }
         payItems: { type: array, items: { $ref: "#/components/schemas/EmployeePayItemDto" } }
+    ClockDirection:
+      type: string
+      enum: [In, Out]
+    ClockMethod:
+      type: string
+      enum: [Scan, AtPlace, Remote, App, Pin, Biometric, Card, Ussd, Manual]
+    ClockDeviceKind:
+      type: string
+      enum: [Biometric, Card, Ussd]
+    AttendanceMark:
+      type: string
+      enum: [Present, Absent, Excused]
+    DayStatus:
+      type: string
+      enum: [Present, Late, Absent, Excused, OnLeave, Holiday, RestDay, Expected, NotEmployed, NotKept]
+    WorkDayDto:
+      type: object
+      required: [day, from, to]
+      properties:
+        day: { $ref: "#/components/schemas/WeekDay" }
+        from: { type: [string, "null"], format: time }
+        to: { type: [string, "null"], format: time }
+    HolidayDto:
+      type: object
+      required: [date, name, everyYear]
+      properties:
+        date: { type: string, format: date }
+        name: { type: string }
+        everyYear: { type: boolean }
+    WorkWeekDto:
+      type: object
+      required: [days, holidays]
+      properties:
+        days: { type: array, items: { $ref: "#/components/schemas/WorkDayDto" } }
+        holidays: { type: array, items: { $ref: "#/components/schemas/HolidayDto" } }
+    CreateLeaveTypeRequest:
+      type: object
+      required: [code, name, daysPerYear, isPaid, countsAllDays, carryOverDays]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        daysPerYear: { type: [number, "null"] }
+        isPaid: { type: boolean }
+        countsAllDays: { type: boolean }
+        carryOverDays: { type: number }
+    UpdateLeaveTypeRequest:
+      type: object
+      required: [name, daysPerYear, isPaid, carryOverDays, isActive]
+      properties:
+        name: { type: string }
+        daysPerYear: { type: [number, "null"] }
+        isPaid: { type: boolean }
+        carryOverDays: { type: number }
+        isActive: { type: boolean }
+    LeaveTypeDto:
+      type: object
+      required: [code, name, daysPerYear, isPaid, countsAllDays, carryOverDays, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        daysPerYear: { type: [number, "null"] }
+        isPaid: { type: boolean }
+        countsAllDays: { type: boolean }
+        carryOverDays: { type: number }
+        isActive: { type: boolean }
+    AskLeaveRequest:
+      type: object
+      required: [typeCode, from, to]
+      properties:
+        typeCode: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        portion: { type: number }
+        startTime: { type: [string, "null"], format: time }
+        reason: { type: [string, "null"] }
+    EnterLeaveRequest:
+      type: object
+      required: [employeeCode, typeCode, from, to]
+      properties:
+        employeeCode: { type: string }
+        typeCode: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        portion: { type: number }
+        startTime: { type: [string, "null"], format: time }
+        reason: { type: [string, "null"] }
+    CancelLeaveRequest:
+      type: object
+      required: []
+      properties:
+        reason: { type: [string, "null"] }
+    LeaveRequestDto:
+      type: object
+      required: [id, number, employeeCode, employeeName, typeName, from, to, portion, startTime, days, reason, status, createdBy, verifiedBy, verifiedAt, verifierRemarks, cancelledAt, cancelledBy, cancelReason]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        typeName: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        portion: { type: number }
+        startTime: { type: [string, "null"], format: time }
+        days: { type: number }
+        reason: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        createdBy: { type: string }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        cancelledAt: { type: [string, "null"], format: date-time }
+        cancelledBy: { type: [string, "null"] }
+        cancelReason: { type: [string, "null"] }
+    LeaveDaysDto:
+      type: object
+      required: [days, holidays]
+      properties:
+        days: { type: number }
+        holidays: { type: array, items: { $ref: "#/components/schemas/HolidayDto" } }
+    LeaveBalanceDto:
+      type: object
+      required: [typeCode, typeName, countsAllDays, entitled, adjusted, taken, waiting, left]
+      properties:
+        typeCode: { type: string }
+        typeName: { type: string }
+        countsAllDays: { type: boolean }
+        entitled: { type: [number, "null"] }
+        adjusted: { type: number }
+        taken: { type: number }
+        waiting: { type: number }
+        left: { type: [number, "null"] }
+    EmployeeLeaveDto:
+      type: object
+      required: [employeeCode, employeeName, department, balances]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        department: { type: [string, "null"] }
+        balances: { type: array, items: { $ref: "#/components/schemas/LeaveBalanceDto" } }
+    LeaveAdjustmentDto:
+      type: object
+      required: [typeName, days, isCarryOver, reason, by, at]
+      properties:
+        typeName: { type: string }
+        days: { type: number }
+        isCarryOver: { type: boolean }
+        reason: { type: string }
+        by: { type: string }
+        at: { type: string, format: date-time }
+    LeaveYearDto:
+      type: object
+      required: [employeeCode, employeeName, year, balances, adjustments, requests]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        year: { type: integer }
+        balances: { type: array, items: { $ref: "#/components/schemas/LeaveBalanceDto" } }
+        adjustments: { type: array, items: { $ref: "#/components/schemas/LeaveAdjustmentDto" } }
+        requests: { type: array, items: { $ref: "#/components/schemas/LeaveRequestDto" } }
+    AdjustLeaveRequest:
+      type: object
+      required: [employeeCode, typeCode, year, days, reason]
+      properties:
+        employeeCode: { type: string }
+        typeCode: { type: string }
+        year: { type: integer }
+        days: { type: number }
+        reason: { type: string }
+    CarryOverResultDto:
+      type: object
+      required: [employees, days]
+      properties:
+        employees: { type: integer }
+        days: { type: number }
+    WorkPlaceRequest:
+      type: object
+      required: [code, name, latitude, longitude, radiusMeters, scanNeedsLocation]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        latitude: { type: [number, "null"] }
+        longitude: { type: [number, "null"] }
+        radiusMeters: { type: integer }
+        scanNeedsLocation: { type: boolean }
+        isActive: { type: boolean }
+    WorkPlaceDto:
+      type: object
+      required: [code, name, latitude, longitude, radiusMeters, scanNeedsLocation, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        latitude: { type: [number, "null"] }
+        longitude: { type: [number, "null"] }
+        radiusMeters: { type: integer }
+        scanNeedsLocation: { type: boolean }
+        isActive: { type: boolean }
+    ClockDeviceRequest:
+      type: object
+      required: [code, name, kind, placeCode]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/ClockDeviceKind" }
+        placeCode: { type: [string, "null"] }
+        isActive: { type: boolean }
+    ClockDeviceDto:
+      type: object
+      required: [code, name, kind, placeCode, placeName, isActive, lastEventAt]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/ClockDeviceKind" }
+        placeCode: { type: [string, "null"] }
+        placeName: { type: [string, "null"] }
+        isActive: { type: boolean }
+        lastEventAt: { type: [string, "null"], format: date-time }
+    ClockDeviceKeyDto:
+      type: object
+      required: [device, key]
+      properties:
+        device: { $ref: "#/components/schemas/ClockDeviceDto" }
+        key: { type: string }
+    StaffSignInDto:
+      type: object
+      required: [employeeCode, employeeName, department, userName, phone, deviceNumber, mayWorkRemotely, hasPin]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        department: { type: [string, "null"] }
+        userName: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        deviceNumber: { type: [string, "null"] }
+        mayWorkRemotely: { type: boolean }
+        hasPin: { type: boolean }
+    StaffSignInRequest:
+      type: object
+      required: [userName, phone, deviceNumber, mayWorkRemotely]
+      properties:
+        userName: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        deviceNumber: { type: [string, "null"] }
+        mayWorkRemotely: { type: boolean }
+        pin: { type: [string, "null"] }
+    UserChoiceDto:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    ClockChoicesDto:
+      type: object
+      required: [users, methods]
+      properties:
+        users: { type: array, items: { $ref: "#/components/schemas/UserChoiceDto" } }
+        methods: { type: array, items: { $ref: "#/components/schemas/ClockMethod" } }
+    ClockScreenDto:
+      type: object
+      required: [placeCode, placeName, code, until, codeSeconds, pin]
+      properties:
+        placeCode: { type: string }
+        placeName: { type: string }
+        code: { type: [string, "null"] }
+        until: { type: [string, "null"], format: date-time }
+        codeSeconds: { type: integer }
+        pin: { type: boolean }
+    ClockRequest:
+      type: object
+      required: [direction]
+      properties:
+        direction: { $ref: "#/components/schemas/ClockDirection" }
+        placeCode: { type: [string, "null"] }
+        code: { type: [string, "null"] }
+        latitude: { type: [number, "null"] }
+        longitude: { type: [number, "null"] }
+        accuracyMeters: { type: [number, "null"] }
+        note: { type: [string, "null"] }
+    PinClockRequest:
+      type: object
+      required: [placeCode, staffNumber, pin, direction]
+      properties:
+        placeCode: { type: string }
+        staffNumber: { type: string }
+        pin: { type: string }
+        direction: { $ref: "#/components/schemas/ClockDirection" }
+    ClockedDto:
+      type: object
+      required: [employeeName, direction, at]
+      properties:
+        employeeName: { type: string }
+        direction: { $ref: "#/components/schemas/ClockDirection" }
+        at: { type: string, format: date-time }
+    DeviceEventRequest:
+      type: object
+      required: [staffNumber, at]
+      properties:
+        staffNumber: { type: string }
+        at: { type: string, format: date-time }
+        direction: { oneOf: [{ $ref: "#/components/schemas/ClockDirection" }, { type: "null" }] }
+        externalId: { type: [string, "null"] }
+    DeviceEventsRequest:
+      type: object
+      required: [events]
+      properties:
+        events: { type: array, items: { $ref: "#/components/schemas/DeviceEventRequest" } }
+    DeviceRefusalDto:
+      type: object
+      required: [index, staffNumber, reason]
+      properties:
+        index: { type: integer }
+        staffNumber: { type: string }
+        reason: { type: string }
+    DeviceEventsResultDto:
+      type: object
+      required: [accepted, repeated, refused]
+      properties:
+        accepted: { type: integer }
+        repeated: { type: integer }
+        refused: { type: array, items: { $ref: "#/components/schemas/DeviceRefusalDto" } }
+    ClockEventDto:
+      type: object
+      required: [id, at, direction, method, placeName, deviceName, latitude, longitude, accuracyMeters, distanceMeters, note, enteredBy, voidedAt, voidedBy, voidReason]
+      properties:
+        id: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        direction: { $ref: "#/components/schemas/ClockDirection" }
+        method: { $ref: "#/components/schemas/ClockMethod" }
+        placeName: { type: [string, "null"] }
+        deviceName: { type: [string, "null"] }
+        latitude: { type: [number, "null"] }
+        longitude: { type: [number, "null"] }
+        accuracyMeters: { type: [integer, "null"] }
+        distanceMeters: { type: [integer, "null"] }
+        note: { type: [string, "null"] }
+        enteredBy: { type: string }
+        voidedAt: { type: [string, "null"], format: date-time }
+        voidedBy: { type: [string, "null"] }
+        voidReason: { type: [string, "null"] }
+    AttendanceDayDto:
+      type: object
+      required: [day, status, firstIn, lastOut, hours, leaveDays, missingOut, methods, mark, note]
+      properties:
+        day: { type: string, format: date }
+        status: { $ref: "#/components/schemas/DayStatus" }
+        firstIn: { type: [string, "null"], format: date-time }
+        lastOut: { type: [string, "null"], format: date-time }
+        hours: { type: number }
+        leaveDays: { type: number }
+        missingOut: { type: boolean }
+        methods: { type: array, items: { $ref: "#/components/schemas/ClockMethod" } }
+        mark: { oneOf: [{ $ref: "#/components/schemas/AttendanceMark" }, { type: "null" }] }
+        note: { type: [string, "null"] }
+    AttendanceRowDto:
+      type: object
+      required: [employeeCode, employeeName, department, day]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        department: { type: [string, "null"] }
+        day: { $ref: "#/components/schemas/AttendanceDayDto" }
+    AttendanceRegisterDto:
+      type: object
+      required: [day, holiday, rows]
+      properties:
+        day: { type: string, format: date }
+        holiday: { type: [string, "null"] }
+        rows: { type: array, items: { $ref: "#/components/schemas/AttendanceRowDto" } }
+    AttendanceMonthRowDto:
+      type: object
+      required: [employeeCode, employeeName, department, present, late, absent, excused, leaveDays, hours, days]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        department: { type: [string, "null"] }
+        present: { type: integer }
+        late: { type: integer }
+        absent: { type: integer }
+        excused: { type: integer }
+        leaveDays: { type: number }
+        hours: { type: number }
+        days: { type: array, items: { $ref: "#/components/schemas/AttendanceDayDto" } }
+    AttendanceOneDto:
+      type: object
+      required: [employeeCode, employeeName, day, events]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        day: { $ref: "#/components/schemas/AttendanceDayDto" }
+        events: { type: array, items: { $ref: "#/components/schemas/ClockEventDto" } }
+    MyAttendanceDto:
+      type: object
+      required: [employeeCode, employeeName, clockedIn, since, methods, days]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        clockedIn: { type: boolean }
+        since: { type: [string, "null"], format: date-time }
+        methods: { type: array, items: { $ref: "#/components/schemas/ClockMethod" } }
+        days: { type: array, items: { $ref: "#/components/schemas/AttendanceDayDto" } }
+    MarkDayRequest:
+      type: object
+      required: [mark]
+      properties:
+        mark: { oneOf: [{ $ref: "#/components/schemas/AttendanceMark" }, { type: "null" }] }
+        note: { type: [string, "null"] }
+    AddClockEventRequest:
+      type: object
+      required: [at, direction, note]
+      properties:
+        at: { type: string, format: date-time }
+        direction: { $ref: "#/components/schemas/ClockDirection" }
+        note: { type: string }
+    VoidClockEventRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
+    LeavingReason:
+      type: string
+      enum: [Resigned, ContractEnded, Retired, Redundant, Dismissed, Other]
+    ClearanceState:
+      type: string
+      enum: [Open, Done, Charged]
+    LeavingState:
+      type: string
+      enum: [Serving, Clearing, Cleared, Withdrawn]
+    ClearanceCheckDto:
+      type: object
+      required: [area, name]
+      properties:
+        area: { type: string }
+        name: { type: string }
+    LeavingSetupDto:
+      type: object
+      required: [holdPay, checks]
+      properties:
+        holdPay: { type: boolean }
+        checks: { type: array, items: { $ref: "#/components/schemas/ClearanceCheckDto" } }
+    SetClearanceChecksRequest:
+      type: object
+      required: [checks]
+      properties:
+        checks: { type: array, items: { $ref: "#/components/schemas/ClearanceCheckDto" } }
+    EnterNoticeRequest:
+      type: object
+      required: [employeeCode, reason, noticeOn, lastDay]
+      properties:
+        employeeCode: { type: string }
+        reason: { $ref: "#/components/schemas/LeavingReason" }
+        noticeOn: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        holdFrom: { type: [string, "null"], format: date }
+        note: { type: [string, "null"] }
+    ChangeNoticeRequest:
+      type: object
+      required: [lastDay]
+      properties:
+        lastDay: { type: string, format: date }
+        holdFrom: { type: [string, "null"], format: date }
+        note: { type: [string, "null"] }
+    WithdrawNoticeRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
+    DecideClearanceRequest:
+      type: object
+      required: [state]
+      properties:
+        state: { $ref: "#/components/schemas/ClearanceState" }
+        amount: { type: [number, "null"] }
+        note: { type: [string, "null"] }
+    FinalPayRequest:
+      type: object
+      required: [payDate]
+      properties:
+        payDate: { type: string, format: date }
+    LeavingRowDto:
+      type: object
+      required: [id, number, employeeCode, employeeName, reason, noticeOn, lastDay, holdFrom, state, open]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        reason: { $ref: "#/components/schemas/LeavingReason" }
+        noticeOn: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        holdFrom: { type: [string, "null"], format: date }
+        state: { $ref: "#/components/schemas/LeavingState" }
+        open: { type: integer }
+    ClearanceItemDto:
+      type: object
+      required: [id, area, name, state, amount, note, decidedBy, decidedAt]
+      properties:
+        id: { type: string, format: uuid }
+        area: { type: string }
+        name: { type: string }
+        state: { $ref: "#/components/schemas/ClearanceState" }
+        amount: { type: number }
+        note: { type: [string, "null"] }
+        decidedBy: { type: [string, "null"] }
+        decidedAt: { type: [string, "null"], format: date-time }
+    FinalRunDto:
+      type: object
+      required: [id, number, period, status, isPosted, net]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        period: { type: string, format: date }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        isPosted: { type: boolean }
+        net: { type: number }
+    LeavingDto:
+      type: object
+      required: [id, number, employeeCode, employeeName, reason, noticeOn, lastDay, holdFrom, note, state, items, chargesTotal, recovered, owed, toPay, finalRuns, createdBy, clearedAt, clearedBy, withdrawnAt, withdrawnBy, withdrawReason]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        reason: { $ref: "#/components/schemas/LeavingReason" }
+        noticeOn: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        holdFrom: { type: [string, "null"], format: date }
+        note: { type: [string, "null"] }
+        state: { $ref: "#/components/schemas/LeavingState" }
+        items: { type: array, items: { $ref: "#/components/schemas/ClearanceItemDto" } }
+        chargesTotal: { type: number }
+        recovered: { type: number }
+        owed: { type: number }
+        toPay: { type: array, items: { type: string, format: date } }
+        finalRuns: { type: array, items: { $ref: "#/components/schemas/FinalRunDto" } }
+        createdBy: { type: string }
+        clearedAt: { type: [string, "null"], format: date-time }
+        clearedBy: { type: [string, "null"] }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        withdrawnBy: { type: [string, "null"] }
+        withdrawReason: { type: [string, "null"] }
     CreatePayrollRunRequest:
       type: object
       required: [period, payDate]
@@ -12188,7 +13609,7 @@ components:
         amount: { type: number }
     PayslipDto:
       type: object
-      required: [employeeCode, employeeName, basic, gross, taxable, deductions, employerCost, net, lines]
+      required: [employeeCode, employeeName, basic, gross, taxable, deductions, employerCost, net, fullBasic, workingDays, notEmployedDays, unpaidLeaveDays, absentDays, lines]
       properties:
         employeeCode: { type: string }
         employeeName: { type: string }
@@ -12198,10 +13619,15 @@ components:
         deductions: { type: number }
         employerCost: { type: number }
         net: { type: number }
+        fullBasic: { type: [number, "null"], description: "The basic salary of a whole month, where days were not paid; else null and the days are 0." }
+        workingDays: { type: number }
+        notEmployedDays: { type: number }
+        unpaidLeaveDays: { type: number }
+        absentDays: { type: number }
         lines: { type: array, items: { $ref: "#/components/schemas/PayslipLineDto" } }
     PayrollRunDto:
       type: object
-      required: [id, number, period, payDate, grossTotal, deductionsTotal, employerCostTotal, netTotal, journalId, postingError, status, verifiedBy, verifiedAt, verifierRemarks, changedBy, payslips]
+      required: [id, number, period, payDate, grossTotal, deductionsTotal, employerCostTotal, netTotal, journalId, postingError, status, verifiedBy, verifiedAt, verifierRemarks, changedBy, departureId, held, payslips]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [PAY-000001] }
@@ -12218,6 +13644,8 @@ components:
         verifiedAt: { type: [string, "null"], format: date-time }
         verifierRemarks: { type: [string, "null"] }
         changedBy: { type: [string, "null"], description: Who ran it. }
+        departureId: { type: [string, "null"], format: uuid, description: "Set: the final pay of one person who left." }
+        held: { type: array, items: { type: string }, description: "In a preview: who is left out as their pay waits for clearance." }
         payslips: { type: array, description: "Empty in lists.", items: { $ref: "#/components/schemas/PayslipDto" } }
     EmployeePayslipDto:
       type: object

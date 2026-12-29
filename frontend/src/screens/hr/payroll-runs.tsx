@@ -4,7 +4,7 @@ import { useState } from "react";
 import { posting, type View, ViewSelect, views } from "@/components/journal-records";
 import { PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
-import { Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
+import { Badge, Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import type { PayrollRun } from "@/lib/api/hr/payroll";
 import { formatDate, formatMoney, formatMonth } from "@/lib/format";
@@ -16,7 +16,12 @@ const columns: Column<PayrollRun>[] = [
     accessorKey: "period",
     header: msg("asset.month"),
     meta: { primary: true },
-    cell: ({ row }) => formatMonth(row.original.period),
+    cell: ({ row: { original: r } }) => (
+      <span className="flex items-center gap-2">
+        {formatMonth(r.period)}
+        {r.departureId && <Badge>{msg("hr.leaving.finalPay")}</Badge>}
+      </span>
+    ),
   },
   { accessorKey: "number", header: msg("ledger.col.number") },
   {

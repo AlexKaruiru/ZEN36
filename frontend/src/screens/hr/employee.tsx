@@ -23,7 +23,8 @@ import { msg } from "@/lib/i18n/msg";
 import { EmployeeDialog } from "./employee-dialog";
 import { EmployeeItemsDialog } from "./employee-items-dialog";
 import { EmployeeBadge } from "./employees";
-import { howText, paths, usePayItems } from "./shared";
+import { NoticeDialog } from "./leaving-parts";
+import { hasLeft, howText, paths, usePayItems } from "./shared";
 
 export default function EmployeeScreen() {
   const code = useScreenTab().params.code ?? "";
@@ -39,7 +40,9 @@ function EmployeePage({ employee }: { employee: Employee }) {
   useEffect(() => setTitle(employee.name), [setTitle, employee.name]);
   const canEdit = useCan("hr.employees.edit");
   const seesPay = useCan("hr.payroll.view");
+  const leaves = useCan("hr.leaving.manage");
   const [editing, setEditing] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   return (
     <>
       <PageHeader
@@ -51,11 +54,18 @@ function EmployeePage({ employee }: { employee: Employee }) {
         }
         description={employee.code}
         actions={
-          canEdit && (
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              {msg("common.edit")}
-            </Button>
-          )
+          <>
+            {leaves && !employee.hasGivenNotice && !hasLeft(employee) && (
+              <Button variant="secondary" onClick={() => setLeaving(true)}>
+                {msg("hr.leaving.enter")}
+              </Button>
+            )}
+            {canEdit && (
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                {msg("common.edit")}
+              </Button>
+            )}
+          </>
         }
       />
       <div className="space-y-6">
@@ -81,6 +91,7 @@ function EmployeePage({ employee }: { employee: Employee }) {
           />
         )}
       </div>
+      {leaving && <NoticeDialog employeeCode={employee.code} onClose={() => setLeaving(false)} />}
       {editing && <EmployeeDialog employee={employee} onClose={() => setEditing(false)} />}
     </>
   );

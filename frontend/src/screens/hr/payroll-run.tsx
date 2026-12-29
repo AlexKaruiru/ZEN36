@@ -38,7 +38,14 @@ function RunPage({ run }: { run: PayrollRun }) {
             <PostingBadge record={posting(run)} />
           </span>
         }
-        description={msg("pay.run.of", { month: formatMonth(run.period) })}
+        description={
+          run.departureId
+            ? msg("pay.run.finalOf", {
+                name: run.payslips[0]?.employeeName ?? "",
+                month: formatMonth(run.period),
+              })
+            : msg("pay.run.of", { month: formatMonth(run.period) })
+        }
         actions={
           <>
             <PreviewButton of={() => payrollPaper(run)} />

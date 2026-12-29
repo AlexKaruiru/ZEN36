@@ -19,25 +19,25 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
     public static readonly IReadOnlyList<(string Role, string Name, string User, string[] Grants)> Levels =
     [
         ("ADMIN", "Administrator", "admin", ["*"]),
-        ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "fa.", "tax.", "-tax.returns.file", "prj.billing", "rpt.schedules.manage", "core.mail.send", "-fin.periods.close", "-.approve", "desk.tickets.use"]),
-        ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "pos.shifts.view_all", "crm.opportunities.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify", "desk.tickets.use"]),
-        ("HR_OFFICER", "HR officer", "hrofficer", ["hr.", "-hr.payroll.approve", "desk."]),
-        ("PROJECT_MANAGER", "Project manager", "manager", ["prj.", "-prj.time.approve", "-prj.billing", "desk.tickets.use"]), // still approves time on their own projects
-        ("TEAM_MEMBER", "Project team member", "member", ["prj.time.log", "desk.tickets.use"]),
-        ("SALES_MANAGER", "Sales manager", "salesmanager", ["crm.", "sales.", "-.approve", "core.mail.send", "desk.tickets.use"]),
-        ("SALESPERSON", "Salesperson", "sales", ["crm.", "-crm.opportunities.view_all", "sales.orders.view", "core.mail.send", "desk.tickets.use"]), // own opportunities only
-        ("LEGAL_OFFICER", "Legal officer", "legal", ["legal.", "edms.", "-.approve", "desk.tickets.use"]),
-        ("BANK_OPERATIONS", "Bank operations officer", "banking", ["bnk.", "-.approve", "desk.tickets.use"]),
-        ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve", "desk.tickets.use"]),
-        ("CASHIER", "Cashier", "cashier", ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create", "desk.tickets.use"]),
-        ("SCHOOL_ADMIN", "School administrator", "school", ["edu.", "desk.tickets.use"]),
-        ("TEACHER", "Teacher", "teacher", ["edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view", "desk.tickets.use"]),
-        ("DOCTOR", "Doctor", "doctor", ["hms.patients.view", "hms.appointments", "hms.triage", "hms.clinical", "desk.tickets.use"]),
-        ("HOSPITAL_FRONT_DESK", "Hospital front desk", "reception", ["hms.patients.", "hms.appointments", "hms.billing", "hms.claims", "desk.tickets.use"]),
-        ("NURSE", "Nurse", "nurse", ["hms.patients.view", "hms.triage", "hms.wards", "desk.tickets.use"]),
-        ("LAB_TECHNICIAN", "Laboratory technician", "labtech", ["hms.patients.view", "hms.lab", "desk.tickets.use"]), // somebody else confirms the results
-        ("PHARMACIST", "Pharmacist", "pharmacist", ["hms.patients.view", "hms.pharmacy", "desk.tickets.use"]),
-        ("VIEWER", "Read only", "viewer", [".view", "pos.shifts.view_all", "crm.opportunities.view_all", "-core.", "desk.tickets.use"]), // business data only, not users or security
+        ("ACCOUNTANT", "Accountant", "accountant", ["fin.", "fa.", "tax.", "-tax.returns.file", "prj.billing", "rpt.schedules.manage", "core.mail.send", "-fin.periods.close", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("APPROVER", "Approver (checker)", "approver", [".approve", ".view", "pos.shifts.view_all", "crm.opportunities.view_all", "pos.sales.void", "fin.periods.close", "fin.journals.reverse", "tax.returns.file", "prj.time.approve", "hms.lab.verify", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("HR_OFFICER", "HR officer", "hrofficer", ["hr.", "-.approve", "desk."]),
+        ("PROJECT_MANAGER", "Project manager", "manager", ["prj.", "-prj.time.approve", "-prj.billing", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]), // still approves time on their own projects
+        ("TEAM_MEMBER", "Project team member", "member", ["prj.time.log", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("SALES_MANAGER", "Sales manager", "salesmanager", ["crm.", "sales.", "-.approve", "core.mail.send", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("SALESPERSON", "Salesperson", "sales", ["crm.", "-crm.opportunities.view_all", "sales.orders.view", "core.mail.send", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]), // own opportunities only
+        ("LEGAL_OFFICER", "Legal officer", "legal", ["legal.", "edms.", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("BANK_OPERATIONS", "Bank operations officer", "banking", ["bnk.", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("CASHIER", "Cashier", "cashier", ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("SCHOOL_ADMIN", "School administrator", "school", ["edu.", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("TEACHER", "Teacher", "teacher", ["edu.students.view", "edu.marks.enter", "edu.attendance.take", "edu.results.view", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("DOCTOR", "Doctor", "doctor", ["hms.patients.view", "hms.appointments", "hms.triage", "hms.clinical", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("HOSPITAL_FRONT_DESK", "Hospital front desk", "reception", ["hms.patients.", "hms.appointments", "hms.billing", "hms.claims", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("NURSE", "Nurse", "nurse", ["hms.patients.view", "hms.triage", "hms.wards", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("LAB_TECHNICIAN", "Laboratory technician", "labtech", ["hms.patients.view", "hms.lab", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]), // somebody else confirms the results
+        ("PHARMACIST", "Pharmacist", "pharmacist", ["hms.patients.view", "hms.pharmacy", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("VIEWER", "Read only", "viewer", [".view", "pos.shifts.view_all", "crm.opportunities.view_all", "-core.", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]), // business data only, not users or security
     ];
 
     /// <summary>The permissions a level gets among the switched-on modules; a grant starting with "-" takes away.</summary>

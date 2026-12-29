@@ -216,6 +216,40 @@ puts goods back at the cost they left with (or not at all: "cannot be sold again
 at the order price, the difference goes to the item's adjustment account. Refusals (bill or invoice not approved, too little stock) are kept,
 "Post again" does nothing twice. Permissions: those of deliveries and receipts. Shared form: `components/orders/return-entry.tsx`.
 
+## Progress score (69 / 100 on 2026-12-29)
+
+Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
+full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (2 of 18 modules) is not in it.
+Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
+
+| Area | Score | What holds it down |
+|---|---|---|
+| Ledger, periods, budgets, year-end | 78% | no comparison with last year or budget, no cash-flow statement, no cost centres |
+| Receivables and payables | 78% | no withholding tax on payments, no payment runs |
+| Cash and bank | 75% | foreign-currency bank accounts; one statement line to several entries |
+| Fixed assets | 75% | part-month depreciation, partial disposal, maintenance |
+| Inventory | 68% | basics missing: batches and expiry, units, item groups |
+| Procurement | 72% | no requisitions or quotations from suppliers; no price tolerance |
+| Sales | 65% | basics missing: quotes, price lists, discounts |
+| Point of sale | 62% | no price list or barcode, no refund after cash-up, no offline tills |
+| HR, leave, attendance, payroll | 70% | statutory rates not checked against official sources, no returns, bank file or loans; accountant check |
+| Tax | 60% | live eTIMS and iTax files (outside: KRA); payroll returns typed in |
+| CRM | 68% | correcting details, customer or order from a won deal |
+| Documents (EDMS) | 70% | no permission per folder; most modules cannot attach yet |
+| Legal | 75% | templates, amendments |
+| Projects | 72% | costs from other modules not fed in; rejected invoice counts as billed |
+| Healthcare | 60% | insurer/SHA claims (outside), drug charts, theatre, deposits |
+| Education | 70% | bulk report cards, parents' access, fee balances |
+| Bank back-office | 62% | no adapter for a real core banking system (outside) |
+| Staff tickets | 80% | search in text, teams |
+| Reporting | 65% | most modules have no reports in the catalogue; no delivery by mail |
+| Users, sign-in, settings | 75% | basics missing: forgot password, two-step sign-in, changing a user's e-mail |
+| Printing, mail, notifications | 72% | never sent through a real mail server; no SMS |
+| Screens and use | 84% | no drafts after a reload; no "waiting for me" list |
+| Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
+| Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
+
 ## Pending (not done)
 Features left out of each module's v1, kept here until built. Tick and move to "Now" when done.
 
@@ -290,14 +324,29 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 
 **HR and payroll (hr)**
 - [ ] Country rule packs (seed pay items + rate versions per country); which country first is an open decision (plan §14)
-- [ ] Pro-rata pay for joiners and leavers in the month; arrears and back pay
+- [x] Pro-rata pay for joiners and leavers, unpaid leave and absence lower the pay; each switched per client (2026-12-29)
+- [ ] Arrears and back pay; unpaid leave or absence entered after that month's payroll is not recovered later; other day-rate bases (26 or 30 days)
 - [ ] Loans and advances with balances; recurring deductions that stop at a balance
 - [ ] Payslip PDF / e-mail; bank payment file; statutory returns (tax, pension, health)
 - [ ] Pay net salaries through cash and bank (clear `Hr:NetPayAccountCode`)
-- [ ] Off-cycle runs (bonus, final dues); multi-currency pay; overtime from attendance
+- [x] Leaving: notice, pay held from a chosen month, clearance list per client, final pay less what was not returned (2026-12-29)
+- [ ] Final dues: leave not taken and notice pay are not worked out (assign a fixed pay item before making the final pay); what is still owed after the final pay does not become a receivable; no named person per department on the clearance; company property is not read from fixed assets
+- [ ] Limit on what may be deducted from one payslip (Kenya: said to be two thirds of the wages, check the Employment Act); today a final pay can go down to 0
+- [ ] Off-cycle runs (bonus); multi-currency pay; overtime from attendance
 - [ ] Maker-checker on salary and pay item changes (banks); permissions on payslip data (`hr.payroll.view`)
 - [ ] Personal data: bank details, ID numbers, encryption at rest, access logging
-- [ ] Rest of HR scope: org structure, leave, attendance, performance, training, discipline
+- [x] Leave (kinds and days per client, quarter/half days, public holidays, approval, balances, carry over) and attendance (ways of clocking in chosen per client: scan, at the place, remote, app, PIN, fingerprint/face, card, USSD) (2026-12-29)
+- [ ] Leave: approval by the line manager; who may take a kind (maternity); different days per grade; leave year other than the calendar year; a holiday added later does not give days back; Sunday holidays move to Monday by hand; an employee is not told when HR enters leave for them
+- [ ] Attendance: shifts and rosters; several time zones; how long locations are kept (privacy); readers that only export files need a small connector; live USSD provider not tried; no rate limit on device calls; the duty rosters of education and hospital do not read leave
+- [ ] Rest of HR scope: org structure, performance, training, discipline
+
+**Outside apps (a client's own staff app or site, any module)**
+Works today: everything goes through the API in `contracts/openapi.yaml`; an app where staff sign in with their ZEN36 user calls `/auth/login` and the "mine" endpoints (`hr/leave/mine`, clocking) with that user's permissions; clock devices and USSD have their own keys. To build (plan "How helpers plug in"):
+- [ ] Connected apps: an app gets its own identity and key, only the permissions ticked for it, can be switched off, last use shown, calls limited per minute, its changes logged under its name
+- [ ] Acting for an employee when the client's app has its own sign-in: the app sends the staff number, allowed only for "mine" permissions, logged as "app X for E001"; or both use one outside sign-in (`Auth` External mode)
+- [ ] Telling other systems: signed webhooks per app (leave approved, clocked in, employee added or left, payslip ready), written in the same transaction (outbox), sent again after a failure, list of what was sent
+- [ ] Calls from a browser on another address (allowed origins per client); staff app on a phone: session of 30 idle minutes is too short, push messages
+- [ ] A smaller published contract for outsiders with a promise that it does not break, and a test key
 
 **EDMS (edms)**
 - [x] Screens (2026-12-24): folders, search, upload, versions, view (PDF, pictures, text only: never a type the file claims itself), keep-until, legal hold, archive; `Attachments` for any record; upload attaches at once; a relative `Edms:StoragePath` is under the app's folder (Development: `App_Data/documents`, not in git)

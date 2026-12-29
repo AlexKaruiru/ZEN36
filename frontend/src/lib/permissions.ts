@@ -47,6 +47,9 @@ export function groupPermissions(permissions: string[]): PermissionModule[] {
 
 const isView = (permission: string) => permission.endsWith(".view");
 
+/** For everybody's own leave and clocking: "View" would show them everyone's. */
+const standAlone = ["hr.leave.request", "hr.attendance.clock", "hr.attendance.screen"];
+
 /**
  * Ticks or unticks one. Nobody can post journals they cannot see, so an action brings "View" of its area with it, and without
  * "View" the rest of the area goes too.
@@ -60,9 +63,9 @@ export function togglePermission(
   const view = area.find(isView);
   if (!next.delete(permission)) {
     next.add(permission);
-    if (view) next.add(view);
+    if (view && !standAlone.includes(permission)) next.add(view);
   } else if (permission === view) {
-    for (const p of area) next.delete(p);
+    for (const p of area) if (!standAlone.includes(p)) next.delete(p);
   }
   return next;
 }

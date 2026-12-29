@@ -23,7 +23,7 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
     {
         var created = PayItem.Create(
             request.Code, request.Name, request.Kind, request.Method, request.Basis, request.Taxable, request.ReducesTaxable, request.AppliesToAll, request.Sequence,
-            request.ExpenseAccountCode, request.LiabilityAccountCode);
+            request.ExpenseAccountCode, request.LiabilityAccountCode, request.ByDaysPaid);
         if (created.IsFailure)
         {
             return created.Error;
@@ -53,7 +53,7 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
             return HrErrors.PayItemNotFound(Norm(code));
         }
 
-        var updated = item.Update(request.Name, request.Sequence, request.ExpenseAccountCode, request.LiabilityAccountCode);
+        var updated = item.Update(request.Name, request.Sequence, request.ExpenseAccountCode, request.LiabilityAccountCode, request.ByDaysPaid);
         var accounts = updated.IsFailure ? updated : await CheckAccountsAsync(item, cancellationToken);
         if (accounts.IsFailure)
         {

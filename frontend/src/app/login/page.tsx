@@ -35,7 +35,8 @@ const demoAccounts: DemoAccount[] = [
 const showDemo = process.env.NODE_ENV !== "production" || process.env.ZEN36_DEMO_ACCOUNTS === "true";
 
 /** Only screens of our own app: a link must not send a user elsewhere after signing in. */
-const ownScreen = (next: unknown) => (typeof next === "string" && matchScreen(next) ? next : "/");
+const ownScreen = (next: unknown) =>
+  typeof next === "string" && matchScreen(next.split("?")[0] ?? "") ? next : "/";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const session = await currentSession();

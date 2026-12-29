@@ -33,6 +33,7 @@ const { answers, calls, sent } = fakeBackend();
 
 const hr = "/api/v1/hr";
 const ann: Employee = {
+  hasGivenNotice: false,
   id: "1",
   code: "E1",
   name: "Achieng Otieno",
@@ -55,6 +56,7 @@ const gone: Employee = {
   payItems: [],
 };
 const house: PayItem = {
+  byDaysPaid: false,
   id: "p1",
   code: "HOUSE",
   name: "House allowance",
@@ -107,6 +109,11 @@ const loan: PayItem = {
 };
 const old: PayItem = { ...house, id: "p4", code: "OLD", name: "Old allowance", isActive: false };
 const slip: Payslip = {
+  fullBasic: null,
+  workingDays: 0,
+  notEmployedDays: 0,
+  unpaidLeaveDays: 0,
+  absentDays: 0,
   employeeCode: "E1",
   employeeName: "Achieng Otieno",
   basic: 100000,
@@ -122,6 +129,8 @@ const slip: Payslip = {
   ],
 };
 const run: PayrollRun = {
+  departureId: null,
+  held: [],
   id: "r1",
   number: "PAY-000001",
   period: "2026-11-01",
@@ -262,6 +271,7 @@ it("offers for each kind of pay item only what it can be", async () => {
   await waitFor(() => expect(open).toHaveBeenCalledWith("/hr/pay-items/PENS"));
   expect(sent(`POST ${hr}/pay-items`)).toEqual({
     code: "PENS",
+    byDaysPaid: false,
     name: "Pension",
     kind: "Deduction",
     method: "Percent",
@@ -361,8 +371,12 @@ it("does not run a month twice", async () => {
 });
 
 it("takes the month after the last run that counts", () => {
-  expect(nextMonth([run, { period: "2026-12-01", status: "Rejected" }])).toBe("2026-12-01");
-  expect(nextMonth([{ period: "2026-12-01", status: "Approved" }, run])).toBe("2027-01-01");
+  expect(nextMonth([run, { period: "2026-12-01", status: "Rejected", departureId: null }])).toBe(
+    "2026-12-01",
+  );
+  expect(nextMonth([{ period: "2026-12-01", status: "Approved", departureId: null }, run])).toBe(
+    "2027-01-01",
+  );
   expect(nextMonth([])).toMatch(/^\d{4}-\d\d-01$/);
 });
 

@@ -55,6 +55,15 @@ it("brings View along with an action, and takes the actions away with it", () =>
   expect([...togglePermission(edit, "fin.ar.view", area)]).toEqual(["pos.view"]);
 });
 
+it("lets people ask for their own leave without seeing everyone's", () => {
+  const area = ["hr.leave.view", "hr.leave.request", "hr.leave.manage"];
+  const own = togglePermission(new Set(), "hr.leave.request", area);
+  expect([...own]).toEqual(["hr.leave.request"]);
+  const manager = togglePermission(own, "hr.leave.manage", area);
+  expect(manager).toContain("hr.leave.view");
+  expect([...togglePermission(manager, "hr.leave.view", area)]).toEqual(["hr.leave.request"]);
+});
+
 it("makes temporary passwords that fit every rule and differ", () => {
   const made = Array.from({ length: 50 }, makePassword);
   expect(new Set(made).size).toBe(50);

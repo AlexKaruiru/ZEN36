@@ -52,7 +52,8 @@ public sealed class SettingsTests
         var options = Modules.SelectMany(m => m.GetType().Assembly.GetExportedTypes()).Where(t => t.GetField("SectionName") is not null)
             .ToDictionary(t => (string)t.GetField("SectionName")!.GetValue(null)!);
         var wrong = All.Where(s => !s.Key.StartsWith("Approvals:", StringComparison.Ordinal))
-            .Where(s => s.Key.Split(':') is not [var section, var name] || options.GetValueOrDefault(section)?.GetProperty(name) is null);
+            .Where(s => s.Key.Split(':') is not [var section, .. { Length: > 0 } names]
+                || names.Aggregate(options.GetValueOrDefault(section), (type, name) => type?.GetProperty(name)?.PropertyType) is null);
         Assert.Equal([], wrong.Select(s => s.Key));
     }
 

@@ -40,6 +40,7 @@ export function PayItemDialog({
     taxable: true,
     beforeTax: false,
     everyone: false,
+    byDaysPaid: item?.byDaysPaid ?? false,
     sequence: item?.sequence.toString() ?? "1",
     expense: item?.expenseAccountCode ?? "",
     liability: item?.liabilityAccountCode ?? "",
@@ -51,6 +52,7 @@ export function PayItemDialog({
       if (next.kind !== "Deduction") next.beforeTax = false;
       if (next.method === "Fixed") Object.assign(next, { basis: "Basic", everyone: false });
       if (!basesOf(next.kind, next.beforeTax).includes(next.basis)) next.basis = "Basic";
+      if (next.kind !== "Earning" || next.method !== "Fixed") next.byDaysPaid = false;
       return next;
     });
   const needs = accountsOf(form.kind);
@@ -58,6 +60,7 @@ export function PayItemDialog({
     const details = {
       name: form.name.trim(),
       sequence: Number(form.sequence),
+      byDaysPaid: form.byDaysPaid,
       expenseAccountCode: needs.expense ? form.expense : null,
       liabilityAccountCode: needs.liability ? form.liability : null,
     };
@@ -152,6 +155,13 @@ export function PayItemDialog({
             />
           )}
         </>
+      )}
+      {form.kind === "Earning" && form.method === "Fixed" && (
+        <Checkbox
+          label={msg("pay.byDaysPaid")}
+          checked={form.byDaysPaid}
+          onCheckedChange={(on) => set({ byDaysPaid: on === true })}
+        />
       )}
       {needs.expense && (
         <Field label={msg("pay.expenseAccount")} required hint={msg("pay.expenseHint")}>

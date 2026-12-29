@@ -65,7 +65,22 @@ export function SettingField(props: SettingFieldProps) {
   const { setting, value, onChange } = props;
   const name = settingName(setting.key);
   if (setting.kind === "Flag") {
-    return <Switch label={name} checked={value === "true"} onCheckedChange={(on) => onChange(String(on))} />;
+    const help = words(`settings.help.${setting.key}`);
+    return (
+      <div className="max-w-xl space-y-1">
+        <Switch
+          label={name}
+          checked={value === "true"}
+          onCheckedChange={(on) => onChange(String(on))}
+          aria-describedby={help && `help-${setting.key}`}
+        />
+        {help && (
+          <p id={`help-${setting.key}`} className="text-muted text-sm">
+            {help}
+          </p>
+        )}
+      </div>
+    );
   }
   return (
     <Field

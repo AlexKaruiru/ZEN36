@@ -140,7 +140,8 @@ public sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser, IClock
     /// </remarks>
     private static (string? Old, string? New) Snapshot(EntityEntry entry, bool withLines)
     {
-        var props = entry.Properties.Where(p => !StampProperties.Contains(p.Metadata.Name)).ToList();
+        var props = entry.Properties
+            .Where(p => !StampProperties.Contains(p.Metadata.Name) && p.Metadata.PropertyInfo?.IsDefined(typeof(NotLoggedAttribute), false) != true).ToList();
 
         Dictionary<string, object?>? Collect(Func<PropertyEntry, bool> include, Func<PropertyEntry, object?> value) =>
             props.Where(include).ToDictionary(p => p.Metadata.Name, value) is { Count: > 0 } d ? d : null;

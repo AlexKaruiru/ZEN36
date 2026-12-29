@@ -112,10 +112,14 @@ export function EmployeeDialog({
         <Field label={msg("hr.hired")} required>
           <Input type="date" value={form.hireDate} onChange={(e) => set({ hireDate: e.target.value })} />
         </Field>
-        <Field label={msg("hr.lastDay")} hint={msg("hr.lastDayHint")}>
+        <Field
+          label={msg("hr.lastDay")}
+          hint={msg(employee?.hasGivenNotice ? "hr.lastDayNotice" : "hr.lastDayHint")}
+        >
           <Input
             type="date"
             min={form.hireDate}
+            disabled={employee?.hasGivenNotice}
             value={form.exitDate}
             onChange={(e) => set({ exitDate: e.target.value })}
           />

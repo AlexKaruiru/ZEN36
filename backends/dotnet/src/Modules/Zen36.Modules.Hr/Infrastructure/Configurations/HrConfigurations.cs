@@ -16,7 +16,13 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         b.Property(x => x.Department).HasMaxLength(100);
         b.Property(x => x.JobTitle).HasMaxLength(100);
         b.Property(x => x.BasicSalary).HasPrecision(19, 4);
+        b.Property(x => x.UserName).HasMaxLength(100);
+        b.Property(x => x.Phone).HasMaxLength(20);
+        b.Property(x => x.DeviceNumber).HasMaxLength(20);
         b.HasIndex(x => x.Code).IsUnique();
+        b.HasIndex(x => x.UserName).IsUnique();
+        b.HasIndex(x => x.Phone).IsUnique();
+        b.HasIndex(x => x.DeviceNumber).IsUnique();
         b.HasMany(x => x.PayItems).WithOne().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.PayItems).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -98,7 +104,9 @@ internal sealed class PayrollRunConfiguration : IEntityTypeConfiguration<Payroll
         b.Ignore(x => x.IsPosted);
         b.Ignore(x => x.ReadyToPost);
         b.HasIndex(x => x.Number).IsUnique();
-        b.HasIndex(x => x.Period).IsUnique().HasFilter("status <> 'Rejected'");
+        b.HasIndex(x => x.Period).IsUnique().HasFilter("status <> 'Rejected' AND departure_id IS NULL");
+        b.HasIndex(x => new { x.DepartureId, x.Period }).IsUnique().HasFilter("status <> 'Rejected' AND departure_id IS NOT NULL");
+        b.HasOne<Departure>().WithMany().HasForeignKey(x => x.DepartureId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Payslips).WithOne().HasForeignKey(p => p.RunId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Payslips).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -114,6 +122,11 @@ internal sealed class PayslipConfiguration : IEntityTypeConfiguration<Payslip>
         b.Property(x => x.EmployeeCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.EmployeeName).HasMaxLength(200).IsRequired();
         b.Property(x => x.Basic).HasPrecision(19, 4);
+        b.Property(x => x.FullBasic).HasPrecision(19, 4);
+        b.Property(x => x.WorkingDays).HasPrecision(7, 2);
+        b.Property(x => x.NotEmployedDays).HasPrecision(7, 2);
+        b.Property(x => x.UnpaidLeaveDays).HasPrecision(7, 2);
+        b.Property(x => x.AbsentDays).HasPrecision(7, 2);
         b.Property(x => x.Gross).HasPrecision(19, 4);
         b.Property(x => x.Taxable).HasPrecision(19, 4);
         b.Property(x => x.Deductions).HasPrecision(19, 4);

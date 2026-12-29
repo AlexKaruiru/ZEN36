@@ -28,9 +28,9 @@ import { PayslipStatement, Payslips, totalFacts } from "./payslips";
 import { paths, refresh, useRuns } from "./shared";
 
 /** The month after the last one paid; this month when there is none. */
-export function nextMonth(runs: Pick<PayrollRun, "period" | "status">[]): string {
+export function nextMonth(runs: Pick<PayrollRun, "period" | "status" | "departureId">[]): string {
   const last = runs
-    .filter((r) => r.status !== "Rejected")
+    .filter((r) => r.status !== "Rejected" && !r.departureId)
     .map((r) => r.period)
     .sort()
     .at(-1);
@@ -52,7 +52,7 @@ function Choose({ runs }: { runs: PayrollRun[] }) {
   const [typedDate, setPayDate] = useState("");
   const month = typedMonth ?? nextMonth(runs);
   const payDate = typedDate || (month && endOfMonth(month));
-  const existing = runs.find((r) => r.period === month && r.status !== "Rejected");
+  const existing = runs.find((r) => r.period === month && r.status !== "Rejected" && !r.departureId);
   const preview = useQuery({
     queryKey: ["hr", "preview", month],
     queryFn: () => payrollApi.preview(month, month), // the pay date changes nothing in the amounts
@@ -113,6 +113,7 @@ function Preview({ preview, payDate }: { preview: PayrollRun; payDate: string })
         <form onSubmit={save}>
           <CardBody className="space-y-4">
             <Facts items={totalFacts(preview)} />
+            {preview.held.length > 0 && <Alert>{msg("pay.held", { names: preview.held.join(", ") })}</Alert>}
             <ProblemMessage problem={problem} />
           </CardBody>
           <CardFooter>

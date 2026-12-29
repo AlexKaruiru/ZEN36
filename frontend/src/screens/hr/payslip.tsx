@@ -11,7 +11,7 @@ import { ScreenLink, useScreenTab } from "@/components/workspace/workspace";
 import { type PayrollRun, type Payslip, payrollApi } from "@/lib/api/hr/payroll";
 import { formatDate, formatMoney, formatMonth } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { PayslipStatement, payslipPaper } from "./payslips";
+import { PayslipStatement, payDaysText, payslipPaper } from "./payslips";
 import { paths } from "./shared";
 
 /** One employee's month, to look at, print or download. */
@@ -47,6 +47,7 @@ function PayslipPage({ run, slip }: { run: PayrollRun; slip: Payslip }) {
                 { label: msg("hr.staffNo"), value: slip.employeeCode },
                 { label: msg("pay.payDate"), value: formatDate(run.payDate) },
                 { label: msg("pay.taxablePay"), value: formatMoney(slip.taxable) },
+                { label: msg("pay.daysPaid"), value: payDaysText(slip), wide: true },
                 {
                   label: msg("pay.run.one"),
                   value: (

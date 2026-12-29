@@ -24,32 +24,50 @@ public sealed class HrModule : IModule
     public IReadOnlyList<string> Permissions =>
     [
         "hr.employees.view", "hr.employees.edit", "hr.pay_items.edit", "hr.payroll.view",
-        "hr.payroll.run", "hr.payroll.approve",
+        "hr.payroll.run", "hr.payroll.approve", "hr.leave.request", "hr.leave.view", "hr.leave.manage", "hr.leave.approve",
+        "hr.attendance.clock", "hr.attendance.view", "hr.attendance.manage", "hr.attendance.screen",
+        "hr.leaving.view", "hr.leaving.manage", "hr.leaving.clear",
     ];
+
+    private static readonly ClockWithOptions ClockWith = new();
 
     /// <inheritdoc />
     public IReadOnlyList<SettingDefinition> Settings =>
     [
-        Setting.Approval(PayrollRun.RecordType),
+        Setting.Approval(PayrollRun.RecordType), Setting.Approval(LeaveRequest.RecordType),
         Setting.Account("Hr:SalariesExpenseAccountCode", "Expense"), Setting.Account("Hr:NetPayAccountCode", "Liability"),
+        Setting.Flag("Hr:ClockWith:Scan", ClockWith.Scan), Setting.Flag("Hr:ClockWith:AtPlace", ClockWith.AtPlace), Setting.Flag("Hr:ClockWith:Remote", ClockWith.Remote),
+        Setting.Flag("Hr:ClockWith:App", ClockWith.App), Setting.Flag("Hr:ClockWith:Pin", ClockWith.Pin), Setting.Flag("Hr:ClockWith:Biometric", ClockWith.Biometric),
+        Setting.Flag("Hr:ClockWith:Card", ClockWith.Card), Setting.Flag("Hr:ClockWith:Ussd", ClockWith.Ussd),
+        Setting.Flag("Hr:PayOnlyDaysEmployed", true), Setting.Flag("Hr:DeductUnpaidLeave", true), Setting.Flag("Hr:DeductAbsence", false),
+        Setting.Flag("Hr:HoldPayOnNotice", false), Setting.Account("Hr:NotReturnedAccountCode", "Income"),
+        Setting.Number("Hr:LateAfterMinutes", new HrOptions().LateAfterMinutes, 0, 240),
     ];
 
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
         ApprovalNotice.For<PayrollRun>("hr.payroll.approve", "/hr/payroll-runs/:id", PayrollRun.RecordType, r => r.Number),
+        ApprovalNotice.For<LeaveRequest>("hr.leave.approve", "/hr/leave/:id", LeaveRequest.RecordType, r => r.Number),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<HrDbContext>(configuration);
-        services.Configure<HrOptions>(configuration.GetSection(HrOptions.SectionName));
+        services.ConfigureLive<HrOptions>(configuration.GetSection(HrOptions.SectionName));
 
         services.AddScoped<IHrRepository, EfHrRepository>();
         services.AddScoped<IHrUnitOfWork, EfHrUnitOfWork>();
         services.AddScoped<Contracts.IStaffDirectory, EfStaffDirectory>();
         services.AddScoped<IHrSetupService, HrSetupService>();
+        services.AddScoped<LeavingService>();
         services.AddScoped<IPayrollService, PayrollService>();
+        services.AddScoped<IHrRecords, EfHrRecords>();
+        services.AddScoped<WorkWeekService>();
+        services.AddScoped<LeaveService>();
+        services.AddScoped<ClockService>();
+        services.AddScoped<ClockSetupService>();
+        services.AddScoped<AttendanceService>();
 
         services.AddValidatorsFromAssemblyContaining<HrModule>(includeInternalTypes: true);
     }

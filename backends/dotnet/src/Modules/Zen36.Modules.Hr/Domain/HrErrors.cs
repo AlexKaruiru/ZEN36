@@ -57,4 +57,72 @@ public static class HrErrors
     public static Error AccountInactive(string code) => Error.Rule("hr.account_inactive", $"GL account {code} is inactive.");
 
     public static Error AccountWrongType(string code, string wanted) => Error.Rule("hr.account_wrong_type", $"GL account {code} must be {wanted}.");
+
+    // Leave and attendance
+
+    public static readonly Error PhoneInvalid = Error.Validation("hr.phone_invalid", "Give the phone number with its country code, for example +254712345678.");
+
+    public static readonly Error LeaveNoWorkingDays = Error.Rule("hr.leave_no_working_days", "There is no working day in this time: it is a rest day or a public holiday.");
+
+    public static readonly Error NotLinked = Error.Rule("hr.not_linked", "Your sign-in is not linked to an employee yet. Ask HR to do it on your employee record.");
+
+    public static readonly Error OwnLeave = Error.Rule("hr.own_leave", "Nobody approves their own leave.");
+
+    public static readonly Error LeaveStarted = Error.Rule("hr.leave_started", "This leave has started. Ask HR to cancel it.");
+
+    public static readonly Error CodeExpired = Error.Rule("hr.clock_code_expired", "This code is no longer valid. Scan the one on the screen now.");
+
+    public static readonly Error LocationNeeded = Error.Validation("hr.location_needed", "Allow this page to see your location, then try again.");
+
+    public static readonly Error PinWrong = Error.Rule("hr.pin_wrong", "Staff number or PIN is wrong.");
+
+    public static readonly Error PinClosed = Error.Rule("hr.pin_closed", "Too many wrong PINs. Try again in a quarter of an hour, or ask HR for a new PIN.");
+
+    public static readonly Error MethodOff = Error.Rule("hr.clock_method_off", "This way of clocking in is switched off in the settings.");
+
+    public static readonly Error DeviceUnknown = Error.Unauthorized("hr.device_unknown", "Unknown device or wrong key.");
+
+    public static readonly Error Busy = Error.Conflict("hr.busy", "Somebody else changed this at the same moment. Look again, then try once more.");
+
+    public static Error Invalid(string message) => Error.Validation("hr.invalid", message);
+
+    public static Error NotFound(string what) => Error.NotFound("hr.not_found", $"{what} was not found.");
+
+    public static Error Exists(string what) => Error.Conflict("hr.exists", $"{what} already exists.");
+
+    public static Error Taken(string what, string name) => Error.Conflict("hr.taken", $"{what} already belongs to {name}.");
+
+    public static Error LeaveNotEmployed(string name) => Error.Rule("hr.leave_not_employed", $"{name} does not work here on all of these days.");
+
+    public static Error LeaveOver(string number) => Error.Conflict("hr.leave_over", $"{number} was cancelled or rejected.");
+
+    public static Error LeaveClash(string number, DateOnly from, DateOnly to) =>
+        Error.Conflict("hr.leave_clash", $"There is already leave on these days: {number}, {from:yyyy-MM-dd} to {to:yyyy-MM-dd}.");
+
+    public static Error LeaveNotEnough(string type, decimal left, decimal wanted) =>
+        Error.Rule("hr.leave_not_enough", $"{type}: {left:0.##} days are left, this takes {wanted:0.##}.");
+
+    public static Error TooFar(string place, int meters) => Error.Rule(
+        "hr.too_far", $"You are {(meters < 1000 ? $"{meters} m" : $"{meters / 1000m:0.#} km")} from {place}. Only staff who may work remotely can clock in from elsewhere.");
+
+    public static Error AlreadyClocked(ClockDirection direction, string time) =>
+        Error.Conflict("hr.already_clocked", direction == ClockDirection.In ? $"You are already clocked in since {time}." : "You are not clocked in.");
+
+    public static readonly Error ByDaysPaidInvalid = Error.Validation("hr.by_days_paid", "Only a fixed earning can go by the days paid: percentages follow the basic salary by themselves.");
+
+    public static readonly Error LastDayFromNotice = Error.Conflict("hr.last_day_from_notice", "The last day comes from the notice: change it there.");
+
+    public static readonly Error LeavingNotReady = Error.Conflict("hr.leaving_not_ready", "The last day has to be reached, and each thing on the list returned or charged.");
+
+    public static readonly Error HoldFixed = Error.Conflict("hr.hold_fixed", "The payroll of those months has been made: which months wait can no longer change.");
+
+    public static readonly Error OwnLeaving = Error.Rule("hr.own_leaving", "Somebody else has to handle your own leaving.");
+
+    public static readonly Error NothingToPay = Error.Conflict("hr.nothing_to_pay", "There is no month left to pay: not cleared yet, not held, or paid already.");
+
+    public static readonly Error ChargeAccountNotSet = Error.Rule("hr.charge_account_not_set", "Choose the account for things not returned in the settings (HR and payroll) first.");
+
+    public static Error LeavingClosed(string number) => Error.Conflict("hr.leaving_closed", $"{number} is cleared or withdrawn and cannot change.");
+
+    public static Error NoticeExists(string name) => Error.Conflict("hr.notice_exists", $"{name} has given notice already.");
 }
