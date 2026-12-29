@@ -19,6 +19,8 @@ public record Error(String code, String message, Type type, Map<String, String[]
 
     public static Error rule(String code, String message) { return new Error(code, message, Type.RULE); }
 
+    public static Error unauthorized(String code, String message) { return new Error(code, message, Type.UNAUTHORIZED); }
+
     public static Error forbidden(String code, String message) { return new Error(code, message, Type.FORBIDDEN); }
 
     /** Thrown by services; the API turns it into the same problem+json as .NET. */

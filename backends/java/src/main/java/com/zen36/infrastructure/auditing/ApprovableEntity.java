@@ -48,6 +48,8 @@ public abstract class ApprovableEntity extends AuditableEntity {
     public boolean isDeleted() { return isDeleted; }
     public ApprovalStatus getStatus() { return status; }
     public boolean isApproved() { return status == ApprovalStatus.Approved; }
+    /** Somebody still has to decide on it; not so for what was cancelled while it waited. */
+    public boolean needsDecision() { return status == ApprovalStatus.Pending; }
     public String getMaker() { return maker; }
     public String getVerifiedBy() { return verifiedBy; }
     public OffsetDateTime getVerifiedAt() { return verifiedAt; }

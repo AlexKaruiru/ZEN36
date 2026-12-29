@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (8 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (9 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,9 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: HR and payroll on Java** (424 of 705 routes). Clock codes, device keys and PINs are hashed exactly as in .NET, so either backend reads the
+  same tables. Comparing with .NET found two things the tests could not, both fixed for every Java module in `application.yml`: a time of day was stored three
+  hours off, and a yes/no or number left out of a request was refused. Next: `crm`.
 - **2026-12-29: point of sale on Java** (348 of 705 routes). Closing a shift is two steps, each saved by itself: the count, then the posting; what the
   ledger or inventory refuses stays on the shift. Next: `hr`.
 - **2026-12-29: sales on Java** (332 of 705 routes). `StockMovements.Moved.numberOrRefusal()` is shared by every module that moves stock. A `/post`
@@ -458,11 +461,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PS-12 | Names of the ledger account and warehouse need `inv.stock.view` as well as `pos.setup.manage` | open | open | open |
 | PS-13 | The ledger journal is shown as a number, without a link | – | open | – |
 
-**HR, leave, attendance, payroll (hr)** · Java: 0 of 76 routes
+**HR, leave, attendance, payroll (hr)** · Java: 76 of 76 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| HR-00 | The module itself: what .NET has today | done | done | open |
+| HR-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | HR-01 | Read in the code, not proven: `Employee.SetPayItems` replaces pay items without an `audit_log` row, so who changed them is not recorded | open | – | – |
 | HR-02 | Country rule packs: pay items and rate versions per country; which country after Kenya is open (plan §14) | open | open | open |
 | HR-03 | Arrears and back pay | open | open | open |

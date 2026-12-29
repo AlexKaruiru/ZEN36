@@ -1,7 +1,6 @@
 package com.zen36.infrastructure.notifications;
 
 import com.zen36.infrastructure.auditing.ApprovableEntity;
-import com.zen36.infrastructure.auditing.ApprovalStatus;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -51,5 +50,5 @@ public record ApprovalNotice<T extends ApprovableEntity>(Class<T> entity, String
     }
 
     /** Someone still has to decide on it. */
-    public boolean isWaiting(T record) { return record.getStatus() == ApprovalStatus.Pending; }
+    public boolean isWaiting(T record) { return record.needsDecision(); }
 }

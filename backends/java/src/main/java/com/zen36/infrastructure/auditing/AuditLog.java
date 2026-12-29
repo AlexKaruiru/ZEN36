@@ -4,6 +4,10 @@ import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.sharedkernel.Ids;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.Table;
+import java.util.stream.Collectors;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Arrays;
+import java.lang.reflect.Field;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
@@ -33,6 +37,9 @@ import tools.jackson.databind.json.JsonMapper;
 public class AuditLog implements PostInsertEventListener, PostUpdateEventListener, PostDeleteEventListener {
 
     private static final Set<String> STAMPS = Set.of("createdBy", "createdAt", "modifiedBy", "modifiedAt");
+
+    /** Per entity: its properties marked {@link NotLogged}. */
+    private static final Map<Class<?>, Set<String>> SECRETS = new ConcurrentHashMap<>();
 
     private final JdbcClient jdbc;
 
@@ -81,11 +88,16 @@ public class AuditLog implements PostInsertEventListener, PostUpdateEventListene
         }
         for (var n = 0; n < (only == null ? names.length : only.length); n++) {
             var i = only == null ? n : only[n];
-            if (!STAMPS.contains(names[i]) && !persister.getPropertyTypes()[i].isAssociationType() && !(state[i] instanceof Collection)) {
+            if (!STAMPS.contains(names[i]) && !isSecret(persister.getMappedClass(), names[i]) && !persister.getPropertyTypes()[i].isAssociationType() && !(state[i] instanceof Collection)) {
                 values.put(Character.toUpperCase(names[i].charAt(0)) + names[i].substring(1), plain(state[i]));
             }
         }
         return values;
+    }
+
+    private static boolean isSecret(Class<?> type, String property) {
+        return SECRETS.computeIfAbsent(type, t -> Arrays.stream(t.getDeclaredFields()).filter(f -> f.isAnnotationPresent(NotLogged.class)).map(Field::getName).collect(Collectors.toSet()))
+            .contains(property);
     }
 
     private static Object plain(Object value) {

@@ -60,6 +60,9 @@ public class WaitingApprovals {
             + (mine ? " and lower(coalesce(e.maker, e.createdBy)) = ?2" : " and (e.maker is null or lower(e.maker) <> ?2) and lower(coalesce(e.modifiedBy, e.createdBy)) <> ?2")
             + " order by coalesce(e.modifiedAt, e.createdAt)";
         for (var record : store.top(notice.entity(), MAX_PER_KIND, jpql, ApprovalStatus.Pending, me)) {
+            if (!notice.isWaiting(record)) {
+                continue;
+            }
             var about = notice.about().apply(record);
             if (about != null && notice.party() != null) {
                 about = names.computeIfAbsent(notice.party(), kind -> {
