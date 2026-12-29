@@ -47,6 +47,7 @@ builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(conte
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
     c.ProblemDetails.Extensions.TryAdd("traceId", c.HttpContext.TraceIdentifier));
 builder.Services.AddHttpContextAccessor();
+BusinessTime.Use(builder.Configuration["Company:TimeZone"]); // "today" and document dates
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.AddZen36Authentication(); // sign-in for every module: Auth section (Internal JWT or External OIDC)
 builder.Services.AddOpenApi();

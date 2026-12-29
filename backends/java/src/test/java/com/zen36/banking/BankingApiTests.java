@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zen36.ApiTest;
 import com.zen36.infrastructure.settings.SettingOverrides;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -19,7 +19,7 @@ class BankingApiTests extends ApiTest {
 
     private static final String REQUESTS = "bnk/access/requests";
     private static final String SYNC = "bnk/access/sync";
-    private static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
+    private static final LocalDate TODAY = BusinessTime.today();
 
     private Reply saved(String who, String method, String path, String json) throws Exception { return expect(200, who, method, path, json); }
 

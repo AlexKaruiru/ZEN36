@@ -9,11 +9,10 @@ import com.zen36.identity.application.DemoUserSeeder;
 import com.zen36.identity.application.NotificationDispatcher;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.security.SecurityWeb;
+import com.zen36.sharedkernel.BusinessTime;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -256,7 +255,7 @@ class DeskApiTests extends ApiTest {
     }
 
     private void ranking() throws Exception {
-        var today = LocalDate.now(ZoneOffset.UTC);
+        var today = BusinessTime.today();
         var span = "desk/performance?from=" + today.minusDays(2) + "&to=" + today.plusDays(2);
         expect(403, maker, "GET", span, null);
         expect(400, hr, "GET", "desk/performance", null);

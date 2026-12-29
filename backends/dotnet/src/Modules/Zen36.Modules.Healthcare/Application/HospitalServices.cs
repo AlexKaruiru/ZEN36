@@ -309,7 +309,7 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
             .FirstOrDefault(a => a.StartsAt < ends && request.StartsAt < a.EndsAt);
         if (clash is not null)
         {
-            return HmsErrors.Rule("slot_taken", $"{clinician} is booked from {clash.StartsAt:HH:mm} to {clash.EndsAt:HH:mm} that day.");
+            return HmsErrors.Rule("slot_taken", $"{clinician} is booked from {BusinessTime.Local(clash.StartsAt):HH:mm} to {BusinessTime.Local(clash.EndsAt):HH:mm} that day.");
         }
 
         var appointment = new Appointment(patient.Id, clinician, request.StartsAt, request.Minutes, HmsErrors.Opt(request.Reason), HmsErrors.Opt(request.Branch));
@@ -318,15 +318,22 @@ public sealed class CareService(IHospitalRepository store, IHospitalUnitOfWork u
         return Dto(appointment, patient);
     }
 
-    public async Task<IReadOnlyList<AppointmentDto>> AppointmentsAsync(DateOnly date, string? clinician, CancellationToken cancellationToken)
+    /// <summary>One day, or every day up to and with <paramref name="until"/>: a month as a calendar shows it, with the weeks around it.</summary>
+    public async Task<Result<List<AppointmentDto>>> AppointmentsAsync(DateOnly date, DateOnly? until, string? clinician, CancellationToken cancellationToken)
     {
-        var from = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var to = from.AddDays(1);
+        var last = until ?? date;
+        if (last < date || last.DayNumber - date.DayNumber >= 62)
+        {
+            return HmsErrors.Invalid("Appointments: the last day is not before the first, and at most 62 days at once.");
+        }
+
+        var from = BusinessTime.StartOf(date);
+        var to = BusinessTime.StartOf(last.AddDays(1));
         var list = (await Store.ListAsync<Appointment>(a => a.StartsAt >= from && a.StartsAt < to, cancellationToken))
             .Where(a => (string.IsNullOrWhiteSpace(clinician) || a.Clinician.Equals(clinician.Trim(), StringComparison.OrdinalIgnoreCase)) && User.CanSeeOrgUnit(a.Branch)).ToList();
         var ids = list.Select(a => a.PatientId).ToList();
         var patients = (await Store.ListAsync<Patient>(p => ids.Contains(p.Id), cancellationToken)).ToDictionary(p => p.Id);
-        return [.. list.OrderBy(a => a.StartsAt).Select(a => Dto(a, patients[a.PatientId]))];
+        return list.OrderBy(a => a.StartsAt).Select(a => Dto(a, patients[a.PatientId])).ToList();
     }
 
     /// <summary>The patient arrived: opens their visit (or uses the one already open), paid by the payer given or cash.</summary>

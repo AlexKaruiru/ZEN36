@@ -134,7 +134,7 @@ public sealed class EdmsService(
         WithLockedAsync(id, d => d.Retain(request.RetainUntil), cancellationToken);
 
     public Task<Result<DocumentDto>> ArchiveAsync(Guid id, CancellationToken cancellationToken) =>
-        WithLockedAsync(id, d => d.Archive(DateOnly.FromDateTime(clock.UtcNow.UtcDateTime), clock.UtcNow), cancellationToken);
+        WithLockedAsync(id, d => d.Archive(clock.Today, clock.UtcNow), cancellationToken);
 
     public async Task<Result<DownloadDto>> DownloadAsync(Guid id, int? version, CancellationToken cancellationToken)
     {

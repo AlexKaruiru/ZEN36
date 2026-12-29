@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Ledger.Infrastructure;
+using Zen36.SharedKernel;
 
 namespace Zen36.IntegrationTests;
 
@@ -369,7 +370,7 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
         var proposed = await Expect(await m.GetAsync("/api/v1/sales/prices?customerCode=C1&date=2026-12-10", Ct), HttpStatusCode.OK);
         Assert.Equal(("RETAIL", 5m, 2), (proposed.GetProperty("priceListCode").GetString(), proposed.GetProperty("discountPercent").GetDecimal(), proposed.GetProperty("prices").GetArrayLength()));
 
-        var day = DateOnly.FromDateTime(DateTime.UtcNow);
+        var day = BusinessTime.DayOf(DateTimeOffset.UtcNow);
         object Lines(decimal discount) => new[] { new { itemCode = "PAPER", incomeAccountCode = "4000", description = "A4 paper", quantity = 20m, unitPrice = 760m, taxCode = "V16", discountPercent = discount } };
         var quote = await Expect(await m.PostAsJsonAsync("/api/v1/sales/quotes", new { customerCode = "C1", quoteDate = day, validUntil = day.AddDays(7), lines = Lines(50m) }, Ct), HttpStatusCode.Created);
         var path = $"sales/quotes/{quote.GetProperty("id").GetGuid()}";

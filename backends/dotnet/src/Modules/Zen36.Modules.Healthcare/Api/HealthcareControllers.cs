@@ -109,8 +109,8 @@ public sealed class AppointmentsController(CareService care) : HmsControllerBase
 {
     [HttpGet]
     [RequirePermission("hms.patients.view")]
-    public async Task<ActionResult<IReadOnlyList<AppointmentDto>>> List([FromQuery] DateOnly date, [FromQuery] string? clinician, CancellationToken ct) =>
-        Ok(await care.AppointmentsAsync(date, clinician, ct));
+    public async Task<ActionResult<List<AppointmentDto>>> List([FromQuery] DateOnly date, [FromQuery] DateOnly? to, [FromQuery] string? clinician, CancellationToken ct) =>
+        Respond(await care.AppointmentsAsync(date, to, clinician, ct));
 
     [HttpPost]
     [RequirePermission("hms.appointments")]

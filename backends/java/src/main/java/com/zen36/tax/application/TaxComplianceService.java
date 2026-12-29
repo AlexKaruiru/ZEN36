@@ -7,13 +7,13 @@ import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
 import com.zen36.ledger.contracts.TaxRegister;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Checks;
 import com.zen36.sharedkernel.PayrollTaxSource;
 import com.zen36.tax.application.TaxDtos.*;
 import com.zen36.tax.domain.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -341,7 +341,7 @@ public class TaxComplianceService {
 
     private static LocalDate end(int year, int month) { return LocalDate.of(year, month, 1).plusMonths(1).minusDays(1); }
 
-    private static LocalDate today() { return LocalDate.now(ZoneOffset.UTC); }
+    private static LocalDate today() { return BusinessTime.today(); }
 
     private static <T> BigDecimal sum(List<T> rows, java.util.function.Function<T, BigDecimal> of) { return rows.stream().map(of).reduce(ZERO, BigDecimal::add); }
 }

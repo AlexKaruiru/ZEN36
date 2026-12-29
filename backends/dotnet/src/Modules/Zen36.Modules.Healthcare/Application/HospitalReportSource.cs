@@ -52,8 +52,8 @@ public sealed class HospitalReportSource(IHospitalRepository store, HospitalSetu
                     .Select(g => (IReadOnlyList<object?>)[g.Key.ToString(), g.Count(), g.Sum(c => c.PayerShare), g.Sum(c => c.PatientShare), g.Sum(c => c.Amount)]).ToList();
                 return new ReportDataset(rows, [null, charges.Count, charges.Sum(c => c.PayerShare), charges.Sum(c => c.PatientShare), charges.Sum(c => c.Amount)]);
             case "hms.top_diagnoses":
-                var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-                var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                var start = BusinessTime.StartOf(from);
+                var end = BusinessTime.StartOf(to.AddDays(1));
                 var visits = (await store.ListAsync<Visit>(v => v.StartedAt >= start && v.StartedAt < end, cancellationToken)).Where(v => currentUser.CanSeeOrgUnit(v.Branch)).Select(v => v.Id).ToList();
                 var top = (await store.ListAsync<Diagnosis>(d => visits.Contains(d.VisitId), cancellationToken)).GroupBy(d => d.Icd10Code)
                     .Select(g => (Code: g.Key, g.First().Description, Count: g.Select(d => d.VisitId).Distinct().Count())).OrderByDescending(x => x.Count).ThenBy(x => x.Code).Take(50).ToList();
@@ -63,8 +63,8 @@ public sealed class HospitalReportSource(IHospitalRepository store, HospitalSetu
                 return new ReportDataset([.. claims.Select(c => (IReadOnlyList<object?>)[c.PayerCode, c.VisitNo, c.PatientName, c.MemberNo, c.PreAuthNo, c.InvoiceNumber, c.Amount, c.BilledOn,
                     c.Status.ToString(), c.Batch])], [null, null, null, null, null, null, claims.Sum(c => c.Amount), null, null, null]);
             default:
-                var startAt = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-                var endAt = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                var startAt = BusinessTime.StartOf(from);
+                var endAt = BusinessTime.StartOf(to.AddDays(1));
                 var dispensed = await store.ListAsync<ClinicalOrder>(o => o.Status == OrderStatus.Dispensed && o.ResultAt >= startAt && o.ResultAt < endAt, cancellationToken);
                 var ids = dispensed.Select(o => o.ServiceId).Distinct().ToList();
                 var drugs = (await store.ListAsync<MedicalService>(s => ids.Contains(s.Id), cancellationToken)).ToDictionary(s => s.Id);

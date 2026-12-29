@@ -79,7 +79,7 @@ public sealed class CorrectionApiTests(PostgresApiFixture fixture) : IClassFixtu
         }
 
         await Create("ledger/currencies", new { code = "KES", name = "Kenya shilling", decimalPlaces = 2, isBase = true });
-        foreach (var code in new[] { "C1", "C2" })
+        foreach (var code in new[] { "C1", "C2", "C3" })
         {
             await Create("ledger/ar/customers", new { code, name = code, currencyCode = "KES", receivableAccountCode = "1100", paymentTermsDays = 30, creditLimit = 1000m, taxNumber = (string?)null });
         }
@@ -218,11 +218,11 @@ public sealed class CorrectionApiTests(PostgresApiFixture fixture) : IClassFixtu
     public async Task Corrections_go_through_the_same_checks_as_new_documents()
     {
         await SetUpAsync();
-        var invoice = $"ledger/ar/invoices/{(await Create("ledger/ar/invoices", Invoice("C1", 900m))).GetProperty("id").GetGuid()}";
+        var invoice = $"ledger/ar/invoices/{(await Create("ledger/ar/invoices", Invoice("C3", 900m))).GetProperty("id").GetGuid()}";
 
         // Its own 900 does not count against the limit of 1,000; what goes over it does.
-        await Send("alice", HttpMethod.Put, invoice, Invoice("C1", 950m), HttpStatusCode.OK);
-        Assert.Equal("ledger.credit_limit_exceeded", await Refused("alice", HttpMethod.Put, invoice, Invoice("C1", 1001m), HttpStatusCode.UnprocessableEntity));
+        await Send("alice", HttpMethod.Put, invoice, Invoice("C3", 950m), HttpStatusCode.OK);
+        Assert.Equal("ledger.credit_limit_exceeded", await Refused("alice", HttpMethod.Put, invoice, Invoice("C3", 1001m), HttpStatusCode.UnprocessableEntity));
         Assert.Equal(950m, (await Send("alice", HttpMethod.Get, invoice, null, HttpStatusCode.OK)).GetProperty("grossTotal").GetDecimal());
 
         await Create("ledger/ap/bills", Bill("S2", "TAKEN", 10m));

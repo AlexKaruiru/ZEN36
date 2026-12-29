@@ -80,7 +80,7 @@ public sealed class Visit : AuditableEntity
     public void Reopen() => (ClosedAt, Stage) = (null, VisitStage.Billing);
 
     /// <summary>Nights in bed (at least one), counted by calendar date.</summary>
-    public int BedDays(DateOnly until) => AdmittedAt is { } a ? Math.Max(1, until.DayNumber - DateOnly.FromDateTime(a.UtcDateTime).DayNumber) : 0;
+    public int BedDays(DateOnly until) => AdmittedAt is { } a ? Math.Max(1, until.DayNumber - BusinessTime.DayOf(a).DayNumber) : 0;
 }
 
 public sealed class Vitals : AuditableEntity

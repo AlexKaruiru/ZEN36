@@ -8,6 +8,7 @@ using Xunit;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Identity;
 using Zen36.Modules.Identity.Application.Services;
+using Zen36.SharedKernel;
 
 namespace Zen36.IntegrationTests;
 
@@ -144,7 +145,7 @@ public sealed class NotificationApiTests(PostgresApiFixture fixture) : IClassFix
         Assert.Equal(0, (await Expect(await maker.PostAsJsonAsync("/api/v1/iam/notifications/read", new { }, Ct))).GetProperty("unread").GetInt32());
 
         // A date: to those who act on it, once; not to who wants none.
-        var due = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        var due = BusinessTime.DayOf(DateTimeOffset.UtcNow).AddDays(3);
         await Expect(await Client("legal").PostAsJsonAsync("/api/v1/legal/obligations", new { title = "Business permit", authority = "County", frequency = "Annually", firstDueDate = due }, Ct), HttpStatusCode.Created);
         await Run(d => d.TellRemindersAsync(Ct));
         await Run(d => d.TellRemindersAsync(Ct));

@@ -18,9 +18,9 @@ import com.zen36.ledger.domain.Supplier;
 import com.zen36.ledger.domain.LedgerErrors;
 import com.zen36.ledger.domain.Rules;
 import com.zen36.ledger.domain.Settlement;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -118,7 +118,7 @@ public class PayablesService implements Payables {
 
     /** Unpaid posted bills by days past due on asOf (default today), in each supplier's currency. */
     public List<ApAgingRowDto> aging(LocalDate asOf) {
-        var day = asOf == null ? LocalDate.now(ZoneOffset.UTC) : asOf;
+        var day = asOf == null ? BusinessTime.today() : asOf;
         var names = store.list(Supplier.class, "select c from Supplier c").stream().collect(Collectors.toMap(Supplier::getCode, Supplier::getName));
         return bills(null, true).stream().filter(i -> !i.getBillDate().isAfter(day))
             .collect(Collectors.groupingBy(i -> List.of(i.getSupplierCode(), i.getCurrencyCode()))).entrySet().stream().map(g -> {

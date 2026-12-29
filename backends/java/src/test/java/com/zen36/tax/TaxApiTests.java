@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zen36.ApiTest;
 import com.zen36.infrastructure.notifications.Reminders;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.PayrollTaxSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -92,7 +93,7 @@ class TaxApiTests extends ApiTest {
         var noPin = bill("SUP2", "X-1", "2026-11-08", "40000");
         bill("SUP1", "S-90", "2026-11-09", "10000");
         refused(400, "tax.invalid", "maker", "POST", "tax/returns", "{'obligationCode':'VAT','year':2026,'month':9}"); // before the first month to file
-        var ahead = LocalDate.now(java.time.ZoneOffset.UTC);
+        var ahead = BusinessTime.today();
         refused(422, "tax.period_open", "maker", "POST", "tax/returns", "{'obligationCode':'VAT','year':%d,'month':%d}".formatted(ahead.getYear(), ahead.getMonthValue()));
 
         var october = prepare("VAT", 10);

@@ -138,7 +138,9 @@ public final class HealthcareControllers {
 
         @GetMapping
         @RequirePermission("hms.patients.view")
-        public List<AppointmentDto> list(@RequestParam LocalDate date, @RequestParam(required = false) String clinician) { return appointments.list(date, clinician); }
+        public List<AppointmentDto> list(@RequestParam LocalDate date, @RequestParam(required = false) LocalDate to, @RequestParam(required = false) String clinician) {
+            return appointments.list(date, to, clinician);
+        }
 
         @PostMapping
         @ResponseStatus(HttpStatus.CREATED)

@@ -407,7 +407,7 @@ public sealed class PosService(
 
             var till = (await store.ListTillsAsync(ct)).Single(t => t.Id == shift.TillId);
             var done = sales.Where(s => s.Status == SaleStatus.Completed).ToList();
-            var date = DateOnly.FromDateTime(shift.ClosedAt!.Value.UtcDateTime);
+            var date = BusinessTime.DayOf(shift.ClosedAt!.Value);
             var key = $"pos:shift:{shift.Id}";
             var o = options.CurrentValue;
             var errors = new List<string>();

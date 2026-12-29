@@ -13,6 +13,7 @@ import com.zen36.infrastructure.persistence.DocumentNumbers;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -49,7 +50,7 @@ public class AccessService {
         this.options = options;
     }
 
-    private static LocalDate today() { return LocalDate.now(ZoneOffset.UTC); }
+    private static LocalDate today() { return BusinessTime.today(); }
 
     @Transactional(readOnly = true)
     public List<CoreUserDto> coreUsers(CoreUserStatus status) {

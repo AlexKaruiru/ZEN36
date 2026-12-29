@@ -17,6 +17,7 @@ import com.zen36.infrastructure.reports.ReportSource;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.security.SecurityWeb;
 import com.zen36.reporting.application.DueReports;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -142,7 +143,7 @@ class ReportingApiTests extends ApiTest {
         for (var wrong : List.of("'from':'21/12/2026'", "'from':'2026-02-31'", "'from':'@today','branch':'x'", "'from':'@today','min':'ten'")) {
             assertEquals("rpt.parameter_invalid", run(400, "test.sales", wrong).code());
         }
-        var today = LocalDate.now(ZoneOffset.UTC);
+        var today = BusinessTime.today();
         var month = YearMonth.from(today);
         for (var e : Map.of("@yesterday", today.minusDays(1), "@monthEnd", month.atEndOfMonth(), "@prevMonthStart", month.minusMonths(1).atDay(1), "@prevMonthEnd", month.atDay(1).minusDays(1),
             "@prevYearEnd", LocalDate.of(today.getYear() - 1, 12, 31)).entrySet()) {
@@ -199,7 +200,7 @@ class ReportingApiTests extends ApiTest {
         var one = SCHEDULES + "/" + daily.text("id");
         assertEquals("Daily 1", daily.text("frequency") + " " + due());
         assertEquals(0, CurrentUser.runAs("system:report-scheduler", context.getBean(DueReports.class)::run)); // once each time
-        var yesterday = LocalDate.now(ZoneOffset.UTC).minusDays(1);
+        var yesterday = BusinessTime.today().minusDays(1);
         assertEquals("accountant Succeeded " + yesterday, last().text("requestedBy") + " " + last().text("status") + " " + last().body().path("parameters").path("from").asString());
         assertEquals(last().text("id"), get(SCHEDULES).body().get(0).path("lastRunId").asString());
         assertEquals(null, lastUnits);

@@ -5,5 +5,5 @@ public interface IClock
 {
     DateTimeOffset UtcNow { get; }
 
-    DateOnly Today => DateOnly.FromDateTime(UtcNow.UtcDateTime);
+    DateOnly Today => BusinessTime.DayOf(UtcNow);
 }

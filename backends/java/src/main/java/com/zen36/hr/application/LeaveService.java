@@ -9,10 +9,10 @@ import com.zen36.infrastructure.auditing.ApprovalPolicy;
 import com.zen36.infrastructure.persistence.DocumentNumbers;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Error.DomainException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
@@ -178,7 +178,7 @@ public class LeaveService {
                 if (!isMine(r)) {
                     throw notFound();
                 }
-                if (r.isGiven() && !r.getFromDate().isAfter(LocalDate.now(ZoneOffset.UTC))) {
+                if (r.isGiven() && !r.getFromDate().isAfter(BusinessTime.today())) {
                     throw HrErrors.LEAVE_STARTED.toException();
                 }
             }
@@ -213,7 +213,7 @@ public class LeaveService {
 
     /** What is left of a year goes to the year after, up to what the type allows. Again: worked out anew. */
     public CarryOverResultDto carryOver(int year) {
-        if (year < 2000 || year > LocalDate.now(ZoneOffset.UTC).getYear()) {
+        if (year < 2000 || year > BusinessTime.today().getYear()) {
             throw HrErrors.invalid("Days are carried over from this year or an earlier one.").toException();
         }
         var records = recordsOf(year);

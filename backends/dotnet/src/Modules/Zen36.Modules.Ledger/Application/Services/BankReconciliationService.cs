@@ -164,7 +164,7 @@ public sealed class BankReconciliationService(
             return LedgerErrors.BankNotFound(bankAccountCode);
         }
 
-        var day = asOf ?? DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var day = asOf ?? clock.Today;
         var bookBalance = await books.BalanceAsync(bank.GlAccountCode, day, cancellationToken);
         var statementBalance = await statements.BalanceAsync(bank.Id, day, cancellationToken);
         var openBook = await books.UnmatchedAsync(bank.GlAccountCode, day, cancellationToken);

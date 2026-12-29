@@ -24,7 +24,7 @@ public sealed class CrmService(
     /// <summary>Without it, an opportunity shows only to its owner and to who entered it; without an owner, to everyone.</summary>
     public const string AllOpportunities = "crm.opportunities.view_all";
 
-    private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+    private DateOnly Today => clock.Today;
 
     private string? VisibleTo => currentUser.HasPermission(AllOpportunities) ? null : currentUser.UserName ?? string.Empty;
 

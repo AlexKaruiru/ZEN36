@@ -12,10 +12,10 @@ import com.zen36.ledger.contracts.PostingService.PostingLine;
 import com.zen36.ledger.contracts.TaxRegister;
 import com.zen36.ledger.domain.*;
 import com.zen36.ledger.domain.FinancialStatements.AccountBalance;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -248,7 +248,7 @@ public final class ReportingServices {
             return account.getCode();
         }
 
-        private static LocalDate today() { return LocalDate.now(ZoneOffset.UTC); }
+        private static LocalDate today() { return BusinessTime.today(); }
 
         private static List<StatementRowDto> rows(FinancialStatements.Section section) {
             return section.accounts().stream().map(a -> new StatementRowDto(a.code(), a.name(), a.natural())).toList();

@@ -125,7 +125,7 @@ public sealed class FinancialReportService(
         return account is { IsActive: true, Type: AccountType.Equity } ? account.Code : LedgerErrors.RetainedEarningsNotSet;
     }
 
-    private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+    private DateOnly Today => clock.Today;
 
     private static List<StatementRowDto> Rows(StatementSection section) =>
         section.Accounts.Select(a => new StatementRowDto(a.Code, a.Name, a.Natural)).ToList();

@@ -19,6 +19,7 @@ import com.zen36.ledger.contracts.PostingService;
 import com.zen36.ledger.contracts.TaxCalculator;
 import com.zen36.pos.application.PosDtos.*;
 import com.zen36.pos.domain.*;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Error.DomainException;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -127,7 +128,7 @@ public class ShiftService {
         if (!shift.isPosted()) {
             var done = sales.stream().filter(PosSale::isCompleted).toList();
             var till = store.find(Till.class, shift.getTillId());
-            var date = shift.getClosedAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDate();
+            var date = BusinessTime.dayOf(shift.getClosedAt());
             var errors = new ArrayList<String>();
             if (shift.getJournalNumber() == null) {
                 postJournal(shift, till, done, date, errors);

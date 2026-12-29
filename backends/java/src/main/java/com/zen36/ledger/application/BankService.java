@@ -14,9 +14,9 @@ import com.zen36.ledger.domain.BankStatementLine;
 import com.zen36.ledger.domain.BankStatementLine.BookLine;
 import com.zen36.ledger.domain.LedgerErrors;
 import com.zen36.ledger.domain.Rules;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -198,7 +198,7 @@ public class BankService {
 
     public ReconciliationDto reconciliation(String bankAccountCode, LocalDate asOf) {
         var bank = find(bankAccountCode);
-        var day = asOf == null ? LocalDate.now(ZoneOffset.UTC) : asOf;
+        var day = asOf == null ? BusinessTime.today() : asOf;
         var bookBalance = jdbc.sql("SELECT COALESCE(SUM(l.debit - l.credit), 0) FROM ledger.journal_lines l JOIN ledger.journal_entries e ON e.id = l.journal_entry_id"
             + " JOIN ledger.accounts a ON a.id = l.account_id WHERE a.code = ? AND e.entry_date <= ?").params(bank.getGlAccountCode(), day).query(BigDecimal.class).single();
         var statementBalance = Rules.sum(statement(bank, day, false), BankStatementLine::getAmount);

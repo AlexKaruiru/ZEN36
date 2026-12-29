@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Zen36.Infrastructure.Common.Security;
+using Zen36.SharedKernel;
 
 namespace Zen36.Host;
 
@@ -286,7 +287,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
     {
         log("Customers (CRM): accounts, contacts, leads, opportunities, activities, tickets");
         const string m = "salesmanager", s = "sales";
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessTime.DayOf(DateTimeOffset.UtcNow);
         async Task<Guid> Id(string user, string path, object body) => (await Post(user, path, body, ct)).GetProperty("id").GetGuid();
         var hotel = await Id(m, "crm/accounts", new { name = "Lakeside Hotel", industry = "Hospitality", email = "info@lakeside.test", phone = "+254700100100", owner = "sales", customerCode = "C001" });
         var clinic = await Id(m, "crm/accounts", new { name = "Baraka Clinics", industry = "Health", email = "office@baraka.test", phone = "+254700200200", owner = "salesmanager" });
@@ -336,7 +337,7 @@ public sealed class DemoDataSeeder(Func<string, HttpClient> clientFor, Action<st
     {
         log("Legal and documents: contracts, a case with a lawyer's invoice, obligations, folders");
         const string l = "legal";
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessTime.DayOf(DateTimeOffset.UtcNow);
         async Task<Guid> Id(string path, object body) => (await Post(l, path, body, ct)).GetProperty("id").GetGuid();
         await Approve($"legal/contracts/{await Id("legal/contracts", new
         {

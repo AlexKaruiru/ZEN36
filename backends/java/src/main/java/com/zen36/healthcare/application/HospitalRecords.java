@@ -5,6 +5,7 @@ import static com.zen36.sharedkernel.Checks.code;
 import com.zen36.healthcare.domain.*;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -27,9 +28,9 @@ class HospitalRecords {
 
     static OffsetDateTime now() { return OffsetDateTime.now(ZoneOffset.UTC); }
 
-    static LocalDate today() { return LocalDate.now(ZoneOffset.UTC); }
+    static LocalDate today() { return BusinessTime.today(); }
 
-    static OffsetDateTime startOf(LocalDate day) { return day.atStartOfDay().atOffset(ZoneOffset.UTC); }
+    static OffsetDateTime startOf(LocalDate day) { return BusinessTime.startOf(day); }
 
     static BigDecimal sum(Stream<BigDecimal> amounts) { return amounts.reduce(BigDecimal.ZERO, BigDecimal::add); }
 

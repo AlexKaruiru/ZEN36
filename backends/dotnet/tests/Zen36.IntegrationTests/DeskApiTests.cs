@@ -8,6 +8,7 @@ using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Desk.Application;
 using Zen36.Modules.Desk.Infrastructure;
 using Zen36.Modules.Identity.Application.Services;
+using Zen36.SharedKernel;
 
 namespace Zen36.IntegrationTests;
 
@@ -169,7 +170,7 @@ public sealed class DeskApiTests(PostgresApiFixture fixture) : IClassFixture<Pos
         Assert.Single((await Expect(await maker.GetAsync(Tickets + "?withClosed=true", Ct))).EnumerateArray());
 
         // How they did.
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessTime.DayOf(DateTimeOffset.UtcNow);
         var span = $"from={today.AddDays(-2):yyyy-MM-dd}&to={today.AddDays(2):yyyy-MM-dd}";
         await Expect(await maker.GetAsync($"/api/v1/desk/performance?{span}", Ct), HttpStatusCode.Forbidden);
         await Expect(await hr.GetAsync("/api/v1/desk/performance", Ct), HttpStatusCode.BadRequest);

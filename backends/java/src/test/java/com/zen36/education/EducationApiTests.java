@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
@@ -16,7 +16,7 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(properties = {"zen36.licensing.enabled-modules=fin,edu", "zen36.education.currency-code=KES", "zen36.education.receivable-account-code=1100"})
 class EducationApiTests extends SchoolTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
+    private static final LocalDate TODAY = BusinessTime.today();
     private static final int YEAR = TODAY.getYear();
     private static final String TERM = "{'name':'Third term','startDate':'" + YEAR + "-01-01','endDate':'" + YEAR + "-12-31'}";
 

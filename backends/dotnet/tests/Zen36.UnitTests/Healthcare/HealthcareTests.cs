@@ -163,7 +163,11 @@ public sealed class HealthcareTests
         Assert.Equal("hms.slot_taken", (await Care.BookAsync(new("P004", "Dr Achieng", at.AddMinutes(15), 30), Ct)).Error.Code);
         Ok(await Care.BookAsync(new("P004", "Dr Achieng", at.AddMinutes(30), 30), Ct));
         Assert.Equal("hms.invalid", (await Care.BookAsync(new("P004", "Dr Achieng", at.AddDays(-2), 30), Ct)).Error.Code);
-        Assert.Equal(2, (await Care.AppointmentsAsync(new(2027, 3, 11), "dr achieng", Ct)).Count);
+        Assert.Equal(2, Ok(await Care.AppointmentsAsync(new(2027, 3, 11), null, "dr achieng", Ct)).Count);
+        Assert.Empty(Ok(await Care.AppointmentsAsync(new(2027, 3, 12), new(2027, 3, 31), null, Ct)));
+        Assert.Equal(2, Ok(await Care.AppointmentsAsync(new(2027, 3, 1), new(2027, 4, 4), null, Ct)).Count);
+        Assert.Equal("hms.invalid", (await Care.AppointmentsAsync(new(2027, 3, 11), new(2027, 3, 10), null, Ct)).Error.Code);
+        Assert.Equal("hms.invalid", (await Care.AppointmentsAsync(new(2027, 3, 1), new(2027, 5, 2), null, Ct)).Error.Code);
         var arrived = Ok(await Care.ArriveAsync(booked.Id, null, Ct));
         Assert.Equal(AppointmentStatus.Arrived, arrived.Status);
         Assert.Equal("CASH", Ok(await Care.GetVisitAsync(arrived.VisitNo!, Ct)).PayerCode); // cash payer made on first use

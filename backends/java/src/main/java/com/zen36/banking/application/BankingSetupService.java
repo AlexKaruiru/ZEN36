@@ -13,8 +13,7 @@ import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
 import com.zen36.ledger.contracts.ChartOfAccounts;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
+import com.zen36.sharedkernel.BusinessTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -121,7 +120,7 @@ public class BankingSetupService {
     /** Names only. Staff: empty for users who only handle GL totals. */
     @Transactional(readOnly = true)
     public BankingChoicesDto choices() {
-        var today = LocalDate.now(ZoneOffset.UTC);
+        var today = BusinessTime.today();
         var people = SEES_STAFF.stream().anyMatch(CurrentUser.get()::has) ? staff.staff() : List.<StaffInfo>of();
         return new BankingChoicesDto(options.get().systemName(), gateway.isOn(), options.get().defaultCoreBranch(),
             people.stream().sorted(Comparator.comparing(StaffInfo::name)).map(p -> new StaffChoiceDto(p.code(), p.name(), p.department(), p.jobTitle(), p.isActiveOn(today))).toList(),

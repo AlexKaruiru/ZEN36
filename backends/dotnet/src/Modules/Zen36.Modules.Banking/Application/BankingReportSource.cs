@@ -38,11 +38,11 @@ public sealed class BankingReportSource(IBankingRepository store, IStaffDirector
         {
             case "bnk.access_register":
                 var date = args.Date("date")!.Value;
-                var end = new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                var end = BusinessTime.StartOf(date.AddDays(1));
                 var done = await store.ListAsync<AccessRequest>(r => r.Status == AccessStatus.Done && r.CompletedAt < end, cancellationToken);
                 var rows = done.GroupBy(r => r.StaffCode).Select(g => g.OrderBy(r => r.CompletedAt).ThenBy(r => r.Number).Last())
                     .Where(r => r.Kind != AccessKind.Disable).OrderBy(r => r.StaffCode)
-                    .Select(r => (IReadOnlyList<object?>)[r.StaffCode, r.Name, r.CoreUserId, r.CoreBranchCode, r.Roles, DateOnly.FromDateTime(r.CompletedAt!.Value.UtcDateTime), r.Number]).ToList();
+                    .Select(r => (IReadOnlyList<object?>)[r.StaffCode, r.Name, r.CoreUserId, r.CoreBranchCode, r.Roles, BusinessTime.DayOf(r.CompletedAt!.Value), r.Number]).ToList();
                 return new ReportDataset(rows, Notes: [$"{rows.Count} active users at the end of {date:yyyy-MM-dd}."]);
             case "bnk.leavers":
                 var today = clock.Today;
@@ -56,10 +56,10 @@ public sealed class BankingReportSource(IBankingRepository store, IStaffDirector
                         open.GetValueOrDefault(x.Code)?.Number, open.GetValueOrDefault(x.Code)?.Status.ToString()])]);
             case "bnk.requests":
                 var (from, to) = (args.Date("from")!.Value, args.Date("to")!.Value);
-                var (start, stop) = (new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
+                var (start, stop) = (BusinessTime.StartOf(from), BusinessTime.StartOf(to.AddDays(1)));
                 return new ReportDataset([.. (await store.ListAsync<AccessRequest>(r => r.CreatedAt >= start && r.CreatedAt < stop, cancellationToken)).OrderBy(r => r.Number)
                     .Select(r => (IReadOnlyList<object?>)[r.Number, r.Kind.ToString(), r.Reason.ToString(), r.StaffCode, r.Name, r.CoreBranchCode, r.Roles, r.Status.ToString(),
-                        r.RequestedBy, r.ApprovedBy, r.CompletedAt is { } c ? DateOnly.FromDateTime(c.UtcDateTime) : null, r.LastError])]);
+                        r.RequestedBy, r.ApprovedBy, r.CompletedAt is { } c ? BusinessTime.DayOf(c) : null, r.LastError])]);
             default:
                 var (f, t) = (args.Date("from")!.Value, args.Date("to")!.Value);
                 var batches = (await store.ListAsync<CoreGlBatch>(b => b.BusinessDate >= f && b.BusinessDate <= t, cancellationToken)).OrderBy(b => b.BusinessDate).ToList();

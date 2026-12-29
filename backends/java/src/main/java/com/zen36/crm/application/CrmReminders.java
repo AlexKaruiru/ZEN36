@@ -5,6 +5,7 @@ import com.zen36.crm.domain.Ticket;
 import com.zen36.crm.domain.TicketStatus;
 import com.zen36.infrastructure.notifications.Reminders;
 import com.zen36.infrastructure.persistence.Store;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -32,7 +33,7 @@ class CrmReminders implements Reminders {
             .forEach(a -> due.add(new Reminder("crm.activity", a.getId().toString(), "", a.getSubject(), a.getDueOn(), "/crm/activities", "crm.activities.manage", a.getAssignedTo())));
         store.list(Ticket.class, "select t from Ticket t where t.status in ?1 and t.dueAt between ?2 and ?3 order by t.dueAt", List.of(TicketStatus.Open, TicketStatus.InProgress),
             now.minusDays(DAYS_AFTER), now).forEach(t -> due.add(new Reminder("crm.ticket", t.getId().toString(), t.getNumber(), t.getSubject(),
-                t.getDueAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDate(), "/crm/tickets/" + t.getId(), "crm.tickets.manage", t.getAssignedTo())));
+                BusinessTime.dayOf(t.getDueAt()), "/crm/tickets/" + t.getId(), "crm.tickets.manage", t.getAssignedTo())));
         return due;
     }
 }

@@ -10,6 +10,7 @@ import com.zen36.infrastructure.persistence.DocumentNumbers;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Error;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -55,7 +56,7 @@ public class CrmService {
         this.options = options;
     }
 
-    private static LocalDate today() { return LocalDate.now(ZoneOffset.UTC); }
+    private static LocalDate today() { return BusinessTime.today(); }
 
     @Transactional(readOnly = true)
     public CrmChoicesDto choices() {

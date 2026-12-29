@@ -7,9 +7,8 @@ import com.zen36.fixedassets.domain.AssetTransfer;
 import com.zen36.fixedassets.domain.FaErrors;
 import com.zen36.fixedassets.domain.FixedAsset;
 import com.zen36.infrastructure.persistence.Store;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Checks;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -67,7 +66,7 @@ public class FixedAssetService {
             var from = asset.getLocation();
             asset.updateDetails(r.name(), r.description(), r.location(), r.serialNumber());
             if (!Objects.equals(asset.getLocation(), from)) {
-                store.add(new AssetTransfer(asset, from, LocalDate.now(ZoneOffset.UTC), "Location changed with the asset details."));
+                store.add(new AssetTransfer(asset, from, BusinessTime.today(), "Location changed with the asset details."));
             }
         });
     }

@@ -6,8 +6,7 @@ import com.zen36.infrastructure.reports.ReportDefinition;
 import com.zen36.infrastructure.reports.ReportSource;
 import com.zen36.infrastructure.settings.Live;
 import com.zen36.reporting.domain.ReportingErrors;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
+import com.zen36.sharedkernel.BusinessTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +46,7 @@ class ReportCatalogue {
         return entry.report();
     }
 
-    static ReportArgs args(ReportDefinition report, Map<String, String> given) { return ReportParameters.resolve(report, given, LocalDate.now(ZoneOffset.UTC)); }
+    static ReportArgs args(ReportDefinition report, Map<String, String> given) { return ReportParameters.resolve(report, given, BusinessTime.today()); }
 
     Found run(ReportDefinition report, Map<String, String> given) {
         var args = args(report, given);

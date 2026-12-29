@@ -30,7 +30,7 @@ public sealed class LegalService(
 
     private bool SeesCases => currentUser.HasPermission("legal.cases.view");
 
-    private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+    private DateOnly Today => clock.Today;
 
     public async Task<IReadOnlyList<ContractDto>> ListContractsAsync(CancellationToken cancellationToken) =>
         (await store.ListContractsAsync(cancellationToken)).Select(c => c.ToDto(Today)).ToList();

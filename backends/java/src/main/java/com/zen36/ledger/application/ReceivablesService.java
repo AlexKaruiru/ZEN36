@@ -20,9 +20,9 @@ import com.zen36.ledger.domain.Customer;
 import com.zen36.ledger.domain.LedgerErrors;
 import com.zen36.ledger.domain.Rules;
 import com.zen36.ledger.domain.Settlement;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -120,7 +120,7 @@ public class ReceivablesService implements Receivables {
 
     /** Unpaid posted invoices by days past due on asOf (default today), in each customer's currency. */
     public List<AgingRowDto> aging(LocalDate asOf) {
-        var day = asOf == null ? LocalDate.now(ZoneOffset.UTC) : asOf;
+        var day = asOf == null ? BusinessTime.today() : asOf;
         var names = store.list(Customer.class, "select c from Customer c").stream().collect(Collectors.toMap(Customer::getCode, Customer::getName));
         return invoices(null, true).stream().filter(i -> !i.getInvoiceDate().isAfter(day))
             .collect(Collectors.groupingBy(i -> List.of(i.getCustomerCode(), i.getCurrencyCode()))).entrySet().stream().map(g -> {

@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.zen36.ApiTest;
 import com.zen36.identity.application.DemoUserSeeder;
 import com.zen36.infrastructure.notifications.Reminders;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
@@ -17,7 +17,7 @@ import org.springframework.test.context.TestPropertySource;
 class LegalApiTests extends ApiTest {
 
     private static final String CONTRACTS = "legal/contracts";
-    private static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
+    private static final LocalDate TODAY = BusinessTime.today();
     private static final LocalDate END = TODAY.plusDays(100);
 
     private Reply post(String path, String json) throws Exception { return expect(200, "maker", "POST", path, json); }

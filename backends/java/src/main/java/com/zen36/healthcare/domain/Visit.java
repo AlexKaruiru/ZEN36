@@ -4,10 +4,10 @@ import static com.zen36.sharedkernel.Checks.clean;
 import static com.zen36.sharedkernel.Checks.longer;
 
 import com.zen36.infrastructure.auditing.AuditableEntity;
+import com.zen36.sharedkernel.BusinessTime;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -120,7 +120,7 @@ public class Visit extends AuditableEntity {
 
     /** Nights in bed (at least one), counted by calendar date. */
     public int bedDays(LocalDate until) {
-        return admittedAt == null ? 0 : Math.toIntExact(Math.max(1, ChronoUnit.DAYS.between(admittedAt.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate(), until)));
+        return admittedAt == null ? 0 : Math.toIntExact(Math.max(1, ChronoUnit.DAYS.between(BusinessTime.dayOf(admittedAt), until)));
     }
 
     public String getVisitNo() { return visitNo; }

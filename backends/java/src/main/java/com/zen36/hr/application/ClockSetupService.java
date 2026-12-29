@@ -9,9 +9,8 @@ import com.zen36.identity.contracts.UserDirectory.UserNameInfo;
 import com.zen36.identity.contracts.UserDirectory;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.settings.Live;
-import java.time.LocalDate;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -136,7 +135,7 @@ public class ClockSetupService {
     @Transactional(readOnly = true)
     public List<StaffSignInDto> staff() {
         var pins = store.list(ClockPin.class, "select p from ClockPin p").stream().map(ClockPin::getEmployeeId).collect(Collectors.toSet());
-        var today = LocalDate.now(ZoneOffset.UTC);
+        var today = BusinessTime.today();
         return HrSetupService.employees(store).stream().filter(e -> e.getExitDate() == null || !e.getExitDate().isBefore(today)).map(e -> StaffSignInDto.of(e, pins.contains(e.getId()))).toList();
     }
 

@@ -88,7 +88,7 @@ public sealed class HospitalDeskService(IHospitalRepository store, ICurrentUser 
     /// <summary>Visits closed from..to with what was charged; one without charges has no invoices.</summary>
     public async Task<IReadOnlyList<BilledVisitDto>> BilledAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var (first, last) = (new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(1));
+        var (first, last) = (BusinessTime.StartOf(from), BusinessTime.StartOf(to).AddDays(1));
         var visits = (await Store.ListAsync<Visit>(v => v.ClosedAt != null && v.ClosedAt >= first && v.ClosedAt < last, ct)).Where(v => User.CanSeeOrgUnit(v.Branch)).ToList();
         var ids = visits.Select(v => v.Id).ToList();
         var patients = await PatientsOfAsync(visits, ct);

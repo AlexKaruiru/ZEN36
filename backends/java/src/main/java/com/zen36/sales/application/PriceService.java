@@ -11,9 +11,9 @@ import com.zen36.ledger.contracts.ExchangeRates;
 import com.zen36.ledger.contracts.Receivables;
 import com.zen36.sales.application.SalesDtos.*;
 import com.zen36.sales.domain.*;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -52,7 +52,7 @@ public class PriceService {
 
     public PriceListPricesDto create(CreatePriceListRequest r) {
         var list = PriceList.create(r.code(), r.name(), r.currencyCode());
-        rates.toBase(list.getCurrencyCode(), BigDecimal.ONE, LocalDate.now(ZoneOffset.UTC)); // a currency we know a rate of
+        rates.toBase(list.getCurrencyCode(), BigDecimal.ONE, BusinessTime.today()); // a currency we know a rate of
         if (store.byCode(PriceList.class, list.getCode()) != null) {
             throw SalesErrors.priceListExists(list.getCode()).toException();
         }

@@ -16,7 +16,7 @@ import com.zen36.infrastructure.notifications.Reminders;
 import com.zen36.infrastructure.notifications.Reminders.Reminder;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.settings.Live;
-import java.time.LocalDate;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -147,7 +147,7 @@ public class NotificationDispatcher {
 
     public void tellReminders() {
         var now = OffsetDateTime.now(ZoneOffset.UTC);
-        var today = LocalDate.now(ZoneOffset.UTC);
+        var today = BusinessTime.today();
         var due = new ArrayList<Reminder>();
         for (var source : reminders) {
             try {

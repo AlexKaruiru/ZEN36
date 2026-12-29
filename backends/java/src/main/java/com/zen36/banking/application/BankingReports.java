@@ -17,9 +17,9 @@ import com.zen36.infrastructure.reports.ReportDefinition.ParameterType;
 import com.zen36.infrastructure.reports.ReportDefinition.ReportParameter;
 import com.zen36.infrastructure.reports.ReportDefinition;
 import com.zen36.infrastructure.reports.ReportSource;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
@@ -63,16 +63,16 @@ class BankingReports implements ReportSource {
     public ReportDataset run(String code, ReportArgs args) {
         return switch (code) {
             case "bnk.access_register" -> accessRegister(args.date("date"));
-            case "bnk.leavers" -> leavers(LocalDate.now(ZoneOffset.UTC));
+            case "bnk.leavers" -> leavers(BusinessTime.today());
             case "bnk.requests" -> requests(args.date("from"), args.date("to"));
             default -> batches(args.date("from"), args.date("to"));
         };
     }
 
-    private static OffsetDateTime startOf(LocalDate day) { return day.atStartOfDay().atOffset(ZoneOffset.UTC); }
+    private static OffsetDateTime startOf(LocalDate day) { return BusinessTime.startOf(day); }
 
     /** Null for none. */
-    private static LocalDate day(OffsetDateTime at) { return at == null ? null : at.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate(); }
+    private static LocalDate day(OffsetDateTime at) { return at == null ? null : BusinessTime.dayOf(at); }
 
     /** The last completed request of each person decides. */
     private ReportDataset accessRegister(LocalDate date) {

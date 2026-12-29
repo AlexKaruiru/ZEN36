@@ -121,7 +121,7 @@ public sealed class ArInvoiceService(
     /// <summary>Unpaid posted invoices by how far past due they are on <paramref name="asOf"/> (default today), in each customer's currency.</summary>
     public async Task<IReadOnlyList<AgingRowDto>> AgingAsync(DateOnly? asOf, CancellationToken cancellationToken)
     {
-        var day = asOf ?? DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var day = asOf ?? clock.Today;
         var open = await invoices.ListAsync(null, openOnly: true, cancellationToken);
         var names = (await customers.ListAsync(cancellationToken)).ToDictionary(c => c.Code, c => c.Name);
         return open

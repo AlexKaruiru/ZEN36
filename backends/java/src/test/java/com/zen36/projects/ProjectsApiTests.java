@@ -11,10 +11,10 @@ import com.zen36.identity.application.DemoUserSeeder;
 import com.zen36.infrastructure.notifications.Reminders;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.projects.contracts.ProjectCosting;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Error.DomainException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
@@ -26,7 +26,7 @@ class ProjectsApiTests extends ApiTest {
     private static final String PROJECTS = "prj/projects";
     private static final String ONE = PROJECTS + "/PRJ1";
     private static final String TWO = PROJECTS + "/PRJ2";
-    private static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
+    private static final LocalDate TODAY = BusinessTime.today();
 
     private Reply post(String path, String json) throws Exception { return expect(200, "maker", "POST", path, json); }
 

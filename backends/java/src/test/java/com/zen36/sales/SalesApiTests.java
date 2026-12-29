@@ -13,9 +13,9 @@ import com.zen36.ledger.contracts.Receivables;
 import com.zen36.ledger.contracts.Receivables.CreateInvoiceCommand;
 import com.zen36.ledger.contracts.Receivables.Line;
 import com.zen36.sales.application.QuoteService;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -34,7 +34,7 @@ class SalesApiTests extends ApiTest {
     private static final String INVOICES = "sales/sales-invoices";
     private static final String RETURNS = "sales/returns";
 
-    private final LocalDate today = LocalDate.now(ZoneOffset.UTC);
+    private final LocalDate today = BusinessTime.today();
 
     private static String order(String customer, String day, String warehouse, String... lines) {
         return "{'customerCode':'%s','orderDate':'2026-12-%s','warehouseCode':%s,'lines':[%s]}".formatted(customer, day, warehouse == null ? "null" : "'" + warehouse + "'", String.join(",", lines));

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zen36.ApiTest;
 import com.zen36.identity.application.DemoUserSeeder;
-import java.time.LocalDate;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -22,7 +22,7 @@ class HealthcareApiTests extends ApiTest {
     private static final String PATIENTS = "hms/patients";
     private static final String VISITS = "hms/visits";
 
-    private static String day(int offset) { return LocalDate.now(ZoneOffset.UTC).plusDays(offset).toString(); }
+    private static String day(int offset) { return BusinessTime.today().plusDays(offset).toString(); }
 
     private Reply change(int status, String path, String json) throws Exception { return expect(status, "maker", "PUT", path, json); }
 
@@ -117,6 +117,8 @@ class HealthcareApiTests extends ApiTest {
         refused(400, "hms.invalid", "maker", "POST", "hms/appointments", json.formatted("P002", at.minusDays(3)));
         var second = created("hms/appointments", json.formatted("P002", at.plusMinutes(20)));
         assertEquals("2 0", get("hms/appointments?date=" + at.toLocalDate()).body().size() + " " + get("hms/appointments?clinician=nobody&date=" + at.toLocalDate()).body().size());
+        assertEquals(2, get("hms/appointments?date=" + at.toLocalDate().minusDays(20) + "&to=" + at.toLocalDate()).body().size());
+        refused(400, "hms.invalid", "maker", "GET", "hms/appointments?date=2027-03-01&to=2027-05-02", null);
         assertEquals("Cancelled", act(200, "maker", "hms/appointments/" + first.text("id") + "/cancel").text("status"));
         refused(404, "hms.not_found", "maker", "POST", "hms/appointments/" + first.text("id") + "/arrive", "{}");
         var arrived = act(200, "maker", "hms/appointments/" + second.text("id") + "/arrive");

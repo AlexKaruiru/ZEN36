@@ -18,9 +18,9 @@ import com.zen36.sales.domain.QuoteOutcome;
 import com.zen36.sales.domain.SalesErrors;
 import com.zen36.sales.domain.SalesQuote.Party;
 import com.zen36.sales.domain.SalesQuote;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
@@ -115,7 +115,7 @@ public class QuoteService implements Reminders {
 
     public SalesQuoteDto decline(UUID id, DeclineQuoteRequest r) { return change(id, q -> q.decline(r.reason())); }
 
-    public SalesQuoteDto extend(UUID id, ExtendQuoteRequest r) { return change(id, q -> q.extend(r.validUntil(), LocalDate.now(ZoneOffset.UTC))); }
+    public SalesQuoteDto extend(UUID id, ExtendQuoteRequest r) { return change(id, q -> q.extend(r.validUntil(), BusinessTime.today())); }
 
     private SalesQuoteDto change(UUID id, Consumer<SalesQuote> work) {
         var quote = found(store.lock(SalesQuote.class, id), id);

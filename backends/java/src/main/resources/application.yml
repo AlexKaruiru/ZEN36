@@ -38,6 +38,9 @@ spring:
       hibernate.type.java_time_use_direct_jdbc: true
       hibernate.default_batch_fetch_size: 100
 zen36:
+  company:
+    # "Today", document dates and the start of a day follow it; moments are always stored in UTC.
+    time-zone: Africa/Nairobi
   licensing:
     enabled-modules: [fin]
   database:

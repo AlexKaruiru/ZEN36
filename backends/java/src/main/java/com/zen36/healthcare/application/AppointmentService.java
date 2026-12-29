@@ -12,6 +12,7 @@ import com.zen36.healthcare.domain.*;
 import com.zen36.infrastructure.persistence.DocumentNumbers;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -60,13 +61,17 @@ public class AppointmentService {
         return dto(appointment, patient);
     }
 
-    private static String clock(OffsetDateTime at) { return CLOCK.format(at.withOffsetSameInstant(ZoneOffset.UTC)); }
+    private static String clock(OffsetDateTime at) { return CLOCK.format(BusinessTime.local(at)); }
 
-    /** clinician null: everyone's. */
+    /** One day, or every day up to and with until: a month as a calendar shows it, with the weeks around it. clinician null: everyone's. */
     @Transactional(readOnly = true)
-    public List<AppointmentDto> list(LocalDate date, String clinician) {
+    public List<AppointmentDto> list(LocalDate date, LocalDate until, String clinician) {
+        var last = until == null ? date : until;
+        if (last.isBefore(date) || !last.isBefore(date.plusDays(62))) {
+            throw HmsErrors.invalid("Appointments: the last day is not before the first, and at most 62 days at once.").toException();
+        }
         var caller = CurrentUser.get();
-        var found = store.list(Appointment.class, "select a from Appointment a where a.startsAt >= ?1 and a.startsAt < ?2 order by a.startsAt", startOf(date), startOf(date.plusDays(1))).stream()
+        var found = store.list(Appointment.class, "select a from Appointment a where a.startsAt >= ?1 and a.startsAt < ?2 order by a.startsAt", startOf(date), startOf(last.plusDays(1))).stream()
             .filter(a -> (clean(clinician) == null || a.getClinician().equalsIgnoreCase(clinician.strip())) && caller.seesUnit(a.getBranch())).toList();
         var patients = records.patients(found.stream().map(Appointment::getPatientId));
         return found.stream().map(a -> dto(a, patients.get(a.getPatientId()))).toList();

@@ -5,9 +5,9 @@ import com.zen36.fixedassets.application.FixedAssetDtos.*;
 import com.zen36.fixedassets.domain.*;
 import com.zen36.infrastructure.auditing.ApprovalStatus;
 import com.zen36.infrastructure.persistence.Store;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Checks;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -35,7 +35,7 @@ public class DepreciationService {
     /** What a run would charge; without a month, for the next one that is due (at the latest the current month). */
     @Transactional(readOnly = true)
     public DepreciationRunDto preview(LocalDate month) {
-        var wanted = month == null ? Checks.firstOfMonth(LocalDate.now(ZoneOffset.UTC)) : month;
+        var wanted = month == null ? Checks.firstOfMonth(BusinessTime.today()) : month;
         var inService = store.list(FixedAsset.class, IN_SERVICE, wanted);
         var latest = month == null ? latest() : null;
         if (latest != null) {

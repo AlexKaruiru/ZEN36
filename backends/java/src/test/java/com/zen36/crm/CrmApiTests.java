@@ -6,10 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.zen36.ApiTest;
 import com.zen36.identity.application.DemoUserSeeder;
 import com.zen36.infrastructure.notifications.Reminders;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
@@ -121,7 +120,7 @@ class CrmApiTests extends ApiTest {
     }
 
     private void reminders(String account) throws Exception {
-        var today = LocalDate.now(ZoneOffset.UTC);
+        var today = BusinessTime.today();
         for (var due : List.of(today, today.plusDays(1), today.minusDays(40))) {
             created(ACTIVITIES, "{'kind':'Call','subject':'Call back','dueOn':'" + due + "','assignedTo':'sales','accountId':'" + account + "'}");
         }

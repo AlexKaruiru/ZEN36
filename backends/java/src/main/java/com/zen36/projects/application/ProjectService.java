@@ -13,10 +13,10 @@ import com.zen36.ledger.contracts.TaxCalculator;
 import com.zen36.projects.application.ProjectDtos.*;
 import com.zen36.projects.contracts.ProjectCosting;
 import com.zen36.projects.domain.*;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Error;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
@@ -51,7 +51,7 @@ public class ProjectService implements ProjectCosting {
         this.tax = tax;
     }
 
-    static LocalDate today() { return LocalDate.now(ZoneOffset.UTC); }
+    static LocalDate today() { return BusinessTime.today(); }
 
     static <T> T found(T record, Error missing) {
         if (record == null) {

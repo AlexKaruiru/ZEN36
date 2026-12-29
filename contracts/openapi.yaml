@@ -9989,8 +9989,10 @@ paths:
     get:
       tags: [hms]
       operationId: listAppointments
+      summary: Appointments of one day, or from date to the day `to` (at most 62 days, for a calendar).
       parameters:
         - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
         - { name: clinician, in: query, required: false, schema: { type: string } }
       responses:
         "200":
@@ -9998,6 +10000,7 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/AppointmentDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
     post:
       tags: [hms]
       operationId: bookAppointment

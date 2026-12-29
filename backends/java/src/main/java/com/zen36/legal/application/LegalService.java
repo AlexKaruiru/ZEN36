@@ -8,10 +8,10 @@ import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
 import com.zen36.legal.application.LegalDtos.*;
 import com.zen36.legal.domain.*;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Error;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,7 +44,7 @@ public class LegalService {
         this.options = options;
     }
 
-    private static LocalDate today() { return LocalDate.now(ZoneOffset.UTC); }
+    private static LocalDate today() { return BusinessTime.today(); }
 
     static boolean seesContracts() { return CurrentUser.get().has("legal.contracts.view"); }
 

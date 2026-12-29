@@ -19,10 +19,9 @@ import com.zen36.ledger.contracts.Receivables;
 import com.zen36.sales.application.SalesDtos.*;
 import com.zen36.sales.domain.*;
 import com.zen36.sales.domain.SalesOrder.Terms;
+import com.zen36.sharedkernel.BusinessTime;
 import com.zen36.sharedkernel.Error.DomainException;
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -97,7 +96,7 @@ public class SellingService {
             existing.correct(created, store::flush);
             store.flush(); // before it can be approved by policy: lines change only while it waits
         } else if (r.quoteId() != null) {
-            order.madeFrom(QuoteService.found(store.lock(SalesQuote.class, r.quoteId()), r.quoteId()), LocalDate.now(ZoneOffset.UTC));
+            order.madeFrom(QuoteService.found(store.lock(SalesQuote.class, r.quoteId()), r.quoteId()), BusinessTime.today());
         }
         approvals.apply(order, SalesOrder.RECORD_TYPE);
         if (existing == null) {
