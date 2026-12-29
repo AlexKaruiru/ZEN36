@@ -1,0 +1,93 @@
+# Every push and pull request: both servers against a real PostgreSQL, the frontend, and the contract's generated types.
+name: Checks
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: .NET server
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services: &postgres
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: checks # a throw-away database that lives as long as this job
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ZEN36_TEST_DB: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=checks
+    defaults:
+      run:
+        working-directory: backends/dotnet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backends/dotnet/global.json
+      - run: dotnet build Zen36.slnx
+      - name: Model and SQL migrations agree
+        shell: pwsh
+        run: |
+          dotnet tool restore
+          $drift = $false
+          foreach ($p in Get-ChildItem src/Modules -Directory) {
+            if (-not (Test-Path "$($p.FullName)/Infrastructure/EfModelHistory")) { continue }
+            dotnet ef migrations has-pending-model-changes --no-build --project $p.FullName --startup-project $p.FullName
+            if ($LASTEXITCODE -ne 0) { $drift = $true; "::error::$($p.Name) changed without a migration" }
+          }
+          if ($drift) { exit 1 }
+          exit 0
+      - run: dotnet run --no-build --project tests/Zen36.UnitTests
+      - run: dotnet run --no-build --project tests/Zen36.IntegrationTests
+
+  java:
+    name: Java server
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services: *postgres
+    env:
+      ZEN36_TEST_PG_URL: jdbc:postgresql://localhost:5432/
+      ZEN36_TEST_PG_USER: postgres
+      ZEN36_TEST_PG_PASSWORD: checks
+    defaults:
+      run:
+        working-directory: backends/java
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - run: sh ./mvnw -B -q verify
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
