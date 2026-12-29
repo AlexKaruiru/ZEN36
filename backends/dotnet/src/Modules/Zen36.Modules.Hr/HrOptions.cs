@@ -1,8 +1,12 @@
+using Zen36.SharedKernel;
+
 namespace Zen36.Modules.Hr;
 
 public sealed class HrOptions
 {
     public const string SectionName = "Hr";
+
+    private TimeSpan? _offset;
 
     /// <summary>Decimals pay amounts are rounded to (per item).</summary>
     public int AmountDecimals { get; set; } = 2;
@@ -17,7 +21,7 @@ public sealed class HrOptions
     /// Settings file only: how far the clock on the wall is ahead of UTC. A fixed offset, as the host runs without ICU data.
     /// Not yet: countries with summer time, clients in more than one time zone.
     /// </summary>
-    public TimeSpan UtcOffset { get; set; } = TimeSpan.FromHours(3);
+    public TimeSpan UtcOffset { get => _offset ?? BusinessTime.Local(DateTimeOffset.UtcNow).Offset; set => _offset = value; }
 
     /// <summary>In so many minutes after the start of the day is not late yet.</summary>
     public int LateAfterMinutes { get; set; } = 10;

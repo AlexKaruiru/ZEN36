@@ -29,6 +29,9 @@ public static class Zen36Authentication
 
     public const string DevScheme = "Zen36Dev";
 
+    /// <summary>An outside system with a key of its own (X-Api-Key).</summary>
+    public const string AppKeyScheme = "Zen36App";
+
     public static void AddZen36Authentication(this WebApplicationBuilder builder)
     {
         var section = builder.Configuration.GetSection(AuthOptions.SectionName);
@@ -39,7 +42,9 @@ public static class Zen36Authentication
         builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
         var authentication = builder.Services.AddAuthentication(Scheme)
             .AddPolicyScheme(Scheme, "ZEN36", o => o.ForwardDefaultSelector = context =>
-                allowDev && string.IsNullOrEmpty(context.Request.Headers.Authorization) ? DevScheme : JwtBearerDefaults.AuthenticationScheme)
+                context.Request.Headers.ContainsKey(AppKeyAuthenticationHandler.Header) ? AppKeyScheme
+                : allowDev && string.IsNullOrEmpty(context.Request.Headers.Authorization) ? DevScheme : JwtBearerDefaults.AuthenticationScheme)
+            .AddScheme<AuthenticationSchemeOptions, AppKeyAuthenticationHandler>(AppKeyScheme, null)
             .AddJwtBearer(o =>
             {
                 o.MapInboundClaims = false;

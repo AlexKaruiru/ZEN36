@@ -15,7 +15,7 @@ public class SecurityEvent {
 
     public enum Kind {
         LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected,
-        Bootstrap, PasswordExpiryChanged, SessionExpired, ScopeChanged, Enabled
+        Bootstrap, PasswordExpiryChanged, SessionExpired, ScopeChanged, Enabled, AppKeyCreated, AppKeyRevoked, AppRefused
     }
 
     @Id

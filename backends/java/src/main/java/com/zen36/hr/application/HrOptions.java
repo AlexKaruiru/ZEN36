@@ -1,6 +1,7 @@
 package com.zen36.hr.application;
 
 import com.zen36.hr.domain.ClockMethod;
+import com.zen36.sharedkernel.BusinessTime;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -15,7 +16,7 @@ import java.util.Map;
  * @param amountDecimals decimals pay amounts are rounded to, per item (2)
  * @param salariesExpenseAccountCode expense account debited with basic salaries
  * @param netPayAccountCode liability account credited with net pay until it is paid out
- * @param utcOffset settings file only: how far the clock on the wall is ahead of UTC (3h)
+ * @param utcOffset settings file only: how far the clock on the wall is ahead of UTC; not set: that of the company's time zone
  * @param lateAfterMinutes in so many minutes after the start of the day is not late yet (10)
  * @param payOnlyDaysEmployed who starts or leaves during a month is paid the working days they were employed (true)
  * @param deductUnpaidLeave leave of an unpaid kind lowers the pay of its month (true)
@@ -31,7 +32,7 @@ public record HrOptions(Integer amountDecimals, String salariesExpenseAccountCod
 
     public HrOptions {
         amountDecimals = amountDecimals == null ? 2 : amountDecimals;
-        utcOffset = utcOffset == null ? Duration.ofHours(3) : utcOffset;
+        utcOffset = utcOffset == null ? Duration.ofSeconds(BusinessTime.local(OffsetDateTime.now()).getOffset().getTotalSeconds()) : utcOffset;
         lateAfterMinutes = lateAfterMinutes == null ? 10 : lateAfterMinutes;
         payOnlyDaysEmployed = payOnlyDaysEmployed == null || payOnlyDaysEmployed;
         deductUnpaidLeave = deductUnpaidLeave == null || deductUnpaidLeave;

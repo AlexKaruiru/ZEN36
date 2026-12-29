@@ -1,0 +1,9 @@
+{
+  "code": "clients",
+  "name": "Our clients",
+  "alwaysOn": false,
+  "dependsOn": ["core"],
+  "dbSchema": "clients",
+  "permissions": ["clients.setups.view", "clients.setups.manage"],
+  "menus": [{ "id": "clients.setups", "label": "menu.clients", "route": "/clients" }]
+}

@@ -1,6 +1,7 @@
 package com.zen36.identity.api;
 
 import com.zen36.identity.application.IdentityDtos.*;
+import com.zen36.identity.application.ConnectedAppService;
 import com.zen36.identity.application.OrganisationService;
 import com.zen36.identity.application.UserAdminService;
 import com.zen36.infrastructure.security.AllowAnonymous;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -148,6 +150,54 @@ public final class AdminControllers {
         @PostMapping("/{id}/reject")
         @RequirePermission("core.roles.approve")
         public RoleDto reject(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest request) { return admin.rejectRole(id, remarks(request)); }
+    }
+
+    /** Outside systems that call this API with a key of their own (header X-Api-Key). */
+    @RestController
+    @RequestMapping("/api/v1/iam/apps")
+    public static class Apps {
+
+        private final ConnectedAppService apps;
+
+        public Apps(ConnectedAppService apps) { this.apps = apps; }
+
+        @GetMapping
+        @RequirePermission("core.apps.view")
+        public List<ConnectedAppDto> list() { return apps.list(); }
+
+        @GetMapping("/{id}")
+        @RequirePermission("core.apps.view")
+        public ConnectedAppDto get(@PathVariable UUID id) { return apps.get(id); }
+
+        @PostMapping
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("core.apps.manage")
+        public ConnectedAppDto create(@RequestBody CreateConnectedAppRequest request) { return apps.create(request); }
+
+        @PutMapping("/{id}")
+        @RequirePermission("core.apps.manage")
+        public ConnectedAppDto change(@PathVariable UUID id, @RequestBody ChangeConnectedAppRequest request) { return apps.change(id, request); }
+
+        @PostMapping("/{id}/approve")
+        @RequirePermission("core.apps.approve")
+        public ConnectedAppDto approve(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest request) { return apps.approve(id, remarks(request)); }
+
+        @PostMapping("/{id}/reject")
+        @RequirePermission("core.apps.approve")
+        public ConnectedAppDto reject(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest request) { return apps.reject(id, remarks(request)); }
+
+        @PostMapping("/{id}/active")
+        @RequirePermission("core.apps.manage")
+        public ConnectedAppDto setActive(@PathVariable UUID id, @RequestBody SetConnectedAppActiveRequest request) { return apps.setActive(id, request.isActive()); }
+
+        @PostMapping("/{id}/keys")
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("core.apps.manage")
+        public NewAppKeyDto createKey(@PathVariable UUID id, @RequestBody CreateAppKeyRequest request) { return apps.createKey(id, request.validDays()); }
+
+        @PostMapping("/{id}/keys/{keyId}/revoke")
+        @RequirePermission("core.apps.manage")
+        public ConnectedAppDto revokeKey(@PathVariable UUID id, @PathVariable UUID keyId) { return apps.revokeKey(id, keyId); }
     }
 
     @RestController

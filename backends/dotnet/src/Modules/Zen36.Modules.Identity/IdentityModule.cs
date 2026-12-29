@@ -13,6 +13,7 @@ using Zen36.Modules.Identity.Infrastructure.Notifications;
 using Zen36.Modules.Identity.Infrastructure.Repositories.Ef;
 using Zen36.Modules.Identity.Infrastructure.Security;
 using Zen36.Modules.Identity.Infrastructure;
+using Zen36.SharedKernel;
 using Zen36.SharedKernel.Auditing;
 using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
@@ -36,7 +37,7 @@ public sealed class IdentityModule : IModule
     [
         "core.settings.view", "core.settings.edit", "core.settings.approve", "core.users.view", "core.users.manage", "core.users.approve", "core.roles.view", "core.roles.manage",
         "core.roles.approve", "core.security.view", AuditPermissions.BypassOwnerDelete, "core.org.view", "core.org.manage",
-        "core.mail.send", MailService.SeeAll,
+        "core.mail.send", MailService.SeeAll, "core.apps.view", "core.apps.manage", "core.apps.approve",
     ];
 
     private static readonly IamOptions Standard = new();
@@ -44,6 +45,7 @@ public sealed class IdentityModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<SettingDefinition> Settings =>
     [
+        Setting.OneOf("Company:TimeZone", BusinessTime.DefaultZone, BusinessTime.Zones),
         Setting.Number("Iam:MaxFailedLogins", Standard.MaxFailedLogins, 1, 20), Setting.Number("Iam:PasswordMinLength", Standard.PasswordMinLength, 8, 64),
         Setting.Flag("Iam:PasswordRequireLetter", Standard.PasswordRequireLetter), Setting.Flag("Iam:PasswordRequireDigit", Standard.PasswordRequireDigit),
         Setting.Flag("Iam:PasswordRequireUppercase", Standard.PasswordRequireUppercase), Setting.Flag("Iam:PasswordRequireLowercase", Standard.PasswordRequireLowercase),
@@ -51,7 +53,7 @@ public sealed class IdentityModule : IModule
         Setting.Number("Iam:PasswordExpiryDays", Standard.PasswordExpiryDays, 0, 730), Setting.Number("Iam:IdleTimeoutMinutes", Standard.IdleTimeoutMinutes, 0, 1440),
         Setting.Number("Iam:SessionMaxHours", Standard.SessionMaxHours, 0, 168),
         Setting.Number("Notifications:MailEveryMinutes", new NotificationOptions().MailEveryMinutes, 1, 1440), Setting.Number("Notifications:KeepDays", new NotificationOptions().KeepDays, 7, 3650),
-        Setting.Approval(AppUser.RecordType), Setting.Approval(Role.RecordType), Setting.Approval(SettingChange.RecordType),
+        Setting.Approval(AppUser.RecordType), Setting.Approval(Role.RecordType), Setting.Approval(SettingChange.RecordType), Setting.Approval(ConnectedApp.RecordType),
     ];
 
     /// <inheritdoc />
@@ -60,6 +62,7 @@ public sealed class IdentityModule : IModule
         ApprovalNotice.For<AppUser>("core.users.approve", "/settings/users/:id", AppUser.RecordType, u => u.UserName, about: u => u.DisplayName),
         ApprovalNotice.For<Role>("core.roles.approve", "/settings/roles/:id", Role.RecordType, r => r.Code, about: r => r.Name),
         ApprovalNotice.For<SettingChange>("core.settings.approve", "/settings", SettingChange.RecordType, c => c.Key, about: c => c.NewValue),
+        ApprovalNotice.For<ConnectedApp>("core.apps.approve", "/settings/apps/:id", ConnectedApp.RecordType, a => a.Code, about: a => a.Name),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -80,6 +83,11 @@ public sealed class IdentityModule : IModule
         services.AddScoped<Contracts.IUserDirectory, UserDirectory>();
         services.AddScoped<OrganisationService>();
         services.AddScoped<Contracts.IOrganisation>(sp => sp.GetRequiredService<OrganisationService>());
+
+        services.AddScoped<IAppStore, EfAppStore>();
+        services.AddSingleton<AppCallCounter>();
+        services.AddScoped<ConnectedAppService>();
+        services.AddScoped<IAppKeySource>(sp => sp.GetRequiredService<ConnectedAppService>());
 
         services.AddScoped<ISettingStore, EfSettingStore>();
         services.AddScoped<SettingsService>();

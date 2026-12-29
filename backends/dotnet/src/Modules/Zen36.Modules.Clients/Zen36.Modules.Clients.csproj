@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- clients: our own office only: which client has what (stack, modules, settings), and the settings file for each. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Zen36.SharedKernel\Zen36.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\Zen36.Infrastructure.Common\Zen36.Infrastructure.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)db/postgres/migrations/clients/*.sql" LogicalName="migrations/clients/%(Filename)%(Extension)" Link="Migrations/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

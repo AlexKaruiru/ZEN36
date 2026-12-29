@@ -8,12 +8,21 @@ public static class BusinessTime
 {
     public const string DefaultZone = "Africa/Nairobi";
 
-    /// <summary>One zone per installation, set once when the application starts.</summary>
+    /// <summary>The zones a client can choose on the settings screen. The settings file takes any other.</summary>
+    public static IReadOnlyList<string> Zones { get; } = [.. OnWindows.Keys.Order(StringComparer.Ordinal), "UTC"];
+
+    public static string Name { get; private set; } = DefaultZone;
+
+    /// <summary>One zone per installation: set when the application starts and when the setting changes. Records keep the dates they have.</summary>
     public static TimeZoneInfo Zone { get; private set; } = Find(DefaultZone);
 
     /// <summary>An unknown zone stops the start: a wrong day would reach invoices and tax returns unnoticed.</summary>
-    public static void Use(string? zone) =>
-        Zone = Find(string.IsNullOrWhiteSpace(zone) ? DefaultZone : zone.Trim());
+    public static void Use(string? zone)
+    {
+        var name = string.IsNullOrWhiteSpace(zone) ? DefaultZone : zone.Trim();
+        Zone = Find(name);
+        Name = name;
+    }
 
     public static DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(Local(at).DateTime);
 
@@ -54,5 +63,8 @@ public static class BusinessTime
         ["Africa/Kinshasa"] = "W. Central Africa Standard Time",
         ["Africa/Accra"] = "Greenwich Standard Time",
         ["Africa/Cairo"] = "Egypt Standard Time",
+        ["Asia/Dubai"] = "Arabian Standard Time",
+        ["Asia/Kolkata"] = "India Standard Time",
+        ["Europe/London"] = "GMT Standard Time",
     };
 }

@@ -14,7 +14,25 @@ public final class IdentityErrors {
     public static final Error SETTINGS_BUSY = Error.conflict("iam.settings_busy", "Someone else changed the same setting just now. Look at it again.");
     public static final Error NOTIFICATION_DELIVERY = Error.validation("iam.notification_delivery", "Choose Off, App or AppAndMail.");
 
+    public static final Error APP_INVALID = Error.validation("iam.app_invalid",
+        "An app needs a code of 2 to 30 letters, digits, _ or -, a name of at most 100, a contact of at most 200 and 1 to 6000 requests a minute.");
+    public static final Error APP_ROLE_TOO_WIDE = Error.validation("iam.app_role_too_wide",
+        "An app cannot have a role that may do everything. Make a role with only what it needs.");
+    public static final Error APP_NOT_APPROVED = Error.rule("iam.app_not_approved", "Someone else must approve the app before it gets a key.");
+    public static final Error APP_TOO_MANY_KEYS = Error.rule("iam.app_too_many_keys", "Two keys work already. Withdraw one first.");
+    public static final Error APP_KEY_DAYS = Error.validation("iam.app_key_days", "A key works for 1 to 730 days.");
+
     private IdentityErrors() { }
+
+    public static Error appAddress(String value) {
+        return Error.validation("iam.app_address_invalid", value + " is not an address or range, such as 41.90.1.7 or 10.0.0.0/8 (at most 20).");
+    }
+
+    public static Error appNotFound(UUID id) { return Error.notFound("iam.app_not_found", "App " + id + " was not found."); }
+
+    public static Error appKeyNotFound(UUID id) { return Error.notFound("iam.app_key_not_found", "Key " + id + " was not found."); }
+
+    public static Error appExists(String code) { return Error.conflict("iam.app_exists", "App " + code + " already exists."); }
 
     public static Error companyInvalid(String why) { return Error.validation("iam.company_invalid", why); }
 

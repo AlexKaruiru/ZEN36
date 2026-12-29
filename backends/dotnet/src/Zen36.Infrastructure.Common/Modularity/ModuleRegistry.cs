@@ -1,5 +1,10 @@
 namespace Zen36.Infrastructure.Common.Modularity;
 
+/// <summary>Every module the product has, switched on here or not, with the codes of those it needs.</summary>
+public sealed record ModuleCatalog(IReadOnlyList<CatalogModule> Modules);
+
+public sealed record CatalogModule(string Code, string Name, bool AlwaysOn, IReadOnlyList<string> Needs);
+
 /// <summary>The modules switched on for this installation.</summary>
 public sealed class ModuleRegistry(IReadOnlyList<IModule> enabled)
 {

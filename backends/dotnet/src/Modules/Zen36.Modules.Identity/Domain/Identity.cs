@@ -431,6 +431,9 @@ public enum SecurityEventKind
     SessionExpired,
     ScopeChanged,
     Enabled,
+    AppKeyCreated,
+    AppKeyRevoked,
+    AppRefused,
 }
 
 /// <summary>Sign-in and account-security history (who, what, when, from where). Append-only.</summary>

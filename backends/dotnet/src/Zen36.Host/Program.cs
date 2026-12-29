@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Crm;
+using Zen36.Modules.Clients;
 using Zen36.Modules.Desk;
 using Zen36.Modules.Edms;
 using Zen36.Modules.FixedAssets;
@@ -72,7 +73,8 @@ builder.AddZen36Modules(
     new HealthcareModule(),
     new ProjectsModule(),
     new BankingModule(),
-    new DeskModule());
+    new DeskModule(),
+    new ClientsModule());
 
 var app = builder.Build();
 

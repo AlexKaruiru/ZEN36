@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Crm.Infrastructure;
+using Zen36.Modules.Clients.Infrastructure;
 using Zen36.Modules.Desk.Infrastructure;
 using Zen36.Modules.Edms.Infrastructure;
 using Zen36.Modules.FixedAssets.Infrastructure;
@@ -83,6 +84,9 @@ public sealed class SchemaTests(PostgresApiFixture fixture) : IClassFixture<Post
 
     [Fact]
     public async Task Desk_schema_matches_the_EF_model() => await AssertSchemaMatches<DeskDbContext>();
+
+    [Fact]
+    public async Task Clients_schema_matches_the_EF_model() => await AssertSchemaMatches<ClientsDbContext>();
 
     [Fact]
     public async Task Identity_schema_matches_the_EF_model() => await AssertSchemaMatches<IdentityDbContext>();

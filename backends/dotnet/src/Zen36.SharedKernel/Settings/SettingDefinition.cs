@@ -48,6 +48,8 @@ public static class Setting
     public static SettingDefinition Choice<TEnum>(string key, TEnum standard)
         where TEnum : struct, Enum => new(key, SettingKind.Choice, standard.ToString()) { Choices = Enum.GetNames<TEnum>() };
 
+    public static SettingDefinition OneOf(string key, string standard, IReadOnlyList<string> values) => new(key, SettingKind.Choice, standard) { Choices = values };
+
     /// <param name="types">Account types that fit: Asset, Liability, Equity, Income, Expense.</param>
     public static SettingDefinition Account(string key, params string[] types) => new(key, SettingKind.Account, null) { Choices = types };
 

@@ -277,7 +277,7 @@ public static class NotificationText
 {
     public static readonly IReadOnlyDictionary<string, string> Records = new Dictionary<string, string>
     {
-        ["core.user"] = "User", ["core.role"] = "Role", ["core.setting"] = "Setting",
+        ["core.user"] = "User", ["core.role"] = "Role", ["core.setting"] = "Setting", ["core.app"] = "Connected app",
         ["fin.ar_invoice"] = "Invoice", ["fin.ar_receipt"] = "Receipt", ["fin.ap_bill"] = "Supplier bill", ["fin.ap_payment"] = "Payment", ["fin.bank_entry"] = "Bank entry",
         ["fin.ar_credit_note"] = "Credit note", ["fin.ap_debit_note"] = "Debit note", ["fin.ar_refund"] = "Refund to customer", ["fin.ap_refund"] = "Refund from supplier",
         ["fin.budget"] = "Budget", ["fin.exchange_rate"] = "Exchange rate", ["fin.tax_code"] = "Tax code", ["fin.posting_rule"] = "Posting rule",

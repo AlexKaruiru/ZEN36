@@ -23,6 +23,7 @@ export const alarmingEvents: SecurityEvent["kind"][] = [
   "LockedOut",
   "Locked",
   "RefreshReuseDetected",
+  "AppRefused",
 ];
 
 export const eventColumns: Column<SecurityEvent>[] = [

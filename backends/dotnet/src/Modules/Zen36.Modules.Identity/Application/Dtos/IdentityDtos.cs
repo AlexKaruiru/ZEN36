@@ -37,6 +37,25 @@ public sealed record UserDto(
     DateTimeOffset? ActivatedAt, IReadOnlyList<string> Roles, IReadOnlyList<string> ProposedRoles, ApprovalStatus Status, string CreatedBy,
     string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks, string? ChangedBy);
 
+public sealed record CreateConnectedAppRequest(string Code, string Name, string? Contact, string RoleCode, int RequestsPerMinute, IReadOnlyList<string>? AllowedAddresses);
+
+public sealed record ChangeConnectedAppRequest(string Name, string? Contact, int RequestsPerMinute, IReadOnlyList<string>? AllowedAddresses);
+
+public sealed record SetConnectedAppActiveRequest(bool IsActive);
+
+public sealed record CreateAppKeyRequest(int ValidDays);
+
+public sealed record AppKeyDto(
+    Guid Id, string Prefix, string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, string? RevokedBy, DateTimeOffset? RevokedAt,
+    DateTimeOffset? LastUsedAt, string? LastAddress, bool Works);
+
+public sealed record ConnectedAppDto(
+    Guid Id, string Code, string Name, string? Contact, string SignsAs, string RoleCode, string RoleName, IReadOnlyList<string> Permissions,
+    IReadOnlyList<string> PermissionsLeftOut, int RequestsPerMinute, IReadOnlyList<string> AllowedAddresses, bool IsActive, IReadOnlyList<AppKeyDto> Keys,
+    ApprovalStatus Status, string CreatedBy, DateTimeOffset CreatedAt, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks, string? ChangedBy);
+
+public sealed record NewAppKeyDto(string Key, ConnectedAppDto App);
+
 public sealed record CreateRoleRequest(string Code, string Name, IReadOnlyList<string> Permissions);
 
 public sealed record SetPermissionsRequest(IReadOnlyList<string> Permissions);

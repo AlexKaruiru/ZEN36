@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +28,7 @@ public static class ModuleHostExtensions
         }
 
         builder.Services.AddSingleton(new ModuleRegistry(enabled));
+        builder.Services.AddSingleton(new ModuleCatalog([.. allModules.Select(m => new CatalogModule(m.Code, m.Name, m.AlwaysOn, [.. Needs(m, allModules).Select(n => n.Code)]))]));
         builder.Services.AddSingleton(ClientMenu.Read(builder.Configuration, enabled, allModules.Select(m => m.Code)));
         builder.Services.AddSingleton<Persistence.SqlMigrator>();
         builder.Services.Configure<Auditing.ApprovalOptions>(builder.Configuration.GetSection(Auditing.ApprovalOptions.SectionName));

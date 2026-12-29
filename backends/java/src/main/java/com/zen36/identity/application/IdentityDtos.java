@@ -37,6 +37,24 @@ public final class IdentityDtos {
     public record RoleDto(UUID id, String code, String name, OffsetDateTime activatedAt, List<String> permissions, List<String> proposedPermissions,
                           ApprovalStatus status, String createdBy, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks, String changedBy) { }
 
+    public record CreateConnectedAppRequest(String code, String name, String contact, String roleCode, int requestsPerMinute, List<String> allowedAddresses) { }
+
+    public record ChangeConnectedAppRequest(String name, String contact, int requestsPerMinute, List<String> allowedAddresses) { }
+
+    public record SetConnectedAppActiveRequest(boolean isActive) { }
+
+    public record CreateAppKeyRequest(int validDays) { }
+
+    public record AppKeyDto(UUID id, String prefix, String createdBy, OffsetDateTime createdAt, OffsetDateTime expiresAt, String revokedBy, OffsetDateTime revokedAt,
+                            OffsetDateTime lastUsedAt, String lastAddress, boolean works) { }
+
+    public record ConnectedAppDto(UUID id, String code, String name, String contact, String signsAs, String roleCode, String roleName, List<String> permissions,
+                                  List<String> permissionsLeftOut, int requestsPerMinute, List<String> allowedAddresses, boolean isActive, List<AppKeyDto> keys,
+                                  ApprovalStatus status, String createdBy, OffsetDateTime createdAt, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks,
+                                  String changedBy) { }
+
+    public record NewAppKeyDto(String key, ConnectedAppDto app) { }
+
     public record PermissionDto(String module, String permission) { }
 
     public record SecurityEventDto(String kind, UUID userId, String userName, String actor, String ip, String detail, OffsetDateTime at) {

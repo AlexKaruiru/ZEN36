@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228061053_AddNotifications";
+    public override string LastMigrationId => "20261229165157_AddConnectedApps";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,74 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.AppKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AppId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("app_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("KeyHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("key_hash");
+
+                b.Property<string>("LastAddress")
+                    .HasMaxLength(45)
+                    .HasColumnType("character varying(45)")
+                    .HasColumnName("last_address");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<string>("Prefix")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("prefix");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("revoked_at");
+
+                b.Property<string>("RevokedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("revoked_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_app_keys");
+
+                b.HasIndex("AppId")
+                    .HasDatabaseName("ix_app_keys_app_id");
+
+                b.HasIndex("Prefix")
+                    .IsUnique()
+                    .HasDatabaseName("ix_app_keys_prefix");
+
+                b.ToTable("app_keys", "iam");
+            });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.AppUser", b =>
             {
@@ -199,6 +267,117 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_company_details");
 
                 b.ToTable("company_details", "iam");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.ConnectedApp", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AllowedAddresses")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("allowed_addresses");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("code");
+
+                b.Property<string>("Contact")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("contact");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<bool>("IsDisabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_disabled");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<int>("RequestsPerMinute")
+                    .HasColumnType("integer")
+                    .HasColumnName("requests_per_minute");
+
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("role_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_connected_apps");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_connected_apps_code");
+
+                b.HasIndex("RoleId")
+                    .HasDatabaseName("ix_connected_apps_role_id");
+
+                b.ToTable("connected_apps", "iam");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.MailMessage", b =>
@@ -1060,6 +1239,16 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "iam");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.AppKey", b =>
+            {
+                b.HasOne("Zen36.Modules.Identity.Domain.ConnectedApp", null)
+                    .WithMany()
+                    .HasForeignKey("AppId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_app_keys_connected_apps_app_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.CompanyDetails", b =>
             {
                 b.HasOne("Zen36.Modules.Identity.Domain.OrgUnit", null)
@@ -1068,6 +1257,16 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_company_details_org_units_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.ConnectedApp", b =>
+            {
+                b.HasOne("Zen36.Modules.Identity.Domain.Role", null)
+                    .WithMany()
+                    .HasForeignKey("RoleId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_connected_apps_roles_role_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.OrgUnit", b =>

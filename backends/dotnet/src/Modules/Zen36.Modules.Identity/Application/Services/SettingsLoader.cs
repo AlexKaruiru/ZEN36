@@ -1,8 +1,10 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Modules.Identity.Application.Interfaces;
+using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Identity.Application.Services;
 
@@ -10,7 +12,7 @@ namespace Zen36.Modules.Identity.Application.Services;
 /// Lays the approved settings over the settings file: before the first request, after a change, and every minute for changes
 /// made through another copy of the API. While the database cannot be read the last known settings stay.
 /// </summary>
-public sealed partial class SettingsLoader(IServiceScopeFactory scopes, ModuleRegistry registry, SettingOverrides overrides, ILogger<SettingsLoader> logger) : BackgroundService
+public sealed partial class SettingsLoader(IServiceScopeFactory scopes, ModuleRegistry registry, SettingOverrides overrides, IConfiguration configuration, ILogger<SettingsLoader> logger) : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromMinutes(1);
 
@@ -25,6 +27,7 @@ public sealed partial class SettingsLoader(IServiceScopeFactory scopes, ModuleRe
             var changes = await scope.ServiceProvider.GetRequiredService<ISettingStore>().AppliedAsync(cancellationToken);
             var known = registry.Enabled.SelectMany(m => m.Settings).Select(s => s.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             overrides.Replace(changes.Where(c => c.NewValue is not null && known.Contains(c.Key)).ToDictionary(c => c.Key, c => c.NewValue!));
+            BusinessTime.Use(configuration["Company:TimeZone"]);
         }
         finally
         {

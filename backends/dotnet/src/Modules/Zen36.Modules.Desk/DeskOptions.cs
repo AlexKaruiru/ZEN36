@@ -1,14 +1,18 @@
+using Zen36.SharedKernel;
+
 namespace Zen36.Modules.Desk;
 
 public sealed class DeskOptions
 {
     public const string SectionName = "Desk";
 
+    private TimeSpan? _offset;
+
     /// <summary>
-    /// Settings file only: how far the clock of the working hours is ahead of UTC. A fixed offset, as the host runs without
-    /// ICU data (no zone names on Windows). Not yet: countries with summer time.
+    /// Settings file only: how far the clock of the working hours is ahead of UTC. Not set: that of
+    /// the company's time zone. Not yet: clients in more than one time zone.
     /// </summary>
-    public TimeSpan UtcOffset { get; set; } = TimeSpan.FromHours(3);
+    public TimeSpan UtcOffset { get => _offset ?? BusinessTime.Local(DateTimeOffset.UtcNow).Offset; set => _offset = value; }
 
     /// <summary>Settings file only: folder for the files on tickets (outside the web root; back it up with the database). Uploads are refused while empty.</summary>
     public string StoragePath { get; set; } = string.Empty;

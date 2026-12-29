@@ -1,5 +1,6 @@
 package com.zen36.infrastructure.settings;
 
+import com.zen36.sharedkernel.BusinessTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -37,6 +38,7 @@ public class SettingOverrides {
         sources.remove(SOURCE);
         sources.addFirst(new MapPropertySource(SOURCE, new HashMap<>(wanted)));
         version++;
+        BusinessTime.use(environment.getProperty("zen36.company.time-zone"));
     }
 
     /** What the files and the environment say, without the overrides; null when nothing does. */

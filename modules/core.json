@@ -18,7 +18,10 @@
     "core.org.view",
     "core.org.manage",
     "core.mail.send",
-    "core.mail.view"
+    "core.mail.view",
+    "core.apps.view",
+    "core.apps.manage",
+    "core.apps.approve"
   ],
   "menus": [
     { "id": "core.org", "label": "menu.core.org", "route": "/settings/organisation" },
@@ -31,6 +34,11 @@
       "id": "core.roles",
       "label": "menu.core.roles",
       "route": "/settings/roles"
+    },
+    {
+      "id": "core.apps",
+      "label": "menu.core.apps",
+      "route": "/settings/apps"
     },
     {
       "id": "core.security",

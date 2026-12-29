@@ -181,6 +181,39 @@ internal sealed class SettingChangeConfiguration : IEntityTypeConfiguration<Sett
     }
 }
 
+internal sealed class ConnectedAppConfiguration : IEntityTypeConfiguration<ConnectedApp>
+{
+    public void Configure(EntityTypeBuilder<ConnectedApp> b)
+    {
+        b.ToTable("connected_apps");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Contact).HasMaxLength(200);
+        b.Property(x => x.AllowedAddresses).HasMaxLength(1000);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Ignore(x => x.Addresses);
+        b.HasIndex(x => x.Code).IsUnique();
+        b.HasOne<Role>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class AppKeyConfiguration : IEntityTypeConfiguration<AppKey>
+{
+    public void Configure(EntityTypeBuilder<AppKey> b)
+    {
+        b.ToTable("app_keys");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Prefix).HasMaxLength(20).IsRequired();
+        b.Property(x => x.KeyHash).HasMaxLength(64).IsRequired();
+        b.Property(x => x.CreatedBy).HasMaxLength(100).IsRequired();
+        b.Property(x => x.RevokedBy).HasMaxLength(100);
+        b.Property(x => x.LastAddress).HasMaxLength(45);
+        b.HasIndex(x => x.Prefix).IsUnique();
+        b.HasOne<ConnectedApp>().WithMany().HasForeignKey(x => x.AppId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class MailMessageConfiguration : IEntityTypeConfiguration<MailMessage>
 {
     public void Configure(EntityTypeBuilder<MailMessage> b)

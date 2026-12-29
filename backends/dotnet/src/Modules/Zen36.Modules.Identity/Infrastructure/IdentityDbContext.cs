@@ -36,6 +36,10 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<NotificationCursor> NotificationCursors => Set<NotificationCursor>();
 
+    public DbSet<ConnectedApp> ConnectedApps => Set<ConnectedApp>();
+
+    public DbSet<AppKey> AppKeys => Set<AppKey>();
+
     protected override string Schema => SchemaName;
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>

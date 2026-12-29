@@ -12,6 +12,7 @@ servers:
     description: Local .NET backend
 security:
   - bearerAuth: []
+  - appKey: []
 tags:
   - name: system
   - name: ledger
@@ -32,6 +33,8 @@ tags:
   - name: prj
   - name: bnk
   - name: desk
+  - name: clients
+    description: Our own office only (.NET); never switched on at a client.
 paths:
   /health:
     get:
@@ -7505,6 +7508,167 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps:
+    get:
+      tags: [iam]
+      operationId: listConnectedApps
+      summary: Outside systems that call this API with a key of their own (core.apps.view).
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ConnectedAppDto" } }
+    post:
+      tags: [iam]
+      operationId: createConnectedApp
+      summary: >
+        Adds an app with one role (core.apps.manage). It waits for a second person (approval of "core.app"). The role cannot be
+        "everything" and cannot change later. An app never gets rights to approve, to close a period or to manage users and settings, whatever its role says.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateConnectedAppRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectedAppDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}:
+    get:
+      tags: [iam]
+      operationId: getConnectedApp
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectedAppDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [iam]
+      operationId: changeConnectedApp
+      summary: Name, contact, limit and addresses. Applies at once and is kept in the audit log.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeConnectedAppRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectedAppDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/approve:
+    post:
+      tags: [iam]
+      operationId: approveConnectedApp
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectedAppDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/reject:
+    post:
+      tags: [iam]
+      operationId: rejectConnectedApp
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectedAppDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/active:
+    post:
+      tags: [iam]
+      operationId: setConnectedAppActive
+      summary: Switches the app off or on again. Off, its keys are refused at once.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetConnectedAppActiveRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectedAppDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/keys:
+    post:
+      tags: [iam]
+      operationId: createAppKey
+      summary: >
+        A new key for an approved app, shown this once and kept only as a hash. Send it as the header X-Api-Key. At most two keys work at a time, so an
+        app can move to the new one before the old one is withdrawn.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAppKeyRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NewAppKeyDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/keys/{keyId}/revoke:
+    post:
+      tags: [iam]
+      operationId: revokeAppKey
+      summary: Withdraws a key at once and for good.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: keyId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectedAppDto" }
+        "404": { $ref: "#/components/responses/Problem" }
   /.well-known/jwks.json:
     get:
       tags: [system]
@@ -11560,6 +11724,93 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/StaffPerformanceDto" } }
         "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/clients:
+    get:
+      tags: [clients]
+      operationId: listClients
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ClientSummaryDto" } }
+    post:
+      tags: [clients]
+      operationId: addClient
+      summary: Starts a client; its setup may be half filled in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateClientRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/clients/options:
+    get:
+      tags: [clients]
+      operationId: getClientOptions
+      summary: The modules we sell with those each needs, and the time zones.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientOptionsDto" }
+  /api/v1/clients/{id}:
+    get:
+      tags: [clients]
+      operationId: getClient
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [clients]
+      operationId: changeClient
+      summary: Saves a new version. Ready and Live need everything filled in (clients.incomplete).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeClientRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/clients/{id}/settings:
+    get:
+      tags: [clients]
+      operationId: getClientSettingsFile
+      summary: The settings file for the client's installation, without secrets, and what is done by hand.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientSettingsDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -11567,6 +11818,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token from /api/v1/iam/auth/login (Internal) or the identity provider (External).
+    appKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Key of a connected app (/api/v1/iam/apps). Refused with 401 (iam.app_key_invalid), 403 from another address (iam.app_address), 429 over its limit (iam.app_too_many, with Retry-After).
   responses:
     Problem:
       description: Error as ProblemDetails.
@@ -15243,7 +15499,7 @@ components:
         payments: { type: array, items: { $ref: "#/components/schemas/SalePaymentDto" } }
     SecurityEventKind:
       type: string
-      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap, PasswordExpiryChanged, SessionExpired, ScopeChanged, Enabled]
+      enum: [LoginSucceeded, LoginFailed, LockedOut, Locked, Unlocked, PasswordChanged, PasswordReset, LoggedOut, SessionsRevoked, RefreshReuseDetected, Bootstrap, PasswordExpiryChanged, SessionExpired, ScopeChanged, Enabled, AppKeyCreated, AppKeyRevoked, AppRefused]
     LoginRequest:
       type: object
       required: [userName, password]
@@ -15372,6 +15628,78 @@ components:
       properties:
         module: { type: string }
         permission: { type: string }
+    CreateConnectedAppRequest:
+      type: object
+      required: [code, name, roleCode, requestsPerMinute]
+      properties:
+        code: { type: string, description: "2 to 30 letters, digits, _ or -. Its work is recorded as app:<code>." }
+        name: { type: string, maxLength: 100 }
+        contact: { type: [string, "null"], maxLength: 200, description: Who to call when something is wrong. }
+        roleCode: { type: string }
+        requestsPerMinute: { type: integer, format: int32, minimum: 1, maximum: 6000 }
+        allowedAddresses: { type: [array, "null"], maxItems: 20, items: { type: string }, description: "Addresses or ranges it may call from (41.90.1.7, 10.0.0.0/8). None: from anywhere." }
+    ChangeConnectedAppRequest:
+      type: object
+      required: [name, requestsPerMinute]
+      properties:
+        name: { type: string, maxLength: 100 }
+        contact: { type: [string, "null"], maxLength: 200 }
+        requestsPerMinute: { type: integer, format: int32, minimum: 1, maximum: 6000 }
+        allowedAddresses: { type: [array, "null"], maxItems: 20, items: { type: string } }
+    SetConnectedAppActiveRequest:
+      type: object
+      required: [isActive]
+      properties:
+        isActive: { type: boolean }
+    CreateAppKeyRequest:
+      type: object
+      required: [validDays]
+      properties:
+        validDays: { type: integer, format: int32, minimum: 1, maximum: 730 }
+    ConnectedAppDto:
+      type: object
+      required: [id, code, name, contact, signsAs, roleCode, roleName, permissions, permissionsLeftOut, requestsPerMinute, allowedAddresses, isActive, keys, status, createdBy, createdAt, verifiedBy, verifiedAt, verifierRemarks, changedBy]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        contact: { type: [string, "null"] }
+        signsAs: { type: string, description: The name its work is recorded under. }
+        roleCode: { type: string }
+        roleName: { type: string }
+        permissions: { type: array, items: { type: string }, description: What it may do now. }
+        permissionsLeftOut: { type: array, items: { type: string }, description: In the role, but never given to an app. }
+        requestsPerMinute: { type: integer, format: int32 }
+        allowedAddresses: { type: array, items: { type: string } }
+        isActive: { type: boolean }
+        keys: { type: array, items: { $ref: "#/components/schemas/AppKeyDto" }, description: Newest first. }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        changedBy: { type: [string, "null"] }
+    AppKeyDto:
+      type: object
+      required: [id, prefix, createdBy, createdAt, expiresAt, revokedBy, revokedAt, lastUsedAt, lastAddress, works]
+      properties:
+        id: { type: string, format: uuid }
+        prefix: { type: string, description: The part of the key that may be shown. }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        revokedBy: { type: [string, "null"] }
+        revokedAt: { type: [string, "null"], format: date-time }
+        lastUsedAt: { type: [string, "null"], format: date-time, description: To the minute. }
+        lastAddress: { type: [string, "null"] }
+        works: { type: boolean, description: Not withdrawn and not expired. }
+    NewAppKeyDto:
+      type: object
+      required: [key, app]
+      properties:
+        key: { type: string, description: The whole key. It cannot be shown again. }
+        app: { $ref: "#/components/schemas/ConnectedAppDto" }
     SecurityEventDto:
       type: object
       required: [kind, userId, userName, actor, ip, detail, at]
@@ -17995,3 +18323,121 @@ components:
         reopened: { type: integer }
         openNow: { type: integer }
         lateNow: { type: integer }
+    ClientStack: { type: string, enum: [DotNet, Java] }
+    ClientHosting: { type: string, enum: [Ours, Theirs] }
+    ClientStage: { type: string, enum: [Preparing, Ready, Live, Ended] }
+    OldSystem: { type: string, enum: [Nothing, Excel, AnotherErp, OwnDatabase, CoreBanking, Paper] }
+    ClientSetup:
+      type: object
+      description: What a client has. Empty fields are allowed until it is Ready. Never a password or key.
+      required: [legalName, taxPin, industry, country, contactName, contactPhone, contactEmail, stack, hosting, webAddress, goLive, modules, currency, timeZone, yearStartMonth, branches, approvalsRequired, noApprovalIn, passwordMinLength, passwordExpiryDays, idleTimeoutMinutes, mailHost, mailFrom, etims, mobileMoney, coreBankingName, otherSystems, oldSystem, oldSystemName, dataToMove, remarks]
+      properties:
+        legalName: { type: [string, "null"] }
+        taxPin: { type: [string, "null"] }
+        industry: { type: [string, "null"] }
+        country: { type: [string, "null"] }
+        contactName: { type: [string, "null"] }
+        contactPhone: { type: [string, "null"] }
+        contactEmail: { type: [string, "null"] }
+        stack: { oneOf: [{ $ref: "#/components/schemas/ClientStack" }, { type: "null" }] }
+        hosting: { oneOf: [{ $ref: "#/components/schemas/ClientHosting" }, { type: "null" }] }
+        webAddress: { type: [string, "null"] }
+        goLive: { type: [string, "null"], format: date }
+        modules: { type: array, items: { type: string } }
+        currency: { type: [string, "null"] }
+        timeZone: { type: [string, "null"] }
+        yearStartMonth: { type: [integer, "null"] }
+        branches: { type: boolean }
+        approvalsRequired: { type: boolean }
+        noApprovalIn: { type: array, items: { type: string } }
+        passwordMinLength: { type: [integer, "null"] }
+        passwordExpiryDays: { type: [integer, "null"] }
+        idleTimeoutMinutes: { type: [integer, "null"] }
+        mailHost: { type: [string, "null"] }
+        mailFrom: { type: [string, "null"] }
+        etims: { type: boolean }
+        mobileMoney: { type: boolean }
+        coreBankingName: { type: [string, "null"] }
+        otherSystems: { type: [string, "null"] }
+        oldSystem: { oneOf: [{ $ref: "#/components/schemas/OldSystem" }, { type: "null" }] }
+        oldSystemName: { type: [string, "null"] }
+        dataToMove: { type: [string, "null"] }
+        remarks: { type: [string, "null"] }
+    ClientSummaryDto:
+      type: object
+      required: [id, code, name, stage, stack, modules, goLive, changedBy, changedAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        stage: { $ref: "#/components/schemas/ClientStage" }
+        stack: { oneOf: [{ $ref: "#/components/schemas/ClientStack" }, { type: "null" }] }
+        modules: { type: array, items: { type: string } }
+        goLive: { type: [string, "null"], format: date }
+        changedBy: { type: string }
+        changedAt: { type: string, format: date-time }
+    ClientChangeDto:
+      type: object
+      required: [field, from, to]
+      properties:
+        field: { type: string }
+        from: { type: [string, "null"] }
+        to: { type: [string, "null"] }
+    ClientVersionDto:
+      type: object
+      required: [number, note, savedBy, savedAt, changes]
+      properties:
+        number: { type: integer }
+        note: { type: [string, "null"] }
+        savedBy: { type: string }
+        savedAt: { type: string, format: date-time }
+        changes: { type: array, items: { $ref: "#/components/schemas/ClientChangeDto" } }
+    ClientDto:
+      type: object
+      description: "missing: fields needed before Ready; needs:proc:inv when a module lacks another."
+      required: [id, code, name, stage, version, setup, missing, versions]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        stage: { $ref: "#/components/schemas/ClientStage" }
+        version: { type: integer }
+        setup: { $ref: "#/components/schemas/ClientSetup" }
+        missing: { type: array, items: { type: string } }
+        versions: { type: array, items: { $ref: "#/components/schemas/ClientVersionDto" } }
+    ClientSettingsDto:
+      type: object
+      required: [fileName, content, toDo]
+      properties:
+        fileName: { type: string }
+        content: { type: string }
+        toDo: { type: array, items: { type: string } }
+    SoldModule:
+      type: object
+      required: [code, name, needs]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        needs: { type: array, items: { type: string } }
+    ClientOptionsDto:
+      type: object
+      required: [modules, timeZones]
+      properties:
+        modules: { type: array, items: { $ref: "#/components/schemas/SoldModule" } }
+        timeZones: { type: array, items: { type: string } }
+    CreateClientRequest:
+      type: object
+      required: [code, name, setup]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        setup: { $ref: "#/components/schemas/ClientSetup" }
+    ChangeClientRequest:
+      type: object
+      required: [name, stage, version, setup]
+      properties:
+        name: { type: string }
+        stage: { $ref: "#/components/schemas/ClientStage" }
+        version: { type: integer }
+        setup: { $ref: "#/components/schemas/ClientSetup" }
+        note: { type: [string, "null"] }

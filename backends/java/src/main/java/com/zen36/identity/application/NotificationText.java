@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 final class NotificationText {
 
     private static final Map<String, String> RECORDS = Map.ofEntries(
-        Map.entry("core.user", "User"), Map.entry("core.role", "Role"), Map.entry("core.setting", "Setting"),
+        Map.entry("core.user", "User"), Map.entry("core.role", "Role"), Map.entry("core.setting", "Setting"), Map.entry("core.app", "Connected app"),
         Map.entry("fin.ar_invoice", "Invoice"), Map.entry("fin.ar_receipt", "Receipt"), Map.entry("fin.ap_bill", "Supplier bill"),
         Map.entry("fin.ap_payment", "Payment"), Map.entry("fin.bank_entry", "Bank entry"), Map.entry("fin.ar_credit_note", "Credit note"),
         Map.entry("fin.ap_debit_note", "Debit note"), Map.entry("fin.ar_refund", "Refund to customer"), Map.entry("fin.ap_refund", "Refund from supplier"),

@@ -37,6 +37,10 @@ public record SettingDefinition(String key, SettingKind kind, String standard, I
         return new SettingDefinition(key, SettingKind.Choice, standard.name(), null, null, names, true, List.of());
     }
 
+    public static SettingDefinition oneOf(String key, String standard, List<String> values) {
+        return new SettingDefinition(key, SettingKind.Choice, standard, null, null, values, true, List.of());
+    }
+
     /** The code of a warehouse in Inventory. */
     public static SettingDefinition warehouse(String key) { return new SettingDefinition(key, SettingKind.Warehouse, null, null, null, List.of(), true, List.of()); }
 

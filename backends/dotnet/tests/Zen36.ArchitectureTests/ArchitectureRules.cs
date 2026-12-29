@@ -3,6 +3,7 @@ using NetArchTest.Rules;
 using TestResult = NetArchTest.Rules.TestResult;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Modules.Crm;
+using Zen36.Modules.Clients;
 using Zen36.Modules.Desk;
 using Zen36.Modules.Edms;
 using Zen36.Modules.FixedAssets;
@@ -49,6 +50,7 @@ public sealed class ArchitectureRules
         typeof(ProjectsModule).Assembly.GetName().Name!,
         typeof(BankingModule).Assembly.GetName().Name!,
         typeof(DeskModule).Assembly.GetName().Name!,
+        typeof(ClientsModule).Assembly.GetName().Name!,
     };
 
     private static Assembly Load(string name) => Assembly.Load(name);

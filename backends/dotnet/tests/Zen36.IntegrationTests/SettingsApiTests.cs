@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
+using Zen36.SharedKernel;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Identity.Application.Services;
@@ -50,6 +51,21 @@ public sealed class SettingsApiTests(PostgresApiFixture fixture) : IClassFixture
     {
         var ticket = await Send("alice", HttpMethod.Post, "crm/tickets", new { subject, priority = "Low" }, HttpStatusCode.Created);
         return (int)Math.Round((ticket.GetProperty("dueAt").GetDateTimeOffset() - ticket.GetProperty("openedAt").GetDateTimeOffset()).TotalHours);
+    }
+
+    /// <summary>Kampala has the same time as Nairobi, so the other tests do not notice.</summary>
+    [Fact]
+    public async Task The_company_time_zone_is_a_setting_and_applies_at_once()
+    {
+        const string zone = "Company:TimeZone";
+        Assert.Equal(("Africa/Nairobi", "Choice"), (Text(await Setting(zone), "value"), Text(await Setting(zone), "kind")));
+        await Change("alice", HttpStatusCode.BadRequest, (zone, "Africa/Atlantis"));
+        await Change("alice", HttpStatusCode.OK, (zone, "Africa/Kampala"));
+        await Approve("bob", zone);
+        Assert.Equal("Africa/Kampala", BusinessTime.Name);
+        await Change("alice", HttpStatusCode.OK, (zone, null));
+        await Approve("bob", zone);
+        Assert.Equal("Africa/Nairobi", BusinessTime.Name);
     }
 
     [Fact]

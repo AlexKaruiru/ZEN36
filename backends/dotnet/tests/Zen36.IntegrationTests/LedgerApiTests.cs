@@ -22,6 +22,10 @@ public sealed class PostgresApiFixture : IAsyncLifetime
     private string? _localServer;
     private string? _localDatabase;
 
+    /// <summary>The default ones and "clients", which only our own office has.</summary>
+    private static readonly string[] EveryModule =
+        ["fin", "fa", "inv", "proc", "sales", "hr", "edms", "legal", "crm", "pos", "rpt", "edu", "tax", "hms", "prj", "bnk", "desk", "clients"];
+
     /// <summary>Throw-away EDMS file store for this class, deleted afterwards.</summary>
     public string FilesPath { get; } = Path.Combine(Path.GetTempPath(), $"zen36-edms-{Guid.NewGuid():N}");
 
@@ -56,6 +60,11 @@ public sealed class PostgresApiFixture : IAsyncLifetime
         {
             b.UseEnvironment("Development");
             b.UseSetting("ConnectionStrings:Zen36", connection);
+            foreach (var (code, i) in EveryModule.Select((c, i) => (c, i)))
+            {
+                b.UseSetting($"Licensing:EnabledModules:{i}", code);
+            }
+
             b.UseSetting("Database:MigrateOnStartup", "true");
             b.UseSetting("Procurement:GoodsReceivedNotInvoicedAccountCode", "2150"); // used by the sales and procurement tests
             b.UseSetting("Ledger:RetainedEarningsAccountCode", "3100");
