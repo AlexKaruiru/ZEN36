@@ -9,13 +9,17 @@ import { QueryState } from "@/components/query-state";
 import {
   Badge,
   Button,
+  Calendar,
   type Column,
   DataTable,
   EmptyState,
   Field,
   Input,
+  type Layout,
+  LayoutSwitch,
   PageHeader,
   Select,
+  useCalendar,
 } from "@/components/ui";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { type Appointment, type HospitalChoices, hospitalApi } from "@/lib/api/hospital/hospital";
@@ -45,13 +49,18 @@ export default function AppointmentsScreen() {
   const canBook = useCan("hms.appointments");
   const canReceive = useCan("hms.patients.manage");
   const { data: choices } = useHospitalChoices();
-  const [day, setDay] = useState(today());
+  const [layout, setLayout] = useState<Layout>("list");
+  const { range, props: calendar } = useCalendar("week");
+  const { day, onDay: setDay } = calendar;
+  const asCalendar = layout === "calendar";
   const [clinician, setClinician] = useState("");
   const [booking, setBooking] = useState(false);
   const [dialog, setDialog] = useState<{ appointment: Appointment; what: "arrive" | "cancel" } | null>(null);
   const appointments = useQuery({
-    queryKey: ["hospital", "appointments", day],
-    queryFn: () => hospitalApi.appointments(day),
+    queryKey: ["hospital", "appointments", ...(asCalendar ? [range.from, range.to] : [day])],
+    queryFn: () =>
+      asCalendar ? hospitalApi.appointments(range.from, range.to) : hospitalApi.appointments(day),
+    placeholderData: asCalendar ? (before) => before : undefined,
   });
   const button = (appointment: Appointment, what: "arrive" | "cancel") => (
     <Button
@@ -125,11 +134,62 @@ export default function AppointmentsScreen() {
         {(all) => {
           const clinicians = [...new Set(all.map((a) => a.clinician))];
           const only = clinicians.includes(clinician) ? clinician : "";
+          const rows = only ? all.filter((a) => a.clinician === only) : all;
+          const filter = clinicians.length > 1 && (
+            <Select
+              aria-label={msg("hospital.clinician")}
+              value={only}
+              onChange={(e) => setClinician(e.target.value)}
+            >
+              <option value="">{msg("hospital.allClinicians")}</option>
+              {clinicians.map((c) => (
+                <option key={c} value={c}>
+                  {personName(choices, c)}
+                </option>
+              ))}
+            </Select>
+          );
+          const layouts = <LayoutSwitch value={layout} onChange={setLayout} />;
+          if (asCalendar) {
+            return (
+              <Calendar
+                label={msg("menu.hms.appointments")}
+                items={rows
+                  .filter((a) => a.status !== "Cancelled")
+                  .map((a) => ({
+                    id: a.id,
+                    title: a.patientName,
+                    detail: [
+                      personName(choices, a.clinician),
+                      msg("hospital.minutes", { count: a.minutes }),
+                      a.reason,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                    from: today(new Date(a.startsAt)),
+                    time: timeOf(a),
+                    tone: tones[a.status],
+                    onOpen: a.visitNo
+                      ? () => open(visitPath(a.visitNo ?? ""))
+                      : a.status === "Booked" && canReceive
+                        ? () => setDialog({ appointment: a, what: "arrive" })
+                        : undefined,
+                  }))}
+                toolbar={
+                  <>
+                    {filter}
+                    {layouts}
+                  </>
+                }
+                {...calendar}
+              />
+            );
+          }
           return (
             <DataTable
               label={msg("menu.hms.appointments")}
               columns={columns}
-              rows={only ? all.filter((a) => a.clinician === only) : all}
+              rows={rows}
               rowId={(a) => a.id}
               toolbar={
                 <>
@@ -143,20 +203,8 @@ export default function AppointmentsScreen() {
                     />
                     {step(1, msg("hospital.dayAfter"))}
                   </span>
-                  {clinicians.length > 1 && (
-                    <Select
-                      aria-label={msg("hospital.clinician")}
-                      value={only}
-                      onChange={(e) => setClinician(e.target.value)}
-                    >
-                      <option value="">{msg("hospital.allClinicians")}</option>
-                      {clinicians.map((c) => (
-                        <option key={c} value={c}>
-                          {personName(choices, c)}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
+                  {filter}
+                  {layouts}
                 </>
               }
               empty={<EmptyState title={msg("hospital.appointments.empty")} />}

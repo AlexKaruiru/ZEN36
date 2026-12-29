@@ -5,6 +5,8 @@ import { useState } from "react";
 import { QueryState } from "@/components/query-state";
 import {
   Button,
+  Calendar,
+  type CalendarItem,
   type Column,
   DataTable,
   EmptyState,
@@ -14,6 +16,7 @@ import {
   PageHeader,
   PeriodPicker,
   Tabs,
+  useCalendar,
 } from "@/components/ui";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { type LeaveRequest, leaveApi } from "@/lib/api/hr/leave";
@@ -35,6 +38,7 @@ export default function LeaveRequestsScreen() {
       <Tabs
         tabs={[
           { id: "requests", label: msg("hr.leave.requests"), content: <Requests /> },
+          { id: "calendar", label: msg("calendar.asCalendar"), content: <LeaveCalendar /> },
           { id: "away", label: msg("hr.leave.away"), content: <Away /> },
         ]}
       />
@@ -55,6 +59,7 @@ const useRequests = (from: string, to: string) =>
     queryKey: ["hr", "leave", from, to],
     queryFn: () => leaveApi.requests(from, to),
     enabled: Boolean(from && to),
+    placeholderData: (before) => before, // no jumping while the month changes
   });
 
 /** In December people already ask for January: some months back and more ahead, within the 400 days the API gives. */
@@ -83,6 +88,36 @@ function Requests() {
         )}
       </QueryState>
     </div>
+  );
+}
+
+export const leaveItems = (requests: LeaveRequest[], open: (id: string) => void): CalendarItem[] =>
+  requests
+    .filter((l) => !l.cancelledAt && l.status !== "Rejected")
+    .map((l) => ({
+      id: l.id,
+      title: l.employeeName,
+      detail: `${l.typeName}, ${leaveDates(l)}`,
+      from: l.from,
+      to: l.to,
+      tone: l.status === "Pending" ? "warning" : "primary",
+      onOpen: () => open(l.id),
+    }));
+
+function LeaveCalendar() {
+  const { open } = useWorkspace();
+  const { range, props } = useCalendar();
+  const requests = useRequests(range.from, range.to);
+  return (
+    <QueryState query={requests}>
+      {(rows) => (
+        <Calendar
+          label={msg("hr.leave.requests")}
+          items={leaveItems(rows, (id) => open(`${paths.leave}/${id}`))}
+          {...props}
+        />
+      )}
+    </QueryState>
   );
 }
 

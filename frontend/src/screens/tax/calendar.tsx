@@ -3,13 +3,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { QueryState } from "@/components/query-state";
-import { Button, type Column, DataTable, EmptyState, PageHeader, Select, YearSelect } from "@/components/ui";
+import {
+  Button,
+  Calendar,
+  type Column,
+  DataTable,
+  EmptyState,
+  type Layout,
+  LayoutSwitch,
+  PageHeader,
+  Select,
+  useCalendar,
+  YearSelect,
+} from "@/components/ui";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { type CalendarEntry, taxApi } from "@/lib/api/tax/tax";
 import { formatDate, formatMoney, formatMonth, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { KenyaDialog } from "./obligations";
-import { FilingBadge, keyOf, monthOf, paths, useObligations } from "./shared";
+import { FilingBadge, filingTone, keyOf, monthOf, paths, useObligations } from "./shared";
 
 const columns: Column<CalendarEntry>[] = [
   { accessorKey: "name", header: msg("filing.tax"), meta: { primary: true } },
@@ -60,6 +72,7 @@ export default function TaxCalendarScreen() {
   const [view, setView] = useState<View>("todo");
   const [year, setYear] = useState(Number(today().slice(0, 4)));
   const [starting, setStarting] = useState(false);
+  const [layout, setLayout] = useState<Layout>("list");
   const obligations = useObligations();
   const calendar = useQuery({
     queryKey: ["tax", "calendar", year, view === "todo"],
@@ -87,6 +100,8 @@ export default function TaxCalendarScreen() {
               title={msg("filing.obligations.empty")}
               action={canManage && <Button onClick={() => setStarting(true)}>{msg("filing.kenya")}</Button>}
             />
+          ) : layout === "calendar" ? (
+            <DueDays onLayout={setLayout} />
           ) : (
             <QueryState query={calendar}>
               {(entries) => (
@@ -112,6 +127,7 @@ export default function TaxCalendarScreen() {
                         ))}
                       </Select>
                       <YearSelect value={year} onChange={setYear} />
+                      <LayoutSwitch value={layout} onChange={setLayout} />
                     </>
                   }
                   empty={
@@ -125,5 +141,43 @@ export default function TaxCalendarScreen() {
       </QueryState>
       {starting && <KenyaDialog onClose={() => setStarting(false)} />}
     </>
+  );
+}
+
+/** Each filing on the day it is due. */
+function DueDays({ onLayout }: { onLayout: (layout: Layout) => void }) {
+  const { open } = useWorkspace();
+  const { range, props } = useCalendar();
+  // What is due in January belongs to December: the year before counts as well.
+  const last = Number(range.to.slice(0, 4));
+  const entries = useQuery({
+    queryKey: ["tax", "calendar", "due", last],
+    queryFn: async () => (await Promise.all([last - 1, last].map(taxApi.calendar))).flat(),
+    placeholderData: (before) => before,
+  });
+  return (
+    <QueryState query={entries}>
+      {(all) => (
+        <Calendar
+          label={msg("menu.tax.calendar")}
+          items={all.map((c) => ({
+            id: `${c.obligationCode} ${c.period}`,
+            title: c.name,
+            detail: [
+              formatMonth(monthOf(c.period)),
+              msg(`filing.status.${c.status}`),
+              c.payable != null && formatMoney(c.payable),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            from: c.dueDate,
+            tone: filingTone(c.status),
+            onOpen: () => open(paths.return(keyOf(c))),
+          }))}
+          toolbar={<LayoutSwitch value="calendar" onChange={onLayout} />}
+          {...props}
+        />
+      )}
+    </QueryState>
   );
 }

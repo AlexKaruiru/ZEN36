@@ -3,7 +3,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { QueryState } from "@/components/query-state";
-import { Badge, type Column, DataTable, EmptyState, PageHeader, Select } from "@/components/ui";
+import {
+  Badge,
+  Calendar,
+  type Column,
+  DataTable,
+  EmptyState,
+  type Layout,
+  LayoutSwitch,
+  PageHeader,
+  Select,
+  useCalendar,
+} from "@/components/ui";
 import { useWorkspace } from "@/components/workspace/workspace";
 import { legalApi, type Reminder } from "@/lib/api/legal/legal";
 import { msg } from "@/lib/i18n/msg";
@@ -44,38 +55,62 @@ const columns: Column<Reminder>[] = [
 export default function RemindersScreen() {
   const { open } = useWorkspace();
   const [days, setDays] = useState<number>();
+  const [layout, setLayout] = useState<Layout>("list");
+  const calendar = useCalendar();
+  const ahead = layout === "calendar" ? 365 : days;
   const reminders = useQuery({
-    queryKey: ["legal", "reminders", days],
-    queryFn: () => legalApi.reminders(days),
+    queryKey: ["legal", "reminders", ahead],
+    queryFn: () => legalApi.reminders(ahead),
   });
+  const page = (r: Reminder) => `${pages[r.kind]}/${r.id}`;
+  const layouts = <LayoutSwitch value={layout} onChange={setLayout} />;
   return (
     <>
       <PageHeader title={msg("menu.legal.reminders")} description={msg("legal.reminders.intro")} />
       <QueryState query={reminders}>
-        {(all) => (
-          <DataTable
-            label={msg("menu.legal.reminders")}
-            columns={columns}
-            rows={all}
-            rowId={(r) => `${r.kind} ${r.id}`}
-            onRowClick={(r) => open(`${pages[r.kind]}/${r.id}`)}
-            toolbar={
-              <Select
-                aria-label={msg("common.show")}
-                value={days ?? ""}
-                onChange={(e) => setDays(Number(e.target.value) || undefined)}
-              >
-                <option value="">{msg("legal.reminders.usual")}</option>
-                {[7, 30, 90, 365].map((d) => (
-                  <option key={d} value={d}>
-                    {msg("legal.reminders.days", { count: d })}
-                  </option>
-                ))}
-              </Select>
-            }
-            empty={<EmptyState title={msg("legal.reminders.empty")} />}
-          />
-        )}
+        {(all) =>
+          layout === "calendar" ? (
+            <Calendar
+              label={msg("menu.legal.reminders")}
+              items={all.map((r) => ({
+                id: `${r.kind} ${r.id}`,
+                title: r.title,
+                detail: [msg(`legal.reminder.${r.kind}`), r.number, r.detail].filter(Boolean).join(" · "),
+                from: r.dueDate,
+                tone: r.overdue ? "danger" : "primary",
+                onOpen: () => open(page(r)),
+              }))}
+              toolbar={layouts}
+              {...calendar.props}
+            />
+          ) : (
+            <DataTable
+              label={msg("menu.legal.reminders")}
+              columns={columns}
+              rows={all}
+              rowId={(r) => `${r.kind} ${r.id}`}
+              onRowClick={(r) => open(page(r))}
+              toolbar={
+                <>
+                  <Select
+                    aria-label={msg("common.show")}
+                    value={days ?? ""}
+                    onChange={(e) => setDays(Number(e.target.value) || undefined)}
+                  >
+                    <option value="">{msg("legal.reminders.usual")}</option>
+                    {[7, 30, 90, 365].map((d) => (
+                      <option key={d} value={d}>
+                        {msg("legal.reminders.days", { count: d })}
+                      </option>
+                    ))}
+                  </Select>
+                  {layouts}
+                </>
+              }
+              empty={<EmptyState title={msg("legal.reminders.empty")} />}
+            />
+          )
+        }
       </QueryState>
     </>
   );

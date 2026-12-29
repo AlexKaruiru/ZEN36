@@ -32,6 +32,7 @@ const tones: Record<Status, Tone> = {
   Filed: "primary",
   Paid: "success",
 };
+export const filingTone = (status: Status) => tones[status];
 export const FilingBadge = ({ status }: { status: Status }) => (
   <Badge tone={tones[status]}>{msg(`filing.status.${status}`)}</Badge>
 );

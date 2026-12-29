@@ -60,7 +60,9 @@ export const hospitalApi = {
     send<Patient>("POST", `${at("patients", no)}/death${query({ on })}`, undefined),
   visitsOf: (no: string) => get<PatientVisit[]>(`${at("patients", no)}/visits`),
 
-  appointments: (date: string) => get<Appointment[]>(`${root}/appointments${query({ date })}`),
+  /** One day, or up to and with the day `to`. */
+  appointments: (date: string, to?: string) =>
+    get<Appointment[]>(`${root}/appointments${query({ date, to })}`),
   book: (body: Schemas["BookAppointmentRequest"]) => send<Appointment>("POST", `${root}/appointments`, body),
   arrive: (id: string, payer: string) =>
     send<Appointment>("POST", `${root}/appointments/${id}/arrive${query({ payer })}`, undefined),
