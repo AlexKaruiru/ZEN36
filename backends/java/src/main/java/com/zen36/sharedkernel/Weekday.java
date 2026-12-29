@@ -1,4 +1,4 @@
-package com.zen36.desk.domain;
+package com.zen36.sharedkernel;
 
 import java.time.LocalDate;
 

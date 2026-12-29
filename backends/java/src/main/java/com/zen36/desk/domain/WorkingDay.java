@@ -1,5 +1,6 @@
 package com.zen36.desk.domain;
 
+import com.zen36.sharedkernel.Weekday;
 import com.zen36.infrastructure.auditing.AuditableEntity;
 import jakarta.persistence.*;
 import java.time.LocalTime;

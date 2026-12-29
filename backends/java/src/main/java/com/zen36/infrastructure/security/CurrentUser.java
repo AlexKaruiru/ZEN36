@@ -60,9 +60,12 @@ public final class CurrentUser {
     }
 
     /** Runs work as a system actor (set-up, seeding) with every permission, like SystemActor.Begin in .NET. */
-    public static <T> T runAs(String actor, java.util.function.Supplier<T> work) {
+    public static <T> T runAs(String actor, java.util.function.Supplier<T> work) { return runAs(actor, null, work); }
+
+    /** orgUnits: it sees those units only; null = every unit. */
+    public static <T> T runAs(String actor, java.util.List<String> orgUnits, java.util.function.Supplier<T> work) {
         var before = CURRENT.get();
-        CURRENT.set(new Caller(actor, Set.of("*"), before == null ? null : before.traceId(), before == null ? null : before.ip()));
+        CURRENT.set(new Caller(actor, Set.of("*"), before == null ? null : before.traceId(), before == null ? null : before.ip(), orgUnits));
         try {
             return work.get();
         } finally {

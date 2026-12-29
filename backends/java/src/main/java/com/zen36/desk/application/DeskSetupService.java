@@ -1,5 +1,6 @@
 package com.zen36.desk.application;
 
+import com.zen36.sharedkernel.Weekday;
 import static com.zen36.sharedkernel.Checks.clean;
 import static com.zen36.sharedkernel.Checks.longer;
 

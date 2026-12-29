@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (15 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (16 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: reporting on Java** (577 of 705 routes). The 16 reports of finance, tax, projects, banking and staff tickets give the same rows, totals and notes as .NET on `zen36_dev`. A module there declares reports with a `ReportSource` bean (`infrastructure/reports`). Schedules run with what their owner may see at that moment (`UserDirectory.rightsOf`). Next: `hms`, then `edu`, each with its own reports.
 - **2026-12-29: documents on Java** (566 of 705 routes). Every document answer on `zen36_dev` is the same as .NET's, and the files lie in the same places by their SHA-256. New for all modules there: `FileAnswer` (a kept file as an answer) and lists of words in the audit log. Found on the way and fixed in .NET: searching documents by tag answered 500. Next: `rpt`, so that healthcare and education can bring their reports with them.
 - **2026-12-29: staff tickets on Java** (553 of 705 routes). Every ticket answer on `zen36_dev` is the same as .NET's; the files lie in the same places. New for all modules there: `Notices` (news from a module's own log), `SoftDeletableEntity`, uploads up to 100 MB that are only read after the permission check. The ranking as a report waits for `rpt` (OP-07). Next: `edms`.
 - **2026-12-29: legal on Java** (532 of 705 routes). Every legal answer on `zen36_dev` is the same as .NET's. Next: `desk`.
@@ -714,11 +715,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | DK-11 | Files are not in Documents (`edms`) and are not scanned for viruses | open | open | open |
 | DK-12 | Those of deleted tickets are kept | open | – | open |
 
-**Reporting (rpt)** · Java: 0 of 11 routes
+**Reporting (rpt)** · Java: 11 of 11 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| RP-00 | The module itself: what .NET has today | done | done | open |
+| RP-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | RP-01 | Reports from the other modules (aged AR/AP, stock valuation, payroll register, depreciation schedule, POS Z report, CRM pipeline) | open | – | open |
 | RP-02 | Codes such as project, exam or payer are typed, not picked | open | open | open |
 | RP-03 | A schedule cannot be deleted, only switched off | open | open | open |
@@ -853,7 +854,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | OP-04 | Outbox/event bus to replace the idempotent cross-module posting stand-in | open | – | open |
 | OP-05 | Demo data not seeded yet: fee structures, exams, purchase/sales orders | open | – | – |
 | OP-06 | Production: generate the RSA key (`Auth:SigningKeyPath`) and set `Iam:BootstrapToken` via env/secrets, never git | open | – | open |
-| OP-07 | Ledger reports in the report catalogue and demo business data from Java: come with `rpt` and the other modules; until then `Zen36.Host seed-demo` | done | – | open |
+| OP-07 | Demo business data from Java: until then `Zen36.Host seed-demo` (the ledger's reports came with `rpt` on 2026-12-29) | done | – | open |
 | OP-09 | Posting took a second database connection from a pool of 10: about ten people posting at the same moment waited for each other until they timed out (found and proven 2026-12-29 with 20 at once; .NET has a pool of 100 and was not tried) | open | – | done 2026-12-29 |
 | OP-08 | A malformed request (missing or unknown field) gets the same status but names the field differently: .NET `errors.CertificateNo` without a code, Java `errors.body`/`errors.name` with `request.invalid` | open | – | open |
 

@@ -15,9 +15,11 @@ public final class FileAnswer {
 
     private FileAnswer() { }
 
-    public static ResponseEntity<Resource> of(Path content, String contentType, String fileName) {
+    public static ResponseEntity<Resource> of(Path content, String contentType, String fileName) { return of(new FileSystemResource(content), contentType, fileName); }
+
+    public static ResponseEntity<Resource> of(Resource content, String contentType, String fileName) {
         return ResponseEntity.ok().contentType(type(contentType)).header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
-            .body(new FileSystemResource(content));
+            .body(content);
     }
 
     /** As the browser of the sender said it, when that makes sense. */

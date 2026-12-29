@@ -1,10 +1,10 @@
 # backends/java
 
 Java 25 LTS + Spring Boot 4.2 + Spring Modulith 2.2 + Spring Data JPA (Hibernate, `ddl-auto=validate`). Same database,
-same routes, same JSON and error codes as `backends/dotnet`. Ported, level with .NET on 2026-12-29 (566 of the 705
+same routes, same JSON and error codes as `backends/dotnet`. Ported, level with .NET on 2026-12-29 (577 of the 705
 routes): the SQL migration runner; identity (sign-in, users, roles, maker-checker, organisation units, company details,
 settings that apply without a restart, notifications, the waiting list, mail to a folder, demo users); the client's modules and
-menu; and the whole ledger with credit and debit notes, refunds, use of credit and correcting what waits; fixed assets; tax; inventory; procurement; sales; point of sale; HR and payroll; CRM; projects; the bank back-office; legal; staff tickets; and documents. Every other module is
+menu; and the whole ledger with credit and debit notes, refunds, use of credit and correcting what waits; fixed assets; tax; inventory; procurement; sales; point of sale; HR and payroll; CRM; projects; the bank back-office; legal; staff tickets; documents; and reporting. Every other module is
 still .NET only (`.claude/notes/STATE.md`, "Gap register"). With the same `zen36.auth.signing-key-path` PEM as .NET
 `Auth:SigningKeyPath`, tokens work on both backends.
 

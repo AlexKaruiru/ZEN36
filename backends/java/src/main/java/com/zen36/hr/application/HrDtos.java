@@ -1,5 +1,6 @@
 package com.zen36.hr.application;
 
+import com.zen36.sharedkernel.Weekday;
 import com.zen36.hr.domain.*;
 import com.zen36.infrastructure.auditing.ApprovalStatus;
 import jakarta.validation.Valid;

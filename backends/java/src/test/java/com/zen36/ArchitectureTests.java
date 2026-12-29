@@ -24,7 +24,9 @@ class ArchitectureTests {
      * the client's modules for the menu.
      */
     private static final Set<String> SIGN_IN_ONLY = Set.of("AuthControllers.me", "AuthControllers.changePassword", "SystemController.modules", "Company.get", "Approvals.list",
-        "Notifications.list", "Notifications.count", "Notifications.read", "Notifications.preferences", "Notifications.setPreferences");
+        "Notifications.list", "Notifications.count", "Notifications.read", "Notifications.preferences", "Notifications.setPreferences",
+        // Reporting checks each report's own permission, and lists only the user's own runs and schedules without rpt.runs.view_all.
+        "ReportList.list", "ReportList.get", "ReportList.run", "ReportList.export", "ReportRuns.list", "ReportRuns.get", "ReportRuns.file", "ReportSchedules.list");
 
     @Test
     void every_endpoint_needs_a_known_permission() throws Exception {

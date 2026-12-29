@@ -1,5 +1,6 @@
 package com.zen36.hr.domain;
 
+import com.zen36.sharedkernel.Weekday;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;

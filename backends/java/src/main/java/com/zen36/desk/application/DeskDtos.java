@@ -1,5 +1,6 @@
 package com.zen36.desk.application;
 
+import com.zen36.sharedkernel.Weekday;
 import com.zen36.desk.domain.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;

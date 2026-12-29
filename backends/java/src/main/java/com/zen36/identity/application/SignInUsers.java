@@ -12,7 +12,21 @@ class SignInUsers implements UserDirectory {
 
     private final Store store;
 
-    SignInUsers(Store store) { this.store = store; }
+    private final AuthService auth;
+    private final OrganisationService organisation;
+
+    SignInUsers(Store store, AuthService auth, OrganisationService organisation) {
+        this.store = store;
+        this.auth = auth;
+        this.organisation = organisation;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserRights rightsOf(String userName) {
+        var user = store.first(AppUser.class, "select u from AppUser u where lower(u.userName) = lower(?1)", userName.strip());
+        return user == null || !user.canSignIn() ? UserRights.NONE : new UserRights(auth.permissionsFor(user), organisation.effectiveScope(user.getId()));
+    }
 
     @Override
     @Transactional(readOnly = true)

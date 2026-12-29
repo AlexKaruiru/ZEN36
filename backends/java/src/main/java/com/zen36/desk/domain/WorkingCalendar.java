@@ -1,5 +1,6 @@
 package com.zen36.desk.domain;
 
+import com.zen36.sharedkernel.Weekday;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
