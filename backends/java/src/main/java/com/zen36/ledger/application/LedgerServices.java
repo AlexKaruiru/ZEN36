@@ -199,6 +199,13 @@ public class LedgerServices implements PostingService, ChartOfAccounts {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<AccountInfo> activeAccounts() {
+        return store.list(Account.class, "select a from Account a where a.isActive = true order by a.code").stream()
+            .map(a -> new AccountInfo(a.getCode(), a.getName(), a.getType().name(), true)).toList();
+    }
+
+    @Override
     public List<AccountInfo> accounts(Collection<String> codes) {
         return byCodes(codes).values().stream().map(a -> new AccountInfo(a.getCode(), a.getName(), a.getType().name(), a.isActive())).toList();
     }

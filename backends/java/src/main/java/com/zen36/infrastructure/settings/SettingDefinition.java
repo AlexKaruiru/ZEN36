@@ -17,6 +17,11 @@ public record SettingDefinition(String key, SettingKind kind, String standard, I
         return new SettingDefinition(key, SettingKind.Number, Integer.toString(standard), min, max, List.of(), true, List.of());
     }
 
+    /** May be left empty. max: most characters. */
+    public static SettingDefinition text(String key, String standard, int max) {
+        return new SettingDefinition(key, SettingKind.Text, standard, null, max, List.of(), false, List.of());
+    }
+
     /** types: Asset, Liability, Equity, Income, Expense. */
     public static SettingDefinition account(String key, String... types) {
         return new SettingDefinition(key, SettingKind.Account, null, null, null, List.of(types), true, List.of());

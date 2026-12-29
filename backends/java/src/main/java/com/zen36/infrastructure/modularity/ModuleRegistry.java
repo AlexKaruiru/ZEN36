@@ -24,6 +24,7 @@ public class ModuleRegistry {
 
     public ModuleRegistry(Environment environment) throws IOException {
         var wanted = Binder.get(environment).bind("zen36.licensing.enabled-modules", Bindable.listOf(String.class)).orElse(List.of());
+        var needs = new java.util.HashMap<String, List<String>>();
         for (var resource : new PathMatchingResourcePatternResolver().getResources("classpath*:modules/*.json")) {
             try (var in = resource.getInputStream()) {
                 var node = JsonMapper.shared().readTree(in);
@@ -32,9 +33,17 @@ public class ModuleRegistry {
                 var module = new Module(node.path("code").asString(), node.path("name").asString(), node.path("dbSchema").asString(),
                     node.path("alwaysOn").asBoolean(false), List.copyOf(perms));
                 known.add(module.code());
+                node.path("dependsOn").forEach(d -> needs.computeIfAbsent(module.code(), c -> new ArrayList<>()).add(d.asString()));
                 if (module.alwaysOn() || wanted.contains(module.code())) {
                     enabled.add(module);
                     permissions.addAll(perms);
+                }
+            }
+        }
+        for (var module : enabled) {
+            for (var needed : needs.getOrDefault(module.code(), List.of())) {
+                if (!isEnabled(needed)) {
+                    throw new IllegalStateException("Module '" + module.code() + "' needs '" + needed + "': add it to zen36.licensing.enabled-modules.");
                 }
             }
         }

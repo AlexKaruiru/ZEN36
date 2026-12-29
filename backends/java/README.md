@@ -1,10 +1,10 @@
 # backends/java
 
 Java 25 LTS + Spring Boot 4.2 + Spring Modulith 2.2 + Spring Data JPA (Hibernate, `ddl-auto=validate`). Same database,
-same routes, same JSON and error codes as `backends/dotnet`. Ported, level with .NET on 2026-12-29 (191 of the 705
+same routes, same JSON and error codes as `backends/dotnet`. Ported, level with .NET on 2026-12-29 (248 of the 705
 routes): the SQL migration runner; identity (sign-in, users, roles, maker-checker, organisation units, company details,
 settings that apply without a restart, notifications, the waiting list, mail to a folder, demo users); the client's modules and
-menu; and the whole ledger with credit and debit notes, refunds, use of credit and correcting what waits. Every other module is
+menu; and the whole ledger with credit and debit notes, refunds, use of credit and correcting what waits; fixed assets; and tax. Every other module is
 still .NET only (`.claude/notes/STATE.md`, "Gap register"). With the same `zen36.auth.signing-key-path` PEM as .NET
 `Auth:SigningKeyPath`, tokens work on both backends.
 
@@ -56,6 +56,8 @@ zen36:
 ```
 
 Only migrations: add `migrate` (and `--zen36.licensing.enabled-modules=fin,hr,...` for more modules).
+A module that is not in that list is not loaded at all: no routes, entities or settings (`infrastructure/modularity/SwitchedOn`
+has the package and licence code of each).
 Demo roles and users (development only, password 123456): `seed-demo` instead of `migrate`. Demo business data comes from
 `Zen36.Host seed-demo` in .NET.
 Port 5081, so it can run next to the .NET backend (5080) on the same database.

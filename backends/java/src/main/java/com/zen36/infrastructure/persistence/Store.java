@@ -79,6 +79,15 @@ public class Store {
         return entity;
     }
 
+    /** The rows of a query locked until the transaction ends, in one go. Only for rows this transaction has not read yet: those keep their old values. */
+    public <T> List<T> lockList(Class<T> type, String jpql, Object... args) {
+        var query = em.createQuery(jpql, type).setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        for (var i = 0; i < args.length; i++) {
+            query.setParameter(i + 1, args[i]);
+        }
+        return query.getResultList();
+    }
+
     /** Locks in id order (PostgreSQL's uuid order), so two callers cannot block each other. Missing ids are left out. */
     public <T> List<T> lockAll(Class<T> type, Collection<UUID> ids) {
         var locked = new ArrayList<T>();

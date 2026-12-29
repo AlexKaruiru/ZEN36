@@ -1,12 +1,24 @@
 package com.zen36;
 
+import com.zen36.infrastructure.modularity.SwitchedOffFilter;
 import java.util.Arrays;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.TypeExcludeFilter;
+import org.springframework.context.annotation.ComponentScan.Filter;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.modulith.Modulithic;
 
-/** Java counterpart of Zen36.Host. Each sub-package (ledger, hr, ...) is one Spring Modulith module. */
-@SpringBootApplication
+/** Java counterpart of Zen36.Host. Each sub-package (ledger, hr, ...) is one Spring Modulith module; those a client does not have are not loaded. */
+@Modulithic
+@SpringBootConfiguration
+@EnableAutoConfiguration
+@ComponentScan(excludeFilters = {@Filter(type = FilterType.CUSTOM, classes = TypeExcludeFilter.class), @Filter(type = FilterType.CUSTOM, classes = AutoConfigurationExcludeFilter.class),
+    @Filter(type = FilterType.CUSTOM, classes = SwitchedOffFilter.class)})
 public class Zen36Application {
 
     public static void main(String[] args) {

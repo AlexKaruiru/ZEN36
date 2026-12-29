@@ -1,6 +1,7 @@
 package com.zen36.ledger.application;
 
 import com.zen36.infrastructure.settings.Live;
+import com.zen36.infrastructure.persistence.DocumentNumbers;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.ledger.contracts.PostingService.PostingLine;
 import com.zen36.ledger.domain.Account;
@@ -18,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.IntFunction;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /** What receivables, payables and bank documents share: numbering, pricing with tax, base-currency totals, aging buckets. */
@@ -32,20 +32,18 @@ class DocumentSupport {
     record Aging(BigDecimal current, BigDecimal days1To30, BigDecimal days31To60, BigDecimal days61To90, BigDecimal over90, BigDecimal total) { }
 
     private final Store store;
-    private final JdbcClient jdbc;
+    private final DocumentNumbers numbers;
     private final Live<LedgerOptions> options;
 
-    DocumentSupport(Store store, JdbcClient jdbc, Live<LedgerOptions> options) {
+    DocumentSupport(Store store, DocumentNumbers numbers, Live<LedgerOptions> options) {
         this.store = store;
-        this.jdbc = jdbc;
+        this.numbers = numbers;
         this.options = options;
     }
 
     /** PREFIX-000123. Gap-free: the counter row stays locked until the transaction ends. */
     String nextNumber(String series, String prefix) {
-        var number = jdbc.sql("INSERT INTO ledger.document_counters (series, last_number) VALUES (?, 1)"
-            + " ON CONFLICT (series) DO UPDATE SET last_number = ledger.document_counters.last_number + 1 RETURNING last_number").param(series).query(Long.class).single();
-        return prefix + "-" + "%06d".formatted(number);
+        return numbers.next("ledger", series, prefix);
     }
 
     /** Net (rounded) and tax on top per line, in the document's currency; every account must exist. */

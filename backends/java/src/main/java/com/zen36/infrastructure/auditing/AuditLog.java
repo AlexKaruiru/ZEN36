@@ -91,6 +91,7 @@ public class AuditLog implements PostInsertEventListener, PostUpdateEventListene
     private static Object plain(Object value) {
         return switch (value) {
             case null -> null;
+            case com.zen36.sharedkernel.Numbered e -> e.number();
             case Enum<?> e -> e.ordinal();
             case Number n -> n;
             case Boolean b -> b;

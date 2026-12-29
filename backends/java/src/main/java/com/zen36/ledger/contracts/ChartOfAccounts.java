@@ -9,6 +9,9 @@ public interface ChartOfAccounts {
     /** The accounts found; missing codes are simply absent. */
     List<AccountInfo> accounts(Collection<String> codes);
 
+    /** Active ones by code, for the lists in other modules' forms (IAccountList in .NET). */
+    List<AccountInfo> activeAccounts();
+
     /** type: Asset, Liability, Equity, Income or Expense. */
     record AccountInfo(String code, String name, String type, boolean isActive) { }
 }

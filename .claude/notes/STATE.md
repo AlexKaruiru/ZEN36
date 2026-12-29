@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (2 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (4 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,10 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: fixed assets and tax on Java** (248 of 705 routes; `fin`, `iam`, `fa`, `tax`). A module that is not in
+  `zen36.licensing.enabled-modules` is not loaded at all (no routes, tables, settings): a new module package needs its line in
+  `infrastructure/modularity/SwitchedOn.java`, or the server does not start. Next in dependency order: `inv`, `proc`, `sales`.
+  With the dev header `X-Dev-User` every permission is granted on both backends: never use it to try a refusal on `zen36_dev`.
 - **2026-12-29: Java level with .NET for `fin` and `iam`** (191 of 705 routes), tried with the same screens on `zen36_dev`:
   the frontend works on it unchanged. Next: the other modules in dependency order (tax, fixed assets, inventory, procurement,
   sales, ...). A good check after each: ask both backends the same GETs on the same database and compare field by field.
@@ -353,11 +357,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | CB-06 | Cheque register | open | open | open |
 | CB-07 | Lists stop at the newest 1000 | open | open | open |
 
-**Fixed assets (fa)** · Java: 0 of 37 routes
+**Fixed assets (fa)** · Java: 37 of 37 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| FA-00 | The module itself: what .NET has today | done | done | open |
+| FA-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | FA-01 | Part-month (pro-rata) depreciation | open | open | open |
 | FA-02 | Separate tax depreciation book | open | open | open |
 | FA-03 | Partial disposal | open | open | open |
@@ -499,11 +503,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | HR-51 | Attendance: the duty rosters of education and hospital do not read leave | open | – | open |
 | HR-52 | Rest of HR scope: org structure, performance, training, discipline | open | open | open |
 
-**Tax (tax)** · Java: 0 of 20 routes
+**Tax (tax)** · Java: 20 of 20 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| TX-00 | The module itself: what .NET has today | done | done | open |
+| TX-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | TX-01 | Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes | open | open | open |
 | TX-02 | ITax upload files in the exact VAT3/WHT templates (today rpt CSV with the same columns), annual income tax and installment tax, amended returns, penalties and interest | open | open | open |
 | TX-03 | Withholding deducted automatically on AP payments (rates per supplier/service) and posted to a WHT payable account | open | open | open |
@@ -516,6 +520,9 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | TX-10 | Due dates moved for weekends/public holidays (today the plain day) | open | – | open |
 | TX-11 | Input VAT time limit (claim within 6 months), excluding purchases without PIN, multi-company / branch PINs | open | open | open |
 | TX-12 | Other countries (Uganda EFRIS, Tanzania VFD...) as swap-in gateways and obligation sets | open | open | open |
+| TX-13 | The four tax reports (VAT sales, VAT purchases, withholding, filing calendar) come with `rpt` | done | done | open |
+| TX-14 | Amounts owed from payroll: the place to plug in is there (`PayrollTaxSource`), `hr` fills it | done | done | open |
+| TX-15 | On a 1280 px wide screen the Void button of the certificates list needs scrolling sideways | – | open | – |
 
 **CRM (crm)** · Java: 0 of 35 routes
 
@@ -825,6 +832,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | OP-05 | Demo data not seeded yet: fee structures, exams, purchase/sales orders | open | – | – |
 | OP-06 | Production: generate the RSA key (`Auth:SigningKeyPath`) and set `Iam:BootstrapToken` via env/secrets, never git | open | – | open |
 | OP-07 | Ledger reports in the report catalogue and demo business data from Java: come with `rpt` and the other modules; until then `Zen36.Host seed-demo` | done | – | open |
+| OP-08 | A malformed request (missing or unknown field) gets the same status but names the field differently: .NET `errors.CertificateNo` without a code, Java `errors.body`/`errors.name` with `request.invalid` | open | – | open |
 
 **Databases made before a feature** (`seed-demo` adds missing users, not permissions; the office `zen36_dev` has all of these)
 
