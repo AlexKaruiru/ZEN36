@@ -172,6 +172,8 @@ public sealed class DeskApiTests(PostgresApiFixture fixture) : IClassFixture<Pos
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var span = $"from={today.AddDays(-2):yyyy-MM-dd}&to={today.AddDays(2):yyyy-MM-dd}";
         await Expect(await maker.GetAsync($"/api/v1/desk/performance?{span}", Ct), HttpStatusCode.Forbidden);
+        await Expect(await hr.GetAsync("/api/v1/desk/performance", Ct), HttpStatusCode.BadRequest);
+        await Expect(await hr.GetAsync("/api/v1/desk/performance?from=9999-12-30&to=9999-12-31", Ct), HttpStatusCode.BadRequest);
         var row = Assert.Single((await Expect(await hr.GetAsync($"/api/v1/desk/performance?{span}", Ct))).EnumerateArray());
         Assert.Equal((1, "cashier", 1, 1, 0m, 1),
             (row.GetProperty("rank").GetInt32(), row.GetProperty("person").GetString(), row.GetProperty("solved").GetInt32(), row.GetProperty("late").GetInt32(), row.GetProperty("onTimePercent").GetDecimal(), row.GetProperty("reopened").GetInt32()));

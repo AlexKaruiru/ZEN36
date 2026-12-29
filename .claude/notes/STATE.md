@@ -559,7 +559,7 @@ a solved ticket closes by itself after 7 days (setting); whoever made, has, had 
 - [ ] Assigning to a team or department; a ticket made from another module's record
 - [ ] Working hours per branch; countries with summer time (`Desk:UtcOffset` is fixed)
 - [ ] Files are not in Documents (`edms`) and are not scanned for viruses; those of deleted tickets are kept
-- [ ] The same roles in an existing database do not get `desk.*` by themselves: give it to them on the Roles screen
+- [x] The same roles in an existing database do not get `desk.*` by themselves: given to the demo roles in `zen36_dev` (2026-12-29); any other old database: on the Roles screen
 
 **Cross-cutting**
 - [x] Demo users for Development: `Zen36.Host seed-demo` (9 levels, password 123456; STARTING.md "Test data")

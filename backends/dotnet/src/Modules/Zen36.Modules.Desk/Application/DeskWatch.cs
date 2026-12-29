@@ -107,7 +107,8 @@ public sealed class DeskPerformanceService(IDeskStore store, DeskSetupService se
 
     public async Task<Result<IReadOnlyList<StaffPerformanceDto>>> RankAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
-        if (to < from || to.DayNumber - from.DayNumber > 1100)
+        // A day left out arrives as year 1; the ends of the calendar cannot be turned into a moment.
+        if (from.Year < 1900 || to.Year > 9000 || to < from || to.DayNumber - from.DayNumber > 1100)
         {
             return DeskErrors.Invalid("Choose a first and a last day, at most three years apart.");
         }
