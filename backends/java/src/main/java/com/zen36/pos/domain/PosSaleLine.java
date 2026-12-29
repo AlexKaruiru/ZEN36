@@ -1,0 +1,109 @@
+package com.zen36.pos.domain;
+
+import static com.zen36.sharedkernel.Checks.code;
+import static com.zen36.sharedkernel.Checks.fits;
+import static com.zen36.sharedkernel.Checks.unfit;
+
+import com.zen36.ledger.contracts.TaxCalculator.TaxResult;
+import com.zen36.sharedkernel.Ids;
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.UUID;
+
+/** One item on a receipt. */
+@Entity
+@Table(name = "sale_lines", schema = "pos")
+public class PosSaleLine {
+
+    @Id
+    @Column(name = "id", nullable = false)
+    private UUID id = Ids.newId();
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "sale_id", nullable = false)
+    private PosSale parent;
+
+    @Column(name = "line_no", nullable = false)
+    private int lineNo;
+
+    @Column(name = "item_code", nullable = false, length = 20)
+    private String itemCode;
+
+    @Column(name = "description", nullable = false, length = 200)
+    private String description;
+
+    @Column(name = "quantity", nullable = false, precision = 19, scale = 4)
+    private BigDecimal quantity = BigDecimal.ZERO;
+
+    @Column(name = "unit_price", nullable = false, precision = 19, scale = 4)
+    private BigDecimal unitPrice = BigDecimal.ZERO;
+
+    @Column(name = "gross", nullable = false, precision = 19, scale = 4)
+    private BigDecimal gross = BigDecimal.ZERO;
+
+    @Column(name = "net", nullable = false, precision = 19, scale = 4)
+    private BigDecimal net = BigDecimal.ZERO;
+
+    @Column(name = "tax", nullable = false, precision = 19, scale = 4)
+    private BigDecimal tax = BigDecimal.ZERO;
+
+    @Column(name = "tax_code", length = 20)
+    private String taxCode;
+
+    @Column(name = "output_tax_account_code", length = 20)
+    private String outputTaxAccountCode;
+
+    protected PosSaleLine() { }
+
+    /** Gross = quantity x tax-inclusive unit price, rounded to cents; all of it net until a tax code splits it. */
+    public PosSaleLine(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice) {
+        if (!PosErrors.codeFits(itemCode) || unfit(description, 200)) {
+            throw PosErrors.TEXT_INVALID.toException();
+        }
+        if (quantity.signum() <= 0 || !fits(quantity, 4) || !PosErrors.isMoney(unitPrice)) {
+            throw PosErrors.AMOUNT_INVALID.toException();
+        }
+        this.lineNo = lineNo;
+        this.itemCode = code(itemCode);
+        this.description = description.trim();
+        this.quantity = quantity;
+        this.unitPrice = unitPrice;
+        gross = quantity.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
+        net = gross;
+    }
+
+    public void applyTax(TaxResult result) {
+        taxCode = result.taxCode();
+        net = result.net();
+        tax = result.tax();
+        outputTaxAccountCode = result.outputAccountCode();
+    }
+
+    PosSaleLine of(PosSale sale) {
+        parent = sale;
+        return this;
+    }
+
+    public UUID getId() { return id; }
+
+    public int getLineNo() { return lineNo; }
+
+    public String getItemCode() { return itemCode; }
+
+    public String getDescription() { return description; }
+
+    public BigDecimal getQuantity() { return quantity; }
+
+    public BigDecimal getUnitPrice() { return unitPrice; }
+
+    public BigDecimal getGross() { return gross; }
+
+    public BigDecimal getNet() { return net; }
+
+    public BigDecimal getTax() { return tax; }
+
+    public String getTaxCode() { return taxCode; }
+
+    public String getOutputTaxAccountCode() { return outputTaxAccountCode; }
+}
