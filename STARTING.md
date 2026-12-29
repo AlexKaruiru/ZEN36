@@ -109,6 +109,7 @@ to change it), with no forced change and no expiry. It refuses to run outside De
 | sales | SALESPERSON | CRM with their own opportunities; sees sales orders |
 | legal | LEGAL_OFFICER | contracts, cases, obligations and lawyers' fees except approvals; documents |
 | banking | BANK_OPERATIONS | core banking access, daily GL totals and mapping except approvals |
+| buyer | BUYER | purchase orders, goods receipts, returns and supplier invoices except approvals; no ledger, no stock |
 | store | STOREKEEPER | inventory (no approvals), goods receipts, deliveries |
 | cashier | CASHIER | POS: open/close shift, sell |
 | school | SCHOOL_ADMIN | everything in the school, no ledger |

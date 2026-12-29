@@ -59,6 +59,8 @@ public sealed class DemoUsersApiTests(PostgresApiFixture fixture) : IClassFixtur
             ("legal", "/api/v1/edms/folders", "/api/v1/ledger/ap/bills"),
             ("banking", "/api/v1/bnk/choices", "/api/v1/hr/employees"),
             ("approver", "/api/v1/bnk/access/requests", "/api/v1/no-such-thing"),
+            ("buyer", "/api/v1/proc/choices", "/api/v1/ledger/ap/suppliers"), // names to choose from, not the ledger or the stock
+            ("buyer", "/api/v1/proc/purchase-orders", "/api/v1/inv/items"),
             ("store", "/api/v1/inv/items", "/api/v1/hr/employees"),
             ("store", "/api/v1/inv/accounts", "/api/v1/ledger/accounts"), // names to choose from, not the ledger
             ("cashier", "/api/v1/pos/tills", "/api/v1/ledger/accounts"),

@@ -28,6 +28,7 @@ public sealed class DemoUserSeeder(IIdentityRepository store, IIdentityUnitOfWor
         ("SALESPERSON", "Salesperson", "sales", ["crm.", "-crm.opportunities.view_all", "sales.orders.view", "core.mail.send", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]), // own opportunities only
         ("LEGAL_OFFICER", "Legal officer", "legal", ["legal.", "edms.", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
         ("BANK_OPERATIONS", "Bank operations officer", "banking", ["bnk.", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
+        ("BUYER", "Purchasing officer", "buyer", ["proc.", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
         ("STOREKEEPER", "Storekeeper", "store", ["inv.", "proc.receipts.edit", "proc.orders.view", "sales.deliveries.edit", "sales.orders.view", "-.approve", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
         ("CASHIER", "Cashier", "cashier", ["pos.view", "pos.shifts.open", "pos.shifts.close", "pos.sales.create", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),
         ("SCHOOL_ADMIN", "School administrator", "school", ["edu.", "desk.tickets.use", "hr.leave.request", "hr.attendance.clock"]),

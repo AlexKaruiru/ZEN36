@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Xunit;
 using Zen36.Infrastructure.Common.Security;
@@ -30,7 +31,7 @@ public sealed class NotificationApiTests(PostgresApiFixture fixture) : IClassFix
         return JsonDocument.Parse(text).RootElement.Clone();
     }
 
-    /// <summary>What the worker does every few seconds; beside it, as in a second copy of the API.</summary>
+    /// <summary>What the worker does every few seconds.</summary>
     private async Task Run(Func<NotificationDispatcher, Task> step)
     {
         using var actor = SystemActor.Begin("system:notifications");
@@ -63,6 +64,8 @@ public sealed class NotificationApiTests(PostgresApiFixture fixture) : IClassFix
             Assert.True(seeded.IsSuccess);
         }
 
+        // The API's own worker could run between two steps below, and mail the first record before the second is there.
+        await fixture.Factory.Services.GetServices<IHostedService>().Single(s => s.GetType().Name == "NotificationWorker").StopAsync(Ct);
         await Run(d => d.TellChangesAsync(Ct)); // the first run only notes the time
         var (maker, checker) = (Client("accountant"), Client("approver"));
         await Expect(await maker.PostAsJsonAsync("/api/v1/ledger/currencies", new { code = "KES", name = "Kenya shilling", isBase = true }, Ct), HttpStatusCode.Created);
