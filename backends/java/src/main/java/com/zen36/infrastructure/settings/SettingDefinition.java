@@ -30,6 +30,9 @@ public record SettingDefinition(String key, SettingKind kind, String standard, I
         return new SettingDefinition(key, SettingKind.Account, null, null, null, List.of(types), true, List.of());
     }
 
+    /** The code of a warehouse in Inventory. */
+    public static SettingDefinition warehouse(String key) { return new SettingDefinition(key, SettingKind.Warehouse, null, null, null, List.of(), true, List.of()); }
+
     /** Does this record (e.g. "fin.ar_invoice") need a second person? Read by the approval policy. */
     public static SettingDefinition approval(String recordType) {
         var dot = recordType.indexOf('.');

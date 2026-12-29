@@ -21,7 +21,7 @@ public final class SwitchedOn {
         Map.entry("identity", "core"), Map.entry("ledger", "fin"), Map.entry("fixedassets", "fa"), Map.entry("tax", "tax"),
         Map.entry("inventory", "inv"), Map.entry("procurement", "proc"), Map.entry("sales", "sales"), Map.entry("pos", "pos"),
         Map.entry("hr", "hr"), Map.entry("crm", "crm"), Map.entry("projects", "prj"), Map.entry("banking", "bnk"), Map.entry("legal", "legal"),
-        Map.entry("desk", "desk"), Map.entry("edms", "edms"), Map.entry("reporting", "rpt"));
+        Map.entry("desk", "desk"), Map.entry("edms", "edms"), Map.entry("reporting", "rpt"), Map.entry("healthcare", "hms"));
 
     /** Always on, or no module at all. */
     private static final Set<String> ALWAYS = Set.of("core", "fin");

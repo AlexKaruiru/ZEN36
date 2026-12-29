@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (16 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (17 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: healthcare on Java** (622 of 705 routes), with its five reports. A change to a visit, an order or a bill locks the visit first, so two people at once cannot bill it twice or take the same bed. The clinical part of a visit is left out for those without `hms.clinical` or `hms.triage`, as in .NET. Next: `edu`, the last module.
 - **2026-12-29: reporting on Java** (577 of 705 routes). The 16 reports of finance, tax, projects, banking and staff tickets give the same rows, totals and notes as .NET on `zen36_dev`. A module there declares reports with a `ReportSource` bean (`infrastructure/reports`). Schedules run with what their owner may see at that moment (`UserDirectory.rightsOf`). Next: `hms`, then `edu`, each with its own reports.
 - **2026-12-29: documents on Java** (566 of 705 routes). Every document answer on `zen36_dev` is the same as .NET's, and the files lie in the same places by their SHA-256. New for all modules there: `FileAnswer` (a kept file as an answer) and lists of words in the audit log. Found on the way and fixed in .NET: searching documents by tag answered 500. Next: `rpt`, so that healthcare and education can bring their reports with them.
 - **2026-12-29: staff tickets on Java** (553 of 705 routes). Every ticket answer on `zen36_dev` is the same as .NET's; the files lie in the same places. New for all modules there: `Notices` (news from a module's own log), `SoftDeletableEntity`, uploads up to 100 MB that are only read after the permission check. The ranking as a report waits for `rpt` (OP-07). Next: `edms`.
@@ -621,11 +622,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PJ-15 | Retentions on milestone invoices, progress billing by % complete, credit notes for a project invoice, multi-currency projects | open | open | open |
 | PJ-16 | Team members linked to `iam` users / `hr` staff (today free-text user names) | open | open | open |
 
-**Healthcare (hms)** · Java: 0 of 45 routes
+**Healthcare (hms)** · Java: 45 of 45 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| HM-00 | The module itself: what .NET has today | done | done | open |
+| HM-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | HM-01 | A visit is closed when it is billed, before its invoices are approved in receivables: if they are rejected the visit cannot be billed again | open | – | open |
 | HM-02 | An appointment's day is the UTC day: one before 03:00 in Kenya shows on the day before | open | – | open |
 | HM-03 | `PUT visits/{no}/pre-auth` takes the number as `?number=` and silently ignores a JSON body | open | – | open |
