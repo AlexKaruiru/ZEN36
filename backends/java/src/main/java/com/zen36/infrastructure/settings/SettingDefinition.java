@@ -22,6 +22,9 @@ public record SettingDefinition(String key, SettingKind kind, String standard, I
         return new SettingDefinition(key, SettingKind.Text, standard, null, max, List.of(), false, List.of());
     }
 
+    /** The code of a currency in the ledger. */
+    public static SettingDefinition currency(String key, String standard) { return new SettingDefinition(key, SettingKind.Currency, standard, null, null, List.of(), true, List.of()); }
+
     /** types: Asset, Liability, Equity, Income, Expense. */
     public static SettingDefinition account(String key, String... types) {
         return new SettingDefinition(key, SettingKind.Account, null, null, null, List.of(types), true, List.of());

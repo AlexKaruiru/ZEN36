@@ -14,5 +14,5 @@ public interface ModuleParts {
     List<SettingDefinition> settings();
 
     /** This module's records with approval, so that people hear when one waits for them or is decided. */
-    List<ApprovalNotice<?>> approvalNotices();
+    default List<ApprovalNotice<?>> approvalNotices() { return List.of(); }
 }

@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (9 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (10 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: CRM on Java** (459 of 705 routes). Every CRM answer on `zen36_dev` is the same as .NET's. Next: `prj`.
 - **2026-12-29: HR and payroll on Java** (424 of 705 routes). Clock codes, device keys and PINs are hashed exactly as in .NET, so either backend reads the
   same tables. Comparing with .NET found two things the tests could not, both fixed for every Java module in `application.yml`: a time of day was stored three
   hours off, and a yes/no or number left out of a request was refused. Next: `crm`.
@@ -537,14 +538,14 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | TX-11 | Input VAT time limit (claim within 6 months), excluding purchases without PIN, multi-company / branch PINs | open | open | open |
 | TX-12 | Other countries (Uganda EFRIS, Tanzania VFD...) as swap-in gateways and obligation sets | open | open | open |
 | TX-13 | The four tax reports (VAT sales, VAT purchases, withholding, filing calendar) come with `rpt` | done | done | open |
-| TX-14 | Amounts owed from payroll: the place to plug in is there (`PayrollTaxSource`), `hr` fills it | done | done | open |
+| TX-14 | Amounts owed from payroll: the place to plug in is there (`PayrollTaxSource`), `hr` fills it | done | done | done 2026-12-29 |
 | TX-15 | On a 1280 px wide screen the Void button of the certificates list needs scrolling sideways | – | open | – |
 
-**CRM (crm)** · Java: 0 of 35 routes
+**CRM (crm)** · Java: 35 of 35 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| CR-00 | The module itself: what .NET has today | done | done | open |
+| CR-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | CR-01 | Leads, accounts and tickets are still visible to everyone in CRM | open | open | open |
 | CR-02 | Change a ticket (subject, priority, contact) | open | open | open |
 | CR-03 | Take a contact who left off the list | open | open | open |
