@@ -243,7 +243,7 @@ Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 bui
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
-provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (11 of 18 modules) is not in it.
+provider, accountant, server) is not done; a change of score names its reason and date. .NET and frontend together; Java (12 of 18 modules) is not in it.
 Judged from the open list below, the test suites and the browser trials, not from a fresh review of the code.
 
 | Area | Score | What holds it down |
@@ -273,6 +273,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Testing and quality | 72% | no scripted browser tests, no CI, no month walked end to end, no load test |
 | Operations | 35% | no server, deployment guide, backup and restore, or alerts; one compose file, /health and logs |
 
+- **2026-12-29: banking on Java** (510 of 705 routes). Every banking answer on `zen36_dev` is the same as .NET's. The journal and the day of GL totals are saved together there (BK-01). Next: `legal`.
 - **2026-12-29: projects on Java** (486 of 705 routes). Every projects answer on `zen36_dev` is the same as .NET's. Next: `bnk`.
 - **2026-12-29: CRM on Java** (459 of 705 routes). Every CRM answer on `zen36_dev` is the same as .NET's. Next: `prj`.
 - **2026-12-29: HR and payroll on Java** (424 of 705 routes). Clock codes, device keys and PINs are hashed exactly as in .NET, so either backend reads the
@@ -671,12 +672,12 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ED-16 | SMS results to guardians (needs notifications) | open | open | open |
 | ED-17 | Reports filter by campus scope (today slips/merit list/students list do; reports show every stream) | open | – | open |
 
-**Bank back-office (bnk)** · Java: 0 of 24 routes
+**Bank back-office (bnk)** · Java: 24 of 24 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| BK-00 | The module itself: what .NET has today | done | done | open |
-| BK-01 | The journal and the day are saved separately: if saving the day fails after the journal is posted, removing and importing that day again would meet the old journal | open | – | open |
+| BK-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
+| BK-01 | The journal and the day are saved separately: if saving the day fails after the journal is posted, removing and importing that day again would meet the old journal | open | – | done 2026-12-29 |
 | BK-02 | A posted day shows today's account mapping, not the one it was posted with | open | open | open |
 | BK-03 | One person with both the import and the post permission can import and post a day alone (no second person) | open | – | open |
 | BK-04 | A rejected request comes back at every comparison with HR | open | open | open |
