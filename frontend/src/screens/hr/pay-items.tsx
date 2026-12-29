@@ -8,6 +8,7 @@ import { Button, type Column, DataTable, EmptyState, PageHeader } from "@/compon
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import type { PayItem } from "@/lib/api/hr/payroll";
 import { msg } from "@/lib/i18n/msg";
+import { KenyanItemsDialog, missingKenyan } from "./kenyan-items";
 import { PayItemDialog } from "./pay-item-dialog";
 import { howText, paths, usePayItems } from "./shared";
 
@@ -33,7 +34,8 @@ export default function PayItemsScreen() {
   const { open } = useWorkspace();
   const canEdit = useCan("hr.pay_items.edit");
   const items = usePayItems();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"one" | "kenyan" | null>(null);
+  const kenyanLeft = items.data && missingKenyan(items.data).length > 0;
   return (
     <>
       <PageHeader
@@ -41,10 +43,17 @@ export default function PayItemsScreen() {
         description={msg("pay.items.intro")}
         actions={
           canEdit && (
-            <Button onClick={() => setAdding(true)}>
-              <Plus aria-hidden />
-              {msg("pay.item.new")}
-            </Button>
+            <>
+              {kenyanLeft && (
+                <Button variant="secondary" onClick={() => setAdding("kenyan")}>
+                  {msg("pay.kenya")}
+                </Button>
+              )}
+              <Button onClick={() => setAdding("one")}>
+                <Plus aria-hidden />
+                {msg("pay.item.new")}
+              </Button>
+            </>
           )
         }
       />
@@ -61,8 +70,11 @@ export default function PayItemsScreen() {
           />
         )}
       </QueryState>
-      {adding && (
-        <PayItemDialog onClose={() => setAdding(false)} onSaved={(i) => open(`${paths.items}/${i.code}`)} />
+      {adding === "kenyan" && items.data && (
+        <KenyanItemsDialog items={items.data} onClose={() => setAdding(null)} />
+      )}
+      {adding === "one" && (
+        <PayItemDialog onClose={() => setAdding(null)} onSaved={(i) => open(`${paths.items}/${i.code}`)} />
       )}
     </>
   );

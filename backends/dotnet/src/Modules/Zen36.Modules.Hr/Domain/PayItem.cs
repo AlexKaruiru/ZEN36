@@ -26,6 +26,28 @@ public enum PayMethod
 
     /// <summary>Progressive bands on the basis (income tax), less a relief, never below 0, optionally capped.</summary>
     Bands,
+
+    /// <summary>The same amount for everybody who is paid, from the rate in force (a training levy per head).</summary>
+    Flat,
+}
+
+/// <summary>What an item is for the authorities: the monthly returns are put together by it, whatever the item is called.</summary>
+public enum PayrollTax
+{
+    /// <summary>Income tax (PAYE).</summary>
+    IncomeTax,
+
+    /// <summary>State pension (NSSF).</summary>
+    Pension,
+
+    /// <summary>State health insurance (SHIF).</summary>
+    Health,
+
+    /// <summary>Affordable housing levy.</summary>
+    HousingLevy,
+
+    /// <summary>Industrial training levy (NITA).</summary>
+    TrainingLevy,
 }
 
 public enum PayBasis
@@ -78,13 +100,16 @@ public sealed partial class PayItem : AuditableEntity
 
     public string? LiabilityAccountCode { get; private set; }
 
+    /// <summary>Goes on the return of this tax; null for everything else.</summary>
+    public PayrollTax? Tax { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     public IReadOnlyList<PayItemRate> Rates => _rates;
 
     public static Result<PayItem> Create(
         string code, string name, PayItemKind kind, PayMethod method, PayBasis basis, bool taxable, bool reducesTaxable, bool appliesToAll, int sequence,
-        string? expenseAccount, string? liabilityAccount, bool byDaysPaid = false)
+        string? expenseAccount, string? liabilityAccount, bool byDaysPaid = false, PayrollTax? tax = null)
     {
         var cleanCode = code?.Trim().ToUpperInvariant() ?? string.Empty;
         if (!CodePattern().IsMatch(cleanCode) || string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200)
@@ -96,7 +121,7 @@ public sealed partial class PayItem : AuditableEntity
         var liability = string.IsNullOrWhiteSpace(liabilityAccount) ? null : liabilityAccount.Trim();
         var valid = kind switch
         {
-            PayItemKind.Earning => method != PayMethod.Bands && basis == PayBasis.Basic && !reducesTaxable && expense is not null && liability is null,
+            PayItemKind.Earning => method is PayMethod.Fixed or PayMethod.Percent && basis == PayBasis.Basic && !reducesTaxable && expense is not null && liability is null,
             PayItemKind.Deduction => !taxable && expense is null && liability is not null,
             _ => !taxable && !reducesTaxable && expense is not null && liability is not null,
         };
@@ -110,16 +135,36 @@ public sealed partial class PayItem : AuditableEntity
             return HrErrors.ByDaysPaidInvalid;
         }
 
+        if (!TaxFits(tax, kind, method))
+        {
+            return HrErrors.PayrollTaxInvalid;
+        }
+
         return new PayItem
         {
             Code = cleanCode, Name = name.Trim(), Kind = kind, Method = method, Basis = basis, Taxable = taxable, ReducesTaxable = reducesTaxable,
-            AppliesToAll = appliesToAll, Sequence = sequence, ExpenseAccountCode = expense, LiabilityAccountCode = liability, ByDaysPaid = byDaysPaid,
+            AppliesToAll = appliesToAll, Sequence = sequence, ExpenseAccountCode = expense, LiabilityAccountCode = liability, ByDaysPaid = byDaysPaid, Tax = tax,
         };
     }
 
-    /// <summary>Name, order and accounts, from the next run on. How it is worked out never changes: that needs a new item.</summary>
-    public Result Update(string name, int sequence, string? expenseAccount, string? liabilityAccount, bool byDaysPaid = false)
+    /// <summary>Income tax and health are the employee's alone, the training levy the employer's; income tax goes by bands.</summary>
+    private static bool TaxFits(PayrollTax? tax, PayItemKind kind, PayMethod method) => tax switch
     {
+        null => true,
+        PayrollTax.IncomeTax => kind == PayItemKind.Deduction && method == PayMethod.Bands,
+        PayrollTax.Health => kind == PayItemKind.Deduction,
+        PayrollTax.TrainingLevy => kind == PayItemKind.EmployerCost,
+        _ => kind != PayItemKind.Earning,
+    };
+
+    /// <summary>Name, order and accounts, from the next run on. How it is worked out never changes: that needs a new item.</summary>
+    public Result Update(string name, int sequence, string? expenseAccount, string? liabilityAccount, bool byDaysPaid = false, PayrollTax? tax = null)
+    {
+        if (!TaxFits(tax, Kind, Method))
+        {
+            return HrErrors.PayrollTaxInvalid;
+        }
+
         if (byDaysPaid && (Kind != PayItemKind.Earning || Method != PayMethod.Fixed))
         {
             return HrErrors.ByDaysPaidInvalid;
@@ -140,13 +185,15 @@ public sealed partial class PayItem : AuditableEntity
         Name = name.Trim();
         Sequence = sequence;
         ByDaysPaid = byDaysPaid;
+        Tax = tax;
         ExpenseAccountCode = expense;
         LiabilityAccountCode = liability;
         return Result.Success();
     }
 
     /// <summary>Adds a rate version. Fixed items have no rates.</summary>
-    public Result AddRate(DateOnly effectiveFrom, decimal? rate, decimal? cap, decimal? relief, IReadOnlyList<(decimal From, decimal Rate)> bands)
+    public Result AddRate(DateOnly effectiveFrom, decimal? rate, decimal? cap, decimal? relief, IReadOnlyList<(decimal From, decimal Rate)> bands,
+        decimal? minimum = null, decimal? amount = null)
     {
         if (_rates.Any(r => r.EffectiveFrom == effectiveFrom))
         {
@@ -158,14 +205,15 @@ public sealed partial class PayItem : AuditableEntity
             PayMethod.Percent => rate is >= 0 and <= 100 && bands.Count == 0,
             PayMethod.Bands => rate is null && bands.Count > 0 && bands[0].From == 0
                 && bands.Zip(bands.Skip(1)).All(p => p.Second.From > p.First.From) && bands.All(b => b.Rate is >= 0 and <= 100),
+            PayMethod.Flat => amount is > 0 && rate is null && cap is null && bands.Count == 0,
             _ => false,
         };
-        if (!ok || cap < 0 || relief < 0 || (relief is not null && Method != PayMethod.Bands))
+        if (!ok || (amount is not null && Method != PayMethod.Flat) || (minimum is not null && Method != PayMethod.Percent) || minimum < 0 || minimum > cap || cap < 0 || relief < 0 || (relief is not null && Method != PayMethod.Bands))
         {
             return HrErrors.RateInvalid;
         }
 
-        _rates.Add(new PayItemRate(Id, effectiveFrom, rate, cap, relief, bands));
+        _rates.Add(new PayItemRate(Id, effectiveFrom, rate, cap, relief, bands, minimum, amount));
         return Result.Success();
     }
 
@@ -184,13 +232,15 @@ public sealed class PayItemRate : Entity
 
     private PayItemRate() { } // EF Core
 
-    internal PayItemRate(Guid payItemId, DateOnly effectiveFrom, decimal? rate, decimal? cap, decimal? relief, IReadOnlyList<(decimal From, decimal Rate)> bands)
+    internal PayItemRate(Guid payItemId, DateOnly effectiveFrom, decimal? rate, decimal? cap, decimal? relief, IReadOnlyList<(decimal From, decimal Rate)> bands, decimal? minimum, decimal? amount)
     {
         PayItemId = payItemId;
         EffectiveFrom = effectiveFrom;
         Rate = rate;
         Cap = cap;
         Relief = relief;
+        Minimum = minimum;
+        Amount = amount;
         _bands.AddRange(bands.Select((b, i) => new PayItemBand(Id, i + 1, b.From, b.Rate)));
     }
 
@@ -205,6 +255,26 @@ public sealed class PayItemRate : Entity
 
     /// <summary>Bands only: subtracted from the banded amount (e.g. personal relief).</summary>
     public decimal? Relief { get; private set; }
+
+    /// <summary>Percent only: the least it is for whoever is paid anything.</summary>
+    public decimal? Minimum { get; private set; }
+
+    /// <summary>Flat only.</summary>
+    public decimal? Amount { get; private set; }
+
+    /// <summary>What the bands come to on a basis, before the relief.</summary>
+    public decimal OnBands(decimal basis)
+    {
+        var total = 0m;
+        var bands = _bands.OrderBy(b => b.LineNo).ToList();
+        for (var i = 0; i < bands.Count && basis > bands[i].FromAmount; i++)
+        {
+            var top = i + 1 < bands.Count ? Math.Min(basis, bands[i + 1].FromAmount) : basis;
+            total += (top - bands[i].FromAmount) * bands[i].Rate / 100m;
+        }
+
+        return total;
+    }
 
     public IReadOnlyList<PayItemBand> Bands => _bands;
 }

@@ -41,6 +41,8 @@ export const taxApi = {
       throw error;
     }),
   documents: (key: ReturnKey) => get<ReturnDocument[]>(`${one(key)}/documents`),
+  /** What payroll owes for a tax that is entered by hand; null when it has nothing. */
+  payrollAmount: (key: ReturnKey) => get<Schemas["PayrollAmountDto"]>(`${one(key)}/payroll-amount`),
   /** Works it out, or again while it is a draft; the amount only for a tax that is entered by hand. */
   prepare: ({ code, ...period }: ReturnKey, amount: number | null) =>
     send<TaxReturn>("POST", `${root}/returns`, { obligationCode: code, ...period, amount }),

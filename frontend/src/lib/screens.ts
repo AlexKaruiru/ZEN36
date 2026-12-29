@@ -1311,6 +1311,16 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/hr/payroll-runs")),
   },
   {
+    path: "/hr/payroll-returns",
+    title: "menu.hr.payroll_returns",
+    icon: Landmark,
+    module: "hr",
+    menu: true,
+    find: "find.hr.payroll_returns",
+    needs: ["hr.payroll.view"],
+    component: lazy(() => import("@/screens/hr/payroll-returns")),
+  },
+  {
     path: "/hr/payroll-runs/new",
     title: "pay.run.new",
     icon: Banknote,

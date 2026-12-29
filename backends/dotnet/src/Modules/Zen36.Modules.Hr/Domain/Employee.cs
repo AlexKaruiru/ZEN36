@@ -11,6 +11,12 @@ public sealed partial class Employee : AuditableEntity
     [GeneratedRegex(@"^\+[1-9][0-9]{7,14}$")]
     private static partial Regex PhonePattern();
 
+    [GeneratedRegex("^[A-Z][0-9]{9}[A-Z]$")]
+    private static partial Regex KraPinPattern();
+
+    [GeneratedRegex("^[A-Z0-9/-]{1,20}$")]
+    private static partial Regex NumberPattern();
+
     private readonly List<EmployeePayItem> _payItems = [];
 
     private Employee() { } // EF Core
@@ -43,6 +49,16 @@ public sealed partial class Employee : AuditableEntity
 
     /// <summary>The last day comes from a <see cref="Departure"/> and is changed there.</summary>
     public bool HasGivenNotice { get; private set; }
+
+    /// <summary>For the PAYE return and the yearly tax card.</summary>
+    public string? KraPin { get; private set; }
+
+    /// <summary>National ID or passport.</summary>
+    public string? IdNumber { get; private set; }
+
+    public string? NssfNumber { get; private set; }
+
+    public string? ShaNumber { get; private set; }
 
     public IReadOnlyList<EmployeePayItem> PayItems => _payItems;
 
@@ -113,6 +129,20 @@ public sealed partial class Employee : AuditableEntity
         }
 
         (UserName, Phone, DeviceNumber, MayWorkRemotely) = (Clean(userName)?.ToLowerInvariant(), number, Clean(deviceNumber)?.ToUpperInvariant(), mayWorkRemotely);
+        return Result.Success();
+    }
+
+    /// <summary>How the authorities know them. Empty: not given yet.</summary>
+    public Result SetTaxNumbers(string? kraPin, string? idNumber, string? nssfNumber, string? shaNumber)
+    {
+        static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim().ToUpperInvariant();
+        var (pin, id, nssf, sha) = (Clean(kraPin), Clean(idNumber), Clean(nssfNumber), Clean(shaNumber));
+        if ((pin is not null && !KraPinPattern().IsMatch(pin)) || new[] { id, nssf, sha }.Any(n => n is not null && !NumberPattern().IsMatch(n)))
+        {
+            return HrErrors.TaxNumbersInvalid;
+        }
+
+        (KraPin, IdNumber, NssfNumber, ShaNumber) = (pin, id, nssf, sha);
         return Result.Success();
     }
 

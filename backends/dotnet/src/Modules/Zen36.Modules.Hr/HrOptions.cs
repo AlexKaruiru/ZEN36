@@ -37,6 +37,9 @@ public sealed class HrOptions
     /// <summary>Income account for what is taken from final pay because it was not given back.</summary>
     public string NotReturnedAccountCode { get; set; } = string.Empty;
 
+    /// <summary>What was not given back is only taken until all deductions reach two thirds of the pay (Kenya, Employment Act 2007 s. 19(3)).</summary>
+    public bool LimitDeductions { get; set; } = true;
+
     public ClockWithOptions ClockWith { get; set; } = new();
 }
 

@@ -16,7 +16,7 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229063720_AddLeavingAndPayDays";
+    public override string LastMigrationId => "20261229075518_AddPayrollTaxes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -603,10 +603,20 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("hire_date");
 
+                b.Property<string>("IdNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("id_number");
+
                 b.Property<string>("JobTitle")
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("job_title");
+
+                b.Property<string>("KraPin")
+                    .HasMaxLength(11)
+                    .HasColumnType("character varying(11)")
+                    .HasColumnName("kra_pin");
 
                 b.Property<bool>("MayWorkRemotely")
                     .HasColumnType("boolean")
@@ -627,10 +637,20 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<string>("NssfNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("nssf_number");
+
                 b.Property<string>("Phone")
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("phone");
+
+                b.Property<string>("ShaNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("sha_number");
 
                 b.Property<string>("UserName")
                     .HasMaxLength(100)
@@ -1130,6 +1150,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("sequence");
 
+                b.Property<string>("Tax")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("tax");
+
                 b.Property<bool>("Taxable")
                     .HasColumnType("boolean")
                     .HasColumnName("taxable");
@@ -1187,6 +1212,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<decimal?>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
                 b.Property<decimal?>("Cap")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
@@ -1195,6 +1225,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("EffectiveFrom")
                     .HasColumnType("date")
                     .HasColumnName("effective_from");
+
+                b.Property<decimal?>("Minimum")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("minimum");
 
                 b.Property<Guid>("PayItemId")
                     .HasColumnType("uuid")
@@ -1219,7 +1254,7 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("pay_item_rates", "hr", t =>
                     {
-                        t.HasCheckConstraint("ck_pay_item_rates_values", "(rate IS NULL OR rate BETWEEN 0 AND 100) AND (cap IS NULL OR cap >= 0) AND (relief IS NULL OR relief >= 0)");
+                        t.HasCheckConstraint("ck_pay_item_rates_values", "(rate IS NULL OR rate BETWEEN 0 AND 100) AND (cap IS NULL OR cap >= 0) AND (relief IS NULL OR relief >= 0) AND (minimum IS NULL OR minimum >= 0) AND (amount IS NULL OR amount > 0)");
                     });
             });
 

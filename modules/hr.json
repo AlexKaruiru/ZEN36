@@ -13,6 +13,7 @@
     { "id": "hr.employees", "label": "menu.hr.employees", "route": "/hr/employees" },
     { "id": "hr.pay_items", "label": "menu.hr.pay_items", "route": "/hr/pay-items" },
     { "id": "hr.payroll", "label": "menu.hr.payroll", "route": "/hr/payroll-runs" },
+    { "id": "hr.payroll_returns", "label": "menu.hr.payroll_returns", "route": "/hr/payroll-returns" },
     { "id": "hr.my_attendance", "label": "menu.hr.my_attendance", "route": "/hr/my-attendance" },
     { "id": "hr.my_leave", "label": "menu.hr.my_leave", "route": "/hr/my-leave" },
     { "id": "hr.leave", "label": "menu.hr.leave", "route": "/hr/leave" },

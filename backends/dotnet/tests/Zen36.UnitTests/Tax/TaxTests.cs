@@ -21,10 +21,11 @@ public sealed class TaxTests
     private readonly Gateway gateway = new();
     private readonly TaxOptions options = new() { Pin = "P000111222Z" };
     private readonly User user = new();
+    private readonly Payroll payroll = new();
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    private TaxComplianceService Tax => new(store, store, register, user, new Clock(), Options.Create(options));
+    private TaxComplianceService Tax => new(store, store, register, user, new Clock(), Options.Create(options), [payroll]);
 
     private EtimsService Etims => new(store, store, register, gateway, new Clock(), Options.Create(options));
 
@@ -35,6 +36,25 @@ public sealed class TaxTests
     }
 
     private static TaxDocumentLine L(string? code, decimal rate, decimal net) => new("Line", code, rate, net, decimal.Round(net * rate / 100, 2));
+
+    [Fact]
+    public async Task Payroll_taxes_start_from_what_payroll_owes()
+    {
+        await Tax.AddKenyaDefaultsAsync(null, Ct);
+        Assert.Equal(12345.60m, Ok(await Tax.PayrollAmountAsync("NITA", 2027, 2, Ct)).Amount);
+        Assert.Equal(12345.60m, Ok(await Tax.PrepareAsync(new("NITA", 2027, 2), Ct)).Payable); // no amount given: payroll's
+        Assert.Equal(100m, Ok(await Tax.PrepareAsync(new("NITA", 2027, 2, 100m), Ct)).Payable); // given: that one
+        Assert.Null(Ok(await Tax.PayrollAmountAsync("NSSF", 2027, 2, Ct)).Amount);
+        Assert.True((await Tax.PrepareAsync(new("NSSF", 2027, 2), Ct)).IsFailure);
+        Assert.Null(Ok(await Tax.PayrollAmountAsync("VAT", 2027, 2, Ct)).Amount);
+        Assert.True((await Tax.PayrollAmountAsync("NONE", 2027, 2, Ct)).IsFailure);
+    }
+
+    private sealed class Payroll : Zen36.SharedKernel.Payroll.IPayrollTaxSource
+    {
+        public Task<decimal?> OwedAsync(string code, int year, int month, CancellationToken cancellationToken) =>
+            Task.FromResult<decimal?>((code, year, month) == ("NITA", 2027, 2) ? 12345.60m : null);
+    }
 
     private void SeedLedger()
     {
@@ -49,8 +69,8 @@ public sealed class TaxTests
     public async Task Vat_return_brings_credit_forward_takes_withholding_vat_and_locks_once_filed()
     {
         SeedLedger();
-        Assert.Equal(8, (await Tax.AddKenyaDefaultsAsync(null, Ct)).Count);
-        Assert.Equal(8, (await Tax.AddKenyaDefaultsAsync(null, Ct)).Count); // nothing added twice
+        Assert.Equal(9, (await Tax.AddKenyaDefaultsAsync(null, Ct)).Count);
+        Assert.Equal(9, (await Tax.AddKenyaDefaultsAsync(null, Ct)).Count); // nothing added twice
         Assert.Equal("tax.period_open", (await Tax.PrepareAsync(new("VAT", 2027, 3), Ct)).Error.Code);
 
         var jan = Ok(await Tax.PrepareAsync(new("VAT", 2027, 1), Ct));
@@ -100,7 +120,7 @@ public sealed class TaxTests
 
         Ok(await Tax.UpdateObligationAsync("TOT", new("Turnover tax", 20, false), Ct));
         var calendar = await Tax.CalendarAsync(2027, Ct);
-        Assert.Equal(7 * 12, calendar.Count);
+        Assert.Equal(8 * 12, calendar.Count);
         string Status(string code, int month) => calendar.Single(c => c.ObligationCode == code && c.Period == $"2027-{month:00}").Status;
         Assert.Equal(("Overdue", "Overdue", "Due", "Upcoming"), (Status("PAYE", 2), Status("NSSF", 1), Status("VAT", 2), Status("VAT", 3)));
         Assert.Equal(new DateOnly(2027, 3, 20), calendar.Single(c => c.ObligationCode == "VAT" && c.Period == "2027-02").DueDate);
@@ -113,7 +133,7 @@ public sealed class TaxTests
         await Tax.AddKenyaDefaultsAsync(new(2027, 2, 14), Ct);
         var calendar = await Tax.CalendarAsync(2027, Ct);
         Assert.DoesNotContain(calendar, c => c.Period == "2027-01");
-        Assert.Equal(8, calendar.Count(c => c.Period == "2027-02"));
+        Assert.Equal(9, calendar.Count(c => c.Period == "2027-02"));
         Assert.Equal("tax.invalid", (await Tax.PrepareAsync(new("VAT", 2027, 1), Ct)).Error.Code);
 
         CreateCertificateRequest Cert(string no, decimal tax) => new(CertificateDirection.Issued, WithholdingKind.IncomeTax, no, new(2027, 2, 10), "P052", "Stationers Ltd", null, 100_000, tax);

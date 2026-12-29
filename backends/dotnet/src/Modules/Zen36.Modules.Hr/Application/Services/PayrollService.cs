@@ -12,7 +12,7 @@ namespace Zen36.Modules.Hr.Application.Services;
 /// Monthly payroll: preview, create (payslips calculated and frozen), approve → one journal dated the period end
 /// (idempotency key per run, so a retry after a lost save returns the same journal).
 /// </summary>
-// Not yet: bank payment file, statutory returns, off-cycle runs other than final pay, net pay through cash and bank.
+// Not yet: bank payment file, off-cycle runs other than final pay, net pay through cash and bank.
 // TODO(auth): payslips are salary data; list/get need an hr.payroll.view permission once roles exist.
 public sealed class PayrollService(
     IHrRepository store,
@@ -123,7 +123,8 @@ public sealed class PayrollService(
         }
 
         return PayrollRun.Create(
-            number, request.Period, request.PayDate, employees, await store.ListPayItemsAsync(ct), options.CurrentValue.AmountDecimals, await attendance.PayDaysAsync(request.Period, ct), final);
+            number, request.Period, request.PayDate, employees, await store.ListPayItemsAsync(ct), options.CurrentValue.AmountDecimals, await attendance.PayDaysAsync(request.Period, ct), final,
+            options.CurrentValue.LimitDeductions);
     }
 
     /// <summary>Whom a month's payroll pays, and the names of those whose pay waits. Who had it as final pay is not paid twice.</summary>

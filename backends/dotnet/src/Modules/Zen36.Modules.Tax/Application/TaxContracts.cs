@@ -47,7 +47,10 @@ public sealed record ObligationDto(string Code, string Name, ObligationKind Kind
 
 public sealed record CalendarEntryDto(string ObligationCode, string Name, string Period, DateOnly DueDate, string Status, decimal? Payable, string? AcknowledgementNo);
 
-/// <param name="Amount">Manual obligations only (PAYE, NSSF, SHIF, housing levy...).</param>
+/// <summary>Null: payroll has nothing for that tax and month.</summary>
+public sealed record PayrollAmountDto(decimal? Amount);
+
+/// <param name="Amount">Manual obligations only; left out, it is what payroll owes for that tax (PAYE, NSSF, SHIF, housing levy, NITA).</param>
 public sealed record PrepareReturnRequest(string ObligationCode, int Year, int Month, decimal? Amount = null);
 
 public sealed record FileReturnRequest(string AcknowledgementNo);
@@ -144,6 +147,9 @@ public interface ITaxComplianceService
 
     /// <summary>The posted invoices and bills behind a VAT return; empty for the other kinds.</summary>
     Task<Result<IReadOnlyList<ReturnDocumentDto>>> ListReturnDocumentsAsync(string obligationCode, int year, int month, CancellationToken cancellationToken);
+
+    /// <summary>What payroll owes for a tax that is entered by hand, to start from.</summary>
+    Task<Result<PayrollAmountDto>> PayrollAmountAsync(string obligationCode, int year, int month, CancellationToken cancellationToken);
 
     Task<Result<TaxReturnDto>> PrepareAsync(PrepareReturnRequest request, CancellationToken cancellationToken);
 

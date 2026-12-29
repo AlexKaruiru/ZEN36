@@ -25,6 +25,8 @@ import { EmployeeItemsDialog } from "./employee-items-dialog";
 import { EmployeeBadge } from "./employees";
 import { NoticeDialog } from "./leaving-parts";
 import { hasLeft, howText, paths, usePayItems } from "./shared";
+import { TaxCardTab } from "./tax-card";
+import { TaxNumbersDialog, taxNumberFields } from "./tax-numbers";
 
 export default function EmployeeScreen() {
   const code = useScreenTab().params.code ?? "";
@@ -43,6 +45,7 @@ function EmployeePage({ employee }: { employee: Employee }) {
   const leaves = useCan("hr.leaving.manage");
   const [editing, setEditing] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [numbers, setNumbers] = useState(false);
   return (
     <>
       <PageHeader
@@ -58,6 +61,11 @@ function EmployeePage({ employee }: { employee: Employee }) {
             {leaves && !employee.hasGivenNotice && !hasLeft(employee) && (
               <Button variant="secondary" onClick={() => setLeaving(true)}>
                 {msg("hr.leaving.enter")}
+              </Button>
+            )}
+            {canEdit && (
+              <Button variant="secondary" onClick={() => setNumbers(true)}>
+                {msg("hr.taxNumbers")}
               </Button>
             )}
             {canEdit && (
@@ -78,6 +86,10 @@ function EmployeePage({ employee }: { employee: Employee }) {
                 { label: msg("hr.jobTitle"), value: employee.jobTitle },
                 { label: msg("hr.hired"), value: formatDate(employee.hireDate) },
                 { label: msg("hr.lastDay"), value: employee.exitDate && formatDate(employee.exitDate) },
+                ...taxNumberFields.map((key) => ({
+                  label: msg(`hr.${key}`),
+                  value: employee.taxNumbers[key],
+                })),
               ]}
             />
           </CardBody>
@@ -87,11 +99,13 @@ function EmployeePage({ employee }: { employee: Employee }) {
             tabs={[
               { id: "items", label: msg("menu.hr.pay_items"), content: <Items employee={employee} /> },
               { id: "payslips", label: msg("pay.payslips"), content: <Payslips code={employee.code} /> },
+              { id: "taxCard", label: msg("hr.taxCard"), content: <TaxCardTab code={employee.code} /> },
             ]}
           />
         )}
       </div>
       {leaving && <NoticeDialog employeeCode={employee.code} onClose={() => setLeaving(false)} />}
+      {numbers && <TaxNumbersDialog employee={employee} onClose={() => setNumbers(false)} />}
       {editing && <EmployeeDialog employee={employee} onClose={() => setEditing(false)} />}
     </>
   );

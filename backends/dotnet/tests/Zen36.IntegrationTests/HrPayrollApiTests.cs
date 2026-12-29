@@ -173,6 +173,27 @@ public sealed class HrPayrollApiTests(PostgresApiFixture fixture) : IClassFixtur
         var january = await Expect(await Maker.GetAsync("/api/v1/hr/payroll-runs/preview?period=2027-01-01&payDate=2027-01-28", Ct), HttpStatusCode.OK);
         Assert.Equal(6_000m, Line(Slip(january, "E1"), "PENS"));
 
+        // The returns: older items say which tax they are for, the missing Kenyan ones are added, and Tax starts from what payroll owes.
+        var accounts = new { expenseAccountCode = "6020", incomeTaxAccountCode = "2320", pensionAccountCode = "2310", healthAccountCode = "2330", housingLevyAccountCode = "2330", trainingLevyAccountCode = "2330" };
+        await Expect(await Maker.PostAsJsonAsync("/api/v1/hr/pay-items/kenya", accounts, Ct), HttpStatusCode.Conflict);
+        await Expect(await Maker.PutAsJsonAsync("/api/v1/hr/pay-items/PAYE", new { name = "Income tax", sequence = 1, liabilityAccountCode = "2320", tax = "IncomeTax" }, Ct), HttpStatusCode.OK);
+        await Expect(await Maker.PutAsJsonAsync("/api/v1/hr/pay-items/PENS", new { name = "Pension (employee)", sequence = 1, liabilityAccountCode = "2310", tax = "Pension" }, Ct), HttpStatusCode.OK);
+        await Expect(await Maker.PutAsJsonAsync("/api/v1/hr/pay-items/PENSER", new { name = "Pension (employer)", sequence = 2, expenseAccountCode = "6020", liabilityAccountCode = "2310", tax = "Pension" }, Ct), HttpStatusCode.OK);
+        Assert.Equal(4, (await Expect(await Maker.PostAsJsonAsync("/api/v1/hr/pay-items/kenya", accounts, Ct), HttpStatusCode.OK)).GetArrayLength());
+        var withLevies = Slip(await Expect(await Maker.GetAsync("/api/v1/hr/payroll-runs/preview?period=2027-01-01&payDate=2027-01-28", Ct), HttpStatusCode.OK), "E1");
+        Assert.Equal((3_300m, 1_800m, 1_800m, 50m), (Line(withLevies, "SHIF"), Line(withLevies, "AHL"), Line(withLevies, "AHL-ER"), Line(withLevies, "NITA")));
+
+        await Expect(await Maker.PutAsJsonAsync("/api/v1/hr/employees/E1/tax-numbers", new { kraPin = "a012345678b", idNumber = "23456789", nssfNumber = "2001234567", shaNumber = "CR123" }, Ct), HttpStatusCode.OK);
+        var returns = await Expect(await Maker.GetAsync("/api/v1/hr/payroll-returns/2026/12", Ct), HttpStatusCode.OK);
+        Assert.Equal("2027-01-09", returns.GetProperty("dueOn").GetString());
+        Assert.Equal([28_008.35m, 13_000m, 0m, 0m, 0m], returns.GetProperty("totals").EnumerateArray().Select(t => t.GetProperty("total").GetDecimal()));
+        Assert.Equal("A012345678B", returns.GetProperty("lines")[0].GetProperty("numbers").GetProperty("kraPin").GetString());
+        Assert.Equal(["WithoutHealth", "WithoutHousingLevy", "WithoutHealth", "WithoutHousingLevy", "NoKraPin", "NoIdNumber", "NoNssfNumber"], returns.GetProperty("problems").EnumerateArray().Select(p => p.GetProperty("problem").GetString()!));
+        var card = await Expect(await Maker.GetAsync("/api/v1/hr/employees/E1/tax-card/2026", Ct), HttpStatusCode.OK);
+        Assert.Equal(26_883.35m, Assert.Single(card.GetProperty("months").EnumerateArray()).GetProperty("incomeTax").GetDecimal());
+        await Expect(await Maker.PostAsJsonAsync("/api/v1/tax/obligations/kenya-defaults", new { }, Ct), HttpStatusCode.OK);
+        Assert.Equal(28_008.35m, (await Expect(await Maker.GetAsync("/api/v1/tax/returns/PAYE/2026/12/payroll-amount", Ct), HttpStatusCode.OK)).GetProperty("amount").GetDecimal());
+
         Assert.True(await SqlRefused($"UPDATE hr.payroll_runs SET net_total = 1 WHERE id = '{runId}'"));
         Assert.True(await SqlRefused("UPDATE hr.payslips SET net = 1"));
         Assert.True(await SqlRefused("UPDATE hr.payslip_lines SET amount = 1"));

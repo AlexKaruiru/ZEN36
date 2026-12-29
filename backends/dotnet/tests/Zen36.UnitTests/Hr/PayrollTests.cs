@@ -105,6 +105,110 @@ public sealed class PayrollTests
     }
 
 
+    [Theory] // worked by hand from the published rates
+    [InlineData(8000, 0, 480, 300, 120, 0, 480, 120)] // health is at least 300; tax 710.00 is less than the relief
+    [InlineData(60000, 0, 3600, 1650, 900, 8538.35, 3600, 900)] // taxable 53,850: 2,400 + 2,083.25 + 6,455.10, less 2,400
+    [InlineData(150000, 0, 6480, 4125, 2250, 33526.85, 6480, 2250)] // NSSF stops at 108,000; taxable 137,145
+    [InlineData(1000000, 0, 6480, 27500, 15000, 292740.35, 6480, 15000)] // taxable 951,020: 2,400 + 2,083.25 + 140,300.10 + 97,500 + 52,857, less 2,400
+    [InlineData(60000, 20, 0, 0, 0, 0, 0, 0)] // nothing paid: nothing owed, no training levy either
+    public async Task Kenyan_deductions_follow_the_published_rates(double basic, double unpaid, double nssf, double shif, double levy, double paye, double nssfEmployer, double levyEmployer)
+    {
+        Ok(await Setup.AddKenyanItemsAsync(new("6120", "2200", "2210", "2210", "2210", "2210"), Ct));
+        var asha = Employee.Create("E001", "Asha", null, null, new(2025, 3, 1), null, (decimal)basic).Value;
+        var slip = PayrollCalculator.Calculate(Guid.NewGuid(), asha, store.Items, new(2026, 11, 30), 2, new(20, 0, (decimal)unpaid, 0)).Value;
+        decimal Of(string code) => slip.Lines.Where(l => l.PayItemCode == code).Sum(l => l.Amount);
+        Assert.Equal(new[] { nssf, shif, levy, paye, nssfEmployer, levyEmployer, unpaid > 0 ? 0 : 50 }.Select(n => Math.Round((decimal)n, 2)),
+            new[] { "NSSF", "SHIF", "AHL", "PAYE", "NSSF-ER", "AHL-ER", "NITA" }.Select(Of));
+    }
+
+    [Fact]
+    public async Task Kenyan_items_are_added_once_and_ask_which_tax_an_older_one_is_for()
+    {
+        await SeedAsync();
+        AddKenyanItemsRequest request = new("6120", "2200", "2210", "2210", "2210", "2210");
+        Assert.Equal("hr.pay_item_not_marked", (await Setup.AddKenyanItemsAsync(request, Ct)).Error.Code); // PAYE is there, unmarked
+        Assert.Equal("hr.payroll_tax_invalid", (await Setup.UpdatePayItemAsync("PENSION", new("Pension", 1, null, "2210", Tax: PayrollTax.IncomeTax), Ct)).Error.Code);
+        Ok(await Setup.UpdatePayItemAsync("PAYE", new("Income tax", 1, null, "2200", Tax: PayrollTax.IncomeTax), Ct));
+        Ok(await Setup.UpdatePayItemAsync("PENSION", new("Pension", 1, null, "2210", Tax: PayrollTax.Pension), Ct));
+        Assert.Equal("hr.account_wrong_type", (await Setup.AddKenyanItemsAsync(request with { HealthAccountCode = "6120" }, Ct)).Error.Code);
+        Assert.Equal(["AHL", "AHL-ER", "NITA", "NSSF-ER", "SHIF"], Ok(await Setup.AddKenyanItemsAsync(request, Ct)).Select(i => i.Code).Order());
+        Assert.Empty(Ok(await Setup.AddKenyanItemsAsync(request, Ct)));
+    }
+
+    [Fact]
+    public void Charges_stop_at_two_thirds_of_the_pay_when_that_is_asked()
+    {
+        var loan = PayItem.Create("LOAN", "Loan", PayItemKind.Deduction, PayMethod.Fixed, PayBasis.Basic, false, false, false, 1, null, "2210").Value;
+        var asha = Employee.Create("E001", "Asha", null, null, new(2025, 3, 1), null, 30000m).Value;
+        decimal Taken(decimal owed, decimal lent, bool limit)
+        {
+            Assert.True(asha.SetPayItems([(loan, lent)]).IsSuccess);
+            return PayrollCalculator.Calculate(Guid.NewGuid(), asha, [loan], new(2027, 5, 31), 2, null, [new("Laptop", owed, "4900")], limit).Value.Deductions;
+        }
+
+        Assert.Equal((20000m, 30000m, 9000m), (Taken(45000m, 5000m, true), Taken(45000m, 5000m, false), Taken(4000m, 5000m, true)));
+        Assert.Equal(25000m, Taken(4000m, 25000m, true)); // what was agreed is never cut; only the charge is left out
+    }
+
+    [Fact]
+    public async Task Rates_have_a_minimum_or_one_amount_only_where_that_fits()
+    {
+        await SeedAsync();
+        Ok(await Setup.CreatePayItemAsync(new("HEAD", "Per head", PayItemKind.EmployerCost, PayMethod.Flat, PayBasis.Gross, false, false, true, 1, "6120", "2210"), Ct));
+        async Task Refused(string code, decimal? rate, decimal? cap, decimal? minimum, decimal? amount) =>
+            Assert.Equal("hr.rate_invalid", (await Setup.AddPayItemRateAsync(code, new(new(2028, 1, 1), rate, cap, null, null, minimum, amount), Ct)).Error.Code);
+        await Refused("HEAD", null, null, null, null);
+        await Refused("HEAD", 5m, null, null, 50m);
+        await Refused("HEAD", null, null, 10m, 50m);
+        await Refused("PENSION", 5m, 200m, 300m, null);
+        await Refused("PENSION", 5m, null, null, 50m);
+        Assert.Equal((300m, null), Ok(await Setup.AddPayItemRateAsync("PENSION", new(new(2028, 1, 1), 5m, 300m, null, null, 300m), Ct)).Rates.Select(r => (r.Minimum, r.Amount)).Last());
+    }
+
+    [Fact]
+    public async Task Returns_and_tax_card_come_from_approved_payroll()
+    {
+        await SeedAsync();
+        PayrollReturnsService returns = new(store, new Options());
+        Ok(await Setup.UpdatePayItemAsync("PAYE", new("Income tax", 1, null, "2200", Tax: PayrollTax.IncomeTax), Ct));
+        Ok(await Setup.UpdatePayItemAsync("PENSION", new("Pension", 1, null, "2210", Tax: PayrollTax.Pension), Ct));
+        Ok(await Setup.UpdatePayItemAsync("ERPEN", new("Employer pension", 1, "6120", "2210", Tax: PayrollTax.Pension), Ct));
+        Assert.Equal("hr.tax_numbers_invalid", (await Setup.SetTaxNumbersAsync("E001", new("A12", null, null, null), Ct)).Error.Code);
+        Assert.Equal("A012345678B", Ok(await Setup.SetTaxNumbersAsync("e001", new(" a012345678b ", "23456789", "200123", ""), Ct)).TaxNumbers.KraPin);
+        Assert.Equal("hr.tax_number_taken", (await Setup.SetTaxNumbersAsync("E002", new("A012345678B", null, null, null), Ct)).Error.Code);
+        Ok(await Setup.SetTaxNumbersAsync("E002", new(null, null, null, null), Ct)); // the fake keeps what the refusal left
+        Ok(await Setup.SetTaxNumbersAsync("E004", new("A012345678B", null, null, null), Ct)); // left: the same person may be back
+
+        policy.Required = true;
+        var run = Ok(await Payroll.CreateAsync(new(May, May), Ct));
+        var waiting = Ok(await returns.MonthAsync(2027, 5, Ct));
+        Assert.Empty(waiting.Lines);
+        Assert.Contains(new(PayrollReturnProblem.RunWaiting, run.Number), waiting.Problems);
+        Assert.Null(await returns.OwedAsync(PayrollTax.IncomeTax, 2027, 5, Ct));
+
+        Ok(await Payroll.ApproveAsync(run.Id, null, Ct));
+        var may = Ok(await returns.MonthAsync(2027, 5, Ct));
+        Assert.Equal(new DateOnly(2027, 6, 9), may.DueOn);
+        var asha = may.Lines[0];
+        Assert.Equal((58920m, 12459.35m, 2400m, 10059.35m, 1080m, 1080m), (asha.Taxable, asha.TaxCharged, asha.Relief, asha.IncomeTax, asha.PensionEmployee, asha.PensionEmployer));
+        Assert.Equal((1892m, 1892m, 0m), (may.Lines[1].TaxCharged, may.Lines[1].Relief, may.Lines[1].IncomeTax)); // relief never more than the tax
+        Assert.Equal((2160m, 2160m, 4320m), may.Totals.Where(t => t.Tax == PayrollTax.Pension).Select(t => (t.Employee, t.Employer, t.Total)).Single());
+        Assert.Equal((10059.35m, 4320m, null), (await returns.OwedAsync(PayrollTax.IncomeTax, 2027, 5, Ct), await returns.OwedAsync(PayrollTax.Pension, 2027, 5, Ct), await returns.OwedAsync(PayrollTax.Health, 2027, 5, Ct)));
+        Assert.Equal(["Health", "HousingLevy", "TrainingLevy"], may.Problems.Where(p => p.Problem == PayrollReturnProblem.TaxNotSetUp).Select(p => p.What));
+        Assert.Equal(["Brian Otieno"], may.Problems.Where(p => p.Problem == PayrollReturnProblem.NoKraPin).Select(p => p.What));
+
+        Ok(await Setup.AddKenyanItemsAsync(new("6120", "2200", "2210", "2210", "2210", "2210"), Ct)); // from now on; May went without them
+        var late = Ok(await returns.MonthAsync(2027, 5, Ct)).Problems;
+        Assert.Equal(["Asha Mwangi", "Brian Otieno"], late.Where(p => p.Problem == PayrollReturnProblem.WithoutHealth).Select(p => p.What));
+        Assert.Equal((2, 0, 0), (late.Count(p => p.Problem == PayrollReturnProblem.WithoutHousingLevy), late.Count(p => p.Problem == PayrollReturnProblem.WithoutPension), late.Count(p => p.Problem == PayrollReturnProblem.TaxNotSetUp)));
+
+        var card = Assert.Single(Ok(await returns.TaxCardAsync("e001", 2027, Ct)).Months);
+        Assert.Equal((50000m, 10000m, 60000m, 1080m, 0m, 58920m, 10059.35m), (card.Basic, card.OtherPay, card.Gross, card.Pension, card.OtherBeforeTax, card.Taxable, card.IncomeTax));
+        Assert.Empty(Ok(await returns.TaxCardAsync("e001", 2026, Ct)).Months);
+        Assert.True((await returns.TaxCardAsync("E999", 2027, Ct)).IsFailure);
+        Assert.True((await returns.MonthAsync(2027, 13, Ct)).IsFailure);
+    }
+
     private async Task SeedAsync()
     {
         Ok(await Setup.CreatePayItemAsync(new("HOUSE", "House allowance", PayItemKind.Earning, PayMethod.Fixed, PayBasis.Basic, true, false, false, 1, "6110", null), Ct));
@@ -304,6 +408,9 @@ public sealed class PayrollTests
 
         public Task<IReadOnlyList<PayrollRun>> ListRunsOfAsync(Guid employeeId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PayrollRun>>(Runs.Where(r => r.Payslips.Any(p => p.EmployeeId == employeeId)).OrderByDescending(r => r.Period).ToList());
+
+        public Task<IReadOnlyList<PayrollRun>> ListRunsForAsync(DateOnly period, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PayrollRun>>(Runs.Where(r => r.Period == period && r.Status != ApprovalStatus.Rejected).ToList());
 
         public Task<PayrollRun?> GetRunAsync(Guid id, bool track, CancellationToken cancellationToken) => Task.FromResult(Runs.SingleOrDefault(r => r.Id == id));
 

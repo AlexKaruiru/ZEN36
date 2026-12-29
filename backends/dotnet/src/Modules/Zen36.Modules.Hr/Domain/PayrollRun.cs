@@ -48,7 +48,7 @@ public sealed class PayrollRun : ApprovableEntity
     public IReadOnlyList<Payslip> Payslips => _payslips;
 
     public static Result<PayrollRun> Create(string number, DateOnly period, DateOnly payDate, IReadOnlyList<Employee> employees, IReadOnlyList<PayItem> items, int decimals,
-        Func<Employee, PayDays>? daysOf = null, (Guid DepartureId, IReadOnlyList<PayCharge> Charges)? final = null)
+        Func<Employee, PayDays>? daysOf = null, (Guid DepartureId, IReadOnlyList<PayCharge> Charges)? final = null, bool limitCharges = false)
     {
         if (period.Day != 1 || payDate < period)
         {
@@ -58,7 +58,7 @@ public sealed class PayrollRun : ApprovableEntity
         var run = new PayrollRun { Number = number, Period = period, PayDate = payDate, DepartureId = final?.DepartureId };
         foreach (var employee in employees.Where(e => e.IsActiveIn(period)).OrderBy(e => e.Code, StringComparer.Ordinal))
         {
-            var slip = PayrollCalculator.Calculate(run.Id, employee, items, period.AddMonths(1).AddDays(-1), decimals, daysOf?.Invoke(employee) ?? PayDays.All, final?.Charges ?? []);
+            var slip = PayrollCalculator.Calculate(run.Id, employee, items, period.AddMonths(1).AddDays(-1), decimals, daysOf?.Invoke(employee) ?? PayDays.All, final?.Charges ?? [], limitCharges);
             if (slip.IsFailure)
             {
                 return slip.Error;
@@ -248,7 +248,13 @@ public sealed class PayslipLine : Entity
 // Not yet: arrears, loans with balances, overtime from attendance, multi-currency pay.
 public static class PayrollCalculator
 {
-    public static Result<Payslip> Calculate(Guid runId, Employee employee, IReadOnlyList<PayItem> items, DateOnly asOf, int decimals, PayDays? paid = null, IReadOnlyList<PayCharge>? charges = null)
+    /// <summary>All deductions together may take at most two thirds of the wages (Kenya, Employment Act 2007 s. 19(3)).</summary>
+    private static decimal MostToDeduct(decimal gross, int decimals) =>
+        decimal.Round(gross * 2 / 3, decimals, MidpointRounding.ToZero);
+
+    /// <param name="limitCharges">Charges stop at what may be deducted in all; the other deductions are never cut.</param>
+    public static Result<Payslip> Calculate(Guid runId, Employee employee, IReadOnlyList<PayItem> items, DateOnly asOf, int decimals, PayDays? paid = null, IReadOnlyList<PayCharge>? charges = null,
+        bool limitCharges = false)
     {
         var days = paid ?? PayDays.All;
         decimal Due(decimal month) => days.Share == 1 ? month : decimal.Round(month * days.Share, decimals, MidpointRounding.AwayFromZero);
@@ -288,7 +294,7 @@ public static class PayrollCalculator
         }
 
         // Last, and never more than there is.
-        var left = gross - lines.Where(l => l.Kind == PayItemKind.Deduction).Sum(l => l.Amount);
+        var left = (limitCharges ? MostToDeduct(gross, decimals) : gross) - lines.Where(l => l.Kind == PayItemKind.Deduction).Sum(l => l.Amount);
         foreach (var charge in charges ?? [])
         {
             if (Math.Min(left, charge.Amount) is > 0 and var taken)
@@ -323,21 +329,21 @@ public static class PayrollCalculator
         }
 
         decimal raw;
-        if (item.Method == PayMethod.Percent)
+        if (item.Method == PayMethod.Flat)
+        {
+            raw = basis > 0 ? rate.Amount!.Value : 0;
+        }
+        else if (item.Method == PayMethod.Percent)
         {
             raw = basis * rate.Rate!.Value / 100m;
+            if (rate.Minimum is { } minimum)
+            {
+                raw = Math.Min(basis, Math.Max(raw, minimum)); // nothing on nothing, and never more than the pay
+            }
         }
         else
         {
-            raw = 0;
-            var bands = rate.Bands.OrderBy(b => b.LineNo).ToList();
-            for (var i = 0; i < bands.Count && basis > bands[i].FromAmount; i++)
-            {
-                var top = i + 1 < bands.Count ? Math.Min(basis, bands[i + 1].FromAmount) : basis;
-                raw += (top - bands[i].FromAmount) * bands[i].Rate / 100m;
-            }
-
-            raw = Math.Max(0, raw - (rate.Relief ?? 0));
+            raw = Math.Max(0, rate.OnBands(basis) - (rate.Relief ?? 0));
         }
 
         if (rate.Cap is { } cap)

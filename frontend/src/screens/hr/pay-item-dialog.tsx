@@ -8,6 +8,7 @@ import {
   type PayItem,
   type PayItemKind,
   type PayMethod,
+  type PayrollTax,
   payrollApi,
 } from "@/lib/api/hr/payroll";
 import { msg } from "@/lib/i18n/msg";
@@ -17,9 +18,16 @@ const kinds: PayItemKind[] = ["Earning", "Deduction", "EmployerCost"];
 
 /** How a kind may be worked out, and from what (the backend checks the same). */
 const methodsOf = (kind: PayItemKind): PayMethod[] =>
-  kind === "Earning" ? ["Fixed", "Percent"] : ["Fixed", "Percent", "Bands"];
+  kind === "Earning" ? ["Fixed", "Percent"] : ["Fixed", "Percent", "Bands", "Flat"];
 const basesOf = (kind: PayItemKind, beforeTax: boolean): PayBasis[] =>
   kind === "Earning" ? ["Basic"] : beforeTax ? ["Basic", "Gross"] : ["Basic", "Gross", "Taxable"];
+
+/** The returns an item can go on (the backend checks the same). */
+export const taxesOf = (kind: PayItemKind, method: PayMethod): PayrollTax[] => {
+  if (kind === "Earning") return [];
+  if (kind === "EmployerCost") return ["Pension", "HousingLevy", "TrainingLevy"];
+  return [...(method === "Bands" ? (["IncomeTax"] as const) : []), "Pension", "Health", "HousingLevy"];
+};
 
 /** Leave `item` out to add a new one. How an existing one is worked out no longer changes. */
 export function PayItemDialog({
@@ -41,6 +49,7 @@ export function PayItemDialog({
     beforeTax: false,
     everyone: false,
     byDaysPaid: item?.byDaysPaid ?? false,
+    tax: item?.tax ?? ("" as PayrollTax | ""),
     sequence: item?.sequence.toString() ?? "1",
     expense: item?.expenseAccountCode ?? "",
     liability: item?.liabilityAccountCode ?? "",
@@ -51,16 +60,20 @@ export function PayItemDialog({
       if (!methodsOf(next.kind).includes(next.method)) next.method = "Fixed";
       if (next.kind !== "Deduction") next.beforeTax = false;
       if (next.method === "Fixed") Object.assign(next, { basis: "Basic", everyone: false });
+      if (next.method === "Flat") next.basis = "Gross"; // nothing paid, nothing owed
+      if (next.tax && !taxesOf(next.kind, next.method).includes(next.tax)) next.tax = "";
       if (!basesOf(next.kind, next.beforeTax).includes(next.basis)) next.basis = "Basic";
       if (next.kind !== "Earning" || next.method !== "Fixed") next.byDaysPaid = false;
       return next;
     });
   const needs = accountsOf(form.kind);
+  const taxes = taxesOf(form.kind, form.method);
   const save = () => {
     const details = {
       name: form.name.trim(),
       sequence: Number(form.sequence),
       byDaysPaid: form.byDaysPaid,
+      tax: form.tax || null,
       expenseAccountCode: needs.expense ? form.expense : null,
       liabilityAccountCode: needs.liability ? form.liability : null,
     };
@@ -122,7 +135,7 @@ export function PayItemDialog({
               ))}
             </Select>
           </Field>
-          {form.method !== "Fixed" && (
+          {(form.method === "Percent" || form.method === "Bands") && (
             <Field label={msg("pay.basis")} required>
               <Select value={form.basis} onChange={(e) => set({ basis: e.target.value as PayBasis })}>
                 {basesOf(form.kind, form.beforeTax).map((b) => (
@@ -162,6 +175,18 @@ export function PayItemDialog({
           checked={form.byDaysPaid}
           onCheckedChange={(on) => set({ byDaysPaid: on === true })}
         />
+      )}
+      {taxes.length > 0 && (
+        <Field label={msg("pay.forTax")} hint={msg("pay.forTaxHint")}>
+          <Select value={form.tax} onChange={(e) => set({ tax: e.target.value as PayrollTax | "" })}>
+            <option value="">{msg("pay.forTax.none")}</option>
+            {taxes.map((t) => (
+              <option key={t} value={t}>
+                {msg(`pay.forTax.${t}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
       )}
       {needs.expense && (
         <Field label={msg("pay.expenseAccount")} required hint={msg("pay.expenseHint")}>

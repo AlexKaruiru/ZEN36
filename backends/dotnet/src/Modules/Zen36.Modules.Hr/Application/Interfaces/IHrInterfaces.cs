@@ -23,6 +23,9 @@ public interface IHrRepository
     /// <summary>Newest first, each with only this employee's payslip.</summary>
     Task<IReadOnlyList<PayrollRun>> ListRunsOfAsync(Guid employeeId, CancellationToken cancellationToken);
 
+    /// <summary>All runs of a month that were not rejected, with their payslips.</summary>
+    Task<IReadOnlyList<PayrollRun>> ListRunsForAsync(DateOnly period, CancellationToken cancellationToken);
+
     Task<PayrollRun?> GetRunAsync(Guid id, bool track, CancellationToken cancellationToken);
 
     /// <summary>A run for the period that is pending or approved (rejected runs do not count).</summary>
@@ -80,6 +83,9 @@ public interface IHrSetupService
 
     Task<Result<PayItemDto>> AddPayItemRateAsync(string code, AddPayItemRateRequest request, CancellationToken cancellationToken);
 
+    /// <summary>The Kenyan statutory items this client does not have yet, with the rates in force.</summary>
+    Task<Result<IReadOnlyList<PayItemDto>>> AddKenyanItemsAsync(AddKenyanItemsRequest request, CancellationToken cancellationToken);
+
     Task<Result<PayItemDto>> SetPayItemActiveAsync(string code, bool active, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<EmployeeDto>> ListEmployeesAsync(CancellationToken cancellationToken);
@@ -89,6 +95,8 @@ public interface IHrSetupService
     Task<Result<EmployeeDto>> CreateEmployeeAsync(CreateEmployeeRequest request, CancellationToken cancellationToken);
 
     Task<Result<EmployeeDto>> UpdateEmployeeAsync(string code, UpdateEmployeeRequest request, CancellationToken cancellationToken);
+
+    Task<Result<EmployeeDto>> SetTaxNumbersAsync(string code, TaxNumbersDto request, CancellationToken cancellationToken);
 
     Task<Result<EmployeeDto>> SetEmployeePayItemsAsync(string code, SetEmployeePayItemsRequest request, CancellationToken cancellationToken);
 }

@@ -223,6 +223,23 @@ it("prepares a tax that is entered by hand", async () => {
   });
 });
 
+it("starts from what payroll owes", async () => {
+  params = { code: "PAYE", year: "2025", month: "11" };
+  const user = userEvent.setup();
+  answers({
+    [`GET ${tax}/obligations`]: [vat, paye],
+    [`GET ${tax}/returns/PAYE/2025/11`]: problem(404),
+    [`GET ${tax}/returns/PAYE/2025/11/payroll-amount`]: { amount: 12345.6 },
+    [`POST ${tax}/returns`]: { ...vatReturn, obligationCode: "PAYE", kind: "Manual" },
+  });
+  show(<TaxReturnScreen />);
+  await user.click(await screen.findByRole("button", { name: "Prepare" }));
+  expect(await screen.findByText("Payroll owes 12,345.60 for this month.")).toBeVisible();
+  await user.click(inDialog("Prepare"));
+  await closed();
+  expect(sent(`POST ${tax}/returns`).amount).toBe(12345.6);
+});
+
 it("cannot prepare a month that has not ended", async () => {
   const now = today();
   params = { code: "VAT", year: now.slice(0, 4), month: String(Number(now.slice(5, 7))) };

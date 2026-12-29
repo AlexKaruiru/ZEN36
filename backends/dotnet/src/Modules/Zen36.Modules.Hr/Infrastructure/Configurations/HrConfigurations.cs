@@ -19,6 +19,10 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         b.Property(x => x.UserName).HasMaxLength(100);
         b.Property(x => x.Phone).HasMaxLength(20);
         b.Property(x => x.DeviceNumber).HasMaxLength(20);
+        b.Property(x => x.KraPin).HasMaxLength(11);
+        b.Property(x => x.IdNumber).HasMaxLength(20);
+        b.Property(x => x.NssfNumber).HasMaxLength(20);
+        b.Property(x => x.ShaNumber).HasMaxLength(20);
         b.HasIndex(x => x.Code).IsUnique();
         b.HasIndex(x => x.UserName).IsUnique();
         b.HasIndex(x => x.Phone).IsUnique();
@@ -52,6 +56,7 @@ internal sealed class PayItemConfiguration : IEntityTypeConfiguration<PayItem>
         b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Method).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Basis).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Tax).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.ExpenseAccountCode).HasMaxLength(20);
         b.Property(x => x.LiabilityAccountCode).HasMaxLength(20);
         b.HasIndex(x => x.Code).IsUnique();
@@ -64,12 +69,14 @@ internal sealed class PayItemRateConfiguration : IEntityTypeConfiguration<PayIte
 {
     public void Configure(EntityTypeBuilder<PayItemRate> b)
     {
-        b.ToTable("pay_item_rates", t => t.HasCheckConstraint("ck_pay_item_rates_values", "(rate IS NULL OR rate BETWEEN 0 AND 100) AND (cap IS NULL OR cap >= 0) AND (relief IS NULL OR relief >= 0)"));
+        b.ToTable("pay_item_rates", t => t.HasCheckConstraint("ck_pay_item_rates_values", "(rate IS NULL OR rate BETWEEN 0 AND 100) AND (cap IS NULL OR cap >= 0) AND (relief IS NULL OR relief >= 0) AND (minimum IS NULL OR minimum >= 0) AND (amount IS NULL OR amount > 0)"));
         b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Rate).HasPrecision(9, 4);
         b.Property(x => x.Cap).HasPrecision(19, 4);
         b.Property(x => x.Relief).HasPrecision(19, 4);
+        b.Property(x => x.Minimum).HasPrecision(19, 4);
+        b.Property(x => x.Amount).HasPrecision(19, 4);
         b.HasIndex(x => new { x.PayItemId, x.EffectiveFrom }).IsUnique();
         b.HasMany(x => x.Bands).WithOne().HasForeignKey(x => x.RateId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Bands).UsePropertyAccessMode(PropertyAccessMode.Field);

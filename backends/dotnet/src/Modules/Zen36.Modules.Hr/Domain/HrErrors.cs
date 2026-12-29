@@ -15,7 +15,18 @@ public static class HrErrors
         "Employer costs: need both accounts. Taxable basis cannot be used by items that reduce taxable pay. Fixed items cannot apply to all employees.");
 
     public static readonly Error RateInvalid = Error.Validation(
-        "hr.rate_invalid", "Percent items need a rate 0..100; band items need bands starting at 0, rising, with rates 0..100; cap and relief 0 or more.");
+        "hr.rate_invalid", "Percent items need a rate 0..100, and a minimum not above the cap; band items need bands starting at 0, rising, with rates 0..100; flat items need an amount; cap and relief 0 or more.");
+
+    public static readonly Error PayrollTaxInvalid = Error.Validation(
+        "hr.payroll_tax_invalid", "Income tax is a deduction by bands, health insurance a deduction, the training levy an employer cost; an earning is none of them.");
+
+    public static readonly Error TaxNumbersInvalid = Error.Validation(
+        "hr.tax_numbers_invalid", "A KRA PIN is a letter, nine digits and a letter (A012345678B); the other numbers are at most 20 letters, digits, '-' or '/'.");
+
+    public static readonly Error TaxNumberTaken = Error.Conflict("hr.tax_number_taken", "Another employee already has this KRA PIN or ID number.");
+
+    public static Error PayItemNotMarked(string code) => Error.Conflict(
+        "hr.pay_item_not_marked", $"There is already a pay item {code}, but it does not say which tax it is for. Edit it and choose the tax, then try again.");
 
     public static readonly Error PeriodInvalid = Error.Validation("hr.period_invalid", "The period is the first day of a month, and the pay date is not before it.");
 

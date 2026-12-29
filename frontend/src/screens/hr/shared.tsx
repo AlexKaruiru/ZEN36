@@ -20,6 +20,7 @@ export const paths = {
   employees: "/hr/employees",
   items: "/hr/pay-items",
   runs: "/hr/payroll-runs",
+  returns: "/hr/payroll-returns",
   leave: "/hr/leave",
   leaving: "/hr/leaving",
   balances: "/hr/leave-balances",
@@ -58,12 +59,19 @@ export const rateOn = (item: Pick<PayItem, "rates">, day = today()): PayItemRate
 
 /** "6% of gross pay, at most 6,480.00". */
 export function rateText(item: Pick<PayItem, "basis">, rate: PayItemRate): string {
+  if (rate.amount !== null) return msg("pay.perHead", { amount: formatMoney(rate.amount) });
   const of = msg(`pay.basis.${item.basis}`);
   const text =
     rate.rate === null
       ? msg("pay.bandsOf", { of, count: rate.bands.length })
       : msg("pay.percentOf", { rate: formatNumber(rate.rate), of });
-  return rate.cap === null ? text : `${text}, ${msg("pay.atMost", { amount: formatMoney(rate.cap) })}`;
+  return [
+    text,
+    rate.minimum !== null && msg("pay.atLeast", { amount: formatMoney(rate.minimum) }),
+    rate.cap !== null && msg("pay.atMost", { amount: formatMoney(rate.cap) }),
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** Works out from a rate, but has none: payroll would refuse. */

@@ -135,7 +135,10 @@ function PayItemPage({ item }: { item: PayItem }) {
               items={[
                 { label: msg("pay.kind"), value: msg(`pay.kind.${item.kind}`) },
                 { label: msg("pay.how"), value: msg(`pay.method.${item.method}`) },
-                { label: msg("pay.basis"), value: hasRates && msg(`pay.basisOption.${item.basis}`) },
+                {
+                  label: msg("pay.basis"),
+                  value: hasRates && item.method !== "Flat" && msg(`pay.basisOption.${item.basis}`),
+                },
                 { label: msg("pay.who"), value: msg(item.appliesToAll ? "pay.everyone" : "pay.chosen") },
                 {
                   label: msg("pay.tax"),
@@ -143,6 +146,7 @@ function PayItemPage({ item }: { item: PayItem }) {
                     (item.kind === "Earning" && msg(item.taxable ? "pay.taxed" : "pay.untaxed")) ||
                     (item.reducesTaxable && msg("pay.beforeTax")),
                 },
+                { label: msg("pay.forTax"), value: item.tax && msg(`pay.forTax.${item.tax}`) },
                 { label: msg("pay.expenseAccount"), value: account(item.expenseAccountCode) },
                 { label: msg("pay.liabilityAccount"), value: account(item.liabilityAccountCode) },
                 { label: msg("pay.order"), value: String(item.sequence) },

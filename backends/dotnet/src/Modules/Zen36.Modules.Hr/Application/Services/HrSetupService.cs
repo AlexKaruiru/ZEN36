@@ -23,7 +23,7 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
     {
         var created = PayItem.Create(
             request.Code, request.Name, request.Kind, request.Method, request.Basis, request.Taxable, request.ReducesTaxable, request.AppliesToAll, request.Sequence,
-            request.ExpenseAccountCode, request.LiabilityAccountCode, request.ByDaysPaid);
+            request.ExpenseAccountCode, request.LiabilityAccountCode, request.ByDaysPaid, request.Tax);
         if (created.IsFailure)
         {
             return created.Error;
@@ -53,7 +53,7 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
             return HrErrors.PayItemNotFound(Norm(code));
         }
 
-        var updated = item.Update(request.Name, request.Sequence, request.ExpenseAccountCode, request.LiabilityAccountCode, request.ByDaysPaid);
+        var updated = item.Update(request.Name, request.Sequence, request.ExpenseAccountCode, request.LiabilityAccountCode, request.ByDaysPaid, request.Tax);
         var accounts = updated.IsFailure ? updated : await CheckAccountsAsync(item, cancellationToken);
         if (accounts.IsFailure)
         {
@@ -65,7 +65,51 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
     }
 
     public Task<Result<PayItemDto>> AddPayItemRateAsync(string code, AddPayItemRateRequest request, CancellationToken cancellationToken) =>
-        WithPayItemAsync(code, i => i.AddRate(request.EffectiveFrom, request.Rate, request.Cap, request.Relief, (request.Bands ?? []).Select(b => (b.From, b.Rate)).ToList()), cancellationToken);
+        WithPayItemAsync(code, i => i.AddRate(request.EffectiveFrom, request.Rate, request.Cap, request.Relief, (request.Bands ?? []).Select(b => (b.From, b.Rate)).ToList(), request.Minimum, request.Amount), cancellationToken);
+
+    /// <summary>
+    /// Rates as published: PAYE bands and relief (KRA PAYE guide, from July 2023), NSSF year 4 (NSSF notice to employers, 6% of up to 108,000),
+    /// SHIF 2.75% but at least 300 (SHA), housing levy 1.5% each (KRA), NITA 50 a head (KRA). Pension, health and levy lower the taxable pay
+    /// since December 2024. A change in the law is a new rate from its date.
+    /// </summary>
+    // Not yet: NSSF before February 2026 (another limit each year), private pension on top of NSSF (tax free up to 30,000 together), declared reliefs.
+    public async Task<Result<IReadOnlyList<PayItemDto>>> AddKenyanItemsAsync(AddKenyanItemsRequest request, CancellationToken cancellationToken)
+    {
+        (string Code, string Name, PayItemKind Kind, PayMethod Method, PayBasis Basis, bool BeforeTax, int Order, string Account, PayrollTax Tax, DateOnly From, decimal? Rate, decimal? Cap, decimal? Minimum, decimal? Amount)[] usual =
+        [
+            ("NSSF", "NSSF", PayItemKind.Deduction, PayMethod.Percent, PayBasis.Gross, true, 1, request.PensionAccountCode, PayrollTax.Pension, new(2026, 2, 1), 6m, 6480m, null, null),
+            ("SHIF", "Health insurance (SHIF)", PayItemKind.Deduction, PayMethod.Percent, PayBasis.Gross, true, 2, request.HealthAccountCode, PayrollTax.Health, new(2024, 10, 1), 2.75m, null, 300m, null),
+            ("AHL", "Housing levy", PayItemKind.Deduction, PayMethod.Percent, PayBasis.Gross, true, 3, request.HousingLevyAccountCode, PayrollTax.HousingLevy, new(2024, 3, 19), 1.5m, null, null, null),
+            ("PAYE", "Income tax (PAYE)", PayItemKind.Deduction, PayMethod.Bands, PayBasis.Taxable, false, 1, request.IncomeTaxAccountCode, PayrollTax.IncomeTax, new(2023, 7, 1), null, null, null, null),
+            ("NSSF-ER", "NSSF (employer)", PayItemKind.EmployerCost, PayMethod.Percent, PayBasis.Gross, false, 1, request.PensionAccountCode, PayrollTax.Pension, new(2026, 2, 1), 6m, 6480m, null, null),
+            ("AHL-ER", "Housing levy (employer)", PayItemKind.EmployerCost, PayMethod.Percent, PayBasis.Gross, false, 2, request.HousingLevyAccountCode, PayrollTax.HousingLevy, new(2024, 3, 19), 1.5m, null, null, null),
+            ("NITA", "Training levy (NITA)", PayItemKind.EmployerCost, PayMethod.Flat, PayBasis.Gross, false, 3, request.TrainingLevyAccountCode, PayrollTax.TrainingLevy, new(2024, 1, 1), null, null, null, 50m),
+        ];
+        (decimal, decimal)[] bands = [(0m, 10m), (24_000m, 25m), (32_333m, 30m), (500_000m, 32.5m), (800_000m, 35m)];
+        var have = await store.ListPayItemsAsync(cancellationToken);
+        var made = new List<PayItem>();
+        foreach (var u in usual.Where(u => !have.Any(h => h.Tax == u.Tax && h.Kind == u.Kind)))
+        {
+            if (have.Any(h => h.Code == u.Code))
+            {
+                return HrErrors.PayItemNotMarked(u.Code);
+            }
+
+            var created = PayItem.Create(u.Code, u.Name, u.Kind, u.Method, u.Basis, false, u.BeforeTax, true, u.Order,
+                u.Kind == PayItemKind.EmployerCost ? request.ExpenseAccountCode : null, u.Account, tax: u.Tax);
+            var rated = created.IsFailure ? created.Error : created.Value.AddRate(u.From, u.Rate, u.Cap, u.Method == PayMethod.Bands ? 2400m : null, u.Method == PayMethod.Bands ? bands : [], u.Minimum, u.Amount);
+            var accounts = rated.IsFailure ? rated : await CheckAccountsAsync(created.Value, cancellationToken);
+            if (accounts.IsFailure)
+            {
+                return accounts.Error;
+            }
+
+            made.Add(created.Value);
+        }
+
+        made.ForEach(store.Add);
+        return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? made.Select(i => i.ToDto()).ToList() : HrErrors.Busy;
+    }
 
     public Task<Result<PayItemDto>> SetPayItemActiveAsync(string code, bool active, CancellationToken cancellationToken) =>
         WithPayItemAsync(code, i =>
@@ -109,6 +153,30 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
         if (updated.IsFailure)
         {
             return updated.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return employee.ToDto();
+    }
+
+    public async Task<Result<EmployeeDto>> SetTaxNumbersAsync(string code, TaxNumbersDto request, CancellationToken cancellationToken)
+    {
+        if (await store.GetEmployeeAsync(Norm(code), true, cancellationToken) is not { } employee)
+        {
+            return HrErrors.EmployeeNotFound(Norm(code));
+        }
+
+        var set = employee.SetTaxNumbers(request.KraPin, request.IdNumber, request.NssfNumber, request.ShaNumber);
+        if (set.IsFailure)
+        {
+            return set.Error;
+        }
+
+        // Somebody hired again has a new record with the same numbers: only those who have not left count.
+        var others = (await store.ListEmployeesAsync(cancellationToken)).Where(e => e.Id != employee.Id && e.ExitDate is null);
+        if (employee.ExitDate is null && others.Any(e => (e.KraPin is not null && e.KraPin == employee.KraPin) || (e.IdNumber is not null && e.IdNumber == employee.IdNumber)))
+        {
+            return HrErrors.TaxNumberTaken;
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

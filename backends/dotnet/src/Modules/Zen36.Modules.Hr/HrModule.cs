@@ -40,7 +40,7 @@ public sealed class HrModule : IModule
         Setting.Flag("Hr:ClockWith:App", ClockWith.App), Setting.Flag("Hr:ClockWith:Pin", ClockWith.Pin), Setting.Flag("Hr:ClockWith:Biometric", ClockWith.Biometric),
         Setting.Flag("Hr:ClockWith:Card", ClockWith.Card), Setting.Flag("Hr:ClockWith:Ussd", ClockWith.Ussd),
         Setting.Flag("Hr:PayOnlyDaysEmployed", true), Setting.Flag("Hr:DeductUnpaidLeave", true), Setting.Flag("Hr:DeductAbsence", false),
-        Setting.Flag("Hr:HoldPayOnNotice", false), Setting.Account("Hr:NotReturnedAccountCode", "Income"),
+        Setting.Flag("Hr:HoldPayOnNotice", false), Setting.Account("Hr:NotReturnedAccountCode", "Income"), Setting.Flag("Hr:LimitDeductions", true),
         Setting.Number("Hr:LateAfterMinutes", new HrOptions().LateAfterMinutes, 0, 240),
     ];
 
@@ -62,6 +62,8 @@ public sealed class HrModule : IModule
         services.AddScoped<IHrSetupService, HrSetupService>();
         services.AddScoped<LeavingService>();
         services.AddScoped<IPayrollService, PayrollService>();
+        services.AddScoped<PayrollReturnsService>();
+        services.AddScoped<Zen36.SharedKernel.Payroll.IPayrollTaxSource, PayrollTaxSource>();
         services.AddScoped<IHrRecords, EfHrRecords>();
         services.AddScoped<WorkWeekService>();
         services.AddScoped<LeaveService>();

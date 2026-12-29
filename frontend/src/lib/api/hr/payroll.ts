@@ -12,6 +12,11 @@ export type PayItemRate = Schemas["PayItemRateDto"];
 export type Payslip = Schemas["PayslipDto"];
 export type EmployeePayslip = Schemas["EmployeePayslipDto"];
 export type PayrollRun = Schemas["PayrollRunDto"];
+export type PayrollTax = Schemas["PayrollTax"];
+export type TaxNumbers = Schemas["TaxNumbersDto"];
+export type PayrollReturns = Schemas["PayrollReturnsDto"];
+export type PayrollReturnLine = Schemas["PayrollReturnLineDto"];
+export type TaxCard = Schemas["TaxCardDto"];
 
 const root = "/v1/hr";
 const employee = (code: string) => `${root}/employees/${encodeURIComponent(code)}`;
@@ -29,11 +34,18 @@ export const payrollApi = {
   /** Replaces what the employee has; items for everyone are not in it. */
   setEmployeeItems: (code: string, items: Schemas["EmployeePayItemRequest"][]) =>
     send<Employee>("PUT", `${employee(code)}/pay-items`, { items }),
+  setTaxNumbers: (code: string, numbers: TaxNumbers) =>
+    send<Employee>("PUT", `${employee(code)}/tax-numbers`, numbers),
+  /** Each month of a year, for the employee's own tax return (P9). */
+  taxCard: (code: string, year: number) => get<TaxCard>(`${employee(code)}/tax-card/${year}`),
   payslipsOf: (code: string) => get<EmployeePayslip[]>(`${employee(code)}/payslips`),
 
   payItems: () => get<PayItem[]>(`${root}/pay-items`),
   createPayItem: (request: Schemas["CreatePayItemRequest"]) =>
     send<PayItem>("POST", `${root}/pay-items`, request),
+  /** PAYE, NSSF, SHIF, housing levy and NITA, those that are missing; answers with what was added. */
+  addKenyanItems: (accounts: Schemas["AddKenyanItemsRequest"]) =>
+    send<PayItem[]>("POST", `${root}/pay-items/kenya`, accounts),
   updatePayItem: (code: string, request: Schemas["UpdatePayItemRequest"]) =>
     send<PayItem>("PUT", payItem(code), request),
   addRate: (code: string, request: Schemas["AddPayItemRateRequest"]) =>
@@ -41,6 +53,11 @@ export const payrollApi = {
   setPayItemActive: (code: string, isActive: boolean) =>
     send<PayItem>("POST", `${payItem(code)}/${isActive ? "activate" : "deactivate"}`, {}),
 
+  /** What a month's approved payroll owes the authorities; `period` is its first day. */
+  returns: (period: string) =>
+    get<PayrollReturns>(
+      `${root}/payroll-returns/${Number(period.slice(0, 4))}/${Number(period.slice(5, 7))}`,
+    ),
   /** Newest month first, without their payslips. */
   runs: () => get<PayrollRun[]>(`${root}/payroll-runs`),
   run: (id: string) => get<PayrollRun>(`${root}/payroll-runs/${id}`),

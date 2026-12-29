@@ -52,6 +52,11 @@ public sealed class TaxController(ITaxComplianceService tax) : TaxControllerBase
     public async Task<ActionResult<IReadOnlyList<ReturnDocumentDto>>> ReturnDocuments(string code, int year, int month, CancellationToken ct) =>
         Respond(await tax.ListReturnDocumentsAsync(code, year, month, ct));
 
+    /// <summary>What payroll owes for this tax and month, to start a return that is entered by hand.</summary>
+    [HttpGet("returns/{code}/{year:int}/{month:int}/payroll-amount")]
+    [RequirePermission("tax.returns.prepare")]
+    public async Task<ActionResult<PayrollAmountDto>> PayrollAmount(string code, int year, int month, CancellationToken ct) => Respond(await tax.PayrollAmountAsync(code, year, month, ct));
+
     [HttpPost("returns")]
     [RequirePermission("tax.returns.prepare")]
     public async Task<ActionResult<TaxReturnDto>> Prepare(PrepareReturnRequest request, CancellationToken ct) => Respond(await tax.PrepareAsync(request, ct));

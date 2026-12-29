@@ -294,7 +294,15 @@ function Step({
   onClose: () => void;
 }) {
   const byHand = doing === "prepare" && kind === "Manual";
-  const [amount, setAmount] = useState(tax ? String(tax.payable) : "");
+  // Payroll knows what is owed of its taxes: that is what the amount starts from until something is typed.
+  const { data: payroll } = useQuery({
+    queryKey: ["tax", "payroll-amount", id],
+    queryFn: () => taxApi.payrollAmount(id),
+    enabled: byHand,
+  });
+  const owed = payroll?.amount ?? null;
+  const [typed, setAmount] = useState<string | null>(null);
+  const amount = typed ?? (owed ?? tax?.payable ?? "").toString();
   const [reference, setReference] = useState("");
   const [paidOn, setPaidOn] = useState(today());
   const actions = {
@@ -314,7 +322,11 @@ function Step({
       onDone={() => toast.success(msg(`filing.${doing}.done`))}
     >
       {byHand && (
-        <Field label={msg("filing.toPay")} required>
+        <Field
+          label={msg("filing.toPay")}
+          required
+          hint={owed !== null && msg("filing.fromPayroll", { amount: formatMoney(owed) })}
+        >
           <AmountInput value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
       )}

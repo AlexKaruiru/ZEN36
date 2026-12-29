@@ -2,10 +2,12 @@ using Microsoft.Extensions.Options;
 using Zen36.Modules.Ledger.Contracts;
 using Zen36.Modules.Tax.Domain;
 using Zen36.SharedKernel;
+using Zen36.SharedKernel.Payroll;
 
 namespace Zen36.Modules.Tax.Application;
 
-public sealed class TaxComplianceService(ITaxRepository store, ITaxUnitOfWork unitOfWork, ITaxRegister register, ICurrentUser currentUser, IClock clock, IOptions<TaxOptions> options)
+public sealed class TaxComplianceService(ITaxRepository store, ITaxUnitOfWork unitOfWork, ITaxRegister register, ICurrentUser currentUser, IClock clock, IOptions<TaxOptions> options,
+    IEnumerable<IPayrollTaxSource> payroll)
     : ITaxComplianceService
 {
     private static readonly (string Code, string Name, ObligationKind Kind, int DueDay)[] KenyaDefaults =
@@ -15,6 +17,7 @@ public sealed class TaxComplianceService(ITaxRepository store, ITaxUnitOfWork un
         ("NSSF", "NSSF contributions", ObligationKind.Manual, 9),
         ("SHIF", "Social health insurance", ObligationKind.Manual, 9),
         ("AHL", "Affordable housing levy", ObligationKind.Manual, 9),
+        ("NITA", "Industrial training levy", ObligationKind.Manual, 9),
         ("WHT", "Withholding income tax", ObligationKind.WithholdingTax, 5),
         ("WHVAT", "Withholding VAT", ObligationKind.WithholdingVat, 5),
         ("TOT", "Turnover tax", ObligationKind.Manual, 20),
@@ -154,7 +157,7 @@ public sealed class TaxComplianceService(ITaxRepository store, ITaxUnitOfWork un
         {
             (figures, warnings) = await ComputeAsync(obligation, request.Year, request.Month, cancellationToken);
         }
-        else if (request.Amount is { } amount && TaxErrors.Money(amount))
+        else if ((request.Amount ?? await PayrollOwesAsync(obligation, request.Year, request.Month, cancellationToken)) is { } amount && TaxErrors.Money(amount))
         {
             figures = VatFigures.Amount(amount);
         }
@@ -176,6 +179,31 @@ public sealed class TaxComplianceService(ITaxRepository store, ITaxUnitOfWork un
         }
 
         return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? Dto(period, obligation, warnings, false) : TaxErrors.Exists("Return", $"{obligation.Code} {period.Period}");
+    }
+
+    private async Task<decimal?> PayrollOwesAsync(TaxObligation obligation, int year, int month, CancellationToken ct)
+    {
+        foreach (var source in obligation.Kind == ObligationKind.Manual ? payroll : [])
+        {
+            if (await source.OwedAsync(obligation.Code, year, month, ct) is { } owed)
+            {
+                return owed;
+            }
+        }
+
+        return null;
+    }
+
+    public async Task<Result<PayrollAmountDto>> PayrollAmountAsync(string obligationCode, int year, int month, CancellationToken cancellationToken)
+    {
+        if (await ObligationAsync(obligationCode, cancellationToken) is not { } obligation)
+        {
+            return TaxErrors.NotFound("Obligation", obligationCode);
+        }
+
+        return year is < 2000 or > 2100 || month is < 1 or > 12
+            ? TaxErrors.Invalid("Period: a year and a month 1-12.")
+            : new PayrollAmountDto(await PayrollOwesAsync(obligation, year, month, cancellationToken));
     }
 
     public async Task<Result<TaxReturnDto>> GetReturnAsync(string obligationCode, int year, int month, CancellationToken cancellationToken) =>

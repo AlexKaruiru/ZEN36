@@ -105,18 +105,18 @@ public sealed class LeavingApiTests(PostgresApiFixture fixture) : IClassFixture<
         var cleared = await Expect(await Post($"hr/leaving/{id}/clear", new { }));
         Assert.Equal(["2026-11-01", "2026-12-01"], cleared.GetProperty("toPay").EnumerateArray().Select(p => p.GetString()));
 
-        // November whole and 4 of December's 23 days: 21,000 + 3,652.17, less the laptop.
+        // November whole and 4 of December's 23 days: 21,000 + 3,652.17. The laptop takes two thirds of each; the rest stays owed.
         var paid = await Expect(await Post($"hr/leaving/{id}/final-pay", new { payDate = "2026-12-10" }));
         await Expect(await Post($"hr/leaving/{id}/final-pay", new { payDate = "2026-12-10" }), HttpStatusCode.Conflict, "hr.nothing_to_pay");
         var runs = paid.GetProperty("finalRuns").EnumerateArray().ToList();
-        Assert.Equal([0m, 1_652.17m], runs.Select(r => r.GetProperty("net").GetDecimal()));
-        Assert.Equal((23_000m, 0m), (paid.GetProperty("recovered").GetDecimal(), paid.GetProperty("owed").GetDecimal()));
+        Assert.Equal([7_000m, 1_217.39m], runs.Select(r => r.GetProperty("net").GetDecimal()));
+        Assert.Equal((16_434.78m, 6_565.22m), (paid.GetProperty("recovered").GetDecimal(), paid.GetProperty("owed").GetDecimal()));
 
         // Rejected, it can be made again: the same amounts, not twice.
         await Expect(await Post($"hr/payroll-runs/{runs[1].GetProperty("id").GetGuid()}/reject", new { remarks = "Wrong date" }, checker));
         paid = await Expect(await Post($"hr/leaving/{id}/final-pay", new { payDate = "2026-12-11" }));
         runs = [.. paid.GetProperty("finalRuns").EnumerateArray()];
-        Assert.Equal([0m, 1_652.17m, 1_652.17m], runs.Select(r => r.GetProperty("net").GetDecimal()));
+        Assert.Equal([7_000m, 1_217.39m, 1_217.39m], runs.Select(r => r.GetProperty("net").GetDecimal()));
         foreach (var (final, journal) in new[] { (runs[0], 21_000m), (runs[2], 3_652.17m) })
         {
             var posted = await Expect(await Post($"hr/payroll-runs/{final.GetProperty("id").GetGuid()}/approve", new { }, checker));

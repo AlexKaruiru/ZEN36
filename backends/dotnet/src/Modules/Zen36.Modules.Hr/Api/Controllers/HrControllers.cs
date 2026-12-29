@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Api;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Hr.Application.Dtos;
 using Zen36.Modules.Hr.Application.Interfaces;
+using Zen36.Modules.Hr.Application.Services;
 using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Hr.Api.Controllers;
@@ -35,6 +36,12 @@ public sealed class PayItemsController(IHrSetupService setup) : ApiControllerBas
     public async Task<ActionResult<PayItemDto>> Create(CreatePayItemRequest request, CancellationToken cancellationToken) =>
         Created(await setup.CreatePayItemAsync(request, cancellationToken));
 
+    /// <summary>The Kenyan statutory items that are missing (PAYE, NSSF, SHIF, housing levy, NITA), with the rates in force. Answers with those added.</summary>
+    [RequirePermission("hr.pay_items.edit")]
+    [HttpPost("kenya")]
+    public async Task<ActionResult<IReadOnlyList<PayItemDto>>> AddKenyan(AddKenyanItemsRequest request, CancellationToken cancellationToken) =>
+        Respond(await setup.AddKenyanItemsAsync(request, cancellationToken));
+
     /// <summary>Name, order and accounts, from the next run on.</summary>
     [RequirePermission("hr.pay_items.edit")]
     [HttpPut("{code}")]
@@ -63,7 +70,7 @@ public sealed class PayItemsController(IHrSetupService setup) : ApiControllerBas
 }
 
 [Route("hr/employees")]
-public sealed class EmployeesController(IHrSetupService setup, IPayrollService payroll) : ApiControllerBase
+public sealed class EmployeesController(IHrSetupService setup, IPayrollService payroll, PayrollReturnsService returns) : ApiControllerBase
 {
     [RequirePermission("hr.employees.view")]
     [HttpGet]
@@ -95,6 +102,18 @@ public sealed class EmployeesController(IHrSetupService setup, IPayrollService p
     public async Task<ActionResult<IReadOnlyList<EmployeePayslipDto>>> Payslips(string code, CancellationToken cancellationToken) =>
         Respond(await payroll.ListPayslipsAsync(code, cancellationToken));
 
+    /// <summary>KRA PIN, ID, NSSF and SHA numbers, for the returns.</summary>
+    [RequirePermission("hr.employees.edit")]
+    [HttpPut("{code}/tax-numbers")]
+    public async Task<ActionResult<EmployeeDto>> SetTaxNumbers(string code, TaxNumbersDto request, CancellationToken cancellationToken) =>
+        Respond(await setup.SetTaxNumbersAsync(code, request, cancellationToken));
+
+    /// <summary>What they earned and what was deducted in each month of a year (P9), for their own tax return.</summary>
+    [RequirePermission("hr.payroll.view")]
+    [HttpGet("{code}/tax-card/{year:int}")]
+    public async Task<ActionResult<TaxCardDto>> TaxCard(string code, int year, CancellationToken cancellationToken) =>
+        Respond(await returns.TaxCardAsync(code, year, cancellationToken));
+
     /// <summary>Replace the employee's own pay items (statutory items that apply to all are not assigned).</summary>
     [RequirePermission("hr.pay_items.edit")]
     [HttpPut("{code}/pay-items")]
@@ -102,6 +121,19 @@ public sealed class EmployeesController(IHrSetupService setup, IPayrollService p
         Respond(await setup.SetEmployeePayItemsAsync(code, request, cancellationToken));
 
     private ActionResult<T> Respond<T>(Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+}
+
+[Route("hr/payroll-returns")]
+public sealed class PayrollReturnsController(PayrollReturnsService returns) : ApiControllerBase
+{
+    /// <summary>What a month's approved payroll owes each authority, line by line, and what is missing to file it.</summary>
+    [RequirePermission("hr.payroll.view")]
+    [HttpGet("{year:int}/{month:int}")]
+    public async Task<ActionResult<PayrollReturnsDto>> Get(int year, int month, CancellationToken cancellationToken)
+    {
+        var result = await returns.MonthAsync(year, month, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+    }
 }
 
 [Route("hr/payroll-runs")]

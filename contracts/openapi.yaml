@@ -4081,6 +4081,24 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/pay-items/kenya:
+    post:
+      tags: [hr]
+      operationId: addKenyanPayItems
+      summary: Adds the Kenyan statutory items that are missing (PAYE, NSSF, SHIF, housing levy, NITA) with the rates in force; answers with those added. Refused (409 hr.pay_item_not_marked) when an item has the code but not the tax.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddKenyanItemsRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PayItemDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/hr/pay-items/{code}:
     get:
       tags: [hr]
@@ -4254,6 +4272,57 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/employees/{code}/tax-numbers:
+    put:
+      tags: [hr]
+      operationId: setEmployeeTaxNumbers
+      summary: KRA PIN, ID, NSSF and SHA numbers for the payroll returns. Null or empty clears one.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaxNumbersDto" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/employees/{code}/tax-card/{year}:
+    get:
+      tags: [hr]
+      operationId: getEmployeeTaxCard
+      summary: What they earned and what was deducted in each month of a year (P9), from approved payroll.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: year, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxCardDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/payroll-returns/{year}/{month}:
+    get:
+      tags: [hr]
+      operationId: getPayrollReturns
+      summary: What a month's approved payroll owes each authority, line by line, and what is missing to file it.
+      parameters:
+        - { name: year, in: path, required: true, schema: { type: integer } }
+        - { name: month, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayrollReturnsDto" }
+        "400": { $ref: "#/components/responses/Problem" }
   /api/v1/hr/payroll-runs:
     get:
       tags: [hr]
@@ -9112,6 +9181,23 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ReturnDocumentDto" } }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/tax/returns/{code}/{year}/{month}/payroll-amount:
+    get:
+      tags: [tax]
+      operationId: getTaxPayrollAmount
+      summary: What payroll owes for this tax and month (both shares), to start a return that is entered by hand; null when payroll has nothing.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: year, in: path, required: true, schema: { type: integer } }
+        - { name: month, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayrollAmountDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/tax/returns/{code}/{year}/{month}/file:
     post:
       tags: [tax]
@@ -12922,10 +13008,105 @@ components:
       enum: [Earning, Deduction, EmployerCost]
     PayMethod:
       type: string
-      enum: [Fixed, Percent, Bands]
+      enum: [Fixed, Percent, Bands, Flat]
     PayBasis:
       type: string
       enum: [Basic, Gross, Taxable]
+    PayrollTax:
+      type: string
+      enum: [IncomeTax, Pension, Health, HousingLevy, TrainingLevy]
+      description: What an item is for the authorities (PAYE, NSSF, SHIF, housing levy, NITA); the returns go by it.
+    AddKenyanItemsRequest:
+      type: object
+      required: [expenseAccountCode, incomeTaxAccountCode, pensionAccountCode, healthAccountCode, housingLevyAccountCode, trainingLevyAccountCode]
+      description: Where they are booked; what the employer pays on top, and what is owed to each authority.
+      properties:
+        expenseAccountCode: { type: string, maxLength: 20 }
+        incomeTaxAccountCode: { type: string, maxLength: 20 }
+        pensionAccountCode: { type: string, maxLength: 20 }
+        healthAccountCode: { type: string, maxLength: 20 }
+        housingLevyAccountCode: { type: string, maxLength: 20 }
+        trainingLevyAccountCode: { type: string, maxLength: 20 }
+    TaxNumbersDto:
+      type: object
+      required: [kraPin, idNumber, nssfNumber, shaNumber]
+      properties:
+        kraPin: { type: [string, "null"] }
+        idNumber: { type: [string, "null"] }
+        nssfNumber: { type: [string, "null"] }
+        shaNumber: { type: [string, "null"] }
+    PayrollTaxTotalDto:
+      type: object
+      required: [tax, employee, employer, total]
+      properties:
+        tax: { $ref: "#/components/schemas/PayrollTax" }
+        employee: { type: number }
+        employer: { type: number }
+        total: { type: number }
+    PayrollReturnLineDto:
+      type: object
+      required: [employeeCode, employeeName, numbers, basic, gross, taxable, taxCharged, relief, incomeTax, pensionEmployee, pensionEmployer, health, housingLevyEmployee, housingLevyEmployer, trainingLevy]
+      description: Tax charged is before the personal relief.
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        numbers: { $ref: "#/components/schemas/TaxNumbersDto" }
+        basic: { type: number }
+        gross: { type: number }
+        taxable: { type: number }
+        taxCharged: { type: number }
+        relief: { type: number }
+        incomeTax: { type: number }
+        pensionEmployee: { type: number }
+        pensionEmployer: { type: number }
+        health: { type: number }
+        housingLevyEmployee: { type: number }
+        housingLevyEmployer: { type: number }
+        trainingLevy: { type: number }
+    PayrollReturnProblem:
+      type: string
+      enum: [NoKraPin, NoIdNumber, NoNssfNumber, NoShaNumber, WithoutPension, WithoutHealth, WithoutHousingLevy, TaxNotSetUp, RunWaiting, ApprovedLate]
+    PayrollReturnProblemDto:
+      type: object
+      required: [problem, what]
+      properties:
+        problem: { $ref: "#/components/schemas/PayrollReturnProblem" }
+        what: { type: string, description: "The employee, the tax or the number of the run." }
+    PayrollReturnsDto:
+      type: object
+      required: [period, dueOn, runs, totals, lines, problems]
+      properties:
+        period: { type: string, format: date }
+        dueOn: { type: string, format: date }
+        runs: { type: array, items: { type: string } }
+        totals: { type: array, items: { $ref: "#/components/schemas/PayrollTaxTotalDto" } }
+        lines: { type: array, items: { $ref: "#/components/schemas/PayrollReturnLineDto" } }
+        problems: { type: array, items: { $ref: "#/components/schemas/PayrollReturnProblemDto" } }
+    TaxCardMonthDto:
+      type: object
+      required: [period, basic, otherPay, gross, pension, health, housingLevy, otherBeforeTax, taxable, taxCharged, relief, incomeTax]
+      properties:
+        period: { type: string, format: date }
+        basic: { type: number }
+        otherPay: { type: number }
+        gross: { type: number }
+        pension: { type: number }
+        health: { type: number }
+        housingLevy: { type: number }
+        otherBeforeTax: { type: number }
+        taxable: { type: number }
+        taxCharged: { type: number }
+        relief: { type: number }
+        incomeTax: { type: number }
+    TaxCardDto:
+      type: object
+      required: [employeeCode, employeeName, kraPin, year, months]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        kraPin: { type: [string, "null"] }
+        year: { type: integer }
+        months: { type: array, items: { $ref: "#/components/schemas/TaxCardMonthDto" } }
     CreatePayItemRequest:
       type: object
       required: [code, name, kind, method, basis, taxable, reducesTaxable, appliesToAll, sequence]
@@ -12942,6 +13123,7 @@ components:
         expenseAccountCode: { type: [string, "null"], maxLength: 20 }
         liabilityAccountCode: { type: [string, "null"], maxLength: 20 }
         byDaysPaid: { type: boolean, description: "Fixed earnings: less for days not paid, as the basic salary." }
+        tax: { oneOf: [{ $ref: "#/components/schemas/PayrollTax" }, { type: "null" }] }
     UpdatePayItemRequest:
       type: object
       required: [name, sequence]
@@ -12951,6 +13133,7 @@ components:
         expenseAccountCode: { type: [string, "null"], maxLength: 20 }
         liabilityAccountCode: { type: [string, "null"], maxLength: 20 }
         byDaysPaid: { type: boolean, description: "Fixed earnings: less for days not paid, as the basic salary." }
+        tax: { oneOf: [{ $ref: "#/components/schemas/PayrollTax" }, { type: "null" }] }
     PayAccountDto:
       type: object
       required: [code, name, type]
@@ -12967,25 +13150,29 @@ components:
     AddPayItemRateRequest:
       type: object
       required: [effectiveFrom]
-      description: Percent items give rate (and optional cap). Band items give bands (first from = 0, rising), optional relief and cap.
+      description: Percent items give rate (and optional cap). Band items give bands (first from = 0, rising), optional relief and cap. Flat items give the amount for everybody who is paid.
       properties:
         effectiveFrom: { type: string, format: date }
         rate: { type: [number, "null"], minimum: 0, maximum: 100 }
         cap: { type: [number, "null"], minimum: 0 }
         relief: { type: [number, "null"], minimum: 0 }
         bands: { type: [array, "null"], items: { $ref: "#/components/schemas/BandRequest" } }
+        minimum: { type: [number, "null"], minimum: 0, description: "Percent items: the least it is for whoever is paid." }
+        amount: { type: [number, "null"], exclusiveMinimum: 0, description: "Flat items only." }
     PayItemRateDto:
       type: object
-      required: [effectiveFrom, rate, cap, relief, bands]
+      required: [effectiveFrom, rate, cap, relief, bands, minimum, amount]
       properties:
         effectiveFrom: { type: string, format: date }
         rate: { type: [number, "null"] }
         cap: { type: [number, "null"] }
         relief: { type: [number, "null"] }
         bands: { type: array, items: { $ref: "#/components/schemas/BandRequest" } }
+        minimum: { type: [number, "null"] }
+        amount: { type: [number, "null"] }
     PayItemDto:
       type: object
-      required: [id, code, name, kind, method, basis, taxable, reducesTaxable, appliesToAll, sequence, expenseAccountCode, liabilityAccountCode, byDaysPaid, isActive, rates]
+      required: [id, code, name, kind, method, basis, taxable, reducesTaxable, appliesToAll, sequence, expenseAccountCode, liabilityAccountCode, byDaysPaid, tax, isActive, rates]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -13002,6 +13189,7 @@ components:
         byDaysPaid: { type: boolean, description: "Fixed earnings: less for days not paid, as the basic salary." }
         isActive: { type: boolean }
         rates: { type: array, items: { $ref: "#/components/schemas/PayItemRateDto" } }
+        tax: { oneOf: [{ $ref: "#/components/schemas/PayrollTax" }, { type: "null" }] }
     CreateEmployeeRequest:
       type: object
       required: [code, name, hireDate, basicSalary]
@@ -13042,7 +13230,7 @@ components:
         amount: { type: [number, "null"] }
     EmployeeDto:
       type: object
-      required: [id, code, name, department, jobTitle, hireDate, exitDate, basicSalary, hasGivenNotice, payItems]
+      required: [id, code, name, department, jobTitle, hireDate, exitDate, basicSalary, hasGivenNotice, taxNumbers, payItems]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -13054,6 +13242,7 @@ components:
         basicSalary: { type: number }
         hasGivenNotice: { type: boolean, description: "The last day comes from the notice and is changed there." }
         payItems: { type: array, items: { $ref: "#/components/schemas/EmployeePayItemDto" } }
+        taxNumbers: { $ref: "#/components/schemas/TaxNumbersDto" }
     ClockDirection:
       type: string
       enum: [In, Out]
@@ -15884,6 +16073,11 @@ components:
         obligationCode: { type: string }
         year: { type: integer }
         month: { type: integer }
+        amount: { type: [number, "null"], description: "Manual obligations; left out, it is what payroll owes for that tax." }
+    PayrollAmountDto:
+      type: object
+      required: [amount]
+      properties:
         amount: { type: [number, "null"] }
     FileReturnRequest:
       type: object

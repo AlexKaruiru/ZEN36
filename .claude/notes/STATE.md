@@ -216,7 +216,18 @@ puts goods back at the cost they left with (or not at all: "cannot be sold again
 at the order price, the difference goes to the item's adjustment account. Refusals (bill or invoice not approved, too little stock) are kept,
 "Post again" does nothing twice. Permissions: those of deliveries and receipts. Shared form: `components/orders/return-entry.tsx`.
 
-## Progress score (69 / 100 on 2026-12-29)
+**Payroll taxes (2026-12-29, `hr/008`).** A pay item says which return it goes on (`PayrollTax`), whatever its code; "Add Kenyan deductions" adds what is
+missing with dated rates. Rates have a minimum (SHIF) and a new way "Flat" (NITA per head). `PayrollReturnsService` reads the frozen payslips of approved runs of
+the month the pay is for: totals, schedules, what is missing, P9. An item's mark counts for past months too. Tax asks through
+`SharedKernel/Payroll/IPayrollTaxSource`, not through HR, as a client may have one without the other. Only what was not returned stops at two thirds of
+the gross (`Hr:LimitDeductions`, on); agreed deductions are never cut.
+Rates checked on 2026-12-29: PAYE bands, relief 2,400 and the levy (KRA PAYE guide), NSSF year 4 from Feb 2026, 6% up to 108,000 (NSSF notice), SHIF 2.75% min 300 (SHA site),
+NITA 50 (KRA notice, seen through search only). Not confirmed at the source: that the Finance Act 2026 left PAYE alone (third-party guides), KRA's P10 columns (S24's order used),
+whether "two thirds" is of basic or of all wages. Watch: Feb 2027 NSSF year 5; a Treasury bill to change the first PAYE band.
+
+## Progress score (70 / 100 on 2026-12-29)
+
+Changed 2026-12-29, 69 to 70: HR 70 to 77 (Kenyan deductions, returns and P9 built and tried), Tax 60 to 64 (payroll taxes start from payroll).
 
 Scored with the rules of S24 (`S24/PROGRESS.md` 5.2): plain average, no weights; built but only unit-tested stays under 80; nothing passes 85 before a
 full month is walked end to end; a missing basic counts however much else is built; what waits for an outside party (KRA, insurers, core banking, mail or SMS
@@ -233,8 +244,8 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Procurement | 72% | no requisitions or quotations from suppliers; no price tolerance |
 | Sales | 65% | basics missing: quotes, price lists, discounts |
 | Point of sale | 62% | no price list or barcode, no refund after cash-up, no offline tills |
-| HR, leave, attendance, payroll | 70% | statutory rates not checked against official sources, no returns, bank file or loans; accountant check |
-| Tax | 60% | live eTIMS and iTax files (outside: KRA); payroll returns typed in |
+| HR, leave, attendance, payroll | 77% | no bank file, loans or KRA upload files; an accountant has not checked a month |
+| Tax | 64% | live eTIMS and iTax files (outside: KRA) |
 | CRM | 68% | correcting details, customer or order from a won deal |
 | Documents (EDMS) | 70% | no permission per folder; most modules cannot attach yet |
 | Legal | 75% | templates, amendments |
@@ -327,14 +338,19 @@ Features left out of each module's v1, kept here until built. Tick and move to "
 - [x] Pro-rata pay for joiners and leavers, unpaid leave and absence lower the pay; each switched per client (2026-12-29)
 - [ ] Arrears and back pay; unpaid leave or absence entered after that month's payroll is not recovered later; other day-rate bases (26 or 30 days)
 - [ ] Loans and advances with balances; recurring deductions that stop at a balance
-- [ ] Payslip PDF / e-mail; bank payment file; statutory returns (tax, pension, health)
+- [ ] E-mail payslips and tax cards to staff; bank payment file
+- [x] Kenyan PAYE, NSSF, SHIF, housing levy, NITA; monthly returns with schedules; yearly tax card P9 (2026-12-29)
+- [ ] Payroll taxes: an accountant checks one month; upload files in the exact formats of KRA (P10), NSSF and SHA; phone number on the SHA list; NSSF Tier I and II apart; NSSF limits before Feb 2026
+- [ ] Payroll taxes: insurance relief; own pension, medical fund and mortgage interest before tax (30,000 / 15,000 / 30,000 a month; NSSF counts in the first); tax-exempt staff; non-residents; benefits in kind; casuals; arrears; the employer's PIN on the P9
+- [ ] Payroll taxes: a payslip with nothing deducted where everybody owes is only warned about after approval, not before
 - [ ] Pay net salaries through cash and bank (clear `Hr:NetPayAccountCode`)
 - [x] Leaving: notice, pay held from a chosen month, clearance list per client, final pay less what was not returned (2026-12-29)
 - [ ] Final dues: leave not taken and notice pay are not worked out (assign a fixed pay item before making the final pay); what is still owed after the final pay does not become a receivable; no named person per department on the clearance; company property is not read from fixed assets
-- [ ] Limit on what may be deducted from one payslip (Kenya: said to be two thirds of the wages, check the Employment Act); today a final pay can go down to 0
+- [x] What was not returned is taken only until all deductions reach two thirds of the pay, setting (2026-12-29)
+- [ ] Loans and other agreed deductions above two thirds are not cut or warned about
 - [ ] Off-cycle runs (bonus); multi-currency pay; overtime from attendance
 - [ ] Maker-checker on salary and pay item changes (banks); permissions on payslip data (`hr.payroll.view`)
-- [ ] Personal data: bank details, ID numbers, encryption at rest, access logging
+- [ ] Personal data: bank details, encryption at rest of PIN and ID numbers, access logging; anyone with `hr.employees.view` sees them
 - [x] Leave (kinds and days per client, quarter/half days, public holidays, approval, balances, carry over) and attendance (ways of clocking in chosen per client: scan, at the place, remote, app, PIN, fingerprint/face, card, USSD) (2026-12-29)
 - [ ] Leave: approval by the line manager; who may take a kind (maternity); different days per grade; leave year other than the calendar year; a holiday added later does not give days back; Sunday holidays move to Monday by hand; an employee is not told when HR enters leave for them
 - [ ] Attendance: shifts and rosters; several time zones; how long locations are kept (privacy); readers that only export files need a small connector; live USSD provider not tried; no rate limit on device calls; the duty rosters of education and hospital do not read leave
@@ -489,7 +505,8 @@ Works today: everything goes through the API in `contracts/openapi.yaml`; an app
 - [x] Screens (2026-12-24): filing calendar, returns (prepare, file, pay, the invoices behind a VAT return), certificates that can be voided, eTIMS queue, taxes we file with a first month. A draft whose books changed cannot be filed before it is prepared again
 - [ ] Screens: paying a return posts nothing to the ledger (enter a journal or bank payment too); a filed return cannot be corrected, only a warning shows that its month changed; the eTIMS mode is in the settings file, no screen (our own PIN is on the settings screen since 2026-12-25); no print; a database seeded before 2026-12-24 has no demo taxes, and its accountant role lacks the certificates, set-up and eTIMS permissions (both added on the office `zen36_dev`)
 - [ ] Live eTIMS: KRA OSCU/VSCU integration (device initialisation, item codes and classification, signing, QR on invoices), purchase invoice validation from eTIMS, credit notes; today Off or Simulate only
-- [ ] PAYE/NSSF/SHIF/AHL returns from `hr` payroll through an `Hr.Contracts` lookup (P10 monthly CSV, P9 yearly per employee); today entered by hand
+- [x] PAYE/NSSF/SHIF/AHL/NITA start from what payroll owes (2026-12-29)
+- [ ] A prepared payroll return does not warn when payroll changed after it; `NITA` is missing where the usual taxes were added before 2026-12-29 (add them again)
 - [ ] iTax upload files in the exact VAT3/WHT templates (today rpt CSV with the same columns), annual income tax and installment tax, amended returns, penalties and interest
 - [ ] Due dates moved for weekends/public holidays (today the plain day)
 - [ ] Withholding deducted automatically on AP payments (rates per supplier/service) and posted to a WHT payable account; WHT received matched to AR receipts

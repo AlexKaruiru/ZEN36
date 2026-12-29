@@ -10,6 +10,7 @@ import EmployeesScreen from "./employees";
 import PayItemScreen from "./pay-item";
 import PayItemsScreen from "./pay-items";
 import NewPayrollRunScreen, { nextMonth } from "./payroll-new";
+import PayrollReturnsScreen, { problemTexts, schedule } from "./payroll-returns";
 import PayrollRunScreen from "./payroll-run";
 import PayslipScreen from "./payslip";
 import { howText, rateOn } from "./shared";
@@ -42,6 +43,7 @@ const ann: Employee = {
   hireDate: "2025-01-06",
   exitDate: null,
   basicSalary: 100000,
+  taxNumbers: { kraPin: null, idNumber: "23456789", nssfNumber: null, shaNumber: null },
   payItems: [
     { payItemCode: "HOUSE", amount: 20000 },
     { payItemCode: "OLD", amount: 500 },
@@ -57,6 +59,7 @@ const gone: Employee = {
 };
 const house: PayItem = {
   byDaysPaid: false,
+  tax: null,
   id: "p1",
   code: "HOUSE",
   name: "House allowance",
@@ -89,6 +92,8 @@ const paye: PayItem = {
       effectiveFrom: "2026-01-01",
       rate: null,
       cap: null,
+      minimum: null,
+      amount: null,
       relief: 2400,
       bands: [
         { from: 0, rate: 10 },
@@ -267,6 +272,8 @@ it("offers for each kind of pay item only what it can be", async () => {
   await user.click(screen.getByRole("checkbox", { name: "For every employee" }));
   expect(screen.queryByRole("combobox", { name: /Expense account/ })).toBeNull();
   await pick(user, combo(/^Owed account/), "2320");
+  await user.selectOptions(combo(/^Goes on the return of/), "NSSF");
+  expect(screen.queryByRole("option", { name: "PAYE" })).toBeNull(); // income tax goes by bands
   await user.click(button("Save pay item"));
   await waitFor(() => expect(open).toHaveBeenCalledWith("/hr/pay-items/PENS"));
   expect(sent(`POST ${hr}/pay-items`)).toEqual({
@@ -282,6 +289,7 @@ it("offers for each kind of pay item only what it can be", async () => {
     sequence: 1,
     expenseAccountCode: null,
     liabilityAccountCode: "2320",
+    tax: "Pension",
   });
 });
 
@@ -303,6 +311,8 @@ it("adds a tax rate starting from the last one", async () => {
     effectiveFrom: "2027-01-01",
     rate: null,
     cap: null,
+    minimum: null,
+    amount: null,
     relief: 2400,
     bands: [
       { from: 0, rate: 10 },
@@ -324,6 +334,8 @@ it("says how a pay item is worked out, by the rate of the day", () => {
     effectiveFrom,
     rate: percent,
     cap,
+    minimum: null,
+    amount: null,
     relief: null,
     bands: [],
   });
@@ -338,6 +350,10 @@ it("says how a pay item is worked out, by the rate of the day", () => {
   expect(rateOn(pension, "2019-12-31")).toBeUndefined();
   expect(howText({ ...pension, rates: [] })).toBe("No rate yet");
   expect(howText(house)).toBe("Amount per employee");
+  const health = { ...rate("2024-10-01", 2.75, null), minimum: 300 };
+  expect(howText({ ...pension, rates: [health] })).toBe("2.75% of gross pay, at least 300.00");
+  const head = { ...rate("2024-01-01", 0, null), rate: null, amount: 50 };
+  expect(howText({ ...pension, method: "Flat", rates: [head] })).toBe("50.00 per employee paid");
 });
 
 it("runs the month after the last one, after a look at the payslips", async () => {
@@ -416,4 +432,174 @@ it("shows one employee's payslip and previews it, from basic salary to net pay",
   await user.click(await screen.findByRole("tab", { name: "Spreadsheet" }));
   expect(await screen.findByRole("row", { name: /Net pay 88,116.65$/ })).toBeVisible();
   expect(screen.getByRole("button", { name: "Download PDF" })).toBeVisible();
+});
+
+const accounts = {
+  [`GET ${hr}/accounts`]: [
+    { code: "2310", name: "Statutory", type: "Liability" },
+    { code: "2320", name: "PAYE payable", type: "Liability" },
+    { code: "6020", name: "Employer costs", type: "Expense" },
+  ],
+};
+
+it("adds the Kenyan deductions that are missing, on the accounts chosen", async () => {
+  const user = userEvent.setup();
+  const marked: PayItem = { ...paye, tax: "IncomeTax" };
+  answers({ ...lists, ...accounts, [`GET ${hr}/pay-items`]: [marked], [`POST ${hr}/pay-items/kenya`]: [] });
+  show(<PayItemsScreen />);
+  await user.click(await screen.findByRole("button", { name: "Add Kenyan deductions" }));
+  expect(screen.queryByRole("combobox", { name: /^PAYE: owed/ })).toBeNull(); // it is there already
+  await pick(user, combo(/^Expense account/), "6020");
+  for (const tax of [/^NSSF: owed/, /^SHIF: owed/, /^Housing levy: owed/]) {
+    await pick(user, combo(tax), "2310");
+  }
+  expect(button("Add")).toBeDisabled();
+  await pick(user, combo(/^NITA levy: owed/), "2310");
+  await user.click(button("Add"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(sent(`POST ${hr}/pay-items/kenya`)).toEqual({
+    expenseAccountCode: "6020",
+    incomeTaxAccountCode: "2320",
+    pensionAccountCode: "2310",
+    healthAccountCode: "2310",
+    housingLevyAccountCode: "2310",
+    trainingLevyAccountCode: "2310",
+  });
+});
+
+it("asks to say first which tax an older item is for", async () => {
+  const user = userEvent.setup();
+  answers({ ...lists, ...accounts });
+  show(<PayItemsScreen />);
+  await user.click(await screen.findByRole("button", { name: "Add Kenyan deductions" }));
+  expect(screen.getByText(/^Income tax: already there/)).toBeVisible();
+  expect(button("Add")).toBeDisabled();
+});
+
+it("keeps an employee's tax numbers", async () => {
+  const user = userEvent.setup();
+  answers({ ...lists, [`PUT ${hr}/employees/E1/tax-numbers`]: ann });
+  show(<EmployeeScreen />);
+  await user.click(await screen.findByRole("button", { name: "Tax numbers" }));
+  await user.type(field(/^KRA PIN/), "a012345678b");
+  await user.clear(field(/^ID number/));
+  await user.click(button("Save"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(sent(`PUT ${hr}/employees/E1/tax-numbers`)).toEqual({
+    kraPin: "A012345678B",
+    idNumber: null,
+    nssfNumber: null,
+    shaNumber: null,
+  });
+});
+
+const line = {
+  employeeCode: "E1",
+  employeeName: "Achieng Otieno",
+  numbers: { kraPin: "A012345678B", idNumber: "23456789", nssfNumber: null, shaNumber: null },
+  basic: 50000,
+  gross: 60000,
+  taxable: 53850,
+  taxCharged: 10938.35,
+  relief: 2400,
+  incomeTax: 8538.35,
+  pensionEmployee: 3600,
+  pensionEmployer: 3600,
+  health: 1650,
+  housingLevyEmployee: 900,
+  housingLevyEmployer: 900,
+  trainingLevy: 50,
+};
+
+it("shows what a month's payroll owes, to whom, and what is missing to file it", async () => {
+  const user = userEvent.setup();
+  answers({
+    [`GET ${hr}/payroll-returns/2026/11`]: {
+      period: "2026-11-01",
+      dueOn: "2026-12-09",
+      runs: ["PAY-000001"],
+      totals: [{ tax: "Pension", employee: 7200, employer: 7200, total: 14400 }],
+      lines: [line, { ...line, employeeCode: "E2", employeeName: "Brian Mwangi" }],
+      problems: [
+        { problem: "NoNssfNumber", what: "Achieng Otieno" },
+        { problem: "NoNssfNumber", what: "Brian Mwangi" },
+      ],
+    },
+    [`GET ${hr}/payroll-returns/2026/10`]: {
+      period: "2026-10-01",
+      dueOn: "2026-11-09",
+      runs: [],
+      totals: [],
+      lines: [],
+      problems: [],
+    },
+  });
+  vi.setSystemTime(new Date("2026-12-05T09:00:00"));
+  show(<PayrollReturnsScreen />);
+  expect(await screen.findByText("File and pay by 09 Dec 2026. From PAY-000001.")).toBeVisible();
+  expect(screen.getByRole("row", { name: "NSSF, to NSSF 7,200.00 7,200.00 14,400.00" })).toBeVisible();
+  expect(screen.getByText("No NSSF number: Achieng Otieno, Brian Mwangi.")).toBeVisible();
+  const month = screen.getAllByRole("combobox")[0] as HTMLElement;
+  await user.selectOptions(month, "10");
+  expect(await screen.findByText(/^No approved payroll for Oct/)).toBeVisible();
+  await user.selectOptions(month, "11");
+  await user.click(await screen.findByRole("tab", { name: "NSSF" }));
+  await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Preview" }));
+  await user.click(await screen.findByRole("tab", { name: "Spreadsheet" }));
+  expect(await screen.findByRole("row", { name: /Total.*7,200.00 7,200.00 14,400.00$/ })).toBeVisible();
+  vi.useRealTimers();
+});
+
+it("names the taxes nothing is set up for, and adds a schedule up to the cent", () => {
+  expect(problemTexts([{ problem: "TaxNotSetUp", what: "Health" }])).toEqual([
+    "No pay item goes on the return of: SHIF.",
+  ]);
+  const columns = [
+    { accessorKey: "who", header: "Name" },
+    {
+      accessorKey: "due",
+      header: "Due",
+      meta: { numeric: true },
+      cell: ({ row }: { row: { original: { due: number } } }) => row.original.due.toFixed(2),
+    },
+  ];
+  const rows = [
+    { who: "Ann", due: 0.1 },
+    { who: "Ben", due: 0.2 },
+  ];
+  expect(schedule("List", "May", columns, rows).tables[0]?.total).toEqual(["Total", 0.3]);
+});
+
+it("shows the tax card of a year", async () => {
+  const user = userEvent.setup();
+  const year = new Date().getFullYear();
+  answers({
+    ...lists,
+    [`GET ${hr}/employees/E1/tax-card/${year}`]: {
+      employeeCode: "E1",
+      employeeName: "Achieng Otieno",
+      kraPin: null,
+      year,
+      months: [
+        {
+          period: `${year}-11-01`,
+          basic: 50000,
+          otherPay: 10000,
+          gross: 60000,
+          pension: 3600,
+          health: 1650,
+          housingLevy: 900,
+          otherBeforeTax: 0,
+          taxable: 53850,
+          taxCharged: 10938.35,
+          relief: 2400,
+          incomeTax: 8538.35,
+        },
+      ],
+    },
+  });
+  show(<EmployeeScreen />);
+  await user.click(await screen.findByRole("tab", { name: "Tax card (P9)" }));
+  expect((await screen.findAllByText("8,538.35"))[0]).toBeVisible();
+  expect(button("Preview")).toBeVisible();
 });

@@ -21,11 +21,14 @@ const optional = (text: string) => (text.trim() ? parseAmount(text) : null);
 export function RateDialog({ item, onClose }: { item: PayItem; onClose: () => void }) {
   const last = item.rates.at(-1);
   const banded = item.method === "Bands";
+  const flat = item.method === "Flat";
   const [from, setFrom] = useState(() =>
     last ? addDays(endOfMonth(today()), 1) : `${today().slice(0, 4)}-01-01`,
   );
   const [rate, setRate] = useState(last?.rate?.toString() ?? "");
   const [cap, setCap] = useState(last?.cap?.toString() ?? "");
+  const [minimum, setMinimum] = useState(last?.minimum?.toString() ?? "");
+  const [amount, setAmount] = useState(last?.amount?.toString() ?? "");
   const [relief, setRelief] = useState(last?.relief?.toString() ?? "");
   const [bands, setBands] = useState<Band[]>(
     () =>
@@ -45,8 +48,10 @@ export function RateDialog({ item, onClose }: { item: PayItem; onClose: () => vo
       action={() =>
         payrollApi.addRate(item.code, {
           effectiveFrom: from,
-          rate: banded ? null : parseAmount(rate),
-          cap: optional(cap),
+          rate: banded || flat ? null : parseAmount(rate),
+          cap: flat ? null : optional(cap),
+          minimum: banded || flat ? null : optional(minimum),
+          amount: flat ? parseAmount(amount) : null,
           relief: banded ? optional(relief) : null,
           bands: banded ? bands.map((b) => ({ from: parseAmount(b.from), rate: parseAmount(b.rate) })) : null,
         })
@@ -57,7 +62,12 @@ export function RateDialog({ item, onClose }: { item: PayItem; onClose: () => vo
       <Field label={msg("pay.from")} required hint={msg("pay.fromHint")}>
         <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
       </Field>
-      {banded ? (
+      {flat && (
+        <Field label={msg("doc.amount")} required hint={msg("pay.amountHint")}>
+          <AmountInput value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+      )}
+      {banded && (
         <>
           {bands.map((band, i) => (
             <div key={band.key} className="flex items-end gap-2">
@@ -87,14 +97,22 @@ export function RateDialog({ item, onClose }: { item: PayItem; onClose: () => vo
             <AmountInput value={relief} onChange={(e) => setRelief(e.target.value)} />
           </Field>
         </>
-      ) : (
-        <Field label={msg("pay.percent")} required>
-          <AmountInput value={rate} onChange={(e) => setRate(e.target.value)} />
+      )}
+      {item.method === "Percent" && (
+        <>
+          <Field label={msg("pay.percent")} required>
+            <AmountInput value={rate} onChange={(e) => setRate(e.target.value)} />
+          </Field>
+          <Field label={msg("pay.minimum")} hint={msg("pay.minimumHint")}>
+            <AmountInput value={minimum} onChange={(e) => setMinimum(e.target.value)} />
+          </Field>
+        </>
+      )}
+      {!flat && (
+        <Field label={msg("pay.cap")} hint={msg("pay.capHint")}>
+          <AmountInput value={cap} onChange={(e) => setCap(e.target.value)} />
         </Field>
       )}
-      <Field label={msg("pay.cap")} hint={msg("pay.capHint")}>
-        <AmountInput value={cap} onChange={(e) => setCap(e.target.value)} />
-      </Field>
     </ActionDialog>
   );
 }
