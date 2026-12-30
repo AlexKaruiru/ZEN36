@@ -118,6 +118,8 @@ No new industry module. The till and shared stock do the work, as the industry p
 **Where things go.** Inventory: FD-01, FD-02, scale label rules, waste reasons, counts by section. Sales: price lists, FD-06 promotions, price change lists. Point of sale: the till, cash, refunds, offline, devices, vouchers, loyalty. Procurement: WD-06, central buying, rebates, consignment. Tax: live eTIMS, till receipts, stock reports to KRA. New: the shop box (RT-07).
 
 ## 4.1 New gap rows
+Built on 2026-12-30 on both backends and the screens: RT-01, RT-18 and the scanning part of RT-05. The state of each row is kept in the gap register, not here.
+
 | ID | Gap | Size | Depends on |
 |---|---|---|---|
 | RT-01 | Till sales in the VAT return and the eTIMS queue | M | |

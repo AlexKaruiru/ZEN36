@@ -83,6 +83,8 @@ Screens, in `frontend`: `npm ci`, `npm run build`, `npm run start`.
 
 The web server passes everything to port 3000 and must send `X-Forwarded-Proto: https`; without it the sign-in cookie is not marked as secure.
 
+The application sends the browser rules itself (what a page may run, no showing inside another site). One is left to the web server, because only it knows that HTTPS works: `Strict-Transport-Security: max-age=31536000`. Add it once HTTPS has worked for a week; browsers then refuse plain HTTP for a year.
+
 # 5. The first administrator
 
 `POST /api/v1/iam/bootstrap` with `setupToken` (section 3), `userName`, `email`, `displayName` and `password` works only while there are no users. Then: sign in, enter the organisation, make a **second** administrator, and remove the token. From then on two people are needed for each approval.
@@ -151,7 +153,7 @@ A tool that sends these alerts is not chosen yet.
 
 - [ ] Demo users do not exist and `X-Dev-User` is refused
 - [ ] Two administrators; bootstrap token removed
-- [ ] HTTPS only; database not reachable from outside
+- [ ] HTTPS only; `Strict-Transport-Security` sent by the web server; database not reachable from outside
 - [ ] Backup ran by itself, and a trial restore worked
 - [ ] Alert on `/health` reached a phone
 - [ ] Opening balances agreed by the accountant

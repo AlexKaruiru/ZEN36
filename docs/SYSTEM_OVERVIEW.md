@@ -61,6 +61,7 @@ Each has a chapter in the [user guide](USER_GUIDE.md).
 - **Permissions per action**, checked on the server on every request.
 - **An audit log** with who, when, the old value and the new one.
 - **Passwords** kept only as hashes; locked after wrong tries; short sessions.
+- **Browser rules**: a page runs only our own scripts and cannot be shown inside another site.
 - **Backups** with checksums, and a script that proves they can be restored.
 
 # 6. How it is built
@@ -79,5 +80,6 @@ A module speaks to another only through its published functions, never through i
 
 - All modules are built and were tried in the browser with demo data; both servers pass their tests.
 - **No client uses it yet**, and nobody has closed a full month in it.
+- **The till fits a canteen or a small internal shop, not yet most retailers or supermarkets.** What is missing is in the [retail research](research/RETAIL_SUPERMARKET.md); the order for all sectors is in the [industry plan](INDUSTRY_PLAN.md).
 - Waiting for others: live eTIMS and iTax (KRA), electronic SHA claims and certification, a real core banking system, a mailbox and an SMS provider.
 - The gaps we know are written down one by one, and the [road to 80%](ROAD_TO_80.md) says in which order they are closed.

@@ -3,7 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** imports by webhook (MG-09); the import screen is done (MG-01). Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 (item groups, units, packs, barcodes, price and tax class per item, which also closes RT-02), FD-02 (batches, expiry), FD-05 (credit control, reserved stock). Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -236,7 +236,9 @@ on the home page. `WaitingApprovals` (Infrastructure.Common) reads the pending r
 records from before notifications. A new kind of record: give its `ApprovalNotice` `about`, `amount` and, when a pending one can be over (cancelled leave), `waits`.
 Approval that is not an `ApprovableEntity` (project time, core banking access) registers an `IWaitingSource`. The decision is made on the record's own screen.
 
-## Progress score (71 / 100 on 2026-12-29)
+## Progress score (71 / 100 on 2026-12-30)
+
+Changed 2026-12-30: Point of sale 62 to 65 (receipts reach the VAT return and the eTIMS queue, safe scanning, blind cash-up), Operations 45 to 48 (lists from Excel and from other systems). The average moved by less than one point: the faults were found by reading, and the score had not known of them.
 
 Changed 2026-12-29, 70 to 71: Operations 35 to 45 (deployment guide, backup and restore tried once, checks on GitHub written, client register with a settings file; still no server and no alerts), Healthcare 60 to 62 and Projects 72 to 74 (a rejected invoice can be billed again; days follow the company's time zone).
 Changed 2026-12-29: Sales 65 to 74 (quotes, price lists, customer prices, line discounts built and tried), Screens 84 to 85 (waiting for approval); the total stays 70.
@@ -256,7 +258,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Inventory | 68% | basics missing: batches and expiry, units, item groups |
 | Procurement | 72% | no requisitions or quotations from suppliers; no price tolerance |
 | Sales | 74% | no credit-limit check, no reserved stock, no deposits or pro-forma |
-| Point of sale | 62% | no price list or barcode, no refund after cash-up, no offline tills |
+| Point of sale | 65% | a cashier can type any price (RT-02), one oversold item holds back the shift's stock (RT-03), no barcodes, no refund after cash-up, no offline tills |
 | HR, leave, attendance, payroll | 77% | no bank file, loans or KRA upload files; an accountant has not checked a month |
 | Tax | 64% | live eTIMS and iTax files (outside: KRA) |
 | CRM | 68% | correcting details, customer or order from a won deal |
@@ -272,7 +274,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Printing, mail, notifications | 72% | never sent through a real mail server; no SMS |
 | Screens and use | 85% | no drafts after a reload; no month walked end to end |
 | Testing and quality | 72% | no scripted browser tests, checks on GitHub written but not run, no month walked end to end, no load test |
-| Operations | 45% | no server, no alerts, no move of data from an old system; restore tried once on this PC only |
+| Operations | 48% | no server, no alerts; opening balances of an old system cannot be brought in yet; restore tried once on this PC only |
 
 - **2026-12-29: education on Java** (705 of 705 routes), the last module, with its eleven reports. Each student is billed in a transaction of their own together with the invoice; an invoice the ledger already has under the same reference is recorded, not raised again. The timetable generator follows the same rules as .NET's, but the week it makes from the same seed is not promised to be the same week. What is left for Java is in the Gap register (Java column).
 - **2026-12-29: healthcare on Java** (622 of 705 routes), with its five reports. A change to a visit, an order or a bill locks the visit first, so two people at once cannot bill it twice or take the same bed. The clinical part of a visit is left out for those without `hms.clinical` or `hms.triage`, as in .NET. Next: `edu`, the last module.
@@ -470,6 +472,30 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PS-11 | Item codes longer than 20 characters (Inventory allows 30) cannot be sold at a till | open | – | open |
 | PS-12 | Names of the ledger account and warehouse need `inv.stock.view` as well as `pos.setup.manage` | open | open | open |
 | PS-13 | The ledger journal is shown as a number, without a link | – | open | – |
+
+Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons and the waves):
+
+| ID | Gap | .NET | Frontend | Java |
+|---|---|---|---|---|
+| RT-01 | Till sales in the VAT return and the eTIMS queue | done 2026-12-30 | – | done 2026-12-30 |
+| RT-02 | Fixed price and tax class per item at the till; change only with a right or a supervisor's PIN, logged (needs: FD-01) | open | open | open |
+| RT-03 | Oversold item: block only that line, let a supervisor correct the stock with a reason, post the rest (needs: Decision on TIS 6.29) | open | open | open |
+| RT-04 | Hold and recall a sale; free a till and count it later | open | open | open |
+| RT-05 | Till speed and safe scanning: exact match only for scans, sound and clear message, no full reload after each sale | – | done 2026-12-30 (sale screen still loads its lists again after each sale) | – |
+| RT-06 | Scale labels: weight or price inside the barcode, rules per client (needs: FD-01) | open | open | open |
+| RT-07 | Shop box: VSCU, direct printing, drawer, customer display, scale (needs: Hardware to test, KRA) | open | open | open |
+| RT-08 | M-Pesa at the till: request to the phone, match incoming payments, refuse a used code, compare M-Pesa and card totals at close (needs: Safaricom account per client) | open | open | open |
+| RT-09 | Price change list, shelf labels with price per unit, "label printed" check (needs: FD-06) | open | open | open |
+| RT-10 | Vouchers and gift cards with a balance in the ledger (needs: KRA view on vouchers) | open | open | open |
+| RT-11 | Waste reasons, counts by section, shrinkage report (needs: FD-01) | open | open | open |
+| RT-12 | Supplier rebates and consignment stock (needs: Accountant) | open | open | open |
+| RT-13 | Central buying and sharing goods over branches (needs: WD-02, WD-06, ID-07) | open | open | open |
+| RT-14 | X, Z and item reports with KRA's fields; margin by item, group, hour, cashier (needs: RT-01) | open | open | open |
+| RT-15 | GS1 2D codes: item, batch, expiry in one scan (needs: FD-02) | open | open | open |
+| RT-16 | Card machine connected (needs: Bank or processor) | open | open | open |
+| RT-17 | Stock movements and supplier invoices exchanged with eTIMS (needs: TX-01, KRA) | open | open | open |
+| RT-18 | Hide float and cash taken from the cashier until the count is entered | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
+| RT-19 | A month with many receipts lists each one in the VAT return's documents; iTax wants sales to unregistered buyers as one sum | open | open | open |
 
 **HR, leave, attendance, payroll (hr)** · Java: 76 of 76 routes
 
@@ -892,6 +918,81 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | UX-09 | `npm audit` not looked at | – | open | – |
 | UX-10 | Many packages in `package.json` are not used yet (charts, PDF, Excel...) | – | open | – |
 | UX-11 | Login: "Use another account" sent the user back to the same dialog | – | done 2026-12-29 | – |
+
+**Industries** (`docs/INDUSTRY_PLAN.md`: ten shared foundations FD, then the sectors, with the order of work)
+
+| ID | Gap | .NET | Frontend | Java |
+|---|---|---|---|---|
+| FD-01 | Item groups, units and packs, barcodes. Buy a carton, stock pieces, sell either; several barcodes per item | open | open | open |
+| FD-02 | Batches, expiry and serial numbers. First expired goes out first; recall: where did this batch go? | open | open | open |
+| FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity | open | open | open |
+| FD-04 | Analysis codes on ledger lines. Department, project, fund or branch on every line, filled by the modules, in every report and budget | open | open | open |
+| FD-05 | Credit control and reserved stock. Limit and overdue check on orders, with an approved exception | open | open | open |
+| FD-06 | Price rules. Promotions with dates, buy-X-get-Y, prices with tax included, one engine for Sales and the till | open | open | open |
+| FD-07 | Withholding and retention. Tax kept from supplier payments; part of a bill held back and released later | open | open | open |
+| FD-08 | Recipes and production (new shared module `mfg`): bill of materials, production order, output, wastage, cost | open | open | open |
+| FD-09 | Costs flow into projects. Purchases, stock issues and pay reach the project by themselves | open | open | open |
+| FD-10 | Start by sector. Choosing a sector at onboarding switches on its modules, loads its accounts, roles and words | open | open | open |
+| WD-01 | Import file: order, shipment, documents, clearing costs, arrival, landed cost per item | open | open | open |
+| WD-02 | Goods on the way: stock in transit between branches, received with differences | open | open | open |
+| WD-03 | Van sales: load a van, sell and collect on the route, return and settle at night. Works on a phone, without a signal | open | open | open |
+| WD-04 | Routes and customer visits, order taking by the sales person | open | open | open |
+| WD-05 | Margin per customer, item and sales person; commission | open | open | open |
+| WD-06 | Reorder proposal from sales speed and delivery time, turned into orders | open | open | open |
+| MF-01 | Bill of materials with versions, several levels, planned loss, by-products | open | open | open |
+| MF-02 | Production order: planned, released, materials issued, output received by batch, closed with differences | open | open | open |
+| MF-03 | Cost: material, labour and overhead into work in progress, then into finished goods | open | open | open |
+| MF-04 | Material planning: from orders and forecast to what to buy and make, and when | open | open | open |
+| MF-05 | Work centres and capacity, simple schedule board | open | open | open |
+| MF-06 | Quality checks on receipt and output, stock on hold | open | open | open |
+| MF-07 | Trace a batch both ways: supplier to customer | open | open | open |
+| CN-01 | Bill of quantities per project, with budget and actual per line | open | open | open |
+| CN-02 | Progress certificates to the client: valuation, retention, advance recovered, tax | open | open | open |
+| CN-03 | Subcontractors: contract, certificate, retention, withholding | open | open | open |
+| CN-04 | Site stores: stock issued to a project line, returned, counted | open | open | open |
+| CN-05 | Plant and equipment: hours, fuel, hire charged to projects | open | open | open |
+| CN-06 | Variations with approval | open | open | open |
+| CN-07 | Property: units for sale with instalments; units for rent with leases, rent runs and arrears. Its own module (`prop`) once a client asks | open | open | open |
+| PH-01 | Dispense at the till: prescription kept, label printed, pharmacist named | open | open | open |
+| PH-02 | Expiry board: what expires in 30, 60, 90 days; return to supplier | open | open | open |
+| PH-03 | Controlled drugs register | open | open | open |
+| PH-04 | Insurance sale at the till: member, co-payment, claim list | open | open | open |
+| PH-05 | Same medicine, other brand | open | open | open |
+| NG-01 | Donors, grants and their terms, budget per grant line in the donor's currency | open | open | open |
+| NG-02 | Restricted and free funds: every cost names its fund, no fund spends another's money (uses FD-04) | open | open | open |
+| NG-03 | Stop or warn when a cost is not allowed, out of period or over budget | open | open | open |
+| NG-04 | Donor report: budget against actual in the donor's own lines and currency | open | open | open |
+| NG-05 | Sharing common costs over grants by a rule, with the proof kept | open | open | open |
+| NG-06 | Pay split over grants from timesheets | open | open | open |
+| NG-07 | Partners who receive part of a grant: advances, returns, open balances | open | open | open |
+| HO-01 | Rooms, rates by season, reservations on a calendar, check-in and check-out | open | open | open |
+| HO-02 | Guest bill: room, meals and bar on one account, split, deposit, company pays | open | open | open |
+| HO-03 | Tables, open orders, kitchen and bar tickets, moving and splitting a table | open | open | open |
+| HO-04 | Recipe takes stock when a dish is sold; planned against counted use (uses FD-08) | open | open | open |
+| HO-05 | Housekeeping: room state, tasks, faults | open | open | open |
+| HO-06 | Night close: charges the rooms, closes the day | open | open | open |
+| HO-07 | Events and conference packages | open | open | open |
+| HO-08 | Booking sites (channel manager) | open | open | open |
+| SV-01 | Contracts with a billing plan: monthly retainer, fixed price, hours, renewals | open | open | open |
+| SV-02 | Weekly timesheet grid (PJ-06, PJ-12) | open | open | open |
+| SV-03 | Planned against real hours per person, profit per client | open | open | open |
+| AG-01 | Flock, herd or field with a season: start, inputs, losses, output, close (module `agri`) | open | open | open |
+| AG-02 | Cost per bird, egg, litre or bag; compared with earlier seasons | open | open | open |
+| AG-03 | Feed mixing (uses FD-08), vaccination and spraying plan with waiting days | open | open | open |
+| AG-04 | Harvest into batches, traced to the customer (uses FD-02) | open | open | open |
+| AG-05 | Buying from many small farmers: weighing, grade, advance, payment | open | open | open |
+
+**Safe and sound practice** (looked through on 2026-12-30: headers, sign-in, crashes, watching the servers)
+
+| ID | Gap | .NET | Frontend | Java |
+|---|---|---|---|---|
+| BP-01 | No rules sent to the browser on what a page may run, or that no other site may show it in a frame | – | done 2026-12-30 | – |
+| BP-02 | One screen that breaks took every open tab with it | – | done 2026-12-30 | – |
+| BP-03 | `/health` of the contract was missing on Java | done | – | done 2026-12-30 |
+| BP-04 | `/health` says the server is up, not that its database answers: a second address for that | open | – | open |
+| BP-05 | Many users tried with one password from one address: only each user is locked after three tries, the address is not slowed down. Somebody can also lock others out on purpose | open | – | open |
+| BP-06 | Failures in the browser are not collected anywhere: we hear of them only when somebody calls | – | open | – |
+| BP-07 | Tests with fixed dates start to fail when the day has passed (one did on 2026-12-30, corrected): look for more | open | – | open |
 
 **Testing and operations**
 

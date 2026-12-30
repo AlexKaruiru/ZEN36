@@ -68,7 +68,7 @@ General guides on ERP integration name the same systems again and again: CRM, on
 | IG-06 | **iTax files** (VAT, PAYE, withholding) | The return uploaded, not typed | Open (TX-05, HR-11) | Current KRA templates |
 | IG-07 | **E-mail** | Invoices, payslips, reminders, reset links | Built, waits for a mailbox | A sender address per client |
 | IG-08 | **SMS and WhatsApp** | Reminders, one-time codes, fee balances to parents | Open (ID-04) | A provider and a sender name |
-| IG-09 | **Connected apps and webhooks** | The client's own apps read, write and are told | Apps with keys: built 2026-12-29. Telling them (webhooks): open (OA-03) | - |
+| IG-09 | **Connected apps and webhooks** | The client's own apps read, write and are told | Apps with keys: built 2026-12-29. Sending us records (incoming webhooks): built 2026-12-30. Telling them (outgoing webhooks): open (OA-03) | - |
 | IG-10 | **Company sign-in** (OIDC: Microsoft, Google) | One password; people who leave lose access at once | Prepared: external mode (ID-08) | The client's directory |
 | IG-11 | **SHA claims** (FHIR R4) | Claims and pre-authorisations sent electronically | Open (HM-23) | Certification by the Digital Health Agency |
 | IG-12 | **Online shop** (WooCommerce, Shopify, our own) | Orders in, stock and prices out | Open | - |
