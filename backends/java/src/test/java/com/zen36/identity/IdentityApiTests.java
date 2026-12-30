@@ -184,6 +184,7 @@ class IdentityApiTests {
         assertEquals(1, count("SELECT count(*) FROM iam.security_events WHERE kind = 'PasswordChanged'"));
         assertEquals(5, count("SELECT count(*) FROM iam.security_events WHERE kind = 'LoginFailed'")); // wrong password, unknown user, 3 for victim
         assertEquals(1, count("SELECT count(*) FROM iam.security_events WHERE kind = 'LoggedOut'"));
+        assertEquals("Healthy", mvc.perform(MockMvcRequestBuilders.get("/health")).andReturn().getResponse().getContentAsString());
         var jwks = mvc.perform(MockMvcRequestBuilders.get("/.well-known/jwks.json")).andReturn().getResponse();
         assertEquals(200, jwks.getStatus());
         assertEquals("RS256", JsonMapper.shared().readTree(jwks.getContentAsString()).get("keys").get(0).get("alg").asString());

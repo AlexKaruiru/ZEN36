@@ -22,6 +22,7 @@ import { Alert, Button, Card, ConfirmDialog, EmptyState, Skeleton, toast } from 
 import type { ModuleEntitlement } from "@/lib/api/types";
 import { msg } from "@/lib/i18n/msg";
 import { type Access, homePath, isOffered, matchScreen, toAccess } from "@/lib/screens";
+import { ScreenBoundary } from "./screen-boundary";
 import { closeTabs, type OpenTab, openTab, restoreTabs, tabLimit } from "./tabs";
 
 interface Workspace {
@@ -311,9 +312,11 @@ function TabPanel({ path }: { path: string }) {
         )
       ) : (
         <ScreenTabContext value={tab}>
-          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-            <Component />
-          </Suspense>
+          <ScreenBoundary>
+            <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+              <Component />
+            </Suspense>
+          </ScreenBoundary>
         </ScreenTabContext>
       )}
     </div>

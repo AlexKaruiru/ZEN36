@@ -79,6 +79,8 @@
   "appearance.pickHint": "ZEN36 adjusts how light or dark it is, so text stays easy to read.",
   "appearance.hex": "Colour code",
   "appearance.hexError": "Use # and six digits or letters a to f, like #7B4B2A.",
+  "screen.broken": "This screen stopped working",
+  "screen.brokenBody": "Your other tabs are not affected. Try again; if it happens again, tell the person who looks after ZEN36 what you were doing.",
   "common.retry": "Try again",
   "tabs.open": "Open screens",
   "tabs.list": "All open screens",

@@ -106,3 +106,13 @@ it("refuses changes sent from another website", async () => {
   expect((await visit("/api/auth/logout", cookie(900), { method: "POST", headers })).status).toBe(403);
   expect((await visit("/api/v1/ledger/journals", cookie(900), { method: "POST", headers })).status).toBe(403);
 });
+
+it("lets a page run only its own scripts, with a new number each time, and no site show it in a frame", async () => {
+  const policies = await Promise.all(
+    [0, 1].map(async () => (await visit("/", cookie(900))).headers.get("content-security-policy") ?? ""),
+  );
+  expect(policies[0]).toMatch(/script-src 'self' 'nonce-[\w+/=]+' 'strict-dynamic';/);
+  expect(policies[0]).toContain("frame-ancestors 'none'");
+  expect(policies[0]).not.toBe(policies[1]);
+  expect((await visit("/api/v1/iam/me", cookie(900))).headers.has("content-security-policy")).toBe(false);
+});

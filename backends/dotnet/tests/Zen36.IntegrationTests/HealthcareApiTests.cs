@@ -113,7 +113,7 @@ public sealed class HealthcareApiTests(PostgresApiFixture fixture) : IClassFixtu
 
         var appointment = await Expect(await c.PostAsJsonAsync("/api/v1/hms/appointments", new
         {
-            patientNo = "P001", clinician = "dr.mwangi", startsAt = "2026-12-30T09:00:00+03:00", minutes = 20, reason = (string?)"Fever", branch = (string?)null,
+            patientNo = "P001", clinician = "dr.mwangi", startsAt = DateTimeOffset.UtcNow.AddDays(1).ToString("O"), minutes = 20, reason = (string?)"Fever", branch = (string?)null,
         }, Ct), Saved);
         await Expect(await c.PostAsync($"/api/v1/hms/appointments/{appointment.GetProperty("id").GetGuid()}/cancel", null, Ct), HttpStatusCode.OK);
 

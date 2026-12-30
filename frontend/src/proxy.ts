@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { contentPolicy } from "@/lib/content-policy";
 import { problem, sessionEnded } from "@/lib/session/backend";
 import { isHttps, readSession, sessionCookie, sessionCookieOptions } from "@/lib/session/cookie";
 import { renew } from "@/lib/session/renew";
@@ -50,9 +51,13 @@ export async function proxy(request: NextRequest): Promise<Response> {
 
   // The page or API route must see the renewed cookie too, not the one the browser sent.
   if (renewed) request.cookies.set(sessionCookie, renewed);
-  return pathname.startsWith("/api/auth/")
-    ? NextResponse.next({ request: { headers: request.headers } }) // these set the cookie themselves
-    : answer(NextResponse.next({ request: { headers: request.headers } }));
+  if (pathname.startsWith("/api/auth/")) return NextResponse.next({ request: { headers: request.headers } }); // these set the cookie themselves
+  if (isApi) return answer(NextResponse.next({ request: { headers: request.headers } }));
+  const policy = contentPolicy(btoa(crypto.randomUUID()));
+  request.headers.set("content-security-policy", policy);
+  const page = answer(NextResponse.next({ request: { headers: request.headers } }));
+  page.headers.set("content-security-policy", policy);
+  return page;
 }
 
 export const config = { matcher: ["/((?!_next/|favicon.ico).*)"] };

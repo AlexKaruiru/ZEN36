@@ -87,6 +87,14 @@ public class SecurityWeb implements WebMvcConfigurer {
         response.getWriter().write(JsonMapper.shared().writeValueAsString(body));
     }
 
+    /** The server is up: for whatever watches it (same path as .NET). */
+    @org.springframework.web.bind.annotation.RestController
+    static class Health {
+        @AllowAnonymous
+        @org.springframework.web.bind.annotation.GetMapping(value = "/health", produces = "text/plain")
+        String health() { return "Healthy"; }
+    }
+
     /** The public half of the signing key, for anyone checking tokens (same path as .NET). */
     @org.springframework.web.bind.annotation.RestController
     static class Jwks {

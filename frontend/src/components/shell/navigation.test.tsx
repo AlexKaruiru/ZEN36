@@ -182,7 +182,15 @@ it("follows the client's set-up: module order, and only its entries, in the menu
   ).toEqual(["Home", "Post a journal", "Chart of accounts"]);
   await user.keyboard("{Control>}k{/Control}");
   await user.type(await screen.findByRole("combobox"), "finance");
-  await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(2));
+  // The import belongs to the chart of accounts, which this client has; nothing else of Finance is found.
+  await waitFor(() =>
+    expect(
+      screen
+        .getAllByRole("option")
+        .map((o) => o.textContent?.replace(/Finance$/, ""))
+        .sort(),
+    ).toEqual(["Chart of accounts", "Import accounts", "Post a journal"]),
+  );
 });
 
 it("leaves out cookie values that make no sense", () =>
