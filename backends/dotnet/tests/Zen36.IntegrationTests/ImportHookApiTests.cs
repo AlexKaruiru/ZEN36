@@ -76,7 +76,7 @@ public sealed class ImportHookApiTests(PostgresApiFixture fixture) : IClassFixtu
     {
         await Created("ledger/accounts", """{"code":"1100","name":"Trade receivables","type":"Asset"}""");
         await Created("ledger/currencies", """{"code":"KES","name":"Kenya shilling","decimalPlaces":2,"isBase":true}""");
-        var shop = (await AppKey("SHOP", "\"fin.ar.edit\",\"fin.ar.view\"")).Split(' ');
+        var shop = (await AppKey("SHOP", "\"fin.ar.edit\",\"fin.ar.view\",\"inv.setup.edit\"")).Split(' ');
         var other = (await AppKey("OTHER", "\"fin.ar.edit\"")).Split(' ');
         var hooks = $"iam/apps/{shop[0]}/hooks";
         string Hook(string fields, string target = "customers", string active = "true") =>
@@ -100,6 +100,12 @@ public sealed class ImportHookApiTests(PostgresApiFixture fixture) : IClassFixtu
         Assert.Equal(("C1", "KES", 14, 1250.50m), (row.GetProperty("code").GetString(), row.GetProperty("currencyCode").GetString(), row.GetProperty("paymentTermsDays").GetInt32(), row.GetProperty("creditLimit").GetDecimal()));
         await Send("maker", "POST", hooks + "/try", $$"""{"target":"customers","fields":{{Fields}},"sample":"hello"}""", 400, "iam.hook_body");
         await Send("maker", "GET", "ledger/ar/customers/C1", null, 404);
+
+        const string items = """[{"field":"code","from":"ref"},{"field":"name","from":"ref"},{"field":"unit","value":"pcs"},{"field":"inventoryAccountCode","value":"1200"},{"field":"adjustmentAccountCode","value":"5900"},{"field":"tracksBatches","from":"fresh"}]""";
+        const string fresh = """[{"ref":"A","fresh":true},{"ref":"B","fresh":"No"},{"ref":"C"},{"ref":"D","fresh":"soon"}]""";
+        var goods = await Send("maker", "POST", hooks + "/try", $$"""{"target":"items","fields":{{items}},"sample":{{JsonSerializer.Serialize(fresh)}}}""", 200);
+        Assert.Equal((true, false), (goods.GetProperty("rows")[0].GetProperty("tracksBatches").GetBoolean(), goods.GetProperty("rows")[1].GetProperty("tracksBatches").GetBoolean()));
+        Assert.Equal((4, "hook.value"), (goods.GetProperty("problems")[0].GetProperty("row").GetInt32(), goods.GetProperty("problems")[0].GetProperty("code").GetString()));
 
         var hook = await Created(hooks, Hook(Fields));
         var address = hook.GetProperty("address").GetString()!["/api/v1/".Length..];

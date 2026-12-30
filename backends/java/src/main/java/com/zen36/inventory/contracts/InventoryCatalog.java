@@ -22,7 +22,7 @@ public interface InventoryCatalog {
 
     List<WarehouseInfo> allWarehouses();
 
-    /** Every active item, those without stock included (quantity 0), by code. */
+    /** Every active item, those without stock included (quantity 0), by code. What has expired is not counted. */
     List<OnHandInfo> onHand(String warehouseCode);
 
     /** How items are sold: all active ones, or only those among the codes. codes: null for all (IItemSelling in .NET). */
@@ -34,7 +34,8 @@ public interface InventoryCatalog {
     /** quantity: units in one pack. price: of the whole pack, tax included; worked out from the unit price when it has none of its own. */
     record PackInfo(String name, BigDecimal quantity, BigDecimal price, List<String> barcodes) { }
 
-    record ItemInfo(String code, String name, String unit, boolean isActive) { }
+    /** tracksBatches: receiving it needs batches. */
+    record ItemInfo(String code, String name, String unit, boolean isActive, boolean tracksBatches) { }
 
     record WarehouseInfo(String code, String name, boolean isActive) { }
 

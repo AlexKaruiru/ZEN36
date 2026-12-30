@@ -26,6 +26,7 @@ public sealed class CreateGoodsReceiptRequestValidator : AbstractValidator<Creat
         RuleFor(x => x.OrderId).NotEmpty();
         RuleFor(x => x.Notes).MaximumLength(500);
         RuleFor(x => x.Lines).NotEmpty();
+        RuleForEach(x => x.Lines).ChildRules(line => line.RuleForEach(l => l.Batches).NotNull());
     }
 }
 

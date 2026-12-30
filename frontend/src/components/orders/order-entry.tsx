@@ -36,6 +36,8 @@ interface OrderEntryProps<O extends Order> {
   withPrices?: boolean;
   /** A remark under the name of a line. */
   note?: (line: O["lines"][number], order: O) => string | undefined;
+  /** More about a line of which something is entered, under it. */
+  below?: (line: O["lines"][number], order: O, quantity: number) => ReactNode;
   submitLabel: string;
   /** The other fields. */
   children: ReactNode;
@@ -118,6 +120,9 @@ function EntryForm<O extends Order>({
                   ordered: l.quantity,
                   open: openOf(l),
                   unitPrice: props.withPrices ? l.unitPrice : undefined,
+                  below: entered
+                    .filter((e) => e.line === l)
+                    .map((e) => props.below?.(l, order, e.quantity))[0],
                 }),
               )}
               value={value}

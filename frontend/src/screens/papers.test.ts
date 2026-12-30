@@ -43,7 +43,7 @@ const goods = {
   warehouseCode: "MAIN",
   notes: null,
   status: "Approved",
-  lines: [line],
+  lines: [{ ...line, batches: [{ batch: "B7", expiryDate: "2027-03-31", quantity: 4 }] }],
 };
 const sale = {
   number: "S-000001",

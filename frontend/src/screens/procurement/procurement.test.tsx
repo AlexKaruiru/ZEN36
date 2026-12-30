@@ -80,7 +80,14 @@ const receipt = {
   createdBy: "bob",
   createdAt: "2026-12-04T08:00:00Z",
   lines: [
-    { orderLineNo: 1, itemCode: "PAPER", description: "Printing paper A4", quantity: 60, unitPrice: 500 },
+    {
+      orderLineNo: 1,
+      itemCode: "PAPER",
+      description: "Printing paper A4",
+      quantity: 60,
+      unitPrice: 500,
+      batches: [{ batch: "B7", expiryDate: "2027-03-31", quantity: 60 }],
+    },
   ],
 };
 const ordersPath = "GET /api/v1/proc/purchase-orders";
@@ -88,8 +95,8 @@ const lists = {
   "GET /api/v1/proc/choices": {
     suppliers: [{ code: "S1", name: "Paper Mills", currencyCode: "KES", isActive: true }],
     items: [
-      { code: "PAPER", name: "Printing paper A4", isActive: true },
-      { code: "OLD", name: "Old paper", isActive: false },
+      { code: "PAPER", name: "Printing paper A4", isActive: true, tracksBatches: true },
+      { code: "OLD", name: "Old paper", isActive: false, tracksBatches: false },
     ],
     warehouses: [{ code: "MAIN", name: "Main store", isActive: true }],
     accounts: [{ code: "6100", name: "Repairs", isActive: true }],
@@ -193,6 +200,7 @@ it("receives what is left of an order, less when less came; a refusal keeps what
   params = { id: "o1" };
   let refuse = true;
   answers({
+    ...lists,
     [ordersPath]: [
       {
         ...order,
@@ -208,11 +216,13 @@ it("receives what is left of an order, less when less came; a refusal keeps what
         : receipt,
   });
   show(<NewReceiptScreen />);
-  const paper = await screen.findByRole("textbox", { name: /Printing paper/ });
+  const paper = await screen.findByRole("textbox", { name: /^Received now: Printing paper/ });
   expect(paper).toHaveValue("60");
   await user.clear(paper);
   await user.type(paper, "25.5");
-  await user.clear(screen.getByRole("textbox", { name: /Pens/ })); // did not come
+  await user.type(await screen.findByRole("textbox", { name: /^Batch number: Printing/ }), "b7");
+  await user.type(screen.getByLabelText(/^Expiry date: Printing/), "2027-03-31");
+  await user.clear(screen.getByRole("textbox", { name: /^Received now: Pens/ })); // did not come
   await user.click(screen.getByRole("button", { name: "Save receipt" }));
   expect(await screen.findByText("Finish the other receipt first.")).toBeVisible();
   expect(paper).toHaveValue("25.5");
@@ -221,7 +231,9 @@ it("receives what is left of an order, less when less came; a refusal keeps what
   await waitFor(() => expect(open).toHaveBeenCalledWith("/proc/goods-receipts/r1"));
   expect(sent("POST /api/v1/proc/goods-receipts")).toMatchObject({
     orderId: "o1",
-    lines: [{ lineNo: 1, quantity: 25.5 }],
+    lines: [
+      { lineNo: 1, quantity: 25.5, batches: [{ batch: "B7", expiryDate: "2027-03-31", quantity: 25.5 }] },
+    ],
   });
 });
 
@@ -239,6 +251,7 @@ it("shows why an approved receipt is not in stock and posts it again", async () 
   });
   show(<ReceiptScreen />);
   expect(await screen.findByText("The period is closed.")).toBeVisible();
+  expect(within(screen.getByRole("table")).getByText("B7, 31 Mar 2027: 60")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Post again" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post again" }));
   await waitFor(() => expect(screen.queryByText("The period is closed.")).toBeNull());

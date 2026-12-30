@@ -44,6 +44,7 @@ public sealed class CreateStockDocumentRequestValidator : AbstractValidator<Crea
         {
             line.RuleFor(l => l.ItemCode).NotEmpty().MaximumLength(30);
             line.RuleFor(l => l.Quantity).GreaterThanOrEqualTo(0m);
+            line.RuleForEach(l => l.Batches).NotNull();
         });
     }
 }

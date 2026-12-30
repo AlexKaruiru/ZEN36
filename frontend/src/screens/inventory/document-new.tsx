@@ -10,10 +10,11 @@ import { Button, Card, CardBody, CardFooter, Field, Input } from "@/components/u
 import { useSubmit } from "@/components/use-submit";
 import { useScreenTab } from "@/components/workspace/workspace";
 import { type StockDocument, type StockKind, stockApi } from "@/lib/api/inventory/stock";
+import { batchLines } from "@/lib/batches";
 import { parseAmount, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { paths, refresh } from "./shared";
-import { emptyLine, needsCost, nextKey, StockLines } from "./stock-lines";
+import { batchesOf, emptyLine, needsCost, nextKey, StockLines } from "./stock-lines";
 
 export const ReceiveStock = () => <NewStockDocument kind="Receipt" />;
 export const IssueStock = () => <NewStockDocument kind="Issue" />;
@@ -49,6 +50,7 @@ const linesOf = (d: StockDocument) =>
     itemCode: l.itemCode,
     quantity: String(l.quantity),
     unitCost: l.unitCost === null ? "" : String(l.unitCost),
+    batches: batchLines(l.batches),
   }));
 
 function NewStockDocument({ kind, correcting }: { kind: StockKind; correcting?: StockDocument }) {
@@ -87,6 +89,7 @@ function NewStockDocument({ kind, correcting }: { kind: StockKind; correcting?: 
         itemCode: l.itemCode,
         quantity: parseAmount(l.quantity),
         unitCost: needsCost(kind, l, onHand?.get(l.itemCode) ?? 0) ? parseAmount(l.unitCost) : null,
+        batches: batchesOf(kind, l),
       })),
     };
     const saved = await (correcting
@@ -113,7 +116,11 @@ function NewStockDocument({ kind, correcting }: { kind: StockKind; correcting?: 
                 <WarehouseSelect
                   value={warehouseCode}
                   except={[toWarehouseCode]}
-                  onChange={(next) => set({ warehouseCode: next })}
+                  onChange={(next) => {
+                    set({ warehouseCode: next });
+                    // Batches chosen from the other warehouse are not here.
+                    if (kind !== "Receipt") setLines(lines.map((l) => ({ ...l, batches: [] })));
+                  }}
                 />
               </Field>
               {kind === "Transfer" && (
@@ -164,7 +171,13 @@ function NewStockDocument({ kind, correcting }: { kind: StockKind; correcting?: 
                 {msg("stock.listAll")}
               </Button>
             )}
-            <StockLines kind={kind} lines={lines} onChange={changeLines} onHand={onHand} />
+            <StockLines
+              kind={kind}
+              lines={lines}
+              onChange={changeLines}
+              onHand={onHand}
+              warehouseCode={warehouseCode}
+            />
             <ProblemMessage problem={problem} />
           </CardBody>
           <CardFooter>

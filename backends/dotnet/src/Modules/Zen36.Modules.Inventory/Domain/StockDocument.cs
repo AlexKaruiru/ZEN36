@@ -64,6 +64,12 @@ public sealed class StockDocument : ApprovableEntity
 
     public string? PostingError { get; private set; }
 
+    /// <summary>Customer it went to or supplier it came from, when another module moved the stock: what a recall asks for.</summary>
+    public string? Party { get; private set; }
+
+    /// <summary>The earlier document whose goods come back or go back.</summary>
+    public Guid? ReversesId { get; private set; }
+
     /// <summary>Set when another module created it (e.g. "proc:grn:&lt;id&gt;"); unique, so a retry finds it.</summary>
     public string? SourceKey { get; private set; }
 
@@ -87,7 +93,7 @@ public sealed class StockDocument : ApprovableEntity
 
     public static Result<StockDocument> Create(
         string number, StockDocumentKind kind, DateOnly date, Warehouse warehouse, Warehouse? toWarehouse, string? contraAccount,
-        string? reference, string? notes, IReadOnlyList<(Item Item, decimal Quantity, decimal? UnitCost)> lines, bool sendsBack = false)
+        string? reference, string? notes, IReadOnlyList<StockLineSpec> lines, bool sendsBack = false)
     {
         if (!warehouse.IsActive)
         {
@@ -141,7 +147,7 @@ public sealed class StockDocument : ApprovableEntity
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };
 
-        foreach (var (item, quantity, unitCost) in lines)
+        foreach (var (item, quantity, unitCost, given) in lines)
         {
             if (!item.IsActive)
             {
@@ -169,7 +175,13 @@ public sealed class StockDocument : ApprovableEntity
                 return InvErrors.UnitCostInvalid;
             }
 
-            document._lines.Add(new StockDocumentLine(document.Id, item, quantity, unitCost));
+            var batches = BatchRules.Check(kind, date, item, quantity, given, sendsBack);
+            if (batches.IsFailure)
+            {
+                return batches.Error;
+            }
+
+            document._lines.Add(new StockDocumentLine(document.Id, item, quantity, unitCost, batches.Value));
         }
 
         return document;
@@ -208,7 +220,12 @@ public sealed class StockDocument : ApprovableEntity
         return Result.Success();
     }
 
-    public void SetSource(string sourceKey) => SourceKey = sourceKey;
+    public void SetSource(string sourceKey, string? party, Guid? reversesId)
+    {
+        SourceKey = sourceKey;
+        Party = string.IsNullOrWhiteSpace(party) ? null : party.Trim()[..Math.Min(party.Trim().Length, 200)];
+        ReversesId = reversesId;
+    }
 
     internal void MarkPosted(Guid? journalId, decimal totalValue, DateTimeOffset now)
     {
@@ -222,17 +239,23 @@ public sealed class StockDocument : ApprovableEntity
         PostingError = reason.Length > PostingErrorMaxLength ? reason[..PostingErrorMaxLength] : reason;
 }
 
+/// <param name="UnitCost">Receipts need one, counts may have one.</param>
+public sealed record StockLineSpec(Item Item, decimal Quantity, decimal? UnitCost, IReadOnlyList<BatchQuantity>? Batches = null);
+
 public sealed class StockDocumentLine : Entity
 {
+    private readonly List<StockDocumentLineBatch> _batches = [];
+
     private StockDocumentLine() { } // EF Core
 
-    internal StockDocumentLine(Guid documentId, Item item, decimal quantity, decimal? unitCost)
+    internal StockDocumentLine(Guid documentId, Item item, decimal quantity, decimal? unitCost, IReadOnlyList<BatchQuantity> batches)
     {
         DocumentId = documentId;
         ItemId = item.Id;
         ItemCode = item.Code;
         Quantity = quantity;
         UnitCost = unitCost;
+        _batches.AddRange(batches.Select(b => new StockDocumentLineBatch(Id, b)));
     }
 
     internal void MoveTo(Guid documentId) => DocumentId = documentId;
@@ -255,9 +278,31 @@ public sealed class StockDocumentLine : Entity
     /// <summary>Value moved, unsigned; set when posted.</summary>
     public decimal? Value { get; private set; }
 
+    /// <summary>As entered; filled in when posted if what expires first was taken.</summary>
+    public IReadOnlyList<StockDocumentLineBatch> Batches => _batches;
+
+    internal void AddBatch(BatchQuantity batch) => _batches.Add(new StockDocumentLineBatch(Id, batch));
+
     internal void SetPosted(decimal quantityChange, decimal value)
     {
         QuantityChange = quantityChange;
         Value = value;
     }
+}
+
+public sealed class StockDocumentLineBatch : Entity
+{
+    private StockDocumentLineBatch() { } // EF Core
+
+    internal StockDocumentLineBatch(Guid lineId, BatchQuantity batch) => (LineId, Code, ExpiryDate, Quantity) = (lineId, batch.Code, batch.ExpiryDate, batch.Quantity);
+
+    public Guid LineId { get; private set; }
+
+    public string Code { get; private set; } = string.Empty;
+
+    public DateOnly? ExpiryDate { get; private set; }
+
+    public decimal Quantity { get; private set; }
+
+    public BatchQuantity ToQuantity() => new(Code, ExpiryDate, Quantity);
 }

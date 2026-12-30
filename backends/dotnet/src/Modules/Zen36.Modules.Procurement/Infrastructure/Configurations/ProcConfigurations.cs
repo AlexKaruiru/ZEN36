@@ -94,6 +94,21 @@ internal sealed class GoodsReceiptLineConfiguration : IEntityTypeConfiguration<G
         b.Property(x => x.Quantity).HasPrecision(19, 4);
         b.Property(x => x.UnitPrice).HasPrecision(19, 6);
         b.HasIndex(x => new { x.ReceiptId, x.OrderLineNo }).IsUnique();
+        b.HasMany(x => x.Batches).WithOne().HasForeignKey(x => x.LineId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Batches).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class GoodsReceiptBatchConfiguration : IEntityTypeConfiguration<GoodsReceiptBatch>
+{
+    public void Configure(EntityTypeBuilder<GoodsReceiptBatch> b)
+    {
+        b.ToTable("goods_receipt_batches", t => t.HasCheckConstraint("ck_goods_receipt_batches_quantity", "quantity > 0"));
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(50).IsRequired();
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.HasIndex(x => new { x.LineId, x.Code }).IsUnique();
     }
 }
 

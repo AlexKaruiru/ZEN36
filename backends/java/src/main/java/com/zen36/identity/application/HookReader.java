@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -99,6 +100,11 @@ final class HookReader {
             case "day" -> row.put(field.name(), day(text));
             case "choice" -> row.put(field.name(), field.choices().stream().filter(c -> c.equalsIgnoreCase(text)).findFirst()
                 .orElseThrow(() -> new NotReadable("one of " + String.join(", ", field.choices()))));
+            case "yesNo" -> row.put(field.name(), switch (text.toLowerCase(Locale.ROOT)) {
+                case "true", "yes", "y", "1" -> true;
+                case "false", "no", "n", "0" -> false;
+                default -> throw new NotReadable("yes or no");
+            });
             default -> {
                 if (text.indexOf('\0') >= 0) {
                     throw new NotReadable("text");

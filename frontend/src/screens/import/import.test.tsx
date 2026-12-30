@@ -5,7 +5,14 @@ import ExcelJS from "exceljs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fakeBackend, show } from "@/test/harness";
 import { ImportCustomers, ImportEmployees } from ".";
-import { accountsImport, customersImport, employeesImport, importKinds, studentsImport } from "./kinds";
+import {
+  accountsImport,
+  customersImport,
+  employeesImport,
+  importKinds,
+  itemsImport,
+  studentsImport,
+} from "./kinds";
 import { findColumns, makeTemplate, readRows, readSheets, toShare } from "./read-rows";
 
 const open = vi.hoisted(() => vi.fn());
@@ -80,6 +87,19 @@ it("reads CSV as Excel on Windows writes it, and the words people use for a choi
     code: "4100",
     name: "Caf\u00e9",
     type: "Income",
+  });
+});
+
+it("reads yes and no", async () => {
+  const file = csv(
+    "Code,Name,Unit,Perishable\nMILK,Milk,pkt,Y\nCUP,Cup,pcs,no\nPEN,Pen,pcs,\nINK,Ink,pcs,maybe",
+  );
+  const { rows, problems } = await read(itemsImport, file);
+  expect(rows.map((r) => r.values.tracksBatches)).toEqual([true, false, null, null]);
+  expect(problems).toContainEqual({
+    row: 5,
+    record: "INK",
+    message: "Kept in batches: “maybe” is neither yes nor no.",
   });
 });
 

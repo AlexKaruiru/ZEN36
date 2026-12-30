@@ -43,12 +43,19 @@ public final class ProcurementDtos {
 
     public record ReceiptLineRequest(int lineNo, @NotNull BigDecimal quantity) { }
 
-    public record CreateGoodsReceiptRequest(@NotNull UUID orderId, @NotNull LocalDate date, @Size(max = 500) String notes,
-                           @NotEmpty List<@NotNull @Valid ReceiptLineRequest> lines) { }
+    /** expiryDate: last day it may be used or sold; null: it does not expire. */
+    public record BatchQuantityDto(@NotNull String batch, LocalDate expiryDate, @NotNull BigDecimal quantity) { }
 
-    public record GoodsReceiptLineDto(int orderLineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice) {
+    /** batches: for items kept in batches, together the quantity. */
+    public record GoodsReceiptLineRequest(int lineNo, @NotNull BigDecimal quantity, List<@NotNull @Valid BatchQuantityDto> batches) { }
+
+    public record CreateGoodsReceiptRequest(@NotNull UUID orderId, @NotNull LocalDate date, @Size(max = 500) String notes,
+                           @NotEmpty List<@NotNull @Valid GoodsReceiptLineRequest> lines) { }
+
+    public record GoodsReceiptLineDto(int orderLineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice, List<BatchQuantityDto> batches) {
         static GoodsReceiptLineDto of(GoodsReceiptLine l) {
-            return new GoodsReceiptLineDto(l.getOrderLineNo(), l.getItemCode(), l.getDescription(), l.getQuantity(), l.getUnitPrice());
+            return new GoodsReceiptLineDto(l.getOrderLineNo(), l.getItemCode(), l.getDescription(), l.getQuantity(), l.getUnitPrice(),
+                l.batches().stream().map(b -> new BatchQuantityDto(b.code(), b.expiryDate(), b.quantity())).toList());
         }
     }
 
@@ -105,11 +112,14 @@ public final class ProcurementDtos {
 
     public record PurchaseChoiceDto(String code, String name, boolean isActive) { }
 
+    /** tracksBatches: receiving it needs batches. */
+    public record PurchaseItemChoiceDto(String code, String name, boolean isActive, boolean tracksBatches) { }
+
     public record PurchaseSupplierChoiceDto(String code, String name, String currencyCode, boolean isActive) { }
 
     public record PurchaseTaxChoiceDto(String code, String name, BigDecimal rate) { }
 
     /** Suppliers, items and warehouses also when no longer in use: old records still name them. accounts: Expense and asset accounts, for what is not kept in stock. */
-    public record PurchaseChoicesDto(List<PurchaseSupplierChoiceDto> suppliers, List<PurchaseChoiceDto> items, List<PurchaseChoiceDto> warehouses,
+    public record PurchaseChoicesDto(List<PurchaseSupplierChoiceDto> suppliers, List<PurchaseItemChoiceDto> items, List<PurchaseChoiceDto> warehouses,
                            List<PurchaseChoiceDto> accounts, List<PurchaseTaxChoiceDto> taxCodes) { }
 }

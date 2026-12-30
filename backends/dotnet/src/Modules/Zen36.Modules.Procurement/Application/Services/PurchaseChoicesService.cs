@@ -9,7 +9,7 @@ public sealed class PurchaseChoicesService(ISupplierList suppliers, IInventoryLi
 {
     public async Task<PurchaseChoicesDto> GetAsync(CancellationToken ct) => new(
         [.. (await suppliers.ListNamesAsync(ct)).Select(s => new PurchaseSupplierChoiceDto(s.Code, s.Name, s.CurrencyCode, s.IsActive))],
-        [.. (await inventory.ListItemsAsync(ct)).Select(i => new PurchaseChoiceDto(i.Code, i.Name, i.IsActive))],
+        [.. (await inventory.ListItemsAsync(ct)).Select(i => new PurchaseItemChoiceDto(i.Code, i.Name, i.IsActive, i.TracksBatches))],
         [.. (await inventory.ListWarehousesAsync(ct)).Select(w => new PurchaseChoiceDto(w.Code, w.Name, w.IsActive))],
         [.. (await accounts.ListActiveAsync(ct)).Where(a => a.Type is "Expense" or "Asset").Select(a => new PurchaseChoiceDto(a.Code, a.Name, true))],
         [.. (await taxCodes.ListUsableAsync(ct)).Where(t => t.ForPurchases).Select(t => new PurchaseTaxChoiceDto(t.Code, t.Name, t.Rate))]);

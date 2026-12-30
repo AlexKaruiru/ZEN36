@@ -168,7 +168,7 @@ class InventoryApiTests extends ApiTest {
         // Every kind has its own permission.
         var service = context.getBean(StockService.class);
         var request = new CreateStockDocumentRequest(StockDocumentKind.Count, LocalDate.of(2026, 12, 7), "WH1", null, null, null, null,
-            List.of(new StockDocumentLineRequest("INK", BigDecimal.ONE, null)));
+            List.of(new StockDocumentLineRequest("INK", BigDecimal.ONE, null, null)));
         CurrentUser.set(new Caller("receiver", Set.of("inv.receipts.edit"), null, null));
         try {
             assertEquals("auth.permission_required", assertThrows(DomainException.class, () -> service.create(request)).error().code());
@@ -212,7 +212,7 @@ class InventoryApiTests extends ApiTest {
     private void otherModules() throws Exception {
         var stock = context.getBean(StockMovements.class);
         var day = LocalDate.of(2027, 1, 12);
-        var receive = new ReceiveStock(new Source("proc:grn:1", "proc", "buyer.two", "GRN-1"), day, "wh1", "2100", List.of(new ReceiveLine("ink", n("10"), n("22"))));
+        var receive = new ReceiveStock(new Source("proc:grn:1", "proc", "buyer.two", "GRN-1"), day, "wh1", "2100", List.of(new ReceiveLine("ink", n("10"), n("22"), null)), "Paper Mills");
         var first = asBuyer(() -> stock.receive(receive));
         assertTrue(first.posted());
         assertEquals(first, asBuyer(() -> stock.receive(receive)));
@@ -221,12 +221,12 @@ class InventoryApiTests extends ApiTest {
             List.of(receipt.text("status"), receipt.text("verifiedBy"), receipt.text("verifierRemarks"), receipt.text("notes")));
         assertEquals("100 worth 1300", stock("WH1"));
 
-        var issue = new IssueStock(new Source("sales:dn:1", "sales", "seller", "DN-1"), day, "WH1", "5300", List.of(new IssueLine("INK", n("20"))));
+        var issue = new IssueStock(new Source("sales:dn:1", "sales", "seller", "DN-1"), day, "WH1", "5300", List.of(new IssueLine("INK", n("20"))), "City School");
         assertTrue(asBuyer(() -> stock.issue(issue)).posted());
         assertEquals("80 worth 1040", stock("WH1"));
-        refused("inv.source_invalid", () -> stock.issue(new IssueStock(receive.source(), day, "WH1", "5300", issue.lines())));
-        refused("inv.source_invalid", () -> stock.issue(new IssueStock(new Source("", "sales", "seller", "DN"), day, "WH1", "5300", issue.lines())));
-        refused("inv.insufficient_stock", () -> stock.issue(new IssueStock(new Source("sales:dn:2", "sales", "seller", "DN-2"), day, "WH1", "5300", List.of(new IssueLine("INK", n("900"))))));
+        refused("inv.source_invalid", () -> stock.issue(new IssueStock(receive.source(), day, "WH1", "5300", issue.lines(), null)));
+        refused("inv.source_invalid", () -> stock.issue(new IssueStock(new Source("", "sales", "seller", "DN"), day, "WH1", "5300", issue.lines(), null)));
+        refused("inv.insufficient_stock", () -> stock.issue(new IssueStock(new Source("sales:dn:2", "sales", "seller", "DN-2"), day, "WH1", "5300", List.of(new IssueLine("INK", n("900"))), null)));
         assertEquals("0", scalar("SELECT count(*) FROM inv.stock_documents WHERE source_key = 'sales:dn:2'"));
 
         // Back from the customer at the cost it left with; back to the supplier at average cost, who owes what they charged.
@@ -238,7 +238,7 @@ class InventoryApiTests extends ApiTest {
         refused("inv.source_invalid", () -> stock.takeBack(new ReverseStock(new Source("sales:ret:2", "sales", "s", "R"), "proc:grn:1", day, "5300", List.of(new IssueLine("INK", n("1"))))));
 
         // The same delivery asked for twice at the same moment moves stock once.
-        var twice = new IssueStock(new Source("sales:dn:3", "sales", "seller", "DN-3"), day, "WH1", "5300", List.of(new IssueLine("INK", n("1"))));
+        var twice = new IssueStock(new Source("sales:dn:3", "sales", "seller", "DN-3"), day, "WH1", "5300", List.of(new IssueLine("INK", n("1"))), null);
         var outcomes = new ArrayList<String>();
         try (var pool = Executors.newFixedThreadPool(2)) {
             Callable<String> ask = () -> {
@@ -269,7 +269,7 @@ class InventoryApiTests extends ApiTest {
         var stock = context.getBean(StockMovements.class);
         var asked = new ArrayList<Callable<Boolean>>();
         for (var i = 0; i < 20; i++) {
-            var issue = new IssueStock(new Source("sales:busy:" + i, "sales", "seller", "BUSY-" + i), LocalDate.of(2027, 1, 13), "WH1", "5300", List.of(new IssueLine("INK", n("1"))));
+            var issue = new IssueStock(new Source("sales:busy:" + i, "sales", "seller", "BUSY-" + i), LocalDate.of(2027, 1, 13), "WH1", "5300", List.of(new IssueLine("INK", n("1"))), null);
             asked.add(() -> asBuyer(() -> stock.issue(issue)).posted());
         }
         var started = System.nanoTime();

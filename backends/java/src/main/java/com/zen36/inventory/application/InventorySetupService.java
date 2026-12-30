@@ -86,6 +86,7 @@ public class InventorySetupService {
             throw InvErrors.itemExists(item.getCode()).toException();
         }
         applySelling(item, new ItemSellingRequest(r.groupCode(), r.price(), r.taxCode(), clean(r.barcode()) == null ? List.of() : List.of(r.barcode()), List.of()));
+        item.setTracksBatches(Boolean.TRUE.equals(r.tracksBatches()));
         store.add(item);
         store.flushOr(InvErrors.itemExists(item.getCode()));
         return ItemDto.of(item);
@@ -163,10 +164,14 @@ public class InventorySetupService {
         locks.lock(StockService.POSTING_LOCK);
         var item = item(code);
         var accountsChange = !item.getInventoryAccountCode().equals(trimmed(r.inventoryAccountCode())) || !item.getAdjustmentAccountCode().equals(trimmed(r.adjustmentAccountCode()));
-        if ((accountsChange || item.isActive() && !r.isActive()) && hasStock("itemId", item.getId())) {
+        var batchesChange = r.tracksBatches() != null && r.tracksBatches() != item.isTracksBatches();
+        if ((accountsChange || batchesChange || item.isActive() && !r.isActive()) && hasStock("itemId", item.getId())) {
             throw InvErrors.itemHasStock(item.getCode()).toException();
         }
         item.updateDetails(r.name(), r.unit(), r.reorderLevel(), r.isActive());
+        if (batchesChange) {
+            item.setTracksBatches(r.tracksBatches());
+        }
         if (accountsChange) {
             item.setAccounts(r.inventoryAccountCode(), r.adjustmentAccountCode());
             checkAccounts(item);

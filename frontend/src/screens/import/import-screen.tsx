@@ -56,7 +56,8 @@ export const previewColumns = (kind: ImportKind): Column<ReadRow>[] => [
         const value = row.original.values[c.key];
         if (value === null || value === undefined) return "";
         if (c.type === "day") return formatDate(String(value));
-        if (c.choices) return c.choices[value]?.[0];
+        if (c.choices) return c.choices[String(value)]?.[0];
+        if (c.type === "yesNo") return msg(value ? "common.yes" : "common.no");
         return c.type === "number" ? formatNumber(Number(value)) : value;
       },
     }),

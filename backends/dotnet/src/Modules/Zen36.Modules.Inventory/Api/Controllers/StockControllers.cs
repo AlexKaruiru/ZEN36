@@ -76,6 +76,21 @@ public sealed class StockReportsController(IStockService stock, IInventorySetupS
         [FromQuery] string? itemCode, [FromQuery] string? warehouseCode, [FromQuery] bool includeZero, CancellationToken cancellationToken) =>
         Ok(await stock.BalancesAsync(itemCode, warehouseCode, includeZero, cancellationToken));
 
+    /// <summary>Batches on hand per warehouse, those that expire first at the top.</summary>
+    [RequirePermission("inv.stock.view")]
+    [HttpGet("batches")]
+    public async Task<ActionResult<IReadOnlyList<BatchOnHandDto>>> Batches(
+        [FromQuery] string? itemCode, [FromQuery] string? warehouseCode, [FromQuery] int? expiringInDays, [FromQuery] bool includeZero, CancellationToken cancellationToken) =>
+        Ok(await stock.BatchesAsync(itemCode, warehouseCode, expiringInDays, includeZero, cancellationToken));
+
+    /// <summary>Where a batch came from and where it went, for a recall.</summary>
+    [RequirePermission("inv.stock.view")]
+    [HttpGet("batch-moves")]
+    public async Task<ActionResult<IReadOnlyList<BatchMoveDto>>> BatchMoves([FromQuery] string itemCode, [FromQuery] string batch, CancellationToken cancellationToken) =>
+        Respond(await stock.BatchMovesAsync(itemCode, batch, cancellationToken));
+
+    private ActionResult<T> Respond<T>(SharedKernel.Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+
     /// <summary>Active items at or below their reorder level (all warehouses together).</summary>
     [RequirePermission("inv.stock.view")]
     [HttpGet("reorder")]

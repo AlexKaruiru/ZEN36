@@ -23,12 +23,12 @@ internal sealed class EfProcRepository(ProcurementDbContext db) : IProcRepositor
     public void Add(PurchaseOrder order) => db.Orders.Add(order);
 
     public async Task<IReadOnlyList<GoodsReceipt>> ListReceiptsAsync(Guid? orderId, CancellationToken cancellationToken) =>
-        await db.Receipts.AsNoTracking().Include(r => r.Lines).Where(r => orderId == null || r.OrderId == orderId)
+        await db.Receipts.AsNoTracking().Include(r => r.Lines).ThenInclude(l => l.Batches).Where(r => orderId == null || r.OrderId == orderId)
             .OrderByDescending(r => r.Number).Take(500).ToListAsync(cancellationToken);
 
     public Task<GoodsReceipt?> GetReceiptAsync(Guid id, bool track, CancellationToken cancellationToken)
     {
-        var query = db.Receipts.Include(r => r.Lines).Where(r => r.Id == id);
+        var query = db.Receipts.Include(r => r.Lines).ThenInclude(l => l.Batches).Where(r => r.Id == id);
         return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
     }
 

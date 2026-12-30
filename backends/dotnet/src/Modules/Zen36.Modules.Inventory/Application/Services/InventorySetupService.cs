@@ -120,6 +120,7 @@ public sealed class InventorySetupService(
             return selling.Error;
         }
 
+        item.SetTracksBatches(request.TracksBatches ?? false);
         items.Add(item);
         return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? item.ToDto() : InvErrors.ItemExists(item.Code);
     }
@@ -217,7 +218,8 @@ public sealed class InventorySetupService(
             }
 
             var accountsChange = item.InventoryAccountCode != request.InventoryAccountCode?.Trim() || item.AdjustmentAccountCode != request.AdjustmentAccountCode?.Trim();
-            if ((accountsChange || (item.IsActive && !request.IsActive)) && await items.HasStockAsync(item.Id, ct))
+            var batchesChange = request.TracksBatches is { } tracks && tracks != item.TracksBatches;
+            if ((accountsChange || batchesChange || (item.IsActive && !request.IsActive)) && await items.HasStockAsync(item.Id, ct))
             {
                 return InvErrors.ItemHasStock(item.Code);
             }
@@ -228,6 +230,7 @@ public sealed class InventorySetupService(
                 return details.Error;
             }
 
+            item.SetTracksBatches(request.TracksBatches ?? item.TracksBatches);
             if (accountsChange)
             {
                 var set = item.SetAccounts(request.InventoryAccountCode ?? string.Empty, request.AdjustmentAccountCode ?? string.Empty);

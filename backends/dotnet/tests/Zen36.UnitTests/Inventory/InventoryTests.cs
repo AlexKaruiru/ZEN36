@@ -228,7 +228,7 @@ public sealed class InventoryTests
         var item = Item.Create("x", "X", "pcs", "1400", "5900", null).Value;
 
         StockDocument Make(StockDocumentKind kind, decimal qty, decimal? cost, string? contra, Warehouse? to = null) =>
-            StockDocument.Create("N", kind, Day, main, to, contra, null, null, [(item, qty, cost)]).Error is { } e ? throw new InvalidOperationException(e.Code) : null!;
+            StockDocument.Create("N", kind, Day, main, to, contra, null, null, [new StockLineSpec(item, qty, cost)]).Error is { } e ? throw new InvalidOperationException(e.Code) : null!;
 
         Assert.Equal("inv.unit_cost_required", Assert.Throws<InvalidOperationException>(() => Make(StockDocumentKind.Receipt, 1m, null, "2100")).Message);
         Assert.Equal("inv.contra_account_required", Assert.Throws<InvalidOperationException>(() => Make(StockDocumentKind.Issue, 1m, null, null)).Message);
@@ -328,6 +328,24 @@ public sealed class InventoryTests
         public void Add(StockBalance balance) => Balances.Add(balance);
 
         public void Add(StockMove move) => Moves.Add(move);
+
+        public Task<IReadOnlyList<StockBatch>> GetBatchesAsync(IReadOnlyCollection<Guid> itemIds, IReadOnlyCollection<string> codes, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StockBatch>>([]);
+
+        public Task<IReadOnlyList<BatchBalance>> GetBatchBalancesAsync(IReadOnlyCollection<Guid> batchIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<BatchBalance>>([]);
+
+        public Task<IReadOnlyList<StockDocument>> GetReversalsAsync(Guid documentId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<StockDocument>>([]);
+
+        public void Add(StockBatch batch) => throw new NotSupportedException();
+
+        public void Add(BatchBalance balance) => throw new NotSupportedException();
+
+        public void Add(BatchMove move) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<BatchOnHandDto>> BatchesAsync(string? itemCode, string? warehouseCode, DateOnly? until, bool includeZero, DateOnly today, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<BatchMoveDto>?> BatchMovesAsync(Guid itemId, string batch, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<StockBalanceDto>> BalancesAsync(string? itemCode, string? warehouseCode, bool includeZero, CancellationToken cancellationToken) => throw new NotSupportedException();
 

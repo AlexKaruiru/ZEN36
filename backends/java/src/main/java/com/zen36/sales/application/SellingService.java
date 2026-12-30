@@ -198,7 +198,7 @@ public class SellingService {
         var lines = delivery.getLines().stream().filter(l -> l.getItemCode() != null).map(l -> new IssueLine(l.getItemCode(), l.getQuantity())).toList();
         if (!lines.isEmpty()) {
             var command = new IssueStock(new Source(delivery.sourceKey(), SOURCE_MODULE, delivery.getVerifiedBy(), delivery.getNumber()), delivery.getDate(), delivery.getWarehouseCode(),
-                SalesAccounts.costOfSales(chart, options.get()), lines);
+                SalesAccounts.costOfSales(chart, options.get()), lines, order.getCustomerName());
             try {
                 stockNumber = ownTransaction.run(() -> stock.issue(command)).numberOrRefusal();
             } catch (DomainException refused) {

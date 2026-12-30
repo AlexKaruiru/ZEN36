@@ -162,13 +162,20 @@ public sealed class PurchasingService(
             }
 
             var number = $"GRN-{await unitOfWork.NextNumberAsync("GRN", ct):D6}";
-            var created = GoodsReceipt.Create(number, order, request.Date, request.Notes, request.Lines.Select(l => (l.LineNo, l.Quantity)).ToList());
+            var created = GoodsReceipt.Create(number, order, request.Date, request.Notes, request.Lines.Select(l => (
+                l.LineNo, l.Quantity, (IReadOnlyList<ReceivedBatch>)(l.Batches ?? []).Select(b => new ReceivedBatch(b.Batch ?? string.Empty, b.ExpiryDate, b.Quantity)).ToList())).ToList());
             if (created.IsFailure)
             {
                 return created.Error;
             }
 
             var receipt = created.Value;
+            var receivable = await receiving.CheckAsync(receipt.Date, StockLines(receipt), ct); // now: once approved, nobody can correct a batch
+            if (receivable.IsFailure)
+            {
+                return receivable.Error;
+            }
+
             receipt.ApplyApprovalPolicy(approvals, GoodsReceipt.RecordType, currentUser, clock.UtcNow);
             store.Add(receipt);
             await unitOfWork.SaveChangesAsync(ct);
@@ -286,6 +293,10 @@ public sealed class PurchasingService(
         }, cancellationToken);
     }
 
+    private static List<ReceiveStockLine> StockLines(GoodsReceipt receipt) =>
+        receipt.Lines.Where(l => l.ItemCode is not null).Select(l => new ReceiveStockLine(
+            l.ItemCode!, l.Quantity, l.UnitPrice, l.Batches.Select(b => new ReceivedBatch(b.Code, b.ExpiryDate, b.Quantity)).ToList())).ToList();
+
     private async Task<Result> PostReceiptIfApprovedAsync(GoodsReceipt receipt, PurchaseOrder order, CancellationToken ct)
     {
         if (!receipt.ReadyToPost)
@@ -311,7 +322,7 @@ public sealed class PurchasingService(
             var received = await receiving.ReceiveAsync(
                 new ReceiveStockCommand(
                     receipt.SourceKey, SourceModule, receipt.VerifiedBy ?? currentUser.UserName ?? "system", receipt.Date, receipt.WarehouseCode!, grni.Value,
-                    receipt.Number, receipt.Lines.Where(l => l.ItemCode is not null).Select(l => new ReceiveStockLine(l.ItemCode!, l.Quantity, l.UnitPrice)).ToList()),
+                    receipt.Number, StockLines(receipt), order.SupplierName),
                 ct);
             var refusal = received.IsFailure ? received.Error.Message : received.Value.Posted ? null : received.Value.PostingError ?? "not posted";
             if (refusal is not null)

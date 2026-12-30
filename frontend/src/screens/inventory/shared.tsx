@@ -6,6 +6,9 @@ export const paths = {
   documents: "/inv/stock-documents",
 };
 
+export const batchPath = (b: { itemCode: string; batch: string }) =>
+  `/inv/batches/${encodeURIComponent(b.itemCode)}/${encodeURIComponent(b.batch)}`;
+
 /** The four kinds of stock document, each with its own permission. */
 export const kinds = {
   Receipt: { icon: ArrowDownToLine, permission: "inv.receipts.edit", path: `${paths.documents}/new/receipt` },

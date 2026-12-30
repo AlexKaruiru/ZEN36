@@ -68,13 +68,13 @@ internal sealed class EfItemRepository(InventoryDbContext db) : IItemRepository
 internal sealed class EfStockRepository(InventoryDbContext db) : IStockRepository
 {
     public async Task<IReadOnlyList<StockDocument>> ListDocumentsAsync(StockDocumentKind? kind, CancellationToken cancellationToken) =>
-        await db.Documents.AsNoTracking().Include(d => d.Lines)
+        await Full.AsNoTracking()
             .Where(d => kind == null || d.Kind == kind).OrderByDescending(d => d.Date).ThenByDescending(d => d.Number).Take(500)
             .ToListAsync(cancellationToken);
 
     public Task<StockDocument?> GetDocumentAsync(Guid id, bool track, CancellationToken cancellationToken)
     {
-        var query = db.Documents.Include(d => d.Lines).Where(d => d.Id == id);
+        var query = Full.Where(d => d.Id == id);
         return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -89,6 +89,26 @@ internal sealed class EfStockRepository(InventoryDbContext db) : IStockRepositor
     public void Add(StockBalance balance) => db.Balances.Add(balance);
 
     public void Add(StockMove move) => db.Moves.Add(move);
+
+    public async Task<IReadOnlyList<StockBatch>> GetBatchesAsync(
+        IReadOnlyCollection<Guid> itemIds, IReadOnlyCollection<string> codes, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken) =>
+        await db.Batches.Where(b => itemIds.Contains(b.ItemId)
+            && (codes.Contains(b.Code) || db.BatchBalances.Any(h => h.BatchId == b.Id && h.Quantity > 0 && warehouseIds.Contains(h.WarehouseId)))).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<BatchBalance>> GetBatchBalancesAsync(
+        IReadOnlyCollection<Guid> batchIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken) =>
+        await db.BatchBalances.Where(h => batchIds.Contains(h.BatchId) && warehouseIds.Contains(h.WarehouseId)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StockDocument>> GetReversalsAsync(Guid documentId, CancellationToken cancellationToken) =>
+        await Full.AsNoTracking().Where(d => d.ReversesId == documentId).ToListAsync(cancellationToken);
+
+    public void Add(StockBatch batch) => db.Batches.Add(batch);
+
+    public void Add(BatchBalance balance) => db.BatchBalances.Add(balance);
+
+    public void Add(BatchMove move) => db.BatchMoves.Add(move);
+
+    private IQueryable<StockDocument> Full => db.Documents.Include(d => d.Lines).ThenInclude(l => l.Batches);
 }
 
 internal sealed class EfStockQueries(InventoryDbContext db) : IStockQueries
@@ -114,6 +134,40 @@ internal sealed class EfStockQueries(InventoryDbContext db) : IStockQueries
             orderby m.Date, m.Id
             select new StockMoveDto(m.Date, m.DocumentId, m.DocumentNumber, m.Kind, w.Code, m.Quantity, m.Value, m.QuantityAfter, m.ValueAfter))
             .Take(5000).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<BatchOnHandDto>> BatchesAsync(
+        string? itemCode, string? warehouseCode, DateOnly? until, bool includeZero, DateOnly today, CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from h in db.BatchBalances.AsNoTracking()
+            join b in db.Batches on h.BatchId equals b.Id
+            join i in db.Items on h.ItemId equals i.Id
+            join w in db.Warehouses on h.WarehouseId equals w.Id
+            join s in db.Balances on new { h.ItemId, h.WarehouseId } equals new { s.ItemId, s.WarehouseId }
+            where (itemCode == null || i.Code == itemCode) && (warehouseCode == null || w.Code == warehouseCode) && (until == null || b.ExpiryDate <= until)
+                && (includeZero || h.Quantity != 0)
+            orderby b.ExpiryDate == null, b.ExpiryDate, i.Code, b.Code, w.Code
+            select new { i.Code, i.Name, i.Unit, Batch = b.Code, b.ExpiryDate, Warehouse = w.Code, h.Quantity, Held = s.Quantity, s.Value }).ToListAsync(cancellationToken);
+        return rows.Select(r => new BatchOnHandDto(
+            r.Code, r.Name, r.Unit, r.Batch, r.ExpiryDate, r.ExpiryDate?.DayNumber - today.DayNumber, r.Warehouse, r.Quantity,
+            r.Held == 0 ? 0 : decimal.Round(r.Value * r.Quantity / r.Held, 2, MidpointRounding.AwayFromZero))).ToList();
+    }
+
+    public async Task<IReadOnlyList<BatchMoveDto>?> BatchMovesAsync(Guid itemId, string batch, CancellationToken cancellationToken)
+    {
+        if (await db.Batches.AsNoTracking().FirstOrDefaultAsync(b => b.ItemId == itemId && b.Code == batch, cancellationToken) is not { } found)
+        {
+            return null;
+        }
+
+        return await (
+            from m in db.BatchMoves.AsNoTracking()
+            join d in db.Documents on m.DocumentId equals d.Id
+            join w in db.Warehouses on m.WarehouseId equals w.Id
+            where m.BatchId == found.Id
+            orderby m.Date, m.Id
+            select new BatchMoveDto(m.Date, d.Id, d.Number, d.Kind, w.Code, m.Quantity, d.Reference, d.Party)).ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken)
     {

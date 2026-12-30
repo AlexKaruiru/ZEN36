@@ -57,7 +57,7 @@ public static class InvErrors
 
     public static Error ItemInactive(string code) => Error.Rule("inv.item_inactive", $"Item {code} is inactive.");
 
-    public static Error ItemHasStock(string code) => Error.Rule("inv.item_has_stock", $"Item {code} has stock: its accounts cannot change and it cannot be deactivated.");
+    public static Error ItemHasStock(string code) => Error.Rule("inv.item_has_stock", $"Item {code} has stock: its accounts and the keeping of batches cannot change, and it cannot be deactivated.");
 
     public static Error WarehouseNotFound(string code) => Error.NotFound("inv.warehouse_not_found", $"Warehouse {code} was not found.");
 
@@ -81,6 +81,30 @@ public static class InvErrors
 
     public static Error BackDated(string item, string warehouse, DateOnly last) =>
         Error.Rule("inv.back_dated", $"Item {item} in {warehouse} already has movements up to {last:yyyy-MM-dd}: stock posts in date order.");
+
+    public static Error BatchNotFound(string item, string batch) => Error.NotFound("inv.batch_not_found", $"Item {item} has no batch {batch}.");
+
+    public static Error BatchesRequired(string item) => Error.Validation("inv.batches_required", $"Item {item} is kept in batches: give the batch numbers.");
+
+    public static Error BatchesNotAllowed(string item) => Error.Validation("inv.batches_not_allowed", $"Item {item} is not kept in batches.");
+
+    public static Error BatchesInvalid(string item) =>
+        Error.Validation("inv.batches_invalid", $"Item {item}: each batch once, with a number of at most 50 characters and a quantity; together they must be the quantity of the line.");
+
+    public static Error BatchAlreadyExpired(string item, string batch, DateOnly expiry) =>
+        Error.Rule("inv.batch_already_expired", $"Item {item} batch {batch} expired on {expiry:yyyy-MM-dd}: it cannot be received.");
+
+    public static Error BatchExpiryDiffers(string item, string batch, DateOnly? expiry) =>
+        Error.Rule("inv.batch_expiry_differs", $"Item {item} batch {batch} is known with {(expiry is { } e ? $"expiry date {e:yyyy-MM-dd}" : "no expiry date")}. One batch has one expiry date.");
+
+    public static Error BatchShort(string item, string batch, string warehouse, decimal onHand, decimal wanted) =>
+        Error.Rule("inv.batch_short", $"Item {item} batch {batch} in {warehouse}: {onHand:0.####} on hand, {wanted:0.####} needed.");
+
+    public static Error BatchesGone(string item, string warehouse) =>
+        Error.Rule("inv.batches_gone", $"Item {item} in {warehouse}: not enough is left of the batches that came in with this receipt.");
+
+    public static Error RestExpired(string item, string warehouse, decimal inDate, decimal wanted) =>
+        Error.Rule("inv.rest_expired", $"Item {item} in {warehouse}: {inDate:0.####} not expired, {wanted:0.####} needed. The rest has expired.");
 
     public static Error KindFixed(string number) =>
         Error.Rule("inv.kind_fixed", $"{number} cannot become another kind of document. Reject it and enter a new one.");

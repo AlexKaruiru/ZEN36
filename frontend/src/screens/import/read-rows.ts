@@ -3,7 +3,7 @@ import { msg } from "@/lib/i18n/msg";
 import type { ImportColumn, ImportKind } from "./kinds";
 
 /** One value of a row as the backend wants it. */
-type Value = string | number | null;
+type Value = string | number | boolean | null;
 
 export interface ReadRow {
   /** As the spreadsheet shows it. */
@@ -116,6 +116,11 @@ function readValue(column: ImportColumn, text: string): Value | undefined {
     return Object.entries(column.choices).find(([, words]) =>
       words.some((w) => w.toLowerCase() === said),
     )?.[0];
+  }
+  if (column.type === "yesNo") {
+    const said = text.toLowerCase();
+    if (["yes", "y", "true", "1"].includes(said)) return true;
+    return ["no", "n", "false", "0"].includes(said) ? false : undefined;
   }
   if (column.type === "day") return readDay(text) ?? undefined;
   if (column.type === "number" || column.type === "whole") {

@@ -63,7 +63,7 @@ public final class InvErrors {
 
     public static Error itemInactive(String code) { return Error.rule("inv.item_inactive", "Item " + code + " is inactive."); }
 
-    public static Error itemHasStock(String code) { return Error.rule("inv.item_has_stock", "Item " + code + " has stock: its accounts cannot change and it cannot be deactivated."); }
+    public static Error itemHasStock(String code) { return Error.rule("inv.item_has_stock", "Item " + code + " has stock: its accounts and the keeping of batches cannot change, and it cannot be deactivated."); }
 
     public static Error warehouseNotFound(String code) { return Error.notFound("inv.warehouse_not_found", "Warehouse " + code + " was not found."); }
 
@@ -84,6 +84,26 @@ public final class InvErrors {
     public static Error countCostUnknown(String item, String warehouse) { return Error.rule("inv.count_cost_unknown", "Item " + item + " in " + warehouse + " has no stock to take a cost from: give the counted line a unit cost."); }
 
     public static Error backDated(String item, String warehouse, LocalDate last) { return Error.rule("inv.back_dated", "Item " + item + " in " + warehouse + " already has movements up to " + last + ": stock posts in date order."); }
+
+    public static Error batchNotFound(String item, String batch) { return Error.notFound("inv.batch_not_found", "Item " + item + " has no batch " + batch + "."); }
+
+    public static Error batchesRequired(String item) { return Error.validation("inv.batches_required", "Item " + item + " is kept in batches: give the batch numbers."); }
+
+    public static Error batchesNotAllowed(String item) { return Error.validation("inv.batches_not_allowed", "Item " + item + " is not kept in batches."); }
+
+    public static Error batchesInvalid(String item) { return Error.validation("inv.batches_invalid", "Item " + item + ": each batch once, with a number of at most 50 characters and a quantity; together they must be the quantity of the line."); }
+
+    public static Error batchAlreadyExpired(String item, String batch, LocalDate expiry) { return Error.rule("inv.batch_already_expired", "Item " + item + " batch " + batch + " expired on " + expiry + ": it cannot be received."); }
+
+    public static Error batchExpiryDiffers(String item, String batch, LocalDate expiry) { return Error.rule("inv.batch_expiry_differs", "Item " + item + " batch " + batch + " is known with " + (expiry == null ? "no expiry date" : "expiry date " + expiry) + ". One batch has one expiry date."); }
+
+    public static Error batchShort(String item, String batch, String warehouse, BigDecimal onHand, BigDecimal wanted) { return Error.rule("inv.batch_short", "Item " + item + " batch " + batch + " in " + warehouse + ": " + plain(onHand) + " on hand, " + plain(wanted) + " needed."); }
+
+    public static Error batchesGone(String item, String warehouse) { return Error.rule("inv.batches_gone", "Item " + item + " in " + warehouse + ": not enough is left of the batches that came in with this receipt."); }
+
+    public static Error restExpired(String item, String warehouse, BigDecimal inDate, BigDecimal wanted) { return Error.rule("inv.rest_expired", "Item " + item + " in " + warehouse + ": " + plain(inDate) + " not expired, " + plain(wanted) + " needed. The rest has expired."); }
+
+    private static String plain(BigDecimal quantity) { return quantity.signum() == 0 ? "0" : quantity.stripTrailingZeros().toPlainString(); }
 
     public static Error kindFixed(String number) { return Error.rule("inv.kind_fixed", number + " cannot become another kind of document. Reject it and enter a new one."); }
 

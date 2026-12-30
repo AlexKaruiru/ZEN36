@@ -29,7 +29,7 @@ Each has a chapter in the [user guide](USER_GUIDE.md).
 |---|---|
 | Finance | Books, customers, suppliers, bank, budgets, year-end |
 | Fixed assets | Register, depreciation, disposal |
-| Inventory | Stock, value, reorder list |
+| Inventory | Stock, value, batches with expiry dates, reorder list |
 | Procurement | Order, receipt, supplier invoice, returns |
 | Sales | Quote, order, delivery, invoice, returns |
 | Point of sale | Tills, shifts, receipts |

@@ -9,6 +9,7 @@ import { QueryState } from "@/components/query-state";
 import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
 import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { type GoodsReceipt, purchasingApi } from "@/lib/api/procurement/purchasing";
+import { batchText } from "@/lib/batches";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { receiptPaper } from "./papers";
@@ -16,6 +17,11 @@ import { OrderLink, paths } from "./shared";
 
 const refresh = [["proc"], ["inv"], ["ledger"]];
 
+const batches: Column<GoodsReceipt["lines"][number]> = {
+  id: "batches",
+  accessorFn: (l) => l.batches.map(batchText).join("; "),
+  header: msg("batch.many"),
+};
 const columns: Column<GoodsReceipt["lines"][number]>[] = [
   { accessorKey: "description", header: msg("doc.line"), meta: { primary: true } },
   { accessorKey: "itemCode", header: msg("stock.item") },
@@ -108,7 +114,7 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
         </Card>
         <DataTable
           label={msg("order.lines")}
-          columns={columns}
+          columns={receipt.lines.some((l) => l.batches.length > 0) ? [...columns, batches] : columns}
           rows={receipt.lines}
           rowId={(l) => String(l.orderLineNo)}
           searchable={false}

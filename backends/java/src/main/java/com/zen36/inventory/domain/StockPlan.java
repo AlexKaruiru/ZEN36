@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 public final class StockPlan {
 
     /** The item as it is in the database now. */
-    public record ItemAccounts(UUID id, String code, String inventoryAccount, String adjustmentAccount) { }
+    public record ItemAccounts(UUID id, String code, String inventoryAccount, String adjustmentAccount, boolean tracksBatches) { }
 
     /** Whose balance. */
     public record Place(UUID item, UUID warehouse) { }

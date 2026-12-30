@@ -115,7 +115,7 @@ public class OrderService {
             o.checkDispensable();
             var service = store.find(MedicalService.class, o.getServiceId());
             var issued = stock.issue(new StockMovements.IssueStock(new StockMovements.Source("hms:disp:" + orderId, "hms", CurrentUser.userName(), v.getVisitNo()), today(),
-                set.pharmacyWarehouseCode(), set.drugCostAccountCode(), List.of(new StockMovements.IssueLine(service.getItemCode(), o.getQuantity()))));
+                set.pharmacyWarehouseCode(), set.drugCostAccountCode(), List.of(new StockMovements.IssueLine(service.getItemCode(), o.getQuantity())), null));
             if (!issued.posted()) {
                 throw HmsErrors.rule("not_dispensed", "Stock did not move: " + issued.postingError()).toException();
             }

@@ -29,8 +29,8 @@ public class StockDocument extends ApprovableEntity {
     public static final int MAX_LINES = 500;
     private static final int POSTING_ERROR_MAX_LENGTH = 500;
 
-    /** unitCost: receipts need one, counts may have one. */
-    public record LineSpec(Item item, BigDecimal quantity, BigDecimal unitCost) { }
+    /** unitCost: receipts need one, counts may have one. batches: null when none were given. */
+    public record LineSpec(Item item, BigDecimal quantity, BigDecimal unitCost, List<BatchQuantity> batches) { }
 
     @Column(name = "number", nullable = false, length = 20)
     private String number;
@@ -81,13 +81,21 @@ public class StockDocument extends ApprovableEntity {
     @Column(name = "source_key", length = 100)
     private String sourceKey;
 
+    /** Customer it went to or supplier it came from, when another module moved the stock: what a recall asks for. */
+    @Column(name = "party", length = 200)
+    private String party;
+
+    /** The earlier document whose goods come back or go back. */
+    @Column(name = "reverses_id")
+    private UUID reversesId;
+
     @OneToMany(mappedBy = "document", cascade = CascadeType.PERSIST, orphanRemoval = true)
     @OrderBy("id")
     private List<StockDocumentLine> lines = new ArrayList<>();
 
     protected StockDocument() { }
 
-    /** sendsBack: goods go back to a supplier, the one issue that takes a unit cost. */
+    /** sendsBack: goods come back or go back; to a supplier is the one issue that takes a unit cost. */
     public static StockDocument create(String number, StockDocumentKind kind, LocalDate date, Warehouse warehouse, Warehouse to, String contraAccount, String reference, String notes,
                                        List<LineSpec> lines, boolean sendsBack) {
         checkWarehouses(kind, warehouse, to);
@@ -114,7 +122,8 @@ public class StockDocument extends ApprovableEntity {
         document.notes = clean(notes);
         for (var l : lines) {
             checkLine(kind, l, sendsBack);
-            document.lines.add(new StockDocumentLine(document, l.item(), l.quantity(), l.unitCost()));
+            var batches = BatchRules.check(kind, date, l.item().getCode(), l.item().isTracksBatches(), l.quantity(), l.batches(), sendsBack);
+            document.lines.add(new StockDocumentLine(document, l.item(), l.quantity(), l.unitCost(), batches));
         }
         return document;
     }
@@ -176,7 +185,17 @@ public class StockDocument extends ApprovableEntity {
         markEdited();
     }
 
-    public void setSource(String key) { sourceKey = key; }
+    /** reverses: the document whose goods come back or go back; null for anything else. */
+    public void setSource(String key, String otherParty, UUID reverses) {
+        sourceKey = key;
+        var name = clean(otherParty);
+        party = longer(name, 200) ? name.substring(0, 200) : name;
+        reversesId = reverses;
+    }
+
+    public String getParty() { return party; }
+
+    public UUID getReversesId() { return reversesId; }
 
     public boolean isPosted() { return postedAt != null; }
 

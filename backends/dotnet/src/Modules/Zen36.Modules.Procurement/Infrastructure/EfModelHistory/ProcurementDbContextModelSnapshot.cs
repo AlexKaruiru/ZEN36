@@ -16,7 +16,7 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228201406_AddPurchaseReturns";
+    public override string LastMigrationId => "20261230071711_AddBatches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -147,6 +147,44 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_goods_receipts_order_id");
 
                 b.ToTable("goods_receipts", "proc");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceiptBatch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("code");
+
+                b.Property<DateOnly?>("ExpiryDate")
+                    .HasColumnType("date")
+                    .HasColumnName("expiry_date");
+
+                b.Property<Guid>("LineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("line_id");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.HasKey("Id")
+                    .HasName("pk_goods_receipt_batches");
+
+                b.HasIndex("LineId", "Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_goods_receipt_batches_line_id_code");
+
+                b.ToTable("goods_receipt_batches", "proc", t =>
+                    {
+                        t.HasCheckConstraint("ck_goods_receipt_batches_quantity", "quantity > 0");
+                    });
             });
 
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceiptLine", b =>
@@ -836,6 +874,16 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_goods_receipts_orders_order_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceiptBatch", b =>
+            {
+                b.HasOne("Zen36.Modules.Procurement.Domain.GoodsReceiptLine", null)
+                    .WithMany("Batches")
+                    .HasForeignKey("LineId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_goods_receipt_batches_goods_receipt_lines_line_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceiptLine", b =>
             {
                 b.HasOne("Zen36.Modules.Procurement.Domain.GoodsReceipt", null)
@@ -912,6 +960,11 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceipt", b =>
             {
                 b.Navigation("Lines");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceiptLine", b =>
+            {
+                b.Navigation("Batches");
             });
 
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.PurchaseOrder", b =>

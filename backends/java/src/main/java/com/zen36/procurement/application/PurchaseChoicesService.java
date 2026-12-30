@@ -29,7 +29,7 @@ public class PurchaseChoicesService {
     public PurchaseChoicesDto get() {
         return new PurchaseChoicesDto(
             payables.suppliers().stream().map(s -> new PurchaseSupplierChoiceDto(s.code(), s.name(), s.currencyCode(), s.isActive())).toList(),
-            inventory.allItems().stream().map(i -> new PurchaseChoiceDto(i.code(), i.name(), i.isActive())).toList(),
+            inventory.allItems().stream().map(i -> new PurchaseItemChoiceDto(i.code(), i.name(), i.isActive(), i.tracksBatches())).toList(),
             inventory.allWarehouses().stream().map(w -> new PurchaseChoiceDto(w.code(), w.name(), w.isActive())).toList(),
             accounts.activeAccounts().stream().filter(a -> ProcAccounts.EXPENSE_OR_ASSET.contains(a.type())).map(a -> new PurchaseChoiceDto(a.code(), a.name(), true)).toList(),
             taxes.usable().stream().filter(TaxCodeInfo::forPurchases).map(t -> new PurchaseTaxChoiceDto(t.code(), t.name(), t.rate())).toList());

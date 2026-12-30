@@ -47,6 +47,10 @@ public class Item extends AuditableEntity {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    /** Kept in batches with an expiry date. The service changes it only while there is no stock. */
+    @Column(name = "tracks_batches", nullable = false)
+    private boolean tracksBatches;
+
     private static final int MAX_BARCODES = 20;
     private static final int MAX_PACKS = 10;
     private static final BigDecimal PRICE_LIMIT = new BigDecimal("1000000000");
@@ -181,4 +185,8 @@ public class Item extends AuditableEntity {
     public BigDecimal getReorderLevel() { return reorderLevel; }
 
     public boolean isActive() { return isActive; }
+
+    public boolean isTracksBatches() { return tracksBatches; }
+
+    public void setTracksBatches(boolean tracks) { tracksBatches = tracks; }
 }

@@ -15,10 +15,13 @@ import java.util.UUID;
  */
 public interface StockMovements {
 
+    /** Refuses lines that could not be received, before the calling module lets someone approve them: batches given where needed, dates that fit. */
+    void checkReceive(LocalDate date, List<ReceiveLine> lines);
+
     /** Goods received: Dr item inventory account, Cr the contra account. */
     Moved receive(ReceiveStock command);
 
-    /** Deliveries: at the item's cost, Dr the contra account (e.g. cost of sales), Cr item inventory account. */
+    /** Deliveries: of items kept in batches what expires first goes, never what has expired. At the item's cost, Dr the contra account (e.g. cost of sales), Cr item inventory account. */
     Moved issue(IssueStock command);
 
     /**
@@ -37,14 +40,19 @@ public interface StockMovements {
     /** key: unique per source document, max 100, e.g. "proc:grn:&lt;id&gt;"; approvedBy: who approved it in the calling module. */
     record Source(String key, String module, String approvedBy, String reference) { }
 
-    /** unitCost: base currency, net of recoverable tax. */
-    record ReceiveLine(String itemCode, BigDecimal quantity, BigDecimal unitCost) { }
+    /** unitCost: base currency, net of recoverable tax. batches: for items kept in batches, together the quantity; null or empty for others. */
+    record ReceiveLine(String itemCode, BigDecimal quantity, BigDecimal unitCost, List<ReceivedBatch> batches) { }
+
+    /** expiryDate: last day it may be used or sold; null: it does not expire. */
+    record ReceivedBatch(String code, LocalDate expiryDate, BigDecimal quantity) { }
 
     record IssueLine(String itemCode, BigDecimal quantity) { }
 
-    record ReceiveStock(Source source, LocalDate date, String warehouseCode, String contraAccountCode, List<ReceiveLine> lines) { }
+    /** party: name of the supplier, kept for recalls. */
+    record ReceiveStock(Source source, LocalDate date, String warehouseCode, String contraAccountCode, List<ReceiveLine> lines, String party) { }
 
-    record IssueStock(Source source, LocalDate date, String warehouseCode, String contraAccountCode, List<IssueLine> lines) { }
+    /** party: name of the customer, kept for recalls; null when nobody in particular. */
+    record IssueStock(Source source, LocalDate date, String warehouseCode, String contraAccountCode, List<IssueLine> lines, String party) { }
 
     /** earlierKey: the source key the stock was brought in or taken out with. */
     record ReverseStock(Source source, String earlierKey, LocalDate date, String contraAccountCode, List<IssueLine> lines) { }

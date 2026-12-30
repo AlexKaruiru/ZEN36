@@ -41,12 +41,12 @@ class StockPlanTests {
 
     private StockDocument document(StockDocumentKind kind, String quantity, String cost, String contra, int day, boolean sendsBack) {
         return StockDocument.create("N-1", kind, DAY.plusDays(day), main, kind == StockDocumentKind.Transfer ? shop : null, contra, null, null,
-            List.of(new LineSpec(paper, n(quantity), n(cost))), sendsBack);
+            List.of(new LineSpec(paper, n(quantity), n(cost), null)), sendsBack);
     }
 
     private StockDocument post(StockDocument document) {
         document.autoApprove("checker", "test");
-        var plan = new StockPlan(document, Map.of(paper.getId(), new ItemAccounts(paper.getId(), "PAPER", "1400", "5900")), balances, 2);
+        var plan = new StockPlan(document, Map.of(paper.getId(), new ItemAccounts(paper.getId(), "PAPER", "1400", "5900", false)), balances, 2);
         journal = plan.journalLines().stream().map(l -> l.account() + " " + plain(l.debit()) + " " + plain(l.credit())).toList();
         assertEquals(0, plan.journalLines().stream().map(l -> l.debit().subtract(l.credit())).reduce(BigDecimal.ZERO, BigDecimal::add).signum());
         plan.apply(journal.isEmpty() ? null : UUID.randomUUID(), saved -> {
@@ -138,9 +138,9 @@ class StockPlanTests {
         refused("inv.quantity_invalid", () -> document(StockDocumentKind.Issue, "0", null, "6100", 0, false));
         refused("inv.quantity_invalid", () -> document(StockDocumentKind.Issue, "0.00001", null, "6100", 0, false));
         refused("inv.unit_cost_not_allowed", () -> document(StockDocumentKind.Issue, "1", "2", "6100", 0, false));
-        refused("inv.transfer_warehouses_invalid", () -> StockDocument.create("N", StockDocumentKind.Transfer, DAY, main, main, null, null, null, List.of(new LineSpec(paper, n("1"), null)), false));
-        refused("inv.to_warehouse_not_allowed", () -> StockDocument.create("N", StockDocumentKind.Count, DAY, main, shop, null, null, null, List.of(new LineSpec(paper, n("1"), null)), false));
-        var line = new LineSpec(paper, n("1"), null);
+        refused("inv.transfer_warehouses_invalid", () -> StockDocument.create("N", StockDocumentKind.Transfer, DAY, main, main, null, null, null, List.of(new LineSpec(paper, n("1"), null, null)), false));
+        refused("inv.to_warehouse_not_allowed", () -> StockDocument.create("N", StockDocumentKind.Count, DAY, main, shop, null, null, null, List.of(new LineSpec(paper, n("1"), null, null)), false));
+        var line = new LineSpec(paper, n("1"), null, null);
         refused("inv.lines_required", () -> StockDocument.create("N", StockDocumentKind.Count, DAY, main, null, null, null, null, List.of(line, line), false));
         refused("inv.code_invalid", () -> Item.create("bad code", "X", "pcs", "1400", "5900", null));
         refused("inv.reorder_level_invalid", () -> Item.create("x", "X", "pcs", "1400", "5900", n("-1")));

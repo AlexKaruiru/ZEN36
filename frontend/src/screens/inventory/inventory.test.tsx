@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fakeBackend, pick, show } from "@/test/harness";
+import BatchScreen from "./batch";
+import BatchesScreen from "./batches";
 import StockDocumentScreen from "./document";
 import { CorrectStockScreen, CountStock, IssueStock, MoveStock, ReceiveStock } from "./document-new";
 import StockDocumentsScreen from "./documents";
@@ -35,6 +37,7 @@ const paper = {
   taxCode: null as string | null,
   barcodes: [] as string[],
   packs: [],
+  tracksBatches: false,
   isActive: true,
 };
 const ink = { ...paper, id: "i2", code: "INK", name: "Ink", unit: "pc" };
@@ -63,6 +66,7 @@ const document = {
   journalId: null,
   postedAt: null as string | null,
   postingError: null as string | null,
+  party: null as string | null,
   verifiedBy: null,
   verifiedAt: null,
   verifierRemarks: null,
@@ -76,9 +80,23 @@ const document = {
       unitCost: null,
       quantityChange: null as number | null,
       value: null as number | null,
+      batches: [] as { batch: string; expiryDate: string | null; quantity: number }[],
     },
   ],
 };
+const milk = { ...paper, id: "i4", code: "MILK", name: "Milk", unit: "pkt", tracksBatches: true };
+const soon = {
+  itemCode: "MILK",
+  itemName: "Milk",
+  unit: "pkt",
+  batch: "A1",
+  expiryDate: "2027-01-05",
+  daysLeft: 6,
+  warehouseCode: "MAIN",
+  quantity: 10,
+  value: 500,
+};
+const gone = { ...soon, batch: "A0", expiryDate: "2026-12-20", daysLeft: -10, quantity: 2, value: 100 };
 const lists = {
   "GET /api/v1/inv/items": [paper, ink, { ...paper, id: "i3", code: "OLD", name: "Old", isActive: false }],
   "GET /api/v1/inv/item-groups": [],
@@ -181,8 +199,8 @@ it("counts: lists what should be there, shows the difference, asks a cost only f
   await user.click(screen.getByRole("button", { name: "Save count" }));
   await waitFor(() => expect(open).toHaveBeenCalled());
   expect(sent(create).lines).toEqual([
-    { itemCode: "PAPER", quantity: 38, unitCost: null },
-    { itemCode: "INK", quantity: 3, unitCost: 900 },
+    { itemCode: "PAPER", quantity: 38, unitCost: null, batches: [] },
+    { itemCode: "INK", quantity: 3, unitCost: 900, batches: [] },
   ]);
 });
 
@@ -353,4 +371,103 @@ it("corrects a count that waits, with the permission for counts", async () => {
     warehouseCode: "MAIN",
     lines: [{ itemCode: "PAPER", quantity: 39 }],
   });
+});
+
+const withMilk = {
+  ...lists,
+  "GET /api/v1/inv/items": [paper, milk],
+  "GET /api/v1/inv/balances": [{ ...balance, itemCode: "MILK", itemName: "Milk", quantity: 12 }],
+  "GET /api/v1/inv/batches": [gone, soon],
+};
+
+it("receives an item in batches: the one without a quantity is the rest", async () => {
+  const user = userEvent.setup();
+  answers({ ...withMilk, [create]: { ...document, kind: "Receipt" } });
+  show(<ReceiveStock />);
+  await pick(user, await screen.findByRole("combobox", { name: /^Warehouse/ }), "main");
+  await pick(user, screen.getByRole("combobox", { name: /Paid from or owed to/ }), "payables");
+  await pick(user, item(), "milk");
+  await user.type(field(/^Quantity\W*$/), "20");
+  await user.type(field(/^Unit cost/), "50");
+  await user.type(field(/^Batch number: Milk 1/), "b7");
+  await user.type(screen.getByLabelText(/^Expiry date: Milk 1/), "2027-03-31");
+  await user.click(screen.getByRole("button", { name: "Add batch" }));
+  await user.type(field(/^Batch number: Milk 2/), "b8");
+  await user.type(field(/^Quantity: Milk 2/), "25");
+  expect(screen.getByRole("status")).toHaveTextContent("The batches are 25 together, the line is 20.");
+  await user.clear(field(/^Quantity: Milk 2/));
+  await user.type(field(/^Quantity: Milk 2/), "8");
+  expect(screen.queryByText(/The batches are/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Save receipt" }));
+  await waitFor(() => expect(open).toHaveBeenCalled());
+  expect(sent(create).lines).toEqual([
+    {
+      itemCode: "MILK",
+      quantity: 20,
+      unitCost: 50,
+      batches: [
+        { batch: "B7", expiryDate: "2027-03-31", quantity: 12 },
+        { batch: "B8", expiryDate: null, quantity: 8 },
+      ],
+    },
+  ]);
+});
+
+it("issues what expires first by itself, or the batches that are chosen", async () => {
+  const user = userEvent.setup();
+  answers({ ...withMilk, [create]: { ...document, kind: "Issue" } });
+  show(<IssueStock />);
+  await pick(user, await screen.findByRole("combobox", { name: /^Warehouse/ }), "main");
+  await pick(user, screen.getByRole("combobox", { name: /Charged to/ }), "adjust");
+  await pick(user, item(), "milk");
+  expect(await screen.findByText(/What expires first goes first/)).toBeVisible();
+  const choose = await screen.findByRole("button", { name: "Choose the batches" });
+  await waitFor(() => expect(choose).toBeEnabled());
+  await user.click(choose);
+  expect(screen.getByText(/Expires 20 Dec 2026 · 2 here/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Add batch" })).toBeNull();
+  await user.type(field(/^Quantity: Milk 1/), "2");
+  expect(field(/^Quantity\W*$/)).toHaveValue("2");
+  await user.click(screen.getByRole("button", { name: "Save issue" }));
+  await waitFor(() => expect(open).toHaveBeenCalled());
+  expect(sent(create).lines).toEqual([
+    {
+      itemCode: "MILK",
+      quantity: 2,
+      unitCost: null,
+      batches: [{ batch: "A0", expiryDate: "2026-12-20", quantity: 2 }],
+    },
+  ]);
+});
+
+it("lists what expires first and traces a batch to who got it", async () => {
+  const user = userEvent.setup();
+  answers({
+    ...withMilk,
+    "GET /api/v1/inv/batch-moves": [
+      {
+        date: "2026-12-01",
+        documentId: "d0",
+        documentNumber: "SR-000002",
+        kind: "Receipt",
+        warehouseCode: "MAIN",
+        quantity: 15,
+        reference: "GRN-000004",
+        party: "Highland Dairy",
+      },
+    ],
+  });
+  const list = show(<BatchesScreen />);
+  expect(within(await screen.findByRole("table")).getByText("6 days left")).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("Expiry date"), "expired");
+  await waitFor(() => expect(screen.queryByText("6 days left")).toBeNull());
+  expect(calls().some((c) => c.includes("expiringInDays=0"))).toBe(true);
+  await user.click(within(await screen.findByRole("table")).getByRole("button", { name: "Milk" }));
+  expect(open).toHaveBeenCalledWith("/inv/batches/MILK/A0");
+  list.unmount();
+
+  params = { code: "MILK", batch: "A1" };
+  show(<BatchScreen />);
+  expect((await screen.findAllByText("Highland Dairy")).length).toBeGreaterThan(0);
+  expect(await screen.findByText("10 pkt")).toBeVisible();
 });

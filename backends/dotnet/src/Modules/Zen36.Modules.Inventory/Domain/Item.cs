@@ -177,6 +177,11 @@ public sealed class Item : AuditableEntity
     /// <summary>Tax on sales; null: none.</summary>
     public string? TaxCode { get; private set; }
 
+    /// <summary>Kept in batches with an expiry date. The service changes it only while there is no stock.</summary>
+    public bool TracksBatches { get; private set; }
+
+    public void SetTracksBatches(bool tracks) => TracksBatches = tracks;
+
     public IReadOnlyList<ItemPack> Packs => _packs;
 
     /// <summary>Of the unit and of the packs.</summary>

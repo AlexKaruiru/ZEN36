@@ -56,4 +56,4 @@ A wrong amount is always "stops my work", even if it is one cent.
 
 # 6. What we know already
 
-Do not report: no live eTIMS, no M-Pesa matching, no forgotten-password link, no stock batches, no sending of claims. The list per module is at the end of each chapter of the [user guide](USER_GUIDE.md).
+Do not report: no live eTIMS, no M-Pesa matching, no forgotten-password link, no serial numbers, no sending of claims. The list per module is at the end of each chapter of the [user guide](USER_GUIDE.md).

@@ -20,6 +20,12 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<StockMove> Moves => Set<StockMove>();
 
+    public DbSet<StockBatch> Batches => Set<StockBatch>();
+
+    public DbSet<BatchBalance> BatchBalances => Set<BatchBalance>();
+
+    public DbSet<BatchMove> BatchMoves => Set<BatchMove>();
+
     internal DbSet<InvDocumentCounter> DocumentCounters => Set<InvDocumentCounter>();
 
     protected override string Schema => SchemaName;

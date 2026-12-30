@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Another system sends its records in its own words: mapped, saved once, refused ones wait for a person. As ImportHookApiTests in .NET. */
-@TestPropertySource(properties = "zen36.licensing.enabled-modules=fin")
+@TestPropertySource(properties = "zen36.licensing.enabled-modules=fin,inv")
 class ImportHookApiTests extends ApiTest {
 
     private static final String FIELDS = "[{'field':'code','from':'ref'},{'field':'name','from':'customer.name'},{'field':'currencyCode','from':'currency','value':'KES'},"
@@ -40,7 +40,7 @@ class ImportHookApiTests extends ApiTest {
     void records_of_another_system_come_in_once_and_refused_ones_wait_for_a_person() throws Exception {
         accounts("1100 Asset");
         created("ledger/currencies", "{'code':'KES','name':'Kenya shilling','decimalPlaces':2,'isBase':true}");
-        var shop = app("SHOP", "'fin.ar.edit','fin.ar.view'");
+        var shop = app("SHOP", "'fin.ar.edit','fin.ar.view','inv.setup.edit'");
         var other = app("OTHER", "'fin.ar.edit'");
         var hooks = "iam/apps/" + shop[0] + "/hooks";
         assertTrue(get("iam/import-targets").body().valueStream().map(t -> t.path("code").asString()).toList().contains("customers"));
@@ -60,6 +60,13 @@ class ImportHookApiTests extends ApiTest {
             + row.path("creditLimit").decimalValue().stripTrailingZeros().toPlainString());
         refused(400, "iam.hook_body", "maker", "POST", hooks + "/try", "{'target':'customers','fields':" + FIELDS + ",'sample':'hello'}");
         expect(404, "maker", "GET", "ledger/ar/customers/C1", null);
+
+        var items = "[{'field':'code','from':'ref'},{'field':'name','from':'ref'},{'field':'unit','value':'pcs'},{'field':'inventoryAccountCode','value':'1200'},"
+            + "{'field':'adjustmentAccountCode','value':'5900'},{'field':'tracksBatches','from':'fresh'}]";
+        var fresh = JsonMapper.shared().writeValueAsString("[{\"ref\":\"A\",\"fresh\":true},{\"ref\":\"B\",\"fresh\":\"No\"},{\"ref\":\"C\"},{\"ref\":\"D\",\"fresh\":\"soon\"}]");
+        var goods = expect(200, "maker", "POST", hooks + "/try", "{'target':'items','fields':" + items + ",'sample':" + fresh + "}").body();
+        assertEquals("true false", goods.path("rows").get(0).path("tracksBatches") + " " + goods.path("rows").get(1).path("tracksBatches"));
+        assertEquals("4 hook.value", goods.path("problems").get(0).path("row").asInt() + " " + goods.path("problems").get(0).path("code").asString());
 
         var hook = created(hooks, hook(FIELDS, "customers", true));
         var address = hook.text("address").substring("/api/v1/".length());

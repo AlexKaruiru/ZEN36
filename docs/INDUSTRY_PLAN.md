@@ -39,7 +39,7 @@ Eight sectors look like eight products. They are not. Most of what they miss tod
 | ID | Foundation | Closes | Used by | Size |
 |---|---|---|---|---|
 | FD-01 | **Item groups, units and packs, barcodes.** Done 2026-12-30, except buying in packs (IN-03). Buy a carton, stock pieces, sell either; several barcodes per item | IN-02, IN-03, PS-01 (part), PS-11 | All that hold stock | M |
-| FD-02 | **Batches, expiry and serial numbers.** First expired goes out first; recall: where did this batch go? | IN-04, HM-19 (part) | Distribution, retail, pharmacy, hospital, factory, farm, hotel | L |
+| FD-02 | **Batches, expiry and serial numbers.** Batches and expiry done 2026-12-30; serial numbers are open (IN-13). First expired goes out first; recall: where did this batch go? | IN-04, HM-19 (part) | Distribution, retail, pharmacy, hospital, factory, farm, hotel | L |
 | FD-03 | **Landed cost and foreign orders into stock.** Freight, duty and clearing shared over the goods by value, weight or quantity | IN-05, PR-05 | Distribution, retail, factory | M |
 | FD-04 | **Analysis codes on ledger lines.** Department, project, fund or branch on every line, filled by the modules, in every report and budget | GL-06, PJ-09, BU-02 (part) | NGO, construction, services, hotel, farm, everyone's management | L |
 | FD-05 | **Credit control and reserved stock.** Limit and overdue check on orders, with an approved exception | SA-03, SA-06 | Distribution, hardware, factory | S |

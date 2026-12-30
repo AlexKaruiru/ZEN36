@@ -107,6 +107,9 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         b.Ignore(x => x.ReadyToPost);
         b.Ignore(x => x.RecordType);
         b.Property(x => x.SourceKey).HasMaxLength(100);
+        b.Property(x => x.Party).HasMaxLength(200);
+        b.HasIndex(x => x.ReversesId).HasFilter("reverses_id IS NOT NULL");
+        b.HasOne<StockDocument>().WithMany().HasForeignKey(x => x.ReversesId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.Number).IsUnique();
         b.HasIndex(x => x.SourceKey).IsUnique().HasFilter("source_key IS NOT NULL");
         b.HasIndex(x => new { x.Kind, x.Date });
@@ -133,6 +136,65 @@ internal sealed class StockDocumentLineConfiguration : IEntityTypeConfiguration<
         b.HasIndex(x => new { x.DocumentId, x.ItemId }).IsUnique();
         b.HasIndex(x => x.ItemId);
         b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Batches).WithOne().HasForeignKey(x => x.LineId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Batches).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class StockDocumentLineBatchConfiguration : IEntityTypeConfiguration<StockDocumentLineBatch>
+{
+    public void Configure(EntityTypeBuilder<StockDocumentLineBatch> b)
+    {
+        b.ToTable("stock_document_line_batches", t => t.HasCheckConstraint("ck_stock_document_line_batches_quantity", "quantity >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(StockBatch.CodeMaxLength).IsRequired();
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.HasIndex(x => new { x.LineId, x.Code }).IsUnique();
+    }
+}
+
+internal sealed class StockBatchConfiguration : IEntityTypeConfiguration<StockBatch>
+{
+    public void Configure(EntityTypeBuilder<StockBatch> b)
+    {
+        b.ToTable("stock_batches");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(StockBatch.CodeMaxLength).IsRequired();
+        b.HasIndex(x => new { x.ItemId, x.Code }).IsUnique();
+        b.HasIndex(x => x.ExpiryDate);
+        b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class BatchBalanceConfiguration : IEntityTypeConfiguration<BatchBalance>
+{
+    public void Configure(EntityTypeBuilder<BatchBalance> b)
+    {
+        b.ToTable("batch_balances", t => t.HasCheckConstraint("ck_batch_balances_not_negative", "quantity >= 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.HasIndex(x => new { x.BatchId, x.WarehouseId }).IsUnique();
+        b.HasIndex(x => new { x.WarehouseId, x.ItemId });
+        b.HasOne<StockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class BatchMoveConfiguration : IEntityTypeConfiguration<BatchMove>
+{
+    public void Configure(EntityTypeBuilder<BatchMove> b)
+    {
+        b.ToTable("batch_moves", t => t.HasCheckConstraint("ck_batch_moves_quantity", "quantity <> 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.HasIndex(x => new { x.BatchId, x.Date });
+        b.HasIndex(x => x.DocumentId);
+        b.HasOne<StockDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<StockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

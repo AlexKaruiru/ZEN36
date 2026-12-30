@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230062835_AddItemSelling";
+    public override string LastMigrationId => "20261230071657_AddBatches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,102 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.BatchBalance", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch_id");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("item_id");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.Property<Guid>("WarehouseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("warehouse_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_batch_balances");
+
+                b.HasIndex("ItemId")
+                    .HasDatabaseName("ix_batch_balances_item_id");
+
+                b.HasIndex("BatchId", "WarehouseId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_batch_balances_batch_id_warehouse_id");
+
+                b.HasIndex("WarehouseId", "ItemId")
+                    .HasDatabaseName("ix_batch_balances_warehouse_id_item_id");
+
+                b.ToTable("batch_balances", "inv", t =>
+                    {
+                        t.HasCheckConstraint("ck_batch_balances_not_negative", "quantity >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.BatchMove", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch_id");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("item_id");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.Property<Guid>("WarehouseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("warehouse_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_batch_moves");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_batch_moves_document_id");
+
+                b.HasIndex("ItemId")
+                    .HasDatabaseName("ix_batch_moves_item_id");
+
+                b.HasIndex("WarehouseId")
+                    .HasDatabaseName("ix_batch_moves_warehouse_id");
+
+                b.HasIndex("BatchId", "Date")
+                    .HasDatabaseName("ix_batch_moves_batch_id_date");
+
+                b.ToTable("batch_moves", "inv", t =>
+                    {
+                        t.HasCheckConstraint("ck_batch_moves_quantity", "quantity <> 0");
+                    });
+            });
 
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.Item", b =>
             {
@@ -101,6 +197,10 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("tax_code");
+
+                b.Property<bool>("TracksBatches")
+                    .HasColumnType("boolean")
+                    .HasColumnName("tracks_batches");
 
                 b.Property<string>("Unit")
                     .IsRequired()
@@ -295,6 +395,40 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockBatch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("code");
+
+                b.Property<DateOnly?>("ExpiryDate")
+                    .HasColumnType("date")
+                    .HasColumnName("expiry_date");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("item_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_stock_batches");
+
+                b.HasIndex("ExpiryDate")
+                    .HasDatabaseName("ix_stock_batches_expiry_date");
+
+                b.HasIndex("ItemId", "Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_stock_batches_item_id_code");
+
+                b.ToTable("stock_batches", "inv");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocument", b =>
             {
                 b.Property<Guid>("Id")
@@ -369,6 +503,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("number");
 
+                b.Property<string>("Party")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("party");
+
                 b.Property<DateTimeOffset?>("PostedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("posted_at");
@@ -382,6 +521,10 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(50)
                     .HasColumnType("character varying(50)")
                     .HasColumnName("reference");
+
+                b.Property<Guid?>("ReversesId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reverses_id");
 
                 b.Property<string>("SourceKey")
                     .HasMaxLength(100)
@@ -438,6 +581,10 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Number")
                     .IsUnique()
                     .HasDatabaseName("ix_stock_documents_number");
+
+                b.HasIndex("ReversesId")
+                    .HasDatabaseName("ix_stock_documents_reverses_id")
+                    .HasFilter("reverses_id IS NOT NULL");
 
                 b.HasIndex("SourceKey")
                     .IsUnique()
@@ -516,6 +663,44 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("stock_document_lines", "inv", t =>
                     {
                         t.HasCheckConstraint("ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0)");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocumentLineBatch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("code");
+
+                b.Property<DateOnly?>("ExpiryDate")
+                    .HasColumnType("date")
+                    .HasColumnName("expiry_date");
+
+                b.Property<Guid>("LineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("line_id");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.HasKey("Id")
+                    .HasName("pk_stock_document_line_batches");
+
+                b.HasIndex("LineId", "Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_stock_document_line_batches_line_id_code");
+
+                b.ToTable("stock_document_line_batches", "inv", t =>
+                    {
+                        t.HasCheckConstraint("ck_stock_document_line_batches_quantity", "quantity >= 0");
                     });
             });
 
@@ -719,6 +904,61 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "inv");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.BatchBalance", b =>
+            {
+                b.HasOne("Zen36.Modules.Inventory.Domain.StockBatch", null)
+                    .WithMany()
+                    .HasForeignKey("BatchId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_batch_balances_batches_batch_id");
+
+                b.HasOne("Zen36.Modules.Inventory.Domain.Item", null)
+                    .WithMany()
+                    .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_batch_balances_items_item_id");
+
+                b.HasOne("Zen36.Modules.Inventory.Domain.Warehouse", null)
+                    .WithMany()
+                    .HasForeignKey("WarehouseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_batch_balances_warehouses_warehouse_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.BatchMove", b =>
+            {
+                b.HasOne("Zen36.Modules.Inventory.Domain.StockBatch", null)
+                    .WithMany()
+                    .HasForeignKey("BatchId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_batch_moves_batches_batch_id");
+
+                b.HasOne("Zen36.Modules.Inventory.Domain.StockDocument", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_batch_moves_documents_document_id");
+
+                b.HasOne("Zen36.Modules.Inventory.Domain.Item", null)
+                    .WithMany()
+                    .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_batch_moves_items_item_id");
+
+                b.HasOne("Zen36.Modules.Inventory.Domain.Warehouse", null)
+                    .WithMany()
+                    .HasForeignKey("WarehouseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_batch_moves_warehouses_warehouse_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.Item", b =>
             {
                 b.HasOne("Zen36.Modules.Inventory.Domain.ItemGroup", null)
@@ -766,8 +1006,24 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_stock_balances_warehouses_warehouse_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockBatch", b =>
+            {
+                b.HasOne("Zen36.Modules.Inventory.Domain.Item", null)
+                    .WithMany()
+                    .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_stock_batches_items_item_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocument", b =>
             {
+                b.HasOne("Zen36.Modules.Inventory.Domain.StockDocument", null)
+                    .WithMany()
+                    .HasForeignKey("ReversesId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_stock_documents_stock_documents_reverses_id");
+
                 b.HasOne("Zen36.Modules.Inventory.Domain.Warehouse", null)
                     .WithMany()
                     .HasForeignKey("ToWarehouseId")
@@ -797,6 +1053,16 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_stock_document_lines_items_item_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocumentLineBatch", b =>
+            {
+                b.HasOne("Zen36.Modules.Inventory.Domain.StockDocumentLine", null)
+                    .WithMany("Batches")
+                    .HasForeignKey("LineId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_stock_document_line_batches_stock_document_lines_line_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockMove", b =>
@@ -833,6 +1099,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocument", b =>
             {
                 b.Navigation("Lines");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocumentLine", b =>
+            {
+                b.Navigation("Batches");
             });
 #pragma warning restore 612, 618
     }

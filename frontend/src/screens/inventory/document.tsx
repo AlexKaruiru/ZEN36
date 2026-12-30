@@ -12,6 +12,7 @@ import { QueryState } from "@/components/query-state";
 import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
 import { useCan, useScreenTab } from "@/components/workspace/workspace";
 import { type StockDocument, stockApi } from "@/lib/api/inventory/stock";
+import { batchText } from "@/lib/batches";
 import { approvalLines, markOf } from "@/lib/documents/approval";
 import type { Doc } from "@/lib/documents/document";
 import { tableOf } from "@/lib/documents/from-columns";
@@ -63,6 +64,13 @@ function DocumentPage({ document }: { document: StockDocument }) {
         `${formatNumber(l.quantity)} ${byCode.get(l.itemCode)?.unit ?? ""}`.trim(),
     },
   ];
+  if (document.lines.some((l) => l.batches.length > 0)) {
+    columns.push({
+      id: "batches",
+      accessorFn: (l) => l.batches.map(batchText).join("; "),
+      header: msg("batch.many"),
+    });
+  }
   if (isCount) {
     columns.push({
       accessorKey: "quantityChange",
@@ -159,6 +167,7 @@ function DocumentPage({ document }: { document: StockDocument }) {
                   value: contra && `${contra} ${accounts.find((a) => a.code === contra)?.name ?? ""}`,
                 },
                 { label: msg("ledger.journal.reference"), value: document.reference },
+                { label: msg("batch.party"), value: document.party },
                 {
                   label: msg(isCount ? "stock.valueChange" : "stock.value"),
                   value: value !== null && formatMoney(value),

@@ -4,6 +4,8 @@ package com.zen36.inventory.domain;
 import com.zen36.sharedkernel.Ids;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /** One item of a stock document. */
@@ -41,14 +43,19 @@ public class StockDocumentLine {
     @Column(name = "value", precision = 19, scale = 4)
     private BigDecimal value;
 
+    /** As entered; filled in when posted if what expires first was taken. */
+    @OneToMany(mappedBy = "line", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<StockDocumentLineBatch> batches = new ArrayList<>();
+
     protected StockDocumentLine() { }
 
-    StockDocumentLine(StockDocument document, Item item, BigDecimal quantity, BigDecimal unitCost) {
+    StockDocumentLine(StockDocument document, Item item, BigDecimal quantity, BigDecimal unitCost, List<BatchQuantity> batches) {
         this.document = document;
         itemId = item.getId();
         itemCode = item.getCode();
         this.quantity = quantity;
         this.unitCost = unitCost;
+        batches.forEach(this::addBatch);
     }
 
     /** Moved from a checked copy to the document that is corrected. */
@@ -56,6 +63,11 @@ public class StockDocumentLine {
         document = other;
         return this;
     }
+
+    void addBatch(BatchQuantity batch) { batches.add(new StockDocumentLineBatch(this, batch)); }
+
+    /** What expires first at the top. */
+    public List<BatchQuantity> batches() { return batches.stream().map(StockDocumentLineBatch::toQuantity).sorted(BatchQuantity.FIRST_EXPIRED).toList(); }
 
     void setPosted(BigDecimal change, BigDecimal moved) {
         quantityChange = change;

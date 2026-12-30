@@ -281,7 +281,8 @@ What is in which store, what it cost and when to order again.
 2. **Item groups**, for example Drinks or Baby clothes. The till shows a button for each.
 3. **Items**: code, unit, accounts and the level to order again at. Many at once: Import.
 4. On the item, **Change price and packs**: group, selling price, tax, barcodes, and packs such as a crate of 24 with its own price and barcode.
-5. Opening stock: a stock document of the kind Receive.
+5. **Keep in batches with an expiry date**: on the item, for food, medicine and cosmetics. Turn it on before there is stock.
+6. Opening stock: a stock document of the kind Receive.
 
 ## Daily work
 
@@ -290,9 +291,16 @@ What is in which store, what it cost and when to order again.
 1. Stock documents, New: receive, issue, move or count.
 2. Another person approves. Quantity and value change at that moment.
 
+### Batches and expiry dates
+
+1. When goods come in, enter the batch number and expiry date from the box. Two batches in one delivery: Add batch. The one left without a quantity is the rest.
+2. When goods go out, what expires first goes first. To take a certain batch, such as an expired one to throw away: Choose the batches.
+3. Batches and expiry: what has expired and what expires within 30, 60 or 90 days, with its value.
+4. A recall: click the batch. It shows the supplier it came from and every customer it went to.
+
 ### Count the store
 
-1. Stock documents, New, Count: enter what is really there.
+1. Stock documents, New, Count: enter what is really there. An item in batches: List the batches, and enter each.
 2. The difference is posted after approval.
 
 ### See what to order
@@ -303,6 +311,8 @@ What is in which store, what it cost and when to order again.
 
 - Stock never goes below zero.
 - Value follows the average cost; the ledger moves with the stock.
+- Expired goods are not received and no longer count as stock to sell. The system cannot see which packet the cashier hands over, so take expired goods off the shelf.
+- One batch has one expiry date, for good.
 - A barcode belongs to one item or one pack only, and is never the code of another item.
 - Stock is always counted in the unit of the item, also when a crate is sold.
 - Whoever enters something cannot approve it. A correction makes the corrector the maker.
@@ -311,11 +321,12 @@ What is in which store, what it cost and when to order again.
 ## Papers, lists and reports
 
 - Stock balances per warehouse and a stock card per item.
+- Batches and expiry, and the history of one batch.
 - Every list and paper can be previewed and downloaded as PDF, Excel or CSV.
 
 ## Not there yet
 
-- Batches and expiry dates; buying and counting in packs; accounts that come from the group.
+- Serial numbers; buying and counting in packs; accounts that come from the group.
 
 # 5. Procurement
 
@@ -345,7 +356,7 @@ From an order to a supplier to a bill that matches what really came in.
 
 1. Purchase orders, New: supplier, items, prices. Another person approves.
 2. Send the order as PDF or by e-mail.
-3. Goods receipts, New: enter what came in, all or a part. Stock goes up.
+3. Goods receipts, New: enter what came in, all or a part, with batch numbers for items kept in batches. Stock goes up.
 4. Supplier invoices, New: matched with what came in at the order price; it becomes a supplier bill.
 
 ### Send goods back

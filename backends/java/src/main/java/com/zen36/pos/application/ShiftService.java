@@ -173,7 +173,7 @@ public class ShiftService {
             return;
         }
         var command = new IssueStock(new Source(shift.sourceKey(), SOURCE_MODULE, CurrentUser.userName(), shift.getNumber()), date, till.getWarehouseCode(), costOfSales,
-            items.entrySet().stream().map(i -> new IssueLine(i.getKey(), i.getValue())).toList());
+            items.entrySet().stream().map(i -> new IssueLine(i.getKey(), i.getValue())).toList(), null);
         try {
             shift.stockIssued(ownTransaction.run(() -> stock.issue(command)).numberOrRefusal());
         } catch (DomainException refused) {

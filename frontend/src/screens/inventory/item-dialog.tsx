@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
 import { StockAccountSelect } from "@/components/inventory/pickers";
-import { AmountInput, Field, Input, toast } from "@/components/ui";
+import { AmountInput, Checkbox, Field, Input, toast } from "@/components/ui";
 import { type Item, stockApi } from "@/lib/api/inventory/stock";
 import { parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
@@ -11,7 +11,7 @@ import { msg } from "@/lib/i18n/msg";
 interface ItemDialogProps {
   /** Leave out to add a new one. */
   item?: Item;
-  /** Its accounts cannot change while there is stock of it. */
+  /** Its accounts, and whether it is kept in batches, cannot change while there is stock of it. */
   hasStock?: boolean;
   onClose: () => void;
   onSaved?: (item: Item) => void;
@@ -25,6 +25,7 @@ export function ItemDialog({ item, hasStock, onClose, onSaved }: ItemDialogProps
     reorderLevel: item?.reorderLevel?.toString() ?? "",
     inventoryAccountCode: item?.inventoryAccountCode ?? "",
     adjustmentAccountCode: item?.adjustmentAccountCode ?? "",
+    tracksBatches: item?.tracksBatches ?? false,
   });
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const save = () => {
@@ -34,6 +35,7 @@ export function ItemDialog({ item, hasStock, onClose, onSaved }: ItemDialogProps
       reorderLevel: form.reorderLevel.trim() ? parseAmount(form.reorderLevel) : null,
       inventoryAccountCode: form.inventoryAccountCode,
       adjustmentAccountCode: form.adjustmentAccountCode,
+      tracksBatches: form.tracksBatches,
     };
     return item
       ? stockApi.updateItem(item.code, { ...details, isActive: item.isActive })
@@ -90,6 +92,14 @@ export function ItemDialog({ item, hasStock, onClose, onSaved }: ItemDialogProps
               onChange={(adjustmentAccountCode) => set({ adjustmentAccountCode })}
             />
           </Field>
+          <div>
+            <Checkbox
+              label={msg("batch.track")}
+              checked={form.tracksBatches}
+              onCheckedChange={(checked) => set({ tracksBatches: checked === true })}
+            />
+            <p className="mt-1 text-muted text-xs">{msg("batch.trackHint")}</p>
+          </div>
         </>
       )}
     </ActionDialog>

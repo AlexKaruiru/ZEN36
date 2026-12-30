@@ -6,7 +6,7 @@ export interface ImportColumn {
   label: MessageId;
   /** Other names files have for it, in lower case letters only (see columnsOf); the label itself always works. */
   names: string[];
-  type?: "text" | "number" | "whole" | "day";
+  type?: "text" | "number" | "whole" | "day" | "yesNo";
   /** A fixed list: what is sent, and the words for it. The first word stands in the template. */
   choices?: Record<string, string[]>;
   required?: boolean;
@@ -261,6 +261,12 @@ export const itemsImport = kind(
       label: "import.barcode",
       names: ["bar code", "ean", "ean13", "gtin", "upc"],
       example: "6161100000017",
+    },
+    tracksBatches: {
+      label: "import.batches",
+      names: ["batches", "track batches", "batch tracking", "has expiry", "expiry", "perishable"],
+      type: "yesNo",
+      example: "No",
     },
   },
 );

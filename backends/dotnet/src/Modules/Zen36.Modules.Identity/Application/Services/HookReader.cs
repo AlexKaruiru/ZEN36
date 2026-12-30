@@ -109,6 +109,13 @@ public static partial class HookReader
                     ? text[..10] : throw new NotReadable("a day such as 2027-01-31");
             case "choice":
                 return field.Choices!.FirstOrDefault(c => c.Equals(text, StringComparison.OrdinalIgnoreCase)) ?? throw new NotReadable("one of " + string.Join(", ", field.Choices!));
+            case "yesNo":
+                return text.ToLowerInvariant() switch
+                {
+                    "true" or "yes" or "y" or "1" => true,
+                    "false" or "no" or "n" or "0" => false,
+                    _ => throw new NotReadable("yes or no"),
+                };
             default:
                 return text.Contains('\0') ? throw new NotReadable("text") : text;
         }

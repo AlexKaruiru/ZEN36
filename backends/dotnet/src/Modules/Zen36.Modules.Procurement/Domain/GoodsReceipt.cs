@@ -1,3 +1,4 @@
+using Zen36.Modules.Inventory.Contracts;
 using Zen36.SharedKernel;
 using Zen36.SharedKernel.Auditing;
 
@@ -50,7 +51,7 @@ public sealed class GoodsReceipt : ApprovableEntity
 
     public string SourceKey => $"proc:grn:{Id:N}";
 
-    public static Result<GoodsReceipt> Create(string number, PurchaseOrder order, DateOnly date, string? notes, IReadOnlyList<(int LineNo, decimal Quantity)> lines)
+    public static Result<GoodsReceipt> Create(string number, PurchaseOrder order, DateOnly date, string? notes, IReadOnlyList<(int LineNo, decimal Quantity, IReadOnlyList<ReceivedBatch> Batches)> lines)
     {
         if (lines.Count is 0 or > PurchaseOrder.MaxLines || lines.Select(l => l.LineNo).Distinct().Count() != lines.Count)
         {
@@ -67,7 +68,7 @@ public sealed class GoodsReceipt : ApprovableEntity
             return ProcErrors.DatesInvalid;
         }
 
-        var fits = order.CanReceive(lines);
+        var fits = order.CanReceive(lines.Select(l => (l.LineNo, l.Quantity)).ToList());
         if (fits.IsFailure)
         {
             return fits.Error;
@@ -83,7 +84,7 @@ public sealed class GoodsReceipt : ApprovableEntity
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };
 
-        foreach (var (lineNo, quantity) in lines)
+        foreach (var (lineNo, quantity, batches) in lines)
         {
             var line = order.Line(lineNo).Value;
             if (decimal.Round(quantity, 4) != quantity)
@@ -91,7 +92,12 @@ public sealed class GoodsReceipt : ApprovableEntity
                 return ProcErrors.LineInvalid(lineNo);
             }
 
-            receipt._lines.Add(new GoodsReceiptLine(receipt.Id, line, quantity));
+            if (batches.Count > 0 && line.ItemCode is null)
+            {
+                return ProcErrors.LineInvalid(lineNo); // a service has no batches
+            }
+
+            receipt._lines.Add(new GoodsReceiptLine(receipt.Id, line, quantity, batches));
         }
 
         return receipt;
@@ -112,9 +118,11 @@ public sealed class GoodsReceipt : ApprovableEntity
 
 public sealed class GoodsReceiptLine : Entity
 {
+    private readonly List<GoodsReceiptBatch> _batches = [];
+
     private GoodsReceiptLine() { } // EF Core
 
-    internal GoodsReceiptLine(Guid receiptId, PurchaseOrderLine line, decimal quantity)
+    internal GoodsReceiptLine(Guid receiptId, PurchaseOrderLine line, decimal quantity, IReadOnlyList<ReceivedBatch> batches)
     {
         ReceiptId = receiptId;
         OrderLineNo = line.LineNo;
@@ -122,6 +130,7 @@ public sealed class GoodsReceiptLine : Entity
         Description = line.Description;
         Quantity = quantity;
         UnitPrice = line.UnitPrice;
+        _batches.AddRange(batches.Select(b => new GoodsReceiptBatch(Id, b)));
     }
 
     public Guid ReceiptId { get; private set; }
@@ -136,6 +145,25 @@ public sealed class GoodsReceiptLine : Entity
 
     /// <summary>The order price: stock is valued at it (base currency only, for now).</summary>
     public decimal UnitPrice { get; private set; }
+
+    /// <summary>For items kept in batches; Inventory checks them.</summary>
+    public IReadOnlyList<GoodsReceiptBatch> Batches => _batches;
+}
+
+public sealed class GoodsReceiptBatch : Entity
+{
+    private GoodsReceiptBatch() { } // EF Core
+
+    internal GoodsReceiptBatch(Guid lineId, ReceivedBatch batch) =>
+        (LineId, Code, ExpiryDate, Quantity) = (lineId, batch.Code.Trim().ToUpperInvariant(), batch.ExpiryDate, batch.Quantity);
+
+    public Guid LineId { get; private set; }
+
+    public string Code { get; private set; } = string.Empty;
+
+    public DateOnly? ExpiryDate { get; private set; }
+
+    public decimal Quantity { get; private set; }
 }
 
 /// <summary>

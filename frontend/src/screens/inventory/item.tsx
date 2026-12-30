@@ -3,8 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { ExpiryBadge } from "@/components/inventory/expiry-badge";
 import {
   useBalances,
+  useBatches,
   useItemGroups,
   useItems,
   useStockAccounts,
@@ -28,12 +30,18 @@ import {
   toast,
 } from "@/components/ui";
 import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
-import { type Item, type StockBalance, type StockMove, stockApi } from "@/lib/api/inventory/stock";
+import {
+  type BatchOnHand,
+  type Item,
+  type StockBalance,
+  type StockMove,
+  stockApi,
+} from "@/lib/api/inventory/stock";
 import { addDays, formatDate, formatMoney, formatNumber, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { ItemDialog } from "./item-dialog";
 import { SellingDialog } from "./selling-dialog";
-import { paths } from "./shared";
+import { batchPath, paths } from "./shared";
 
 export default function ItemScreen() {
   const code = decodeURIComponent(useScreenTab().params.code ?? "");
@@ -146,6 +154,7 @@ function ItemPage({ item }: { item: Item }) {
             />
           </Section>
         )}
+        {item.tracksBatches && <Batches item={item} />}
         <StockCard item={item} />
       </div>
       {dialog === "edit" && <ItemDialog item={item} hasStock={quantity !== 0} onClose={close} />}
@@ -209,6 +218,54 @@ function Selling({ item, onEdit }: { item: Item; onEdit?: () => void }) {
           />
         </CardBody>
       </Card>
+    </Section>
+  );
+}
+
+/** What there is of each batch, and how long it can still be sold. */
+function Batches({ item }: { item: Item }) {
+  const { open } = useWorkspace();
+  const batches = useBatches({ itemCode: item.code });
+  const names = useWarehouseNames();
+  const columns: Column<BatchOnHand>[] = [
+    { accessorKey: "batch", header: msg("batch.number"), meta: { primary: true } },
+    {
+      accessorKey: "expiryDate",
+      header: msg("batch.expires"),
+      cell: ({ row: { original: b } }) => (b.expiryDate ? formatDate(b.expiryDate) : msg("batch.noExpiry")),
+    },
+    {
+      accessorKey: "daysLeft",
+      header: msg("batch.left"),
+      cell: ({ row }) => <ExpiryBadge daysLeft={row.original.daysLeft} />,
+    },
+    {
+      id: "warehouse",
+      accessorFn: (b) => names.get(b.warehouseCode) ?? b.warehouseCode,
+      header: msg("stock.warehouse"),
+    },
+    {
+      accessorKey: "quantity",
+      header: msg("stock.onHand"),
+      meta: { numeric: true },
+      cell: ({ row }) => formatNumber(row.original.quantity),
+    },
+  ];
+  return (
+    <Section title={msg("batch.many")}>
+      <QueryState query={batches}>
+        {(rows) => (
+          <DataTable
+            label={msg("batch.many")}
+            columns={columns}
+            rows={rows}
+            rowId={(b) => `${b.batch} ${b.warehouseCode}`}
+            onRowClick={(b) => open(batchPath(b))}
+            searchable={false}
+            empty={<EmptyState title={msg("stock.balances.empty")} />}
+          />
+        )}
+      </QueryState>
     </Section>
   );
 }

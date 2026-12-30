@@ -1,8 +1,12 @@
 package com.zen36.procurement.domain;
 
+import com.zen36.inventory.contracts.StockMovements.ReceivedBatch;
 import com.zen36.sharedkernel.Ids;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 /** What was received of one order line. */
@@ -34,15 +38,25 @@ public class GoodsReceiptLine {
     @Column(name = "unit_price", nullable = false, precision = 19, scale = 6)
     private BigDecimal unitPrice = BigDecimal.ZERO;
 
+    @OneToMany(mappedBy = "line", cascade = CascadeType.PERSIST)
+    private List<GoodsReceiptBatch> batches = new ArrayList<>();
+
     protected GoodsReceiptLine() { }
 
-    GoodsReceiptLine(GoodsReceipt parent, PurchaseOrderLine line, BigDecimal quantity) {
+    GoodsReceiptLine(GoodsReceipt parent, PurchaseOrderLine line, BigDecimal quantity, List<ReceivedBatch> batches) {
         this.parent = parent;
         orderLineNo = line.getLineNo();
         itemCode = line.getItemCode();
         description = line.getDescription();
         this.quantity = quantity;
         unitPrice = line.getUnitPrice();
+        batches.forEach(b -> this.batches.add(new GoodsReceiptBatch(this, b)));
+    }
+
+    /** What expires first at the top. */
+    public List<ReceivedBatch> batches() {
+        return batches.stream().map(GoodsReceiptBatch::toReceived)
+            .sorted(Comparator.comparing(ReceivedBatch::expiryDate, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(ReceivedBatch::code)).toList();
     }
 
     public UUID getId() { return id; }

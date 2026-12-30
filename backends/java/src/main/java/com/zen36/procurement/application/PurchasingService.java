@@ -28,6 +28,7 @@ import com.zen36.procurement.domain.PurchaseOrder.Terms;
 import com.zen36.sharedkernel.Error.DomainException;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -186,7 +187,8 @@ public class PurchasingService {
         if (store.first(GoodsReceipt.class, "select r from GoodsReceipt r where r.orderId = ?1 and r.status <> ?2 and r.postedAt is null", order.getId(), ApprovalStatus.Rejected) != null) {
             throw ProcErrors.receiptOpen(order.getNumber()).toException();
         }
-        var receipt = GoodsReceipt.create(numbers.next("proc", "GRN", "GRN"), order, r.date(), r.notes(), quantities(r.lines()));
+        var receipt = GoodsReceipt.create(numbers.next("proc", "GRN", "GRN"), order, r.date(), r.notes(), r.lines().stream().map(l -> new LineQuantity(l.lineNo(), l.quantity())).toList(), batches(r.lines()));
+        stock.checkReceive(receipt.getDate(), stockLines(receipt)); // now: once approved, nobody can correct a batch
         approvals.apply(receipt, GoodsReceipt.RECORD_TYPE);
         store.add(receipt);
         store.flush();
@@ -213,16 +215,26 @@ public class PurchasingService {
         });
     }
 
+    private static List<ReceiveLine> stockLines(GoodsReceipt receipt) {
+        return receipt.getLines().stream().filter(l -> l.getItemCode() != null).map(l -> new ReceiveLine(l.getItemCode(), l.getQuantity(), l.getUnitPrice(), l.batches())).toList();
+    }
+
+    /** A line that is there twice is refused later. */
+    private static Map<Integer, List<ReceivedBatch>> batches(List<GoodsReceiptLineRequest> lines) {
+        return lines.stream().filter(l -> l.batches() != null).collect(Collectors.toMap(GoodsReceiptLineRequest::lineNo,
+            l -> l.batches().stream().map(b -> new ReceivedBatch(b.batch(), b.expiryDate(), b.quantity())).toList(), (first, again) -> first));
+    }
+
     private void postIfApproved(GoodsReceipt receipt, PurchaseOrder order) {
         if (!receipt.isReadyToPost()) {
             return;
         }
         order.checkReceive(receipt.quantities());
         String stockNumber = null;
-        var lines = receipt.getLines().stream().filter(l -> l.getItemCode() != null).map(l -> new ReceiveLine(l.getItemCode(), l.getQuantity(), l.getUnitPrice())).toList();
+        var lines = stockLines(receipt);
         if (!lines.isEmpty()) {
             var command = new ReceiveStock(new Source(receipt.sourceKey(), SOURCE_MODULE, receipt.getVerifiedBy(), receipt.getNumber()), receipt.getDate(), receipt.getWarehouseCode(),
-                ProcAccounts.grni(chart, options.get()), lines);
+                ProcAccounts.grni(chart, options.get()), lines, order.getSupplierName());
             try {
                 stockNumber = ownTransaction.run(() -> stock.receive(command)).numberOrRefusal();
             } catch (DomainException refused) {

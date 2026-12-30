@@ -191,6 +191,19 @@ public final class InventoryControllers {
         public List<StockBalanceDto> balances(@RequestParam(required = false) String itemCode, @RequestParam(required = false) String warehouseCode,
                                               @RequestParam(defaultValue = "false") boolean includeZero) { return stock.balances(itemCode, warehouseCode, includeZero); }
 
+        /** Batches on hand per warehouse, those that expire first at the top. */
+        @GetMapping("/batches")
+        @RequirePermission("inv.stock.view")
+        public List<BatchOnHandDto> batches(@RequestParam(required = false) String itemCode, @RequestParam(required = false) String warehouseCode,
+                                            @RequestParam(required = false) Integer expiringInDays, @RequestParam(defaultValue = "false") boolean includeZero) {
+            return stock.batches(itemCode, warehouseCode, expiringInDays, includeZero);
+        }
+
+        /** Where a batch came from and where it went, for a recall. */
+        @GetMapping("/batch-moves")
+        @RequirePermission("inv.stock.view")
+        public List<BatchMoveDto> batchMoves(@RequestParam String itemCode, @RequestParam String batch) { return stock.batchMoves(itemCode, batch); }
+
         /** Active items at or below their reorder level (all warehouses together). */
         @GetMapping("/reorder")
         @RequirePermission("inv.stock.view")

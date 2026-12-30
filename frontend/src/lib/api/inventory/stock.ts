@@ -12,6 +12,8 @@ export type StockKind = Schemas["StockDocumentKind"];
 export type StockDocument = Schemas["StockDocumentDto"];
 export type StockBalance = Schemas["StockBalanceDto"];
 export type StockMove = Schemas["StockMoveDto"];
+export type BatchOnHand = Schemas["BatchOnHandDto"];
+export type BatchMove = Schemas["BatchMoveDto"];
 export type ReorderRow = Schemas["ReorderRowDto"];
 
 const items = "/v1/inv/items";
@@ -24,6 +26,11 @@ export interface BalanceFilter {
   itemCode?: string;
   warehouseCode?: string;
   includeZero?: boolean;
+}
+
+export interface BatchFilter extends BalanceFilter {
+  /** Only what expires within so many days, expired included. */
+  expiringInDays?: number;
 }
 
 export const stockApi = {
@@ -52,6 +59,11 @@ export const stockApi = {
 
   accounts: () => get<StockAccount[]>("/v1/inv/accounts"),
   balances: (filter: BalanceFilter) => get<StockBalance[]>(`/v1/inv/balances${query({ ...filter })}`),
+  /** What expires first at the top. */
+  batches: (filter: BatchFilter) => get<BatchOnHand[]>(`/v1/inv/batches${query({ ...filter })}`),
+  /** Where a batch came from and where it went, oldest first. */
+  batchMoves: (itemCode: string, batch: string) =>
+    get<BatchMove[]>(`/v1/inv/batch-moves${query({ itemCode, batch })}`),
   reorder: () => get<ReorderRow[]>("/v1/inv/reorder"),
 
   /** The newest 500. */

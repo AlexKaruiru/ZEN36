@@ -1,9 +1,11 @@
 "use client";
 
-import { ItemSelect, useItems } from "@/components/inventory/pickers";
+import { BatchLines } from "@/components/inventory/batch-lines";
+import { ItemSelect, useBatches, useItems } from "@/components/inventory/pickers";
 import { AddLine, RemoveLine } from "@/components/line-buttons";
-import { AmountInput, Field } from "@/components/ui";
-import type { StockKind } from "@/lib/api/inventory/stock";
+import { AmountInput, Button, Field } from "@/components/ui";
+import type { Item, StockKind } from "@/lib/api/inventory/stock";
+import { type BatchLine, emptyBatch, toBatches, together } from "@/lib/batches";
 import { formatMoney, formatNumber, parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
@@ -13,9 +15,17 @@ export interface StockLine {
   itemCode: string;
   quantity: string;
   unitCost: string;
+  /** Only for items kept in batches. */
+  batches: BatchLine[];
 }
 
-export const emptyLine = (key = 1): StockLine => ({ key, itemCode: "", quantity: "", unitCost: "" });
+export const emptyLine = (key = 1): StockLine => ({
+  key,
+  itemCode: "",
+  quantity: "",
+  unitCost: "",
+  batches: [],
+});
 export const nextKey = (lines: StockLine[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
 
 /** A count gives a cost only for what was not there: the rest goes at the average. */
@@ -23,12 +33,17 @@ export const needsCost = (kind: StockKind, line: StockLine, onHand: number | und
   kind === "Receipt" ||
   (kind === "Count" && line.itemCode !== "" && onHand === 0 && parseAmount(line.quantity) > 0);
 
+/** Of a receipt, a batch without a quantity is the rest of the line. */
+export const batchesOf = (kind: StockKind, line: StockLine) =>
+  toBatches(line.batches, kind === "Receipt" ? parseAmount(line.quantity) || 0 : undefined);
+
 interface StockLinesProps {
   kind: StockKind;
   lines: StockLine[];
   onChange: (lines: StockLine[]) => void;
   /** Of the chosen warehouse, by item; null while no warehouse is chosen. */
   onHand: ReadonlyMap<string, number> | null;
+  warehouseCode: string;
 }
 
 const grids: Record<StockKind, string> = {
@@ -38,9 +53,9 @@ const grids: Record<StockKind, string> = {
   Count: "lg:grid-cols-[1fr_9rem_8rem_8rem_9rem_2.25rem]",
 };
 
-export function StockLines({ kind, lines, onChange, onHand }: StockLinesProps) {
+export function StockLines({ kind, lines, onChange, onHand, warehouseCode }: StockLinesProps) {
   const { data: items = [] } = useItems();
-  const units = new Map(items.map((i) => [i.code, i.unit]));
+  const byCode = new Map(items.map((i) => [i.code, i]));
   const update = (key: number, patch: Partial<StockLine>) =>
     onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const there = (l: StockLine) => (onHand && l.itemCode ? (onHand.get(l.itemCode) ?? 0) : undefined);
@@ -75,6 +90,7 @@ export function StockLines({ kind, lines, onChange, onHand }: StockLinesProps) {
       </div>
       <ul className="space-y-4 lg:space-y-2">
         {lines.map((line, i) => {
+          const item = byCode.get(line.itemCode);
           const before = there(line);
           const typed = parseAmount(line.quantity);
           const short = (kind === "Issue" || kind === "Transfer") && before !== undefined && typed > before;
@@ -85,7 +101,9 @@ export function StockLines({ kind, lines, onChange, onHand }: StockLinesProps) {
             </span>
           );
           const system = text(
-            before === undefined ? undefined : `${formatNumber(before)} ${units.get(line.itemCode) ?? ""}`,
+            before === undefined
+              ? undefined
+              : `${formatNumber(before)} ${byCode.get(line.itemCode)?.unit ?? ""}`,
             heads[0] ?? "",
           );
           return (
@@ -96,7 +114,13 @@ export function StockLines({ kind, lines, onChange, onHand }: StockLinesProps) {
               <Field label={msg("doc.line")} required className={`col-span-2 lg:col-span-1 ${label}`}>
                 <ItemSelect
                   value={line.itemCode}
-                  onChange={(itemCode) => update(line.key, { itemCode })}
+                  onChange={(itemCode) =>
+                    update(line.key, {
+                      itemCode,
+                      batches:
+                        kind === "Receipt" && byCode.get(itemCode)?.tracksBatches ? [emptyBatch()] : [],
+                    })
+                  }
                   except={lines.filter((l) => l !== line).map((l) => l.itemCode)}
                 />
               </Field>
@@ -140,6 +164,17 @@ export function StockLines({ kind, lines, onChange, onHand }: StockLinesProps) {
                 onClick={() => onChange(lines.filter((l) => l.key !== line.key))}
                 className="col-start-2 justify-self-end lg:col-start-auto"
               />
+              {item?.tracksBatches && (
+                <div className="col-span-full">
+                  <LineBatches
+                    kind={kind}
+                    line={line}
+                    item={item}
+                    warehouseCode={warehouseCode}
+                    onChange={(patch) => update(line.key, patch)}
+                  />
+                </div>
+              )}
             </li>
           );
         })}
@@ -152,6 +187,75 @@ export function StockLines({ kind, lines, onChange, onHand }: StockLinesProps) {
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A receipt names its batches; a count lists them all; an issue or a transfer may leave the choice to the system. */
+function LineBatches({
+  kind,
+  line,
+  item,
+  warehouseCode,
+  onChange,
+}: {
+  kind: StockKind;
+  line: StockLine;
+  item: Item;
+  warehouseCode: string;
+  onChange: (patch: Partial<StockLine>) => void;
+}) {
+  const isReceipt = kind === "Receipt";
+  const isCount = kind === "Count";
+  const { data: held } = useBatches(
+    { itemCode: item.code, warehouseCode },
+    !isReceipt && warehouseCode !== "",
+  );
+  if (isReceipt) {
+    return (
+      <BatchLines
+        name={item.name}
+        value={line.batches}
+        onChange={(batches) => onChange({ batches })}
+        total={parseAmount(line.quantity) || 0}
+      />
+    );
+  }
+  if (line.batches.length === 0) {
+    const known = held?.map((b, i) => ({
+      ...emptyBatch(i + 1),
+      batch: b.batch,
+      expiryDate: b.expiryDate ?? "",
+      held: b.quantity,
+    }));
+    return (
+      <p className="flex flex-wrap items-center gap-3 text-muted text-sm">
+        {msg(isCount ? "batch.countAll" : "batch.firstOut")}
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!known || (!isCount && known.length === 0)}
+          onClick={() => known && onChange({ batches: known.length > 0 ? known : [emptyBatch()] })}
+        >
+          {msg(isCount ? "batch.list" : "batch.choose")}
+        </Button>
+      </p>
+    );
+  }
+  return (
+    <div>
+      <BatchLines
+        name={item.name}
+        value={line.batches}
+        // What the batches are together is the quantity of the line.
+        onChange={(batches) => onChange({ batches, quantity: String(together(batches)) })}
+        canAdd={isCount}
+      />
+      {!isCount && (
+        <Button variant="ghost" size="sm" onClick={() => onChange({ batches: [] })}>
+          {msg("batch.auto")}
+        </Button>
+      )}
     </div>
   );
 }

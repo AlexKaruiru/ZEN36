@@ -3416,6 +3416,37 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/StockBalanceDto" } }
+  /api/v1/inv/batches:
+    get:
+      tags: [inventory]
+      operationId: listStockBatches
+      summary: Batches on hand per warehouse, those that expire first at the top. Also what expires within so many days.
+      parameters:
+        - { name: itemCode, in: query, required: false, schema: { type: string } }
+        - { name: warehouseCode, in: query, required: false, schema: { type: string } }
+        - { name: expiringInDays, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 3650 }, description: "Only what expires within so many days, what has expired already included. Left out: all." }
+        - { name: includeZero, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BatchOnHandDto" } }
+  /api/v1/inv/batch-moves:
+    get:
+      tags: [inventory]
+      operationId: listBatchMoves
+      summary: Where a batch came from and where it went (for a recall), oldest first.
+      parameters:
+        - { name: itemCode, in: query, required: true, schema: { type: string } }
+        - { name: batch, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BatchMoveDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/inv/reorder:
     get:
       tags: [inventory]
@@ -13540,7 +13571,7 @@ components:
         isActive: { type: boolean }
     ItemDto:
       type: object
-      required: [id, code, name, unit, inventoryAccountCode, adjustmentAccountCode, reorderLevel, isActive, groupCode, price, taxCode, barcodes, packs]
+      required: [id, code, name, unit, inventoryAccountCode, adjustmentAccountCode, reorderLevel, isActive, groupCode, price, taxCode, barcodes, packs, tracksBatches]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -13555,6 +13586,7 @@ components:
         taxCode: { type: [string, "null"], description: "Tax on sales. Null: none." }
         barcodes: { type: array, items: { type: string }, description: "Of one unit; those of a pack are with the pack." }
         packs: { type: array, items: { $ref: "#/components/schemas/ItemPack" } }
+        tracksBatches: { type: boolean, description: "Kept in batches with an expiry date; what expires first goes out first." }
     CreateItemRequest:
       type: object
       required: [code, name, unit, inventoryAccountCode, adjustmentAccountCode]
@@ -13569,6 +13601,7 @@ components:
         price: { type: [number, "null"], description: "Selling price of one unit, tax included; more than 0, at most 2 decimals." }
         taxCode: { type: [string, "null"], maxLength: 20 }
         barcode: { type: [string, "null"], maxLength: 50 }
+        tracksBatches: { type: [boolean, "null"], description: "Null: no." }
     ItemPack:
       type: object
       required: [name, quantity]
@@ -13622,6 +13655,7 @@ components:
         isActive: { type: boolean }
         inventoryAccountCode: { type: string, maxLength: 20 }
         adjustmentAccountCode: { type: string, maxLength: 20 }
+        tracksBatches: { type: [boolean, "null"], description: "Can change only while the item has no stock. Null: leave as it is." }
     StockDocumentKind:
       type: string
       enum: [Receipt, Issue, Transfer, Count]
@@ -13632,6 +13666,10 @@ components:
         itemCode: { type: string, maxLength: 30 }
         quantity: { type: number, minimum: 0, description: "Moved quantity (above 0); for a count, the counted quantity (0 or more). Up to 4 decimals." }
         unitCost: { type: [number, "null"], minimum: 0, description: "Receipts: required. Counts: optional, used for found stock when there is none to take a cost from." }
+        batches:
+          type: [array, "null"]
+          items: { $ref: "#/components/schemas/BatchQuantity" }
+          description: "Only for items kept in batches; together the quantity of the line. Receipts and counts: required (a count: every batch found). Issues and transfers: leave out to take what expires first, never what has expired; name a batch to take that one, expired or not."
     CreateStockDocumentRequest:
       type: object
       required: [kind, date, warehouseCode, lines]
@@ -13646,7 +13684,7 @@ components:
         lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/StockDocumentLineRequest" } }
     StockDocumentLineDto:
       type: object
-      required: [itemId, itemCode, quantity, unitCost, quantityChange, value]
+      required: [itemId, itemCode, quantity, unitCost, quantityChange, value, batches]
       properties:
         itemId: { type: string, format: uuid }
         itemCode: { type: string }
@@ -13654,9 +13692,10 @@ components:
         unitCost: { type: [number, "null"] }
         quantityChange: { type: [number, "null"], description: "Signed change in the (source) warehouse; set when posted." }
         value: { type: [number, "null"], description: "Value moved; set when posted." }
+        batches: { type: array, items: { $ref: "#/components/schemas/BatchQuantity" }, description: "As entered; once posted, what was taken." }
     StockDocumentDto:
       type: object
-      required: [id, number, kind, date, warehouseCode, toWarehouseCode, contraAccountCode, reference, notes, totalValue, status, journalId, postedAt, postingError, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
+      required: [id, number, kind, date, warehouseCode, toWarehouseCode, contraAccountCode, reference, notes, totalValue, status, journalId, postedAt, postingError, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines, party]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [SR-000001] }
@@ -13665,6 +13704,7 @@ components:
         warehouseCode: { type: string }
         toWarehouseCode: { type: [string, "null"] }
         contraAccountCode: { type: [string, "null"] }
+        party: { type: [string, "null"], description: "Customer or supplier, when another module moved the stock." }
         reference: { type: [string, "null"] }
         notes: { type: [string, "null"] }
         totalValue: { type: [number, "null"] }
@@ -13705,6 +13745,38 @@ components:
         value: { type: number }
         quantityAfter: { type: number }
         valueAfter: { type: number }
+    BatchQuantity:
+      type: object
+      required: [batch, quantity]
+      properties:
+        batch: { type: string, maxLength: 50, description: "The number on the box; kept in capitals." }
+        expiryDate: { type: [string, "null"], format: date, description: "Last day it may be used or sold. Null: it does not expire. A batch has one expiry date for good." }
+        quantity: { type: number, minimum: 0 }
+    BatchOnHandDto:
+      type: object
+      required: [itemCode, itemName, unit, batch, expiryDate, daysLeft, warehouseCode, quantity, value]
+      properties:
+        itemCode: { type: string }
+        itemName: { type: string }
+        unit: { type: string }
+        batch: { type: string }
+        expiryDate: { type: [string, "null"], format: date }
+        daysLeft: { type: [integer, "null"], description: "0: today is the last day; below 0: expired. Null: it does not expire." }
+        warehouseCode: { type: string }
+        quantity: { type: number }
+        value: { type: number, description: "At the average cost of the item in that warehouse." }
+    BatchMoveDto:
+      type: object
+      required: [date, documentId, documentNumber, kind, warehouseCode, quantity, reference, party]
+      properties:
+        date: { type: string, format: date }
+        documentId: { type: string, format: uuid }
+        documentNumber: { type: string }
+        kind: { $ref: "#/components/schemas/StockDocumentKind" }
+        warehouseCode: { type: string }
+        quantity: { type: number, description: "Signed: positive in, negative out." }
+        reference: { type: [string, "null"], description: "Such as the delivery or goods receipt it belongs to." }
+        party: { type: [string, "null"], description: "The customer it went to or the supplier it came from, when known." }
     ReorderRowDto:
       type: object
       required: [itemCode, itemName, unit, onHand, reorderLevel]
@@ -13785,6 +13857,13 @@ components:
       properties:
         lineNo: { type: integer, description: "Purchase order line number." }
         quantity: { type: number, exclusiveMinimum: 0 }
+    GoodsReceiptLineRequest:
+      type: object
+      required: [lineNo, quantity]
+      properties:
+        lineNo: { type: integer, description: "Purchase order line number." }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        batches: { type: [array, "null"], items: { $ref: "#/components/schemas/BatchQuantity" }, description: "Required for items kept in batches, together the quantity; not for others." }
     CreateGoodsReceiptRequest:
       type: object
       required: [orderId, date, lines]
@@ -13792,16 +13871,17 @@ components:
         orderId: { type: string, format: uuid }
         date: { type: string, format: date }
         notes: { type: [string, "null"], maxLength: 500 }
-        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/ReceiptLineRequest" } }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/GoodsReceiptLineRequest" } }
     GoodsReceiptLineDto:
       type: object
-      required: [orderLineNo, itemCode, description, quantity, unitPrice]
+      required: [orderLineNo, itemCode, description, quantity, unitPrice, batches]
       properties:
         orderLineNo: { type: integer }
         itemCode: { type: [string, "null"] }
         description: { type: string }
         quantity: { type: number }
         unitPrice: { type: number }
+        batches: { type: array, items: { $ref: "#/components/schemas/BatchQuantity" } }
     GoodsReceiptDto:
       type: object
       required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, lines]
@@ -14051,6 +14131,14 @@ components:
         code: { type: string }
         name: { type: string }
         isActive: { type: boolean }
+    PurchaseItemChoiceDto:
+      type: object
+      required: [code, name, isActive, tracksBatches]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+        tracksBatches: { type: boolean, description: "Receiving it needs batches." }
     PurchaseSupplierChoiceDto:
       type: object
       required: [code, name, currencyCode, isActive]
@@ -14072,7 +14160,7 @@ components:
       description: Suppliers, items and warehouses also when no longer in use, as old records still name them. Accounts are for what is not kept in stock.
       properties:
         suppliers: { type: array, items: { $ref: "#/components/schemas/PurchaseSupplierChoiceDto" } }
-        items: { type: array, items: { $ref: "#/components/schemas/PurchaseChoiceDto" } }
+        items: { type: array, items: { $ref: "#/components/schemas/PurchaseItemChoiceDto" } }
         warehouses: { type: array, items: { $ref: "#/components/schemas/PurchaseChoiceDto" } }
         accounts: { type: array, items: { $ref: "#/components/schemas/PurchaseChoiceDto" } }
         taxCodes: { type: array, items: { $ref: "#/components/schemas/PurchaseTaxChoiceDto" } }
@@ -16208,7 +16296,7 @@ components:
       required: [name, type, required, choices]
       properties:
         name: { type: string }
-        type: { type: string, enum: [text, number, whole, day, choice] }
+        type: { type: string, enum: [text, number, whole, day, choice, yesNo] }
         required: { type: boolean }
         choices: { type: [array, "null"], items: { type: string } }
     ImportHookField:

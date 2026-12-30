@@ -44,7 +44,8 @@
       {"name": "groupCode", "type": "text", "required": false},
       {"name": "price", "type": "number", "required": false},
       {"name": "taxCode", "type": "text", "required": false},
-      {"name": "barcode", "type": "text", "required": false}
+      {"name": "barcode", "type": "text", "required": false},
+      {"name": "tracksBatches", "type": "yesNo", "required": false}
     ]
   },
   {

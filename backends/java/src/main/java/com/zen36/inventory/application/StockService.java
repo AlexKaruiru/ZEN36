@@ -3,6 +3,7 @@ package com.zen36.inventory.application;
 
 import static com.zen36.sharedkernel.Checks.clean;
 import static com.zen36.sharedkernel.Checks.code;
+import static com.zen36.sharedkernel.Checks.orZero;
 
 import com.zen36.infrastructure.auditing.ApprovalPolicy;
 import com.zen36.infrastructure.persistence.DocumentNumbers;
@@ -21,13 +22,17 @@ import com.zen36.ledger.contracts.ChartOfAccounts;
 import com.zen36.ledger.contracts.PostingService;
 import com.zen36.ledger.contracts.PostingService.PostJournalCommand;
 import com.zen36.ledger.contracts.PostingService.PostingLine;
+import com.zen36.sharedkernel.Checks;
 import com.zen36.sharedkernel.Error;
 import com.zen36.sharedkernel.Error.DomainException;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -79,13 +84,13 @@ public class StockService implements StockMovements {
 
     public StockDocumentDto create(CreateStockDocumentRequest r) {
         checkMayEnter(r.kind());
-        return StockDocumentDto.of(save(null, r, null, null));
+        return StockDocumentDto.of(save(null, r, null));
     }
 
     /** While it waits for approval. The kind stays, so the permission for the request's kind is the document's. */
     public StockDocumentDto correct(UUID id, CreateStockDocumentRequest r) {
         checkMayEnter(r.kind());
-        return StockDocumentDto.of(save(found(store.lock(StockDocument.class, id), id), r, null, null));
+        return StockDocumentDto.of(save(found(store.lock(StockDocument.class, id), id), r, null));
     }
 
     public StockDocumentDto approve(UUID id, ApprovalDecisionRequest decision) {
@@ -111,16 +116,49 @@ public class StockService implements StockMovements {
 
     // ---- For other modules
 
+    /** source: the module that already approved it. reversesId: the document whose goods come back or go back. */
+    private record Origin(Source source, String party, UUID reversesId, List<String> contraTypes) { }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void checkReceive(LocalDate date, List<ReceiveLine> lines) {
+        var items = items(lines.stream().map(ReceiveLine::itemCode).toList());
+        checkExpiry(StockDocumentKind.Receipt, lines.stream().map(l -> {
+            var item = items.get(code(l.itemCode()));
+            if (item == null) {
+                throw InvErrors.itemNotFound(l.itemCode()).toException();
+            }
+            return new LineSpec(item, l.quantity(), l.unitCost(),
+                BatchRules.check(StockDocumentKind.Receipt, date, item.getCode(), item.isTracksBatches(), l.quantity(), quantities(l.batches()), false));
+        }).toList());
+    }
+
+    private static List<BatchQuantity> quantities(List<ReceivedBatch> batches) {
+        return batches == null ? List.of() : batches.stream().map(b -> new BatchQuantity(b.code(), b.expiryDate(), b.quantity())).toList();
+    }
+
+    /** Said when it is entered, not only when it is approved: a known batch with another expiry date. */
+    private void checkExpiry(StockDocumentKind kind, List<LineSpec> lines) {
+        for (var line : lines) {
+            if (line.batches() != null && !line.batches().isEmpty()) {
+                var known = store.list(StockBatch.class, "select b from StockBatch b where b.itemId = ?1 and b.code in ?2", line.item().getId(),
+                    line.batches().stream().map(b -> code(b.code())).toList()).stream().collect(Collectors.toMap(StockBatch::getCode, b -> b));
+                line.batches().forEach(b -> BatchRules.checkSameExpiry(kind, line.item().getCode(), b, known.get(code(b.code()))));
+            }
+        }
+    }
+
     @Override
     public Moved receive(ReceiveStock c) {
-        return fromSource(c.source(), new CreateStockDocumentRequest(StockDocumentKind.Receipt, c.date(), c.warehouseCode(), null, c.contraAccountCode(), c.source().reference(),
-            "From " + c.source().module(), c.lines().stream().map(l -> new StockDocumentLineRequest(l.itemCode(), l.quantity(), l.unitCost())).toList()), InvAccounts.RECEIPT_SOURCE);
+        return fromSource(new Origin(c.source(), c.party(), null, InvAccounts.RECEIPT_SOURCE), new CreateStockDocumentRequest(StockDocumentKind.Receipt, c.date(), c.warehouseCode(), null, c.contraAccountCode(), c.source().reference(),
+            "From " + c.source().module(), c.lines().stream().map(l -> new StockDocumentLineRequest(l.itemCode(), l.quantity(), l.unitCost(),
+                quantities(l.batches()).stream().map(BatchQuantityDto::of).toList())).toList()));
     }
 
     @Override
     public Moved issue(IssueStock c) {
-        return fromSource(c.source(), new CreateStockDocumentRequest(StockDocumentKind.Issue, c.date(), c.warehouseCode(), null, c.contraAccountCode(), c.source().reference(),
-            "For " + c.source().module(), c.lines().stream().map(l -> new StockDocumentLineRequest(l.itemCode(), l.quantity(), null)).toList()), InvAccounts.ISSUE_TARGET);
+        return fromSource(new Origin(c.source(), c.party(), null, InvAccounts.ISSUE_TARGET), new CreateStockDocumentRequest(StockDocumentKind.Issue, c.date(), c.warehouseCode(), null, c.contraAccountCode(), c.source().reference(),
+            "For " + c.source().module(), c.lines().stream().map(l -> new StockDocumentLineRequest(l.itemCode(), l.quantity(), null, null)).toList()));
     }
 
     @Override
@@ -141,25 +179,76 @@ public class StockService implements StockMovements {
             throw InvErrors.SOURCE_INVALID.toException();
         }
         var moved = earlier.getLines().stream().collect(Collectors.toMap(StockDocumentLine::getItemCode, l -> l));
+        var left = new Left(earlier);
         var lines = new ArrayList<StockDocumentLineRequest>();
         for (var line : c.lines()) {
             var before = moved.get(code(line.itemCode()));
             if (before == null || line.quantity().compareTo(before.getQuantity()) > 0) {
                 throw InvErrors.SOURCE_INVALID.toException();
             }
-            lines.add(new StockDocumentLineRequest(before.getItemCode(), line.quantity(), costOf.apply(before)));
+            lines.add(new StockDocumentLineRequest(before.getItemCode(), line.quantity(), costOf.apply(before), left.take(before, line.quantity())));
         }
-        return fromSource(c.source(), new CreateStockDocumentRequest(kind, c.date(), earlier.getWarehouseCode(), null, c.contraAccountCode(), c.source().reference(),
-            note + c.source().module(), lines), contraTypes);
+        return fromSource(new Origin(c.source(), earlier.getParty(), earlier.getId(), contraTypes), new CreateStockDocumentRequest(kind, c.date(), earlier.getWarehouseCode(), null, c.contraAccountCode(), c.source().reference(),
+            note + c.source().module(), lines));
     }
 
-    private Moved fromSource(Source source, CreateStockDocumentRequest r, List<String> contraTypes) {
+    /** What is left to come back, or go back, of the batches of an earlier document. */
+    private final class Left {
+
+        private final StockDocument earlier;
+        private final Map<String, Item> items;
+        /** By item code and batch. */
+        private final Map<List<String>, BigDecimal> returned = new HashMap<>();
+
+        Left(StockDocument earlier) {
+            this.earlier = earlier;
+            items = items(earlier.getLines().stream().map(StockDocumentLine::getItemCode).toList());
+            store.list(StockDocument.class, "select d from StockDocument d where d.reversesId = ?1", earlier.getId())
+                .forEach(d -> d.getLines().forEach(l -> l.batches().forEach(b -> returned.merge(List.of(l.getItemCode(), b.code()), b.quantity(), BigDecimal::add))));
+        }
+
+        /** The batches the line moved in, less what came back or went back before. */
+        List<BatchQuantityDto> take(StockDocumentLine before, BigDecimal quantity) {
+            var item = items.get(before.getItemCode());
+            if (item == null || !item.isTracksBatches()) {
+                return List.of();
+            }
+            var goesBack = earlier.getKind() == StockDocumentKind.Receipt;
+            var batches = new ArrayList<BatchQuantityDto>();
+            var left = quantity;
+            for (var batch : before.batches().reversed()) {
+                var take = left.min(batch.quantity().subtract(returned.getOrDefault(List.of(before.getItemCode(), batch.code()), BigDecimal.ZERO)));
+                if (goesBack) {
+                    take = take.min(held(item, batch.code())); // only what is still here can go back
+                }
+                if (take.signum() > 0) {
+                    batches.add(new BatchQuantityDto(batch.code(), batch.expiryDate(), take));
+                    left = left.subtract(take);
+                }
+            }
+            if (left.signum() > 0 && goesBack && !before.batches().isEmpty()) {
+                throw InvErrors.batchesGone(item.getCode(), earlier.getWarehouseCode()).toException();
+            }
+            if (left.signum() > 0 && !goesBack) {
+                batches.add(new BatchQuantityDto(StockBatch.UNKNOWN, null, left)); // it went out before the item was kept in batches
+            }
+            return batches;
+        }
+
+        private BigDecimal held(Item item, String batch) {
+            return orZero(store.first(BigDecimal.class, "select h.quantity from BatchBalance h join StockBatch b on b.id = h.batchId where b.itemId = ?1 and b.code = ?2 and h.warehouseId = ?3",
+                item.getId(), batch, earlier.getWarehouseId()));
+        }
+    }
+
+    private Moved fromSource(Origin origin, CreateStockDocumentRequest r) {
+        var source = origin.source();
         if (clean(source.key()) == null || source.key().length() > 100 || clean(source.approvedBy()) == null) {
             throw InvErrors.SOURCE_INVALID.toException();
         }
         var document = bySource(source.key());
         if (document == null) {
-            document = save(null, r, source, contraTypes);
+            document = save(null, r, origin);
         } else if (document.getKind() != r.kind()) {
             throw InvErrors.SOURCE_INVALID.toException();
         } else if (document.isReadyToPost()) {
@@ -173,26 +262,26 @@ public class StockService implements StockMovements {
 
     // ---- Inside
 
-    /** existing: the waiting document that is corrected, locked; null = a new one. source: the module that already approved it; null = entered here. */
-    private StockDocument save(StockDocument existing, CreateStockDocumentRequest r, Source source, List<String> contraTypes) {
+    /** existing: the waiting document that is corrected, locked; null = a new one. origin: from another module, which already approved it; null = entered here. */
+    private StockDocument save(StockDocument existing, CreateStockDocumentRequest r, Origin origin) {
         var warehouse = warehouse(r.warehouseCode());
         var to = clean(r.toWarehouseCode()) == null ? null : warehouse(r.toWarehouseCode());
-        var items = store.list(Item.class, "select i from Item i where i.code in ?1", r.lines().stream().map(l -> code(l.itemCode())).distinct().toList()).stream()
-            .collect(Collectors.toMap(Item::getCode, i -> i));
+        var items = items(r.lines().stream().map(StockDocumentLineRequest::itemCode).toList());
         var lines = new ArrayList<LineSpec>();
         for (var l : r.lines()) {
             var item = items.get(code(l.itemCode()));
             if (item == null) {
                 throw InvErrors.itemNotFound(l.itemCode()).toException();
             }
-            lines.add(new LineSpec(item, l.quantity(), l.unitCost()));
+            lines.add(new LineSpec(item, l.quantity(), l.unitCost(), l.batches() == null ? List.of() : l.batches().stream().map(BatchQuantityDto::toQuantity).toList()));
         }
-        var types = contraTypes != null ? contraTypes : r.kind() == StockDocumentKind.Receipt ? InvAccounts.RECEIPT_SOURCE : r.kind() == StockDocumentKind.Issue ? InvAccounts.ISSUE_TARGET : null;
+        checkExpiry(r.kind(), lines);
+        var types = origin != null ? origin.contraTypes() : r.kind() == StockDocumentKind.Receipt ? InvAccounts.RECEIPT_SOURCE : r.kind() == StockDocumentKind.Issue ? InvAccounts.ISSUE_TARGET : null;
         if (types != null && clean(r.contraAccountCode()) != null) {
             InvAccounts.CHECKS.check(chart, new Wanted(r.contraAccountCode(), types));
         }
         var number = existing != null ? existing.getNumber() : numbers.next("inv", r.kind().prefix(), r.kind().prefix());
-        var entered = StockDocument.create(number, r.kind(), r.date(), warehouse, to, r.contraAccountCode(), r.reference(), r.notes(), lines, source != null);
+        var entered = StockDocument.create(number, r.kind(), r.date(), warehouse, to, r.contraAccountCode(), r.reference(), r.notes(), lines, origin != null && origin.reversesId() != null);
         if (existing != null) {
             existing.correct(entered, store::flush);
             store.flush(); // before it can be approved by policy: lines change only while it waits
@@ -201,18 +290,19 @@ public class StockService implements StockMovements {
             postIfApproved(existing);
             return existing;
         }
-        if (source == null) {
+        if (origin == null) {
             approvals.apply(entered, r.kind().recordType());
         } else {
             // Approved in the calling module; its maker/checker trail lives there.
-            entered.setSource(source.key());
+            var source = origin.source();
+            entered.setSource(source.key(), origin.party(), origin.reversesId());
             entered.autoApprove(source.approvedBy(), "Approved in " + source.module() + " (" + source.reference() + ").");
         }
         store.add(entered);
-        if (source == null) {
+        if (origin == null) {
             store.flush();
         } else {
-            store.flushOr(InvErrors.sourceRace(source.key())); // the same source document is being received right now
+            store.flushOr(InvErrors.sourceRace(origin.source().key())); // the same source document is being received right now
         }
         postIfApproved(entered);
         return entered;
@@ -227,11 +317,12 @@ public class StockService implements StockMovements {
         var itemIds = document.getLines().stream().map(StockDocumentLine::getItemId).toList();
         var warehouseIds = document.getToWarehouseId() == null ? List.of(document.getWarehouseId()) : List.of(document.getWarehouseId(), document.getToWarehouseId());
         // Asked for again: an item read before the lock may have got other accounts since.
-        var items = store.list(ItemAccounts.class, "select new com.zen36.inventory.domain.StockPlan$ItemAccounts(i.id, i.code, i.inventoryAccountCode, i.adjustmentAccountCode)"
+        var items = store.list(ItemAccounts.class, "select new com.zen36.inventory.domain.StockPlan$ItemAccounts(i.id, i.code, i.inventoryAccountCode, i.adjustmentAccountCode, i.tracksBatches)"
             + " from Item i where i.id in ?1", itemIds).stream().collect(Collectors.toMap(ItemAccounts::id, i -> i));
         var balances = store.list(StockBalance.class, "select b from StockBalance b where b.itemId in ?1 and b.warehouseId in ?2", itemIds, warehouseIds).stream()
             .collect(Collectors.toMap(b -> new Place(b.getItemId(), b.getWarehouseId()), b -> b));
         var plan = new StockPlan(document, items, balances, options.get().amountDecimals());
+        var batches = planBatches(document, items, warehouseIds);
         UUID journal = null;
         if (!plan.journalLines().isEmpty()) {
             var type = document.getKind().recordType();
@@ -248,7 +339,24 @@ public class StockService implements StockMovements {
             }
         }
         plan.apply(journal, store::add);
+        batches.apply(store::add);
         store.flush();
+    }
+
+    private BatchPlan planBatches(StockDocument document, Map<UUID, ItemAccounts> items, List<UUID> warehouseIds) {
+        var inBatches = items.values().stream().filter(ItemAccounts::tracksBatches).map(ItemAccounts::id).toList();
+        if (inBatches.isEmpty()) {
+            return new BatchPlan(document, items, List.of(), List.of());
+        }
+        var named = document.getLines().stream().flatMap(l -> l.batches().stream()).map(BatchQuantity::code).distinct().toList();
+        var known = store.list(StockBatch.class, "select b from StockBatch b where b.itemId in ?1 and (b.code in ?2"
+            + " or exists (select 1 from BatchBalance h where h.batchId = b.id and h.quantity > 0 and h.warehouseId in ?3))", inBatches, named, warehouseIds);
+        var held = store.list(BatchBalance.class, "select h from BatchBalance h where h.batchId in ?1 and h.warehouseId in ?2", known.stream().map(StockBatch::getId).toList(), warehouseIds);
+        return new BatchPlan(document, items, known, held);
+    }
+
+    private Map<String, Item> items(List<String> codes) {
+        return store.list(Item.class, "select i from Item i where i.code in ?1", codes.stream().map(Checks::code).distinct().toList()).stream().collect(Collectors.toMap(Item::getCode, i -> i));
     }
 
     private StockDocumentDto change(UUID id, Consumer<StockDocument> work) {

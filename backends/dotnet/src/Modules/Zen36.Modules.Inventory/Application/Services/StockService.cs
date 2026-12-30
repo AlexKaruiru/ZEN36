@@ -17,7 +17,7 @@ namespace Zen36.Modules.Inventory.Application.Services;
 /// A ledger refusal is stored on the document and committed; stock does not move; POST /post retries.
 /// If stock is short when approving, the approval is refused (and rolled back) with the reason.
 /// </summary>
-// Not yet: FIFO valuation, serial/batch numbers, reservations, landed cost, receipts from purchase orders.
+// Not yet: FIFO valuation, serial numbers, reservations, landed cost, receipts from purchase orders.
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class StockService(
     IStockRepository stock,
@@ -68,17 +68,55 @@ public sealed class StockService(
         return created.IsFailure ? created.Error : created.Value.ToDto();
     }
 
+    public async Task<Result> CheckAsync(DateOnly date, IReadOnlyList<ReceiveStockLine> lines, CancellationToken cancellationToken)
+    {
+        var found = (await items.GetByCodesAsync(lines.Select(l => Normalize(l.ItemCode)).Distinct().ToList(), cancellationToken)).ToDictionary(i => i.Code);
+        var specs = new List<StockLineSpec>();
+        foreach (var line in lines)
+        {
+            if (!found.TryGetValue(Normalize(line.ItemCode), out var item))
+            {
+                return InvErrors.ItemNotFound(line.ItemCode);
+            }
+
+            var batches = BatchRules.Check(
+                StockDocumentKind.Receipt, date, item, line.Quantity, line.Batches?.Select(b => new BatchQuantity(b.Code, b.ExpiryDate, b.Quantity)).ToList(), returns: false);
+            if (batches.IsFailure)
+            {
+                return batches.Error;
+            }
+
+            specs.Add(new StockLineSpec(item, line.Quantity, line.UnitCost, batches.Value));
+        }
+
+        return await CheckExpiryAsync(StockDocumentKind.Receipt, specs, cancellationToken);
+    }
+
+    /// <summary>Said when it is entered, not only when it is approved: a known batch with another expiry date.</summary>
+    private async Task<Result> CheckExpiryAsync(StockDocumentKind kind, IReadOnlyList<StockLineSpec> lines, CancellationToken cancellationToken)
+    {
+        var named = lines.SelectMany(l => (l.Batches ?? []).Select(b => (l.Item, Batch: b with { Code = Normalize(b.Code) }))).ToList();
+        if (named.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        var known = (await stock.GetBatchesAsync(named.Select(n => n.Item.Id).Distinct().ToList(), named.Select(n => n.Batch.Code).Distinct().ToList(), [], cancellationToken))
+            .ToDictionary(b => (b.ItemId, b.Code));
+        return named.Select(n => BatchRules.SameExpiry(kind, n.Item.Code, n.Batch, known.GetValueOrDefault((n.Item.Id, n.Batch.Code)))).FirstOrDefault(r => r.IsFailure) ?? Result.Success();
+    }
+
     public Task<Result<StockReceived>> ReceiveAsync(ReceiveStockCommand command, CancellationToken cancellationToken) =>
         FromSourceAsync(
-            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference),
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference, command.Party),
             new CreateStockDocumentRequest(
                 StockDocumentKind.Receipt, command.Date, command.WarehouseCode, null, command.ContraAccountCode, command.Reference,
-                $"From {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, l.UnitCost)).ToList()),
+                $"From {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, l.UnitCost, l.Batches?.Select(b => new BatchQuantityDto(b.Code, b.ExpiryDate, b.Quantity)).ToList())).ToList()),
             cancellationToken);
 
     public Task<Result<StockReceived>> IssueAsync(IssueStockCommand command, CancellationToken cancellationToken) =>
         FromSourceAsync(
-            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference),
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference, command.Party),
             new CreateStockDocumentRequest(
                 StockDocumentKind.Issue, command.Date, command.WarehouseCode, null, command.ContraAccountCode, command.Reference,
                 $"For {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, null)).ToList()),
@@ -87,7 +125,7 @@ public sealed class StockService(
     public Task<Result<StockReceived>> TakeBackAsync(TakeBackStockCommand command, CancellationToken cancellationToken) =>
         ReverseAsync(
             command.IssueSourceKey, StockDocumentKind.Issue, command.Lines, l => decimal.Round(Math.Abs(l.Value ?? 0m) / l.Quantity, 6),
-            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference, Reverses: true),
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference),
             (warehouse, lines) => new CreateStockDocumentRequest(
                 StockDocumentKind.Receipt, command.Date, warehouse, null, command.ContraAccountCode, command.Reference, $"Returned to {command.SourceModule}", lines),
             cancellationToken);
@@ -95,7 +133,7 @@ public sealed class StockService(
     public Task<Result<StockReceived>> SendBackAsync(SendBackStockCommand command, CancellationToken cancellationToken) =>
         ReverseAsync(
             command.ReceiptSourceKey, StockDocumentKind.Receipt, command.Lines, l => l.UnitCost ?? 0m,
-            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference, Reverses: true),
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference),
             (warehouse, lines) => new CreateStockDocumentRequest(
                 StockDocumentKind.Issue, command.Date, warehouse, null, command.ContraAccountCode, command.Reference, $"Sent back by {command.SourceModule}", lines),
             cancellationToken);
@@ -113,6 +151,11 @@ public sealed class StockService(
         }
 
         var moved = earlier.Lines.ToDictionary(l => l.ItemCode);
+        var returned = (await stock.GetReversalsAsync(earlier.Id, cancellationToken)).SelectMany(d => d.Lines).SelectMany(l => l.Batches.Select(b => (l.ItemCode, b.Code, b.Quantity)))
+            .ToLookup(b => (b.ItemCode, b.Code), b => b.Quantity);
+        var inBatches = (await items.GetByCodesAsync(moved.Keys, cancellationToken)).Where(i => i.TracksBatches).Select(i => i.Code).ToHashSet();
+        var here = (await stock.GetBatchesAsync(moved.Values.Select(l => l.ItemId).ToList(), [], [earlier.WarehouseId], cancellationToken)).ToDictionary(b => b.Id);
+        var held = (await stock.GetBatchBalancesAsync(here.Keys, [earlier.WarehouseId], cancellationToken)).ToDictionary(b => (b.ItemId, here[b.BatchId].Code), b => b.Quantity);
         var lines = new List<StockDocumentLineRequest>();
         foreach (var line in wanted)
         {
@@ -121,10 +164,38 @@ public sealed class StockService(
                 return InvErrors.SourceInvalid;
             }
 
-            lines.Add(new StockDocumentLineRequest(before.ItemCode, line.Quantity, costOf(before)));
+            // The batches it moved in, less what came back or went back before.
+            var batches = new List<BatchQuantityDto>();
+            var left = inBatches.Contains(before.ItemCode) ? line.Quantity : 0;
+            foreach (var batch in before.Batches.OrderByDescending(b => b.ExpiryDate ?? DateOnly.MaxValue).ThenBy(b => b.Code, StringComparer.Ordinal))
+            {
+                var take = Math.Min(left, batch.Quantity - returned[(before.ItemCode, batch.Code)].Sum());
+                if (earlierKind == StockDocumentKind.Receipt)
+                {
+                    take = Math.Min(take, held.GetValueOrDefault((before.ItemId, batch.Code))); // only what is still here can go back
+                }
+
+                if (take > 0)
+                {
+                    batches.Add(new BatchQuantityDto(batch.Code, batch.ExpiryDate, take));
+                    left -= take;
+                }
+            }
+
+            if (left > 0 && earlierKind == StockDocumentKind.Receipt && before.Batches.Count > 0)
+            {
+                return InvErrors.BatchesGone(before.ItemCode, earlier.WarehouseCode);
+            }
+
+            if (left > 0 && earlierKind == StockDocumentKind.Issue)
+            {
+                batches.Add(new BatchQuantityDto(StockBatch.Unknown, null, left)); // it went out before the item was kept in batches
+            }
+
+            lines.Add(new StockDocumentLineRequest(before.ItemCode, line.Quantity, costOf(before), batches));
         }
 
-        return await FromSourceAsync(source, request(earlier.WarehouseCode, lines), cancellationToken);
+        return await FromSourceAsync(source with { Party = earlier.Party, ReversesId = earlier.Id }, request(earlier.WarehouseCode, lines), cancellationToken);
     }
 
     private async Task<Result<StockReceived>> FromSourceAsync(StockSource source, CreateStockDocumentRequest request, CancellationToken cancellationToken)
@@ -157,10 +228,10 @@ public sealed class StockService(
     }
 
     public async Task<IReadOnlyList<InventoryItemInfo>> GetItemsAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-        (await items.GetByCodesAsync(codes.Select(Normalize).Distinct().ToList(), cancellationToken)).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive)).ToList();
+        (await items.GetByCodesAsync(codes.Select(Normalize).Distinct().ToList(), cancellationToken)).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive, i.TracksBatches)).ToList();
 
     public async Task<IReadOnlyList<InventoryItemInfo>> ListItemsAsync(CancellationToken cancellationToken) =>
-        (await items.ListAsync(true, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive)).ToList();
+        (await items.ListAsync(true, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive, i.TracksBatches)).ToList();
 
     public async Task<IReadOnlyList<InventoryWarehouseInfo>> ListWarehousesAsync(CancellationToken cancellationToken) =>
         (await warehouses.ListAsync(cancellationToken)).OrderBy(w => w.Code, StringComparer.Ordinal).Select(w => new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive)).ToList();
@@ -168,8 +239,10 @@ public sealed class StockService(
     async Task<IReadOnlyList<StockOnHandInfo>> IStockOnHand.ListAsync(string warehouseCode, CancellationToken cancellationToken)
     {
         var held = (await queries.BalancesAsync(null, Normalize(warehouseCode), false, cancellationToken)).ToDictionary(b => b.ItemCode, b => b.Quantity);
+        var expired = (await queries.BatchesAsync(null, Normalize(warehouseCode), clock.Today.AddDays(-1), false, clock.Today, cancellationToken))
+            .GroupBy(b => b.ItemCode).ToDictionary(g => g.Key, g => g.Sum(b => b.Quantity));
         return (await items.ListAsync(false, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal)
-            .Select(i => new StockOnHandInfo(i.Code, i.Name, i.Unit, held.GetValueOrDefault(i.Code))).ToList();
+            .Select(i => new StockOnHandInfo(i.Code, i.Name, i.Unit, held.GetValueOrDefault(i.Code) - expired.GetValueOrDefault(i.Code))).ToList();
     }
 
     async Task<IReadOnlyList<ItemSellingInfo>> IItemSelling.ListAsync(IReadOnlyCollection<string>? codes, CancellationToken cancellationToken)
@@ -211,7 +284,7 @@ public sealed class StockService(
 
         var codes = request.Lines.Select(l => Normalize(l.ItemCode)).ToList();
         var found = (await items.GetByCodesAsync(codes.Distinct().ToList(), cancellationToken)).ToDictionary(i => i.Code);
-        var lines = new List<(Item, decimal, decimal?)>();
+        var lines = new List<StockLineSpec>();
         for (var i = 0; i < codes.Count; i++)
         {
             if (!found.TryGetValue(codes[i], out var item))
@@ -219,7 +292,14 @@ public sealed class StockService(
                 return InvErrors.ItemNotFound(request.Lines[i].ItemCode);
             }
 
-            lines.Add((item, request.Lines[i].Quantity, request.Lines[i].UnitCost));
+            lines.Add(new StockLineSpec(
+                item, request.Lines[i].Quantity, request.Lines[i].UnitCost, request.Lines[i].Batches?.Select(b => new BatchQuantity(b.Batch, b.ExpiryDate, b.Quantity)).ToList()));
+        }
+
+        var expiry = await CheckExpiryAsync(request.Kind, lines, cancellationToken);
+        if (expiry.IsFailure)
+        {
+            return expiry.Error;
         }
 
         var contraTypes = request.Kind switch
@@ -281,7 +361,7 @@ public sealed class StockService(
             else
             {
                 // Approved in the calling module; its maker/checker trail lives there.
-                document.SetSource(source.SourceKey);
+                document.SetSource(source.SourceKey, source.Party, source.ReversesId);
                 document.AutoApprove(source.ApprovedBy, $"Approved in {source.SourceModule} ({source.Reference}).", clock.UtcNow);
             }
 
@@ -338,6 +418,23 @@ public sealed class StockService(
             : Result<IReadOnlyList<StockMoveDto>>.Success(await queries.MovesAsync(item.Id, warehouseCode is null ? null : Normalize(warehouseCode), start, end, cancellationToken));
     }
 
+    public Task<IReadOnlyList<BatchOnHandDto>> BatchesAsync(string? itemCode, string? warehouseCode, int? expiringInDays, bool includeZero, CancellationToken cancellationToken) =>
+        queries.BatchesAsync(
+            itemCode is null ? null : Normalize(itemCode), warehouseCode is null ? null : Normalize(warehouseCode),
+            expiringInDays is { } days ? clock.Today.AddDays(Math.Clamp(days, 0, 3650)) : null, includeZero, clock.Today, cancellationToken);
+
+    public async Task<Result<IReadOnlyList<BatchMoveDto>>> BatchMovesAsync(string itemCode, string batch, CancellationToken cancellationToken)
+    {
+        if (await items.GetAsync(Normalize(itemCode), false, cancellationToken) is not { } item)
+        {
+            return InvErrors.ItemNotFound(itemCode);
+        }
+
+        return await queries.BatchMovesAsync(item.Id, Normalize(batch), cancellationToken) is { } moves
+            ? Result<IReadOnlyList<BatchMoveDto>>.Success(moves)
+            : InvErrors.BatchNotFound(item.Code, batch);
+    }
+
     public Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken) => queries.ReorderAsync(cancellationToken);
 
     private async Task<Result> PostIfApprovedAsync(StockDocument document, CancellationToken ct)
@@ -357,6 +454,12 @@ public sealed class StockService(
         if (planned.IsFailure)
         {
             return planned.Error;
+        }
+
+        var batches = await PlanBatchesAsync(document, byId, warehouseIds, ct);
+        if (batches.IsFailure)
+        {
+            return batches.Error;
         }
 
         var plan = planned.Value;
@@ -379,8 +482,22 @@ public sealed class StockService(
         }
 
         plan.Apply(balances, stock.Add, stock.Add, journalId, clock.UtcNow);
+        batches.Value.Apply(stock.Add, stock.Add, stock.Add);
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
+    }
+
+    private async Task<Result<BatchPlan>> PlanBatchesAsync(StockDocument document, Dictionary<Guid, Item> byId, List<Guid> warehouseIds, CancellationToken ct)
+    {
+        var inBatches = byId.Values.Where(i => i.TracksBatches).Select(i => i.Id).ToList();
+        if (inBatches.Count == 0)
+        {
+            return BatchPlan.Create(document, byId, [], []);
+        }
+
+        var named = document.Lines.SelectMany(l => l.Batches).Select(b => b.Code).Distinct().ToList();
+        var known = await stock.GetBatchesAsync(inBatches, named, warehouseIds, ct);
+        return BatchPlan.Create(document, byId, known, await stock.GetBatchBalancesAsync(known.Select(b => b.Id).ToList(), warehouseIds, ct));
     }
 
     private Task<Result<StockDocumentDto>> WithLockedAsync(Guid id, Func<StockDocument, CancellationToken, Task<Result>> work, CancellationToken cancellationToken) =>
@@ -400,4 +517,7 @@ public sealed class StockService(
     private static string Normalize(string code) => (code ?? string.Empty).Trim().ToUpperInvariant();
 }
 
-internal sealed record StockSource(string SourceKey, string SourceModule, string ApprovedBy, string Reference, bool Reverses = false);
+internal sealed record StockSource(string SourceKey, string SourceModule, string ApprovedBy, string Reference, string? Party = null, Guid? ReversesId = null)
+{
+    public bool Reverses => ReversesId is not null;
+}

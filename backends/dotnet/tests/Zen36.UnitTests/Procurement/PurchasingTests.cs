@@ -44,7 +44,7 @@ public sealed class PurchasingTests
         return order.Value;
     }
 
-    private async Task<GoodsReceiptDto> ReceiveAsync(Guid orderId, params ReceiptLineRequest[] lines)
+    private async Task<GoodsReceiptDto> ReceiveAsync(Guid orderId, params GoodsReceiptLineRequest[] lines)
     {
         var receipt = await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(orderId, Day.AddDays(2), null, lines), CancellationToken.None);
         Assert.True(receipt.IsSuccess, receipt.IsFailure ? receipt.Error.Message : null);
@@ -71,7 +71,7 @@ public sealed class PurchasingTests
     {
         var order = await ApprovedOrderAsync();
 
-        var receipt = await ReceiveAsync(order.Id, new ReceiptLineRequest(1, 6m), new ReceiptLineRequest(2, 1m));
+        var receipt = await ReceiveAsync(order.Id, new GoodsReceiptLineRequest(1, 6m), new GoodsReceiptLineRequest(2, 1m));
 
         Assert.NotNull(receipt.PostedAt);
         Assert.Equal("SR-000001", receipt.StockDocumentNumber);
@@ -99,10 +99,10 @@ public sealed class PurchasingTests
     {
         var order = await ApprovedOrderAsync();
 
-        var tooMany = await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(order.Id, Day, null, [new ReceiptLineRequest(1, 11m)]), CancellationToken.None);
+        var tooMany = await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(order.Id, Day, null, [new GoodsReceiptLineRequest(1, 11m)]), CancellationToken.None);
         Assert.Equal("proc.over_receipt", tooMany.Error.Code);
 
-        await ReceiveAsync(order.Id, new ReceiptLineRequest(1, 4m));
+        await ReceiveAsync(order.Id, new GoodsReceiptLineRequest(1, 4m));
         var notReceived = await Service.CreateInvoiceAsync(new CreateSupplierInvoiceRequest(order.Id, "X1", Day, [new InvoiceLineRequest(1, 5m, 50m)]), CancellationToken.None);
         var otherPrice = await Service.CreateInvoiceAsync(new CreateSupplierInvoiceRequest(order.Id, "X1", Day, [new InvoiceLineRequest(1, 4m, 55m)]), CancellationToken.None);
         var serviceNotReceived = await Service.CreateInvoiceAsync(new CreateSupplierInvoiceRequest(order.Id, "X1", Day, [new InvoiceLineRequest(2, 1m, 200m)]), CancellationToken.None);
@@ -119,13 +119,13 @@ public sealed class PurchasingTests
         var order = await ApprovedOrderAsync();
         inventory.Refuse = "Period 2027-04 is closed.";
 
-        var receipt = await ReceiveAsync(order.Id, new ReceiptLineRequest(1, 3m));
+        var receipt = await ReceiveAsync(order.Id, new GoodsReceiptLineRequest(1, 3m));
 
         Assert.Equal("Period 2027-04 is closed.", receipt.PostingError);
         Assert.Null(receipt.PostedAt);
         Assert.Equal(0m, store.Orders.Single().Lines[0].Received);
         Assert.Equal("proc.posting_failed", (await Service.PostReceiptAsync(receipt.Id, CancellationToken.None)).Error.Code);
-        Assert.Equal("proc.receipt_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(order.Id, Day, null, [new ReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
+        Assert.Equal("proc.receipt_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(order.Id, Day, null, [new GoodsReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
 
         inventory.Refuse = null;
         var retried = await Service.PostReceiptAsync(receipt.Id, CancellationToken.None);
@@ -141,7 +141,7 @@ public sealed class PurchasingTests
     public async Task A_bill_left_by_a_lost_save_is_linked_and_a_real_duplicate_is_refused()
     {
         var order = await ApprovedOrderAsync();
-        await ReceiveAsync(order.Id, new ReceiptLineRequest(1, 10m), new ReceiptLineRequest(2, 1m));
+        await ReceiveAsync(order.Id, new GoodsReceiptLineRequest(1, 10m), new GoodsReceiptLineRequest(2, 1m));
 
         ledger.Existing = new ExistingApBill(Guid.CreateVersion7(), "BILL-000009", "PI-999999", 100m, false);
         var duplicate = await Service.CreateInvoiceAsync(new CreateSupplierInvoiceRequest(order.Id, "INV-1", Day, [new InvoiceLineRequest(1, 2m, 50m)]), CancellationToken.None);
@@ -159,18 +159,18 @@ public sealed class PurchasingTests
     public async Task Fully_invoiced_order_closes_and_cancel_needs_no_receipts()
     {
         var order = await ApprovedOrderAsync();
-        await ReceiveAsync(order.Id, new ReceiptLineRequest(1, 10m), new ReceiptLineRequest(2, 1m));
+        await ReceiveAsync(order.Id, new GoodsReceiptLineRequest(1, 10m), new GoodsReceiptLineRequest(2, 1m));
         Assert.Equal("proc.order_has_receipts", (await Service.CancelOrderAsync(order.Id, CancellationToken.None)).Error.Code);
 
         await Service.CreateInvoiceAsync(new CreateSupplierInvoiceRequest(order.Id, "INV-9", Day, [new InvoiceLineRequest(1, 10m, 50m), new InvoiceLineRequest(2, 1m, 200m)]), CancellationToken.None);
 
         Assert.Equal(OrderState.Closed, store.Orders.Single().State);
-        Assert.Equal("proc.order_not_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(order.Id, Day, null, [new ReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
+        Assert.Equal("proc.order_not_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(order.Id, Day, null, [new GoodsReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
 
         var early = await ApprovedOrderAsync();
-        await ReceiveAsync(early.Id, new ReceiptLineRequest(1, 4m));
+        await ReceiveAsync(early.Id, new GoodsReceiptLineRequest(1, 4m));
         Assert.Equal(OrderState.Closed, (await Service.CloseOrderAsync(early.Id, CancellationToken.None)).Value.State);
-        Assert.Equal("proc.order_not_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(early.Id, Day, null, [new ReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
+        Assert.Equal("proc.order_not_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(early.Id, Day, null, [new GoodsReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
         Assert.True((await Service.CreateInvoiceAsync(new CreateSupplierInvoiceRequest(early.Id, "INV-10", Day, [new InvoiceLineRequest(1, 4m, 50m)]), CancellationToken.None)).IsSuccess);
 
         var other = await ApprovedOrderAsync();
@@ -182,13 +182,13 @@ public sealed class PurchasingTests
     {
         policy.Required = true;
         var pending = (await Service.CreateOrderAsync(Order(), CancellationToken.None)).Value;
-        Assert.Equal("proc.order_not_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(pending.Id, Day, null, [new ReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
+        Assert.Equal("proc.order_not_open", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(pending.Id, Day, null, [new GoodsReceiptLineRequest(1, 1m)]), CancellationToken.None)).Error.Code);
 
         Assert.True((await Service.ApproveOrderAsync(pending.Id, null, CancellationToken.None)).IsSuccess);
         options.CurrentValue.GoodsReceivedNotInvoicedAccountCode = "";
         policy.Required = false;
 
-        var receipt = await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(pending.Id, Day, null, [new ReceiptLineRequest(1, 1m)]), CancellationToken.None);
+        var receipt = await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(pending.Id, Day, null, [new GoodsReceiptLineRequest(1, 1m)]), CancellationToken.None);
 
         Assert.Equal(ProcErrors.GrniAccountNotSet, receipt.Error);
         Assert.Empty(inventory.Calls);
@@ -237,6 +237,8 @@ public sealed class PurchasingTests
 
         public Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken) =>
             Task.FromResult(code == "MAIN" ? new InventoryWarehouseInfo("MAIN", "Main", true) : null);
+
+        public Task<Result> CheckAsync(DateOnly date, IReadOnlyList<ReceiveStockLine> lines, CancellationToken cancellationToken) => Task.FromResult(Result.Success());
 
         public Task<Result<StockReceived>> ReceiveAsync(ReceiveStockCommand command, CancellationToken cancellationToken)
         {

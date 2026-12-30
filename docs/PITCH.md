@@ -21,6 +21,7 @@ The shop has a book. The store has a spreadsheet. Payroll is on one computer. At
 | The same figure is typed three times | Typed once, where it happens |
 | "Who approved this?" | The name, the day and the time |
 | Stock is known after the count | Stock is known now |
+| Expired goods are found on the shelf | What expires soon is on a list, with its value; expired goods no longer count as stock to sell |
 | Tax rates are looked up every year | Rates have a date; the new one starts by itself |
 | Reports take a week | Open them, on your phone too |
 | One person can do everything | Two people for everything that matters |

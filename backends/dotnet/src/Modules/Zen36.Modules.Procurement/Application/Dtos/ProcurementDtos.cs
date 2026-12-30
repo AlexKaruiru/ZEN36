@@ -23,9 +23,15 @@ public sealed record PurchaseOrderDto(
 
 public sealed record ReceiptLineRequest(int LineNo, decimal Quantity);
 
-public sealed record CreateGoodsReceiptRequest(Guid OrderId, DateOnly Date, string? Notes, IReadOnlyList<ReceiptLineRequest> Lines);
+/// <param name="ExpiryDate">Last day it may be used or sold; null: it does not expire.</param>
+public sealed record BatchQuantityDto(string Batch, DateOnly? ExpiryDate, decimal Quantity);
 
-public sealed record GoodsReceiptLineDto(int OrderLineNo, string? ItemCode, string Description, decimal Quantity, decimal UnitPrice);
+/// <param name="Batches">For items kept in batches, together the quantity.</param>
+public sealed record GoodsReceiptLineRequest(int LineNo, decimal Quantity, IReadOnlyList<BatchQuantityDto>? Batches = null);
+
+public sealed record CreateGoodsReceiptRequest(Guid OrderId, DateOnly Date, string? Notes, IReadOnlyList<GoodsReceiptLineRequest> Lines);
+
+public sealed record GoodsReceiptLineDto(int OrderLineNo, string? ItemCode, string Description, decimal Quantity, decimal UnitPrice, IReadOnlyList<BatchQuantityDto> Batches);
 
 public sealed record GoodsReceiptDto(
     Guid Id, string Number, Guid OrderId, string OrderNumber, DateOnly Date, string? WarehouseCode, string? Notes, string? StockDocumentNumber,
@@ -71,7 +77,9 @@ internal static class ProcMappings
     public static GoodsReceiptDto ToDto(this GoodsReceipt r) => new(
         r.Id, r.Number, r.OrderId, r.OrderNumber, r.Date, r.WarehouseCode, r.Notes, r.StockDocumentNumber, r.PostedAt, r.PostingError,
         r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt,
-        r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new GoodsReceiptLineDto(l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice)).ToList());
+        r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new GoodsReceiptLineDto(
+            l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice,
+            l.Batches.OrderBy(b => b.ExpiryDate ?? DateOnly.MaxValue).ThenBy(b => b.Code, StringComparer.Ordinal).Select(b => new BatchQuantityDto(b.Code, b.ExpiryDate, b.Quantity)).ToList())).ToList());
 
     public static SupplierInvoiceDto ToDto(this SupplierInvoice i) => new(
         i.Id, i.Number, i.OrderId, i.OrderNumber, i.SupplierCode, i.SupplierInvoiceNumber, i.InvoiceDate, i.BillId, i.BillNumber, i.GrossTotal,

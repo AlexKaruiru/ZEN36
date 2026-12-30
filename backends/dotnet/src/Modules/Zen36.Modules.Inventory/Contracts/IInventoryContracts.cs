@@ -23,7 +23,7 @@ public interface IInventoryList
 /// <summary>What one warehouse holds, for modules that sell from it (POS) to users who may not see Inventory itself.</summary>
 public interface IStockOnHand
 {
-    /// <summary>Every active item, those without stock included (quantity 0), by code.</summary>
+    /// <summary>Every active item, those without stock included (quantity 0), by code. What has expired is not counted.</summary>
     Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken);
 }
 
@@ -44,7 +44,8 @@ public sealed record ItemPackInfo(string Name, decimal Quantity, decimal? Price,
 
 public sealed record StockOnHandInfo(string ItemCode, string ItemName, string Unit, decimal Quantity);
 
-public sealed record InventoryItemInfo(string Code, string Name, string Unit, bool IsActive);
+/// <param name="TracksBatches">Receiving it needs batches.</param>
+public sealed record InventoryItemInfo(string Code, string Name, string Unit, bool IsActive, bool TracksBatches = false);
 
 public sealed record InventoryWarehouseInfo(string Code, string Name, bool IsActive);
 
@@ -56,17 +57,25 @@ public sealed record InventoryWarehouseInfo(string Code, string Name, bool IsAct
 /// </summary>
 public interface IStockReceiving
 {
+    /// <summary>Whether these lines can be received, before the calling module lets someone approve them: batches given where needed, dates that fit.</summary>
+    Task<Result> CheckAsync(DateOnly date, IReadOnlyList<ReceiveStockLine> lines, CancellationToken cancellationToken);
+
     Task<Result<StockReceived>> ReceiveAsync(ReceiveStockCommand command, CancellationToken cancellationToken);
 }
 
 /// <param name="SourceKey">Unique per source document, max 100, e.g. "proc:grn:&lt;id&gt;".</param>
 /// <param name="ApprovedBy">Who approved it in the calling module.</param>
 /// <param name="UnitCost">Base currency, net of recoverable tax.</param>
+/// <param name="Party">Name of the supplier, kept for recalls.</param>
 public sealed record ReceiveStockCommand(
     string SourceKey, string SourceModule, string ApprovedBy, DateOnly Date, string WarehouseCode, string ContraAccountCode, string Reference,
-    IReadOnlyList<ReceiveStockLine> Lines);
+    IReadOnlyList<ReceiveStockLine> Lines, string? Party = null);
 
-public sealed record ReceiveStockLine(string ItemCode, decimal Quantity, decimal UnitCost);
+/// <param name="Batches">For items kept in batches, together the quantity.</param>
+public sealed record ReceiveStockLine(string ItemCode, decimal Quantity, decimal UnitCost, IReadOnlyList<ReceivedBatch>? Batches = null);
+
+/// <param name="ExpiryDate">Last day it may be used or sold; null: it does not expire.</param>
+public sealed record ReceivedBatch(string Code, DateOnly? ExpiryDate, decimal Quantity);
 
 /// <param name="PostingError">Why the ledger refused it (stock did not move); null once posted.</param>
 public sealed record StockReceived(Guid DocumentId, string Number, bool Posted, string? PostingError);
@@ -74,7 +83,7 @@ public sealed record StockReceived(Guid DocumentId, string Number, bool Posted, 
 /// <summary>
 /// How other modules take stock out (Sales: deliveries). Like <see cref="IStockReceiving"/>: created approved, posts at
 /// once at the item's cost (Dr <see cref="IssueStockCommand.ContraAccountCode"/>, e.g. cost of sales, Cr item inventory
-/// account), idempotent on the source key. Not enough stock is a posting refusal, kept in PostingError.
+/// account), idempotent on the source key. Of items kept in batches, what expires first goes, never what has expired. Not enough stock is a posting refusal, kept in PostingError.
 /// </summary>
 public interface IStockIssuing
 {
@@ -113,8 +122,9 @@ public sealed record TakeBackStockCommand(
     IReadOnlyList<IssueStockLine> Lines);
 
 /// <param name="SourceKey">Unique per source document, max 100, e.g. "sales:dn:&lt;id&gt;".</param>
+/// <param name="Party">Name of the customer, kept for recalls.</param>
 public sealed record IssueStockCommand(
     string SourceKey, string SourceModule, string ApprovedBy, DateOnly Date, string WarehouseCode, string ContraAccountCode, string Reference,
-    IReadOnlyList<IssueStockLine> Lines);
+    IReadOnlyList<IssueStockLine> Lines, string? Party = null);
 
 public sealed record IssueStockLine(string ItemCode, decimal Quantity);

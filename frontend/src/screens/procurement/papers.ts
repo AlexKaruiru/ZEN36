@@ -1,4 +1,5 @@
 import type { GoodsReceipt, PurchaseOrder } from "@/lib/api/procurement/purchasing";
+import { batchText } from "@/lib/batches";
 import { markOf } from "@/lib/documents/approval";
 import type { Doc } from "@/lib/documents/document";
 import { msg } from "@/lib/i18n/msg";
@@ -53,7 +54,9 @@ export const receiptPaper = (d: GoodsReceipt, supplier?: string): Doc => ({
         { label: msg("doc.line") },
         { label: msg("po.received"), kind: "number" },
       ],
-      rows: d.lines.map((l) => ({ cells: [l.itemCode, l.description, l.quantity] })),
+      rows: d.lines.map((l) => ({
+        cells: [l.itemCode, [l.description, ...l.batches.map(batchText)].join("\n"), l.quantity],
+      })),
     },
   ],
   notes: [d.notes],

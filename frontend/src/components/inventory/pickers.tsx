@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AccountCodeSelect } from "@/components/ledger/account-select";
 import { Combobox } from "@/components/ui";
-import { type BalanceFilter, stockApi } from "@/lib/api/inventory/stock";
+import { type BalanceFilter, type BatchFilter, stockApi } from "@/lib/api/inventory/stock";
 import type { AccountType } from "@/lib/api/types";
 import { msg } from "@/lib/i18n/msg";
 
@@ -16,6 +16,9 @@ export const useItemGroups = () => useQuery({ queryKey: ["inv", "groups"], query
 export const useStockAccounts = () => useQuery({ queryKey: ["inv", "accounts"], queryFn: stockApi.accounts });
 export const useBalances = (filter: BalanceFilter = {}, enabled = true) =>
   useQuery({ queryKey: ["inv", "balances", filter], queryFn: () => stockApi.balances(filter), enabled });
+
+export const useBatches = (filter: BatchFilter = {}, enabled = true) =>
+  useQuery({ queryKey: ["inv", "batches", filter], queryFn: () => stockApi.batches(filter), enabled });
 
 /** code -> name, of all warehouses. */
 export function useWarehouseNames(): ReadonlyMap<string, string> {

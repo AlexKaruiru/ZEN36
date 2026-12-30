@@ -3,7 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), next FD-02 (batches, expiry), FD-05 (credit control, reserved stock). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), next FD-05 (credit control, reserved stock); the user also asked about employment contracts and suspension (HR-53 to HR-55, open). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -256,7 +256,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Receivables and payables | 78% | no withholding tax on payments, no payment runs |
 | Cash and bank | 75% | foreign-currency bank accounts; one statement line to several entries |
 | Fixed assets | 75% | part-month depreciation, partial disposal, maintenance |
-| Inventory | 72% | basics missing: batches and expiry, buying in packs |
+| Inventory | 78% | basics missing: buying in packs, serial numbers |
 | Procurement | 72% | no requisitions or quotations from suppliers; no price tolerance |
 | Sales | 74% | no credit-limit check, no reserved stock, no deposits or pro-forma |
 | Point of sale | 69% | one oversold item holds back the shift's stock (RT-03), no refund after cash-up, no promotions, no offline tills |
@@ -409,8 +409,11 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | IN-01 | FIFO valuation (weighted average only now) | open | open | open |
 | IN-02 | Item groups (done); default accounts per group, so a new item needs only its group | part: groups done 2026-12-30 | part: groups done 2026-12-30 | part: groups done 2026-12-30 |
 | IN-03 | Packs of an item (crate of 24) at the till (done); buying, receiving, issuing and counting in packs | part: till done 2026-12-30 | part: till done 2026-12-30 | part: till done 2026-12-30 |
-| IN-04 | Serial/batch numbers | open | open | open |
+| IN-04 | Batches with expiry dates: first expired goes out first, expired stock never by itself, trace from supplier to customer (`inv/008`-`009`, `proc/007`-`008`) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | IN-05 | Landed cost | open | open | open |
+| IN-13 | Serial numbers: one number per piece (phones, machines), with warranty and who has it | open | open | open |
+| IN-14 | Switch an item that has stock to batches (today its stock must be counted down to nothing first), and correct a wrong expiry date (today: count that batch out and in under another number) | open | open | open |
+| IN-15 | Choose the batch on a delivery, a return and at the till (today: first to expire goes, a return goes back to the batches it left from). A sale at the till is not traced to a customer | open | open | open |
 | IN-06 | Posting uses one module-wide lock: revisit (per-item locks) if volume grows | open | – | open |
 | IN-07 | Print a count sheet or document, make a purchase order from the reorder list with its items filled in, search beyond the newest 500 documents, item categories, barcode, batches and expiry dates, balances as at a past date, stock per branch | – | open | – |
 | IN-08 | Lines and stock card rows made in the same millisecond come back in any order (ids of `Guid.CreateVersion7` are random within it): a transfer can show "in" before "out" | open | – | done 2026-12-29 |
@@ -560,6 +563,9 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | HR-50 | Attendance: no rate limit on device calls | open | – | open |
 | HR-51 | Attendance: the duty rosters of education and hospital do not read leave | open | – | open |
 | HR-52 | Rest of HR scope: org structure, performance, training, discipline | open | open | open |
+| HR-53 | Employment contracts (asked by the user 2026-12-30): kind (permanent, fixed term, casual, intern), start and end, probation, renewals with their history and salary, the signed paper, a reminder before the end. Today only hire date, last day and the reason for leaving | open | open | open |
+| HR-54 | Suspension (asked by the user 2026-12-30): from and to, reason, with full, part or no pay in payroll, no clocking, the outcome (back to work or leaves) | open | open | open |
+| HR-55 | Somebody comes back after clearance: today a new staff number, not linked to the earlier record | open | open | open |
 
 **Tax (tax)** · Java: 20 of 20 routes
 
@@ -678,7 +684,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | HM-16 | Claims: smart-card/biometric member verification | open | open | open |
 | HM-17 | Lab: reference ranges per test, panels with parameters, specimen tracking and barcodes, analyser interfaces (HL7/ASTM) | open | open | open |
 | HM-18 | Lab: radiology reports with images (PACS/DICOM) | open | open | open |
-| HM-19 | Pharmacy: prescriptions with dose/frequency/duration, drug interactions and allergies, returns to stock, controlled-drug register, expiry by batch (needs `inv` batches) | open | open | open |
+| HM-19 | Pharmacy: prescriptions with dose/frequency/duration, drug interactions and allergies, returns to stock, controlled-drug register, expiry by batch (first to expire is dispensed since FD-02; the batch is not shown at the pharmacy) | open | open | open |
 | HM-20 | MOH reports (MOH 705/717, KHIS/DHIS2), notifiable diseases | open | open | open |
 | HM-21 | ICD-10 code list (today free codes with a format check) | open | open | open |
 | HM-22 | Patient portal, telemedicine, SMS/email reminders (needs notifications) | open | open | open |
@@ -930,7 +936,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | FD-01 | Item groups, packs, barcodes, price and tax per item. Sell a crate or a bottle, stock counts bottles; several barcodes per item and per pack. Buying in packs is IN-03 | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
-| FD-02 | Batches, expiry and serial numbers. First expired goes out first; recall: where did this batch go? | open | open | open |
+| FD-02 | Batches, expiry and serial numbers. First expired goes out first; recall: where did this batch go? Serial numbers are IN-13 | part: batches done 2026-12-30 | part: batches done 2026-12-30 | part: batches done 2026-12-30 |
 | FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity | open | open | open |
 | FD-04 | Analysis codes on ledger lines. Department, project, fund or branch on every line, filled by the modules, in every report and budget | open | open | open |
 | FD-05 | Credit control and reserved stock. Limit and overdue check on orders, with an approved exception | open | open | open |
@@ -951,7 +957,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | MF-04 | Material planning: from orders and forecast to what to buy and make, and when | open | open | open |
 | MF-05 | Work centres and capacity, simple schedule board | open | open | open |
 | MF-06 | Quality checks on receipt and output, stock on hold | open | open | open |
-| MF-07 | Trace a batch both ways: supplier to customer | open | open | open |
+| MF-07 | Trace a batch both ways: supplier to customer (bought and sold goods: done; through production: needs MF-01) | part 2026-12-30 | part 2026-12-30 | part 2026-12-30 |
 | CN-01 | Bill of quantities per project, with budget and actual per line | open | open | open |
 | CN-02 | Progress certificates to the client: valuation, retention, advance recovered, tax | open | open | open |
 | CN-03 | Subcontractors: contract, certificate, retention, withholding | open | open | open |
@@ -960,7 +966,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | CN-06 | Variations with approval | open | open | open |
 | CN-07 | Property: units for sale with instalments; units for rent with leases, rent runs and arrears. Its own module (`prop`) once a client asks | open | open | open |
 | PH-01 | Dispense at the till: prescription kept, label printed, pharmacist named | open | open | open |
-| PH-02 | Expiry board: what expires in 30, 60, 90 days; return to supplier | open | open | open |
+| PH-02 | Expiry board: what expires in 30, 60, 90 days (done); return to supplier from the board, a notice before it expires | part 2026-12-30 | part 2026-12-30 | part 2026-12-30 |
 | PH-03 | Controlled drugs register | open | open | open |
 | PH-04 | Insurance sale at the till: member, co-payment, claim list | open | open | open |
 | PH-05 | Same medicine, other brand | open | open | open |

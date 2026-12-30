@@ -315,7 +315,7 @@ public sealed class SellingService(
             var delivered = await issuing.IssueAsync(
                 new IssueStockCommand(
                     delivery.SourceKey, SourceModule, delivery.VerifiedBy ?? currentUser.UserName ?? "system", delivery.Date, delivery.WarehouseCode!, costOfSales.Value,
-                    delivery.Number, delivery.Lines.Where(l => l.ItemCode is not null).Select(l => new IssueStockLine(l.ItemCode!, l.Quantity)).ToList()),
+                    delivery.Number, delivery.Lines.Where(l => l.ItemCode is not null).Select(l => new IssueStockLine(l.ItemCode!, l.Quantity)).ToList(), order.CustomerName),
                 ct);
             var refusal = delivered.IsFailure ? delivered.Error.Message : delivered.Value.Posted ? null : delivered.Value.PostingError ?? "not posted";
             if (refusal is not null)

@@ -57,6 +57,21 @@ public interface IStockRepository
     void Add(StockBalance balance);
 
     void Add(StockMove move);
+
+    /// <summary>Tracked batches of these items: those with one of the codes and those with stock in one of the warehouses.</summary>
+    Task<IReadOnlyList<StockBatch>> GetBatchesAsync(
+        IReadOnlyCollection<Guid> itemIds, IReadOnlyCollection<string> codes, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<BatchBalance>> GetBatchBalancesAsync(IReadOnlyCollection<Guid> batchIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken);
+
+    /// <summary>With their lines: what already came back, or went back, of a document.</summary>
+    Task<IReadOnlyList<StockDocument>> GetReversalsAsync(Guid documentId, CancellationToken cancellationToken);
+
+    void Add(StockBatch batch);
+
+    void Add(BatchBalance balance);
+
+    void Add(BatchMove move);
 }
 
 public interface IStockQueries
@@ -64,6 +79,13 @@ public interface IStockQueries
     Task<IReadOnlyList<StockBalanceDto>> BalancesAsync(string? itemCode, string? warehouseCode, bool includeZero, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<StockMoveDto>> MovesAsync(Guid itemId, string? warehouseCode, DateOnly? start, DateOnly? end, CancellationToken cancellationToken);
+
+    /// <summary>What expires first at the top.</summary>
+    /// <param name="until">Only what expires on this day or before; null: all.</param>
+    Task<IReadOnlyList<BatchOnHandDto>> BatchesAsync(string? itemCode, string? warehouseCode, DateOnly? until, bool includeZero, DateOnly today, CancellationToken cancellationToken);
+
+    /// <summary>Null when the item has no such batch.</summary>
+    Task<IReadOnlyList<BatchMoveDto>?> BatchMovesAsync(Guid itemId, string batch, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken);
 }
@@ -139,6 +161,10 @@ public interface IStockService
     Task<IReadOnlyList<StockBalanceDto>> BalancesAsync(string? itemCode, string? warehouseCode, bool includeZero, CancellationToken cancellationToken);
 
     Task<Result<IReadOnlyList<StockMoveDto>>> MovesAsync(string itemCode, string? warehouseCode, DateOnly? start, DateOnly? end, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<BatchOnHandDto>> BatchesAsync(string? itemCode, string? warehouseCode, int? expiringInDays, bool includeZero, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<BatchMoveDto>>> BatchMovesAsync(string itemCode, string batch, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ReorderRowDto>> ReorderAsync(CancellationToken cancellationToken);
 }
