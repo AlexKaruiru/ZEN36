@@ -4,6 +4,7 @@ using Zen36.Modules.Inventory.Application.Dtos;
 using Zen36.Modules.Inventory.Application.Interfaces;
 using Zen36.Modules.Inventory.Domain;
 using Zen36.SharedKernel;
+using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Modules.Inventory.Infrastructure.Repositories.Ef;
 
@@ -250,4 +251,22 @@ internal sealed class EfInvUnitOfWork(InventoryDbContext db) : IInvUnitOfWork
 
     public Task LockAsync(string name, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({name}))", cancellationToken);
+}
+
+internal sealed class EfOfferRepository(InventoryDbContext db) : IOfferRepository
+{
+    public async Task<IReadOnlyList<Offer>> ListAsync(CancellationToken cancellationToken) =>
+        await db.Offers.AsNoTracking().Include(o => o.Scopes).OrderByDescending(o => o.Code).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Offer>> ListOnAsync(DateOnly day, CancellationToken cancellationToken) =>
+        await db.Offers.AsNoTracking().Include(o => o.Scopes)
+            .Where(o => o.Status == ApprovalStatus.Approved && o.StoppedAt == null && o.FirstDay <= day && o.LastDay >= day).ToListAsync(cancellationToken);
+
+    public Task<Offer?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.Offers.Include(o => o.Scopes).Where(o => o.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public void Add(Offer offer) => db.Offers.Add(offer);
 }

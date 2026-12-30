@@ -14,7 +14,7 @@ namespace Zen36.Modules.Pos.Application.Services;
 /// reaches the ledger per receipt. Closing a shift posts one journal (drawer cash, other payment accounts, revenue,
 /// output tax, cash over/short) and issues the shift's stock once, both idempotent on the shift id, so a refusal can be retried.
 /// </summary>
-// Not yet: refunds/returns after cash-up, discounts and price lists, customers on account (AR), cash drops/pay-outs,
+// Not yet: refunds/returns after cash-up, price lists, customers on account (AR), cash drops/pay-outs,
 // receipt printing templates, loyalty, device registration for offline tills.
 public sealed class PosService(
     IPosRepository store,
@@ -24,6 +24,7 @@ public sealed class PosService(
     ITaxService taxes,
     IInventoryCatalog catalog,
     IItemSelling selling,
+    IOffers offers,
     IStockIssuing issuing,
     ICurrentUser currentUser,
     IClock clock,
@@ -268,7 +269,7 @@ public sealed class PosService(
                 return PosErrors.SaleTimeInvalid(shift.Number);
             }
 
-            var lines = await BuildLinesAsync(r.Lines ?? [], ct);
+            var lines = await BuildLinesAsync(r.Lines ?? [], soldAt, ct);
             if (lines.IsFailure)
             {
                 return lines.Error;
@@ -320,7 +321,7 @@ public sealed class PosService(
             return sale.ToDto();
         }, cancellationToken);
 
-    private async Task<Result<IReadOnlyList<PosSaleLine>>> BuildLinesAsync(IReadOnlyList<SaleLineRequest> requests, CancellationToken ct)
+    private async Task<Result<IReadOnlyList<PosSaleLine>>> BuildLinesAsync(IReadOnlyList<SaleLineRequest> requests, DateTimeOffset soldAt, CancellationToken ct)
     {
         var codes = requests.Select(l => (l.ItemCode ?? string.Empty).Trim().ToUpperInvariant()).Distinct().ToList();
         var items = (await catalog.GetItemsAsync(codes, ct)).Where(i => i.IsActive).Select(i => i.Code.ToUpperInvariant()).ToHashSet();
@@ -357,21 +358,38 @@ public sealed class PosService(
                 return line.Error;
             }
 
-            if (!string.IsNullOrWhiteSpace(request.TaxCode) && line.Value.Gross > 0)
-            {
-                var tax = await taxes.CalculateAsync(request.TaxCode.Trim(), line.Value.Gross, inclusive: true, ct);
-                if (tax.IsFailure)
-                {
-                    return tax.Error;
-                }
-
-                line.Value.ApplyTax(tax.Value.TaxCode, tax.Value.Net, tax.Value.Tax, tax.Value.OutputAccountCode);
-            }
-
             lines.Add(line.Value);
         }
 
+        await ApplyOffersAsync(lines, how, soldAt, ct);
+        foreach (var (line, request) in lines.Zip(requests).Where(l => !string.IsNullOrWhiteSpace(l.Second.TaxCode) && l.First.Gross > 0))
+        {
+            var tax = await taxes.CalculateAsync(request.TaxCode!.Trim(), line.Gross, inclusive: true, ct);
+            if (tax.IsFailure)
+            {
+                return tax.Error;
+            }
+
+            line.ApplyTax(tax.Value.TaxCode, tax.Value.Net, tax.Value.Tax, tax.Value.OutputAccountCode);
+        }
+
         return lines;
+    }
+
+    /// <summary>The offers of the moment it was sold, also when the till sends it later. A price the cashier changed is the last word: no offer on top.</summary>
+    private async Task ApplyOffersAsync(List<PosSaleLine> lines, Dictionary<string, ItemSellingInfo> how, DateTimeOffset soldAt, CancellationToken ct)
+    {
+        var time = TimeOnly.FromDateTime(BusinessTime.Local(soldAt).DateTime);
+        var running = (await offers.OnAsync(BusinessTime.DayOf(soldAt), ct)).Where(o => o.RunsAt(time)).Select(o => o.Rule).ToList();
+        var open = lines.Where(l => l.ListPrice is null).ToList();
+        var applied = OfferEngine.Apply(running, open.Select(l => new OfferLine(l.ItemCode, how[l.ItemCode].GroupCode, l.Quantity, l.UnitPrice, l.Pack is not null)).ToList());
+        foreach (var (line, offer) in open.Zip(applied))
+        {
+            if (offer is not null)
+            {
+                line.ApplyOffer(offer.Offer.Code, offer.Offer.Name, offer.Discount);
+            }
+        }
     }
 
     private async Task<Result<IReadOnlyList<PosPayment>>> BuildPaymentsAsync(IReadOnlyList<SalePaymentRequest> requests, CancellationToken ct)

@@ -10,7 +10,7 @@ namespace Zen36.Modules.Pos.Application.Services;
 
 /// <summary>What a till can sell, for cashiers who may see neither Inventory nor the ledger.</summary>
 // Not yet: price lists of Sales. An item without a price of its own is offered at the price it last sold for.
-public sealed class TillCatalogService(IPosRepository store, IStockOnHand stock, IItemSelling selling, ITaxCodeList taxCodes, IClock clock) : ITillCatalogService
+public sealed class TillCatalogService(IPosRepository store, IStockOnHand stock, IItemSelling selling, IOffers offers, ITaxCodeList taxCodes, IClock clock) : ITillCatalogService
 {
     private static readonly TimeSpan PriceMemory = TimeSpan.FromDays(90);
 
@@ -31,9 +31,13 @@ public sealed class TillCatalogService(IPosRepository store, IStockOnHand stock,
             var last = prices.GetValueOrDefault(i.ItemCode);
             var tax = usable.Any(t => t.Code == last?.TaxCode) ? last?.TaxCode : null;
             return new TillItemDto(i.ItemCode, i.ItemName, i.Unit, i.Quantity - sold.GetValueOrDefault(i.ItemCode), last?.UnitPrice, tax,
-                how[i.ItemCode].GroupName, how[i.ItemCode].Price, how[i.ItemCode].TaxCode, how[i.ItemCode].Barcodes,
+                how[i.ItemCode].GroupCode, how[i.ItemCode].GroupName, how[i.ItemCode].Price, how[i.ItemCode].TaxCode, how[i.ItemCode].Barcodes,
                 how[i.ItemCode].Packs.Select(p => new TillPackDto(p.Name, p.Quantity, p.Price, p.Barcodes)).ToList());
         });
-        return new TillCatalogDto(items.ToList(), usable.Select(t => new TillTaxCodeDto(t.Code, t.Name, t.Rate)).ToList());
+        var now = BusinessTime.Local(clock.UtcNow);
+        var today = (await offers.OnAsync(DateOnly.FromDateTime(now.DateTime), cancellationToken)).OrderBy(o => o.Rule.Code, StringComparer.Ordinal).Select(o => new TillOfferDto(
+            o.Rule.Code, o.Rule.Name, o.Rule.Kind.ToString(), o.Rule.Value, o.Rule.Quantity, o.Rule.FreeQuantity, o.Rule.Items.ToList(), o.Rule.Groups.ToList(), o.From, o.To));
+        return new TillCatalogDto(
+            items.ToList(), usable.Select(t => new TillTaxCodeDto(t.Code, t.Name, t.Rate)).ToList(), today.ToList(), (int)now.Offset.TotalMinutes);
     }
 }

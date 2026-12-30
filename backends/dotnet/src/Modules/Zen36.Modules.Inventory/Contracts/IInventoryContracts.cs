@@ -36,7 +36,7 @@ public interface IItemSelling
 
 /// <param name="Price">Of one unit, tax included, in the base currency; null: no fixed price.</param>
 /// <param name="Barcodes">Of one unit.</param>
-public sealed record ItemSellingInfo(string ItemCode, string? GroupName, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<ItemPackInfo> Packs);
+public sealed record ItemSellingInfo(string ItemCode, string? GroupCode, string? GroupName, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<ItemPackInfo> Packs);
 
 /// <param name="Quantity">Units in one pack.</param>
 /// <param name="Price">Of the whole pack, tax included; worked out from the unit price when it has none of its own.</param>

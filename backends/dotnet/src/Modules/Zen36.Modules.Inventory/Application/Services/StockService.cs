@@ -279,7 +279,7 @@ public sealed class StockService(
         var found = codes is null ? await items.ListAsync(false, cancellationToken) : (await items.GetByCodesAsync(codes, cancellationToken)).Where(i => i.IsActive).ToList();
         var groups = (await items.ListGroupsAsync(cancellationToken)).ToDictionary(g => g.Code, g => g.Name);
         return found.Select(i => new ItemSellingInfo(
-            i.Code, i.GroupCode is { } g ? groups[g] : null, i.Price, i.TaxCode, i.BarcodesOf(null),
+            i.Code, i.GroupCode, i.GroupCode is { } g ? groups[g] : null, i.Price, i.TaxCode, i.BarcodesOf(null),
             i.Packs.OrderBy(p => p.Quantity).Select(p => new ItemPackInfo(p.Name, p.Quantity, p.PriceWith(i.Price), i.BarcodesOf(p.Name))).ToList())).ToList();
     }
 

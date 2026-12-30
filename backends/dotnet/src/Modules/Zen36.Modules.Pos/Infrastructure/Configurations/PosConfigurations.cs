@@ -90,7 +90,7 @@ internal sealed class PosSaleLineConfiguration : IEntityTypeConfiguration<PosSal
 {
     public void Configure(EntityTypeBuilder<PosSaleLine> b)
     {
-        b.ToTable("sale_lines", t => t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND pack_size > 0 AND unit_price >= 0 AND net + tax = gross"));
+        b.ToTable("sale_lines", t => t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND pack_size > 0 AND unit_price >= 0 AND net + tax = gross AND gross >= 0 AND discount >= 0 AND (discount = 0) = (offer_code IS NULL)"));
         b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(30).IsRequired();
@@ -105,6 +105,9 @@ internal sealed class PosSaleLineConfiguration : IEntityTypeConfiguration<PosSal
         b.Property(x => x.Pack).HasMaxLength(20);
         b.Property(x => x.PackSize).HasPrecision(19, 4).HasDefaultValue(1m);
         b.Property(x => x.ListPrice).HasPrecision(19, 4);
+        b.Property(x => x.Discount).HasPrecision(19, 4).HasDefaultValue(0m);
+        b.Property(x => x.OfferCode).HasMaxLength(20);
+        b.Property(x => x.OfferName).HasMaxLength(60);
         b.Ignore(x => x.Units);
         b.HasIndex(x => new { x.SaleId, x.LineNo }).IsUnique();
     }

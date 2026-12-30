@@ -34,12 +34,14 @@ public sealed class InventoryModule : IModule
     public IReadOnlyList<SettingDefinition> Settings =>
     [
         .. Enum.GetValues<StockDocumentKind>().Where(kind => kind != StockDocumentKind.CostChange).Select(kind => Setting.Approval(StockDocument.RecordTypeOf(kind))),
+        Setting.Approval(Offer.RecordType),
     ];
 
     /// <inheritdoc />
     public IReadOnlyList<ApprovalNotice> ApprovalNotices =>
     [
         ApprovalNotice.For<StockDocument>("inv.documents.approve", "/inv/stock-documents/:id", d => d.RecordType, d => d.Number, about: d => d.WarehouseCode),
+        ApprovalNotice.For<Offer>("inv.documents.approve", "/inv/offers/:id", Offer.RecordType, o => o.Code, about: o => o.Name),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -50,12 +52,16 @@ public sealed class InventoryModule : IModule
         services.AddScoped<IWarehouseRepository, EfWarehouseRepository>();
         services.AddScoped<IItemRepository, EfItemRepository>();
         services.AddScoped<IStockRepository, EfStockRepository>();
+        services.AddScoped<IOfferRepository, EfOfferRepository>();
         services.AddScoped<IStockQueries, EfStockQueries>();
         services.AddScoped<IInvUnitOfWork, EfInvUnitOfWork>();
 
         services.AddScoped<IInventorySetupService, InventorySetupService>();
         services.AddScoped<IImportTarget>(sp => new ImportTarget<CreateItemRequest>("items", sp.GetRequiredService<IInventorySetupService>().ImportItemsAsync));
         services.AddScoped<ISettingChoices, WarehouseSettingChoices>();
+        services.AddScoped<OfferService>();
+        services.AddScoped<IOfferService>(sp => sp.GetRequiredService<OfferService>());
+        services.AddScoped<IOffers>(sp => sp.GetRequiredService<OfferService>());
         services.AddScoped<StockService>();
         services.AddScoped<IStockService>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IStockReceiving>(sp => sp.GetRequiredService<StockService>());

@@ -84,6 +84,49 @@ internal sealed class ItemBarcodeConfiguration : IEntityTypeConfiguration<ItemBa
     }
 }
 
+internal sealed class OfferConfiguration : IEntityTypeConfiguration<Offer>
+{
+    public void Configure(EntityTypeBuilder<Offer> b)
+    {
+        b.ToTable("offers", t =>
+        {
+            t.HasCheckConstraint("ck_offers_value", "value > 0 AND (kind IN ('AmountOff', 'SetPrice') OR value <= 100)");
+            t.HasCheckConstraint("ck_offers_quantities", "(kind = 'BuyGet') = (free_quantity IS NOT NULL) AND (kind IN ('PercentOff', 'AmountOff') OR quantity IS NOT NULL) AND (quantity IS NULL OR quantity > 0) AND (free_quantity IS NULL OR free_quantity > 0)");
+            t.HasCheckConstraint("ck_offers_time", "last_day >= first_day AND days_mask BETWEEN 1 AND 127 AND (from_time IS NULL OR to_time IS NULL OR to_time > from_time)");
+            t.HasCheckConstraint("ck_offers_stopped", "(stopped_at IS NULL) = (stopped_by IS NULL)");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Value).HasPrecision(19, 4);
+        b.Property(x => x.StoppedBy).HasMaxLength(100);
+        b.Ignore(x => x.Days);
+        b.Ignore(x => x.Items);
+        b.Ignore(x => x.Groups);
+        b.HasIndex(x => x.Code).IsUnique();
+        b.HasIndex(x => x.LastDay);
+        b.HasMany(x => x.Scopes).WithOne().HasForeignKey(s => s.OfferId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Scopes).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class OfferScopeConfiguration : IEntityTypeConfiguration<OfferScope>
+{
+    public void Configure(EntityTypeBuilder<OfferScope> b)
+    {
+        b.ToTable("offer_scopes", t => t.HasCheckConstraint("ck_offer_scopes_one", "(item_code IS NULL) <> (group_code IS NULL)"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: rows added to a saved parent are inserts
+        b.HasKey(x => x.Id);
+        b.Property(x => x.ItemCode).HasMaxLength(30);
+        b.Property(x => x.GroupCode).HasMaxLength(30);
+        b.HasIndex(x => new { x.OfferId, x.ItemCode }).IsUnique().HasFilter("item_code IS NOT NULL");
+        b.HasIndex(x => new { x.OfferId, x.GroupCode }).IsUnique().HasFilter("group_code IS NOT NULL");
+        b.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemCode).HasPrincipalKey(i => i.Code).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ItemGroup>().WithMany().HasForeignKey(x => x.GroupCode).HasPrincipalKey(g => g.Code).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<StockDocument>
 {
     public void Configure(EntityTypeBuilder<StockDocument> b)

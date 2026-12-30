@@ -1,0 +1,112 @@
+[
+  {
+    "case": "a percentage off a group; packs too, other groups not",
+    "offers": [{ "code": "A", "kind": "PercentOff", "value": 10, "groups": ["DRINKS"] }],
+    "lines": [
+      { "item": "SODA", "group": "DRINKS", "quantity": 3, "price": 65 },
+      { "item": "SODA", "group": "DRINKS", "quantity": 1, "price": 1450.55, "pack": true },
+      { "item": "BREAD", "group": "BAKERY", "quantity": 1, "price": 70 }
+    ],
+    "expected": [{ "offer": "A", "discount": 19.5 }, { "offer": "A", "discount": 145.06 }, null]
+  },
+  {
+    "case": "an amount off each unit, never more than the price, from a quantity on",
+    "offers": [
+      { "code": "A", "kind": "AmountOff", "value": 20, "items": ["RICE", "SALT"] },
+      { "code": "B", "kind": "AmountOff", "value": 5, "quantity": 6, "items": ["MILK"] }
+    ],
+    "lines": [
+      { "item": "RICE", "quantity": 1.5, "price": 180 },
+      { "item": "SALT", "quantity": 2, "price": 15 },
+      { "item": "MILK", "quantity": 5, "price": 60 },
+      { "item": "RICE", "quantity": 1, "price": 4000, "pack": true }
+    ],
+    "expected": [{ "offer": "A", "discount": 30 }, { "offer": "A", "discount": 30 }, null, null]
+  },
+  {
+    "case": "three for 100 over mixed items: the dearest first, the discount spread by value",
+    "offers": [{ "code": "MIX", "kind": "SetPrice", "value": 100, "quantity": 3, "groups": ["SNACKS"] }],
+    "lines": [
+      { "item": "CRISPS", "group": "SNACKS", "quantity": 2, "price": 50 },
+      { "item": "NUTS", "group": "SNACKS", "quantity": 1, "price": 35 },
+      { "item": "GUM", "group": "SNACKS", "quantity": 1, "price": 10 }
+    ],
+    "expected": [{ "offer": "MIX", "discount": 25.93 }, { "offer": "MIX", "discount": 9.07 }, null]
+  },
+  {
+    "case": "a set that would cost more than the goods is not used",
+    "offers": [{ "code": "MIX", "kind": "SetPrice", "value": 100, "quantity": 3 }],
+    "lines": [{ "item": "GUM", "quantity": 7, "price": 10 }],
+    "expected": [null]
+  },
+  {
+    "case": "buy two get one free: the cheapest of each three, what is left over at the full price",
+    "offers": [{ "code": "B2G1", "kind": "BuyGet", "value": 100, "quantity": 2, "freeQuantity": 1, "items": ["SOAP", "SHAMPOO"] }],
+    "lines": [
+      { "item": "SOAP", "quantity": 5, "price": 80 },
+      { "item": "SHAMPOO", "quantity": 2, "price": 300 }
+    ],
+    "expected": [{ "offer": "B2G1", "discount": 55.65 }, { "offer": "B2G1", "discount": 104.35 }]
+  },
+  {
+    "case": "the second one at half price",
+    "offers": [{ "code": "HALF", "kind": "BuyGet", "value": 50, "quantity": 1, "freeQuantity": 1 }],
+    "lines": [{ "item": "TEA", "quantity": 3, "price": 145.55 }],
+    "expected": [{ "offer": "HALF", "discount": 72.78 }]
+  },
+  {
+    "case": "each line gets the best offer for it, not both",
+    "offers": [
+      { "code": "ALL", "kind": "PercentOff", "value": 10 },
+      { "code": "SODA", "kind": "PercentOff", "value": 50, "items": ["SODA"] }
+    ],
+    "lines": [
+      { "item": "SODA", "quantity": 1, "price": 60 },
+      { "item": "TV", "quantity": 1, "price": 30000 }
+    ],
+    "expected": [{ "offer": "SODA", "discount": 30 }, { "offer": "ALL", "discount": 3000 }]
+  },
+  {
+    "case": "a set is used only when it saves more than the lines save by themselves",
+    "offers": [
+      { "code": "FIVE", "kind": "PercentOff", "value": 5 },
+      { "code": "SET", "kind": "SetPrice", "value": 190, "quantity": 2, "items": ["CUP"] }
+    ],
+    "lines": [
+      { "item": "CUP", "quantity": 2, "price": 100 },
+      { "item": "PLATE", "quantity": 1, "price": 100 }
+    ],
+    "expected": [{ "offer": "FIVE", "discount": 10 }, { "offer": "FIVE", "discount": 5 }]
+  },
+  {
+    "case": "two offers that save the same: the one with the first code",
+    "offers": [
+      { "code": "Z", "kind": "PercentOff", "value": 10 },
+      { "code": "B", "kind": "AmountOff", "value": 10 }
+    ],
+    "lines": [{ "item": "CUP", "quantity": 1, "price": 100 }],
+    "expected": [{ "offer": "B", "discount": 10 }]
+  },
+  {
+    "case": "weighed goods and packs do not count for sets",
+    "offers": [{ "code": "SET", "kind": "BuyGet", "value": 100, "quantity": 1, "freeQuantity": 1 }],
+    "lines": [
+      { "item": "MEAT", "quantity": 2.5, "price": 600 },
+      { "item": "SODA", "quantity": 2, "price": 1450, "pack": true }
+    ],
+    "expected": [null, null]
+  },
+  {
+    "case": "two sets in one basket, each line in one of them",
+    "offers": [
+      { "code": "S1", "kind": "SetPrice", "value": 100, "quantity": 2, "items": ["CUP", "PLATE"] },
+      { "code": "S2", "kind": "BuyGet", "value": 100, "quantity": 1, "freeQuantity": 1, "items": ["PLATE", "FORK"] }
+    ],
+    "lines": [
+      { "item": "CUP", "quantity": 2, "price": 70 },
+      { "item": "PLATE", "quantity": 2, "price": 90 },
+      { "item": "FORK", "quantity": 2, "price": 20 }
+    ],
+    "expected": [{ "offer": "S1", "discount": 52.5 }, { "offer": "S1", "discount": 67.5 }, { "offer": "S2", "discount": 20 }]
+  }
+]

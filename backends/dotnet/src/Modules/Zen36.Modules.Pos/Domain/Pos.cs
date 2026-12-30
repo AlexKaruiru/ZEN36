@@ -397,6 +397,14 @@ public sealed class PosSaleLine : Entity
     /// <summary>The item's fixed price, when it was sold at another one.</summary>
     public decimal? ListPrice { get; private set; }
 
+    /// <summary>Taken off by an offer, with tax.</summary>
+    public decimal Discount { get; private set; }
+
+    public string? OfferCode { get; private set; }
+
+    /// <summary>As the customer read it that day.</summary>
+    public string? OfferName { get; private set; }
+
     /// <summary>What leaves the stock.</summary>
     public decimal Units => Quantity * PackSize;
 
@@ -420,6 +428,14 @@ public sealed class PosSaleLine : Entity
             LineNo = lineNo, ItemCode = itemCode.Trim().ToUpperInvariant(), Description = description.Trim(), Quantity = quantity, UnitPrice = unitPrice, Gross = gross, Net = gross,
             Pack = pack, PackSize = packSize, ListPrice = listPrice,
         };
+    }
+
+    /// <summary>Before the tax is split.</summary>
+    public void ApplyOffer(string code, string name, decimal discount)
+    {
+        (OfferCode, OfferName, Discount) = (code, name, discount);
+        Gross -= discount;
+        Net = Gross;
     }
 
     public void ApplyTax(string taxCode, decimal net, decimal tax, string? outputAccountCode)

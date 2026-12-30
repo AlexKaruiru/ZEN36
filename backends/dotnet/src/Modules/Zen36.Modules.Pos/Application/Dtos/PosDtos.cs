@@ -39,7 +39,7 @@ public sealed record CreateSaleRequest(
 public sealed record VoidSaleRequest(string Reason);
 
 public sealed record SaleLineDto(int LineNo, string ItemCode, string Description, decimal Quantity, decimal UnitPrice, decimal Gross, decimal Net, decimal Tax, string? TaxCode,
-    string? Pack, decimal PackSize, decimal? ListPrice);
+    string? Pack, decimal PackSize, decimal? ListPrice, decimal Discount, string? OfferCode, string? OfferName);
 
 public sealed record SalePaymentDto(string MethodCode, PaymentKind Kind, decimal Amount, string? Reference);
 
@@ -51,14 +51,19 @@ public sealed record SaleDto(
 /// <param name="Price">Fixed price of one unit, tax included; TaxCode goes with it.</param>
 /// <param name="LastPrice">Tax-inclusive price of the latest sale; null when not sold recently.</param>
 public sealed record TillItemDto(string Code, string Name, string Unit, decimal Quantity, decimal? LastPrice, string? LastTaxCode,
-    string? Group, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<TillPackDto> Packs);
+    string? GroupCode, string? Group, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<TillPackDto> Packs);
 
 /// <param name="Quantity">Units in one pack.</param>
 public sealed record TillPackDto(string Name, decimal Quantity, decimal? Price, IReadOnlyList<string> Barcodes);
 
 public sealed record TillTaxCodeDto(string Code, string Name, decimal Rate);
 
-public sealed record TillCatalogDto(IReadOnlyList<TillItemDto> Items, IReadOnlyList<TillTaxCodeDto> TaxCodes);
+/// <summary>An offer of today, as Inventory keeps it: the till works out the basket itself, and the server again when it is sold.</summary>
+public sealed record TillOfferDto(
+    string Code, string Name, string Kind, decimal Value, int? Quantity, int? FreeQuantity, IReadOnlyList<string> Items, IReadOnlyList<string> Groups, TimeOnly? From, TimeOnly? To);
+
+/// <param name="UtcOffset">Minutes the shop's clock is ahead of UTC: the hours of an offer are the shop's.</param>
+public sealed record TillCatalogDto(IReadOnlyList<TillItemDto> Items, IReadOnlyList<TillTaxCodeDto> TaxCodes, IReadOnlyList<TillOfferDto> Offers, int UtcOffset);
 
 internal static class PosMappings
 {
@@ -68,7 +73,7 @@ internal static class PosMappings
 
     public static SaleDto ToDto(this PosSale s) => new(
         s.Id, s.Number, s.ShiftId, s.ClientReference, s.SoldAt, s.CustomerName, s.Total, s.Change, s.Status, s.VoidReason, s.CreatedBy,
-        s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineDto(l.LineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.Gross, l.Net, l.Tax, l.TaxCode, l.Pack, l.PackSize, l.ListPrice)).ToList(),
+        s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineDto(l.LineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.Gross, l.Net, l.Tax, l.TaxCode, l.Pack, l.PackSize, l.ListPrice, l.Discount, l.OfferCode, l.OfferName)).ToList(),
         s.Payments.Select(p => new SalePaymentDto(p.MethodCode, p.Kind, p.Amount, p.Reference)).ToList());
 
     /// <param name="blind">The caller has yet to count the drawer and is not told what should be in it.</param>

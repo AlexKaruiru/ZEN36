@@ -31,6 +31,21 @@ public static class InvErrors
 
     public static Error GroupExists(string code) => Error.Conflict("inv.group_exists", $"Item group {code} already exists.");
 
+    public static readonly Error OfferNameInvalid = Error.Validation("inv.offer_name_invalid", "An offer needs a name of at most 60 characters: customers read it on the receipt.");
+
+    public static readonly Error OfferValueInvalid = Error.Validation(
+        "inv.offer_value_invalid", "Give the value (above 0, at most 2 decimals, a percentage at most 100) and the quantities (whole, 1 to 1000; a set for one price has 2 or more).");
+
+    public static readonly Error OfferTimeInvalid = Error.Validation("inv.offer_time_invalid", "The last day cannot be before the first, and the hours must end after they begin.");
+
+    public static readonly Error OfferTooWide = Error.Validation("inv.offer_too_wide", "An offer names at most 500 items and groups; use a group, or everything.");
+
+    public static Error OfferNotFound(Guid id) => Error.NotFound("inv.offer_not_found", $"Offer {id} was not found.");
+
+    public static Error OfferStopped(string code) => Error.Rule("inv.offer_stopped", $"Offer {code} was stopped. Make a new one.");
+
+    public static Error OfferNotRunning(string code) => Error.Rule("inv.offer_not_running", $"Offer {code} is not approved or was stopped already.");
+
     public static Error TaxCodeUnusable(string code) => Error.Rule("inv.tax_code_unusable", $"Tax code {code} does not exist, is not approved or has no account for sales.");
 
     public static readonly Error LinesRequired = Error.Validation("inv.lines_required", "A stock document needs at least one line, at most 500, each item at most once.");
