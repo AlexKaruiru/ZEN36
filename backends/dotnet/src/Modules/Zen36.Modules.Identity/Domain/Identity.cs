@@ -13,6 +13,8 @@ public static class IdentityErrors
 
     public static readonly Error AccountLocked = Error.Unauthorized("iam.account_locked", "The account is locked. Ask an administrator to unlock it.");
 
+    public static readonly Error AccountClosed = Error.Unauthorized("iam.account_closed", "This account is closed while you do not work here. Ask HR.");
+
     public static readonly Error AccountInactive = Error.Unauthorized("iam.account_inactive", "The account is disabled or not approved yet.");
 
     public static readonly Error RefreshInvalid = Error.Unauthorized("iam.refresh_invalid", "The refresh token is not valid. Sign in again.");

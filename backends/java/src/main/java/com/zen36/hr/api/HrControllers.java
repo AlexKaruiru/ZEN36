@@ -3,6 +3,7 @@ package com.zen36.hr.api;
 import com.zen36.infrastructure.api.RowImport;
 import com.zen36.hr.application.*;
 import com.zen36.hr.application.HrDtos.*;
+import com.zen36.hr.application.StaffContractDtos.RehireRequest;
 import com.zen36.hr.domain.HrErrors;
 import com.zen36.infrastructure.auditing.ApprovalDecisionRequest;
 import com.zen36.infrastructure.security.AllowAnonymous;
@@ -123,6 +124,12 @@ public final class HrControllers {
         @GetMapping("/{code}/payslips")
         @RequirePermission("hr.payroll.view")
         public List<EmployeePayslipDto> payslips(@PathVariable String code) { return payroll.listPayslips(code); }
+
+        /** Somebody who left comes back, with a new staff number that points to the old one. */
+        @PostMapping("/{code}/rehire")
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("hr.employees.edit")
+        public EmployeeDto rehire(@PathVariable String code, @Valid @RequestBody RehireRequest request) { return setup.rehire(code, request); }
 
         /** KRA PIN, ID, NSSF and SHA numbers, for the returns. */
         @PutMapping("/{code}/tax-numbers")

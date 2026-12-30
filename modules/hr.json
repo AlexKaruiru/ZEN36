@@ -11,6 +11,7 @@
     "hr.leaving.view", "hr.leaving.manage", "hr.leaving.clear"],
   "menus": [
     { "id": "hr.employees", "label": "menu.hr.employees", "route": "/hr/employees" },
+    { "id": "hr.contracts", "label": "menu.hr.contracts", "route": "/hr/contracts" },
     { "id": "hr.pay_items", "label": "menu.hr.pay_items", "route": "/hr/pay-items" },
     { "id": "hr.payroll", "label": "menu.hr.payroll", "route": "/hr/payroll-runs" },
     { "id": "hr.payroll_returns", "label": "menu.hr.payroll_returns", "route": "/hr/payroll-returns" },
@@ -21,6 +22,7 @@
     { "id": "hr.attendance", "label": "menu.hr.attendance", "route": "/hr/attendance" },
     { "id": "hr.clock_screen", "label": "menu.hr.clock_screen", "route": "/hr/clock-screen" },
     { "id": "hr.leaving", "label": "menu.hr.leaving", "route": "/hr/leaving" },
+    { "id": "hr.suspensions", "label": "menu.hr.suspensions", "route": "/hr/suspensions" },
     { "id": "hr.time_setup", "label": "menu.hr.time_setup", "route": "/hr/time-setup" }
   ]
 }

@@ -24,6 +24,8 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         b.Property(x => x.NssfNumber).HasMaxLength(20);
         b.Property(x => x.ShaNumber).HasMaxLength(20);
         b.HasIndex(x => x.Code).IsUnique();
+        b.Property(x => x.PreviousCode).HasMaxLength(20);
+        b.HasIndex(x => x.PreviousCode).IsUnique();
         b.HasIndex(x => x.UserName).IsUnique();
         b.HasIndex(x => x.Phone).IsUnique();
         b.HasIndex(x => x.DeviceNumber).IsUnique();
@@ -134,6 +136,7 @@ internal sealed class PayslipConfiguration : IEntityTypeConfiguration<Payslip>
         b.Property(x => x.NotEmployedDays).HasPrecision(7, 2);
         b.Property(x => x.UnpaidLeaveDays).HasPrecision(7, 2);
         b.Property(x => x.AbsentDays).HasPrecision(7, 2);
+        b.Property(x => x.SuspendedDays).HasPrecision(7, 2);
         b.Property(x => x.Gross).HasPrecision(19, 4);
         b.Property(x => x.Taxable).HasPrecision(19, 4);
         b.Property(x => x.Deductions).HasPrecision(19, 4);

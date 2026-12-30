@@ -33,19 +33,24 @@ export const useLeavingSetup = () =>
 export function NoticeDialog({
   leaving,
   employeeCode = "",
+  reason = "Resigned",
+  lastDay = "",
   onClose,
 }: {
   leaving?: Leaving;
   employeeCode?: string;
+  /** To start with. */
+  reason?: LeavingReason;
+  lastDay?: string;
   onClose: () => void;
 }) {
   const { open } = useWorkspace();
   const { data: setup } = useLeavingSetup();
   const [form, setForm] = useState({
     employee: leaving?.employeeCode ?? employeeCode,
-    reason: leaving?.reason ?? ("Resigned" as LeavingReason),
-    noticeOn: leaving?.noticeOn ?? today(),
-    lastDay: leaving?.lastDay ?? "",
+    reason: leaving?.reason ?? reason,
+    noticeOn: leaving?.noticeOn ?? ([lastDay || today(), today()].sort()[0] as string),
+    lastDay: leaving?.lastDay ?? lastDay,
     note: leaving?.note ?? "",
   });
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));

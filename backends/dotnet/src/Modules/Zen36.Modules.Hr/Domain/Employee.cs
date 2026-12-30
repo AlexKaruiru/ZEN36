@@ -50,6 +50,9 @@ public sealed partial class Employee : AuditableEntity
     /// <summary>The last day comes from a <see cref="Departure"/> and is changed there.</summary>
     public bool HasGivenNotice { get; private set; }
 
+    /// <summary>They came back: the staff number they had before.</summary>
+    public string? PreviousCode { get; private set; }
+
     /// <summary>For the PAYE return and the yearly tax card.</summary>
     public string? KraPin { get; private set; }
 
@@ -76,6 +79,29 @@ public sealed partial class Employee : AuditableEntity
         var employee = new Employee { Code = cleanCode, HireDate = hireDate };
         var updated = employee.Update(name, department, jobTitle, exitDate, basicSalary);
         return updated.IsFailure ? updated.Error : employee;
+    }
+
+    /// <summary>
+    /// Somebody who left comes back: a new record, as leave, attendance and pay start again. What tells who they are moves over; the old
+    /// record keeps the tax numbers its payslips were made with.
+    /// </summary>
+    public static Result<Employee> Rehire(Employee old, string code, string? department, string? jobTitle, DateOnly hireDate, decimal basicSalary)
+    {
+        if (old.ExitDate is null || old.ExitDate >= hireDate)
+        {
+            return HrErrors.NotLeft;
+        }
+
+        var made = Create(code, old.Name, department, jobTitle, hireDate, null, basicSalary);
+        if (made.IsSuccess)
+        {
+            var back = made.Value;
+            (back.PreviousCode, back.KraPin, back.IdNumber, back.NssfNumber, back.ShaNumber) = (old.Code, old.KraPin, old.IdNumber, old.NssfNumber, old.ShaNumber);
+            (back.UserName, back.Phone, back.DeviceNumber, back.MayWorkRemotely) = (old.UserName, old.Phone, old.DeviceNumber, old.MayWorkRemotely);
+            (old.UserName, old.Phone, old.DeviceNumber) = (null, null, null);
+        }
+
+        return made;
     }
 
     /// <param name="hireDate">Only to correct it; null keeps the one on record.</param>

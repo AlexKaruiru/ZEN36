@@ -14,6 +14,7 @@ const tones: Record<DayStatus, Tone> = {
   Expected: "neutral",
   NotEmployed: "neutral",
   NotKept: "neutral",
+  Suspended: "warning",
 };
 
 export const statusText = (d: AttendanceDay) =>

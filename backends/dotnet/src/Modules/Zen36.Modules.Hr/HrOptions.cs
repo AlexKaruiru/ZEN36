@@ -44,6 +44,15 @@ public sealed class HrOptions
     /// <summary>What was not given back is only taken until all deductions reach two thirds of the pay (Kenya, Employment Act 2007 s. 19(3)).</summary>
     public bool LimitDeductions { get; set; } = true;
 
+    /// <summary>From the day after the last day of work their user cannot sign in.</summary>
+    public bool CloseSignInAfterLeaving { get; set; } = true;
+
+    /// <summary>So many days before a contract or a probation ends, HR is told.</summary>
+    public int RemindDays { get; set; } = 30;
+
+    /// <summary>The longest probation: six months, and six more if agreed (Kenya, Employment Act 2007 s. 42(2)).</summary>
+    public int MostProbationMonths { get; set; } = 12;
+
     public ClockWithOptions ClockWith { get; set; } = new();
 }
 

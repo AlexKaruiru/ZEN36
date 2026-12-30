@@ -8,6 +8,7 @@ import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -102,20 +103,25 @@ public class AttendanceService {
             var notEmployed = 0;
             var leaveDays = BigDecimal.ZERO;
             var absent = BigDecimal.ZERO;
+            var suspended = BigDecimal.ZERO;
             for (var day : working) {
                 if (!e.isEmployedOn(day)) {
                     notEmployed += rules.payOnlyDaysEmployed() ? 1 : 0;
                     continue;
                 }
                 var given = facts.known(e, day).leave().stream().filter(l -> l.isGivenOn(day)).toList();
-                if (rules.deductUnpaidLeave()) {
-                    leaveDays = leaveDays.add(portions(given.stream().filter(l -> unpaid.contains(l.getTypeId()))));
+                var onUnpaidLeave = rules.deductUnpaidLeave() ? portions(given.stream().filter(l -> unpaid.contains(l.getTypeId()))) : BigDecimal.ZERO;
+                leaveDays = leaveDays.add(onUnpaidLeave);
+                var suspension = facts.suspendedOn(e, day);
+                if (suspension != null) {
+                    suspended = suspended.add(suspension.unpaidPart().multiply(BigDecimal.ONE.subtract(onUnpaidLeave))); // never absent as well
+                    continue;
                 }
                 if (rules.deductAbsence() && facts.of(e, day).status() == DayStatus.Absent) {
                     absent = absent.add(BigDecimal.ONE.subtract(portions(given.stream())));
                 }
             }
-            return new PayDays(BigDecimal.valueOf(working.size()), BigDecimal.valueOf(notEmployed), leaveDays, absent);
+            return new PayDays(BigDecimal.valueOf(working.size()), BigDecimal.valueOf(notEmployed), leaveDays, absent, suspended.setScale(2, RoundingMode.HALF_UP));
         };
     }
 
@@ -191,7 +197,9 @@ public class AttendanceService {
         return new Facts(new DayResult.Rules(week.calendar(), firstDayKept(), now(), rules.wallClock(), rules.lateAfterMinutes()),
             of(ClockEvent.class, "e.day between ?1 and ?2", "e.at", employeeId, from, to).stream().collect(Collectors.groupingBy(ClockEvent::getEmployeeId)),
             of(LeaveRequest.class, "e.fromDate <= ?2 and e.toDate >= ?1", "e.number", employeeId, from, to).stream().collect(Collectors.groupingBy(LeaveRequest::getEmployeeId)),
-            of(AttendanceNote.class, "e.day between ?1 and ?2", "e.day", employeeId, from, to).stream().collect(Collectors.toMap(n -> n.getEmployeeId() + " " + n.getDay(), Function.identity())));
+            of(AttendanceNote.class, "e.day between ?1 and ?2", "e.day", employeeId, from, to).stream().collect(Collectors.toMap(n -> n.getEmployeeId() + " " + n.getDay(), Function.identity())),
+            of(Suspension.class, "e.cancelledAt is null and e.fromDate <= ?2 and (e.endedOn is null or e.endedOn >= ?1)", "e.number", employeeId, from, to).stream()
+                .collect(Collectors.groupingBy(Suspension::getEmployeeId)));
     }
 
     private <T> List<T> of(Class<T> type, String when, String order, UUID employeeId, LocalDate from, LocalDate to) {
@@ -205,13 +213,18 @@ public class AttendanceService {
             .min(Comparator.naturalOrder()).orElse(null);
     }
 
-    private record Facts(DayResult.Rules rules, Map<UUID, List<ClockEvent>> events, Map<UUID, List<LeaveRequest>> leave, Map<String, AttendanceNote> notes) {
+    private record Facts(DayResult.Rules rules, Map<UUID, List<ClockEvent>> events, Map<UUID, List<LeaveRequest>> leave, Map<String, AttendanceNote> notes,
+                         Map<UUID, List<Suspension>> suspensions) {
 
         WorkCalendar calendar() { return rules.calendar(); }
 
         DayResult.Known known(Employee e, LocalDate day) {
-            return new DayResult.Known(events.getOrDefault(e.getId(), List.of()), leave.getOrDefault(e.getId(), List.of()), notes.get(e.getId() + " " + day));
+            return new DayResult.Known(events.getOrDefault(e.getId(), List.of()), leave.getOrDefault(e.getId(), List.of()), notes.get(e.getId() + " " + day),
+                suspendedOn(e, day) != null);
         }
+
+        /** Null: not suspended. */
+        Suspension suspendedOn(Employee e, LocalDate day) { return suspensions.getOrDefault(e.getId(), List.of()).stream().filter(s -> s.covers(day)).findFirst().orElse(null); }
 
         AttendanceDayDto of(Employee e, LocalDate day) {
             var known = known(e, day);

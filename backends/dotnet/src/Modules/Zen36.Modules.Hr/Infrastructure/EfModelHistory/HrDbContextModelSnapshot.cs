@@ -16,7 +16,7 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229075518_AddPayrollTaxes";
+    public override string LastMigrationId => "20261230081915_AddContractsAndSuspensions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -647,6 +647,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("phone");
 
+                b.Property<string>("PreviousCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("previous_code");
+
                 b.Property<string>("ShaNumber")
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
@@ -671,6 +676,10 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Phone")
                     .IsUnique()
                     .HasDatabaseName("ix_employees_phone");
+
+                b.HasIndex("PreviousCode")
+                    .IsUnique()
+                    .HasDatabaseName("ix_employees_previous_code");
 
                 b.HasIndex("UserName")
                     .IsUnique()
@@ -1458,6 +1467,11 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("run_id");
 
+                b.Property<decimal>("SuspendedDays")
+                    .HasPrecision(7, 2)
+                    .HasColumnType("numeric(7,2)")
+                    .HasColumnName("suspended_days");
+
                 b.Property<decimal>("Taxable")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
@@ -1546,6 +1560,243 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("payslip_lines", "hr", t =>
                     {
                         t.HasCheckConstraint("ck_payslip_lines_amount", "amount >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.StaffContract", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CancelReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("cancel_reason");
+
+                b.Property<DateTimeOffset?>("CancelledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cancelled_at");
+
+                b.Property<string>("CancelledBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("cancelled_by");
+
+                b.Property<string>("ConfirmedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("confirmed_by");
+
+                b.Property<DateOnly?>("ConfirmedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("confirmed_on");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("EmployeeCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("employee_code");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<string>("EmployeeName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("employee_name");
+
+                b.Property<DateOnly?>("EndsOn")
+                    .HasColumnType("date")
+                    .HasColumnName("ends_on");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<DateOnly?>("ProbationEndsOn")
+                    .HasColumnType("date")
+                    .HasColumnName("probation_ends_on");
+
+                b.Property<DateOnly>("StartsOn")
+                    .HasColumnType("date")
+                    .HasColumnName("starts_on");
+
+                b.HasKey("Id")
+                    .HasName("pk_staff_contracts");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_staff_contracts_number");
+
+                b.HasIndex("EmployeeId", "StartsOn")
+                    .IsUnique()
+                    .HasDatabaseName("ix_staff_contracts_employee_id_starts_on")
+                    .HasFilter("cancelled_at IS NULL");
+
+                b.ToTable("staff_contracts", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_staff_contracts_dates", "(ends_on IS NULL) = (kind = 'Permanent') AND (ends_on IS NULL OR ends_on >= starts_on) AND (probation_ends_on IS NULL OR probation_ends_on >= starts_on)");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.Suspension", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CancelReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("cancel_reason");
+
+                b.Property<DateTimeOffset?>("CancelledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cancelled_at");
+
+                b.Property<string>("CancelledBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("cancelled_by");
+
+                b.Property<bool>("CloseSignIn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("close_sign_in");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("EmployeeCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("employee_code");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<string>("EmployeeName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("employee_name");
+
+                b.Property<string>("EndNote")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("end_note");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<string>("EndedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ended_by");
+
+                b.Property<DateOnly?>("EndedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("ended_on");
+
+                b.Property<DateOnly?>("ExpectedUntil")
+                    .HasColumnType("date")
+                    .HasColumnName("expected_until");
+
+                b.Property<DateOnly>("FromDate")
+                    .HasColumnType("date")
+                    .HasColumnName("from_date");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<string>("Outcome")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("outcome");
+
+                b.Property<int>("PayPercent")
+                    .HasColumnType("integer")
+                    .HasColumnName("pay_percent");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.HasKey("Id")
+                    .HasName("pk_suspensions");
+
+                b.HasIndex("EmployeeId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_suspensions_employee_id")
+                    .HasFilter("ended_on IS NULL AND cancelled_at IS NULL");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_suspensions_number");
+
+                b.ToTable("suspensions", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_suspensions_values", "pay_percent BETWEEN 0 AND 100 AND (ended_on IS NULL OR ended_on >= from_date) AND (ended_on IS NULL) = (outcome IS NULL)");
                     });
             });
 
@@ -1916,6 +2167,26 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_payslip_lines_payslips_payslip_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.StaffContract", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_contracts_employees_employee_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.Suspension", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_suspensions_employees_employee_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.Departure", b =>

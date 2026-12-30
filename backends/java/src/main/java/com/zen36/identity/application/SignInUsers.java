@@ -25,7 +25,7 @@ class SignInUsers implements UserDirectory {
     @Transactional(readOnly = true)
     public UserRights rightsOf(String userName) {
         var user = store.first(AppUser.class, "select u from AppUser u where lower(u.userName) = lower(?1)", userName.strip());
-        return user == null || !user.canSignIn() ? UserRights.NONE : new UserRights(auth.permissionsFor(user), organisation.effectiveScope(user.getId()));
+        return user == null || !user.canSignIn() || auth.isClosed(user) ? UserRights.NONE : new UserRights(auth.permissionsFor(user), organisation.effectiveScope(user.getId()));
     }
 
     @Override

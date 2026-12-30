@@ -156,6 +156,7 @@ it("says why the basic salary is less", () => {
       notEmployedDays: 0,
       unpaidLeaveDays: 0.5,
       absentDays: 1,
+      suspendedDays: 0,
     }),
   ).toBe("19.5 of 21 working days (0.5 unpaid leave, 1 absent). Basic salary for a whole month: 21,000.00.");
 });

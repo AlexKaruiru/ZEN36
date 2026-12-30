@@ -374,6 +374,9 @@ public enum DayStatus
 
     /// <summary>A working day from before attendance was kept here: nobody was absent then.</summary>
     NotKept,
+
+    /// <summary>May not work: <see cref="Suspension"/>.</summary>
+    Suspended,
 }
 
 /// <param name="LeaveDays">Of that day: 1, or a part.</param>
@@ -384,7 +387,7 @@ public sealed record DayResult(DayStatus Status, DateTimeOffset? FirstIn, DateTi
     /// <param name="keptFrom">First day with any attendance, of anybody; null when there is none yet.</param>
     public static DayResult Of(
         Employee employee, DateOnly day, WorkCalendar calendar, IEnumerable<ClockEvent> events, IEnumerable<LeaveRequest> leave, AttendanceNote? note,
-        DateOnly? keptFrom, DateTimeOffset now, TimeSpan utcOffset, int lateAfterMinutes)
+        DateOnly? keptFrom, DateTimeOffset now, TimeSpan utcOffset, int lateAfterMinutes, bool suspended = false)
     {
         var today = DateOnly.FromDateTime(now.ToOffset(utcOffset).DateTime);
         var clocked = events.Where(e => e.EmployeeId == employee.Id && e.Day == day && e.VoidedAt is null).OrderBy(e => e.At).ToList();
@@ -432,7 +435,7 @@ public sealed record DayResult(DayStatus Status, DateTimeOffset? FirstIn, DateTi
         }
         else
         {
-            status = onLeave == 1 ? DayStatus.OnLeave : day >= today ? DayStatus.Expected : keptFrom is null || day < keptFrom ? DayStatus.NotKept : DayStatus.Absent;
+            status = onLeave == 1 ? DayStatus.OnLeave : suspended ? DayStatus.Suspended : day >= today ? DayStatus.Expected : keptFrom is null || day < keptFrom ? DayStatus.NotKept : DayStatus.Absent;
         }
 
         return new(status, firstIn, lastOut, Math.Round((decimal)worked.TotalHours, 2), hours is null ? 0 : onLeave, missingOut);

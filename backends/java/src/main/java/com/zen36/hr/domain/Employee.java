@@ -66,6 +66,10 @@ public class Employee extends AuditableEntity {
     @Column(name = "has_given_notice", nullable = false)
     private boolean hasGivenNotice;
 
+    /** They came back: the staff number they had before. */
+    @Column(name = "previous_code", length = 20)
+    private String previousCode;
+
     /** For the PAYE return and the yearly tax card. */
     @Column(name = "kra_pin", length = 11)
     private String kraPin;
@@ -92,6 +96,34 @@ public class Employee extends AuditableEntity {
         employee.hireDate = hireDate;
         employee.update(name, department, jobTitle, exitDate, basicSalary, null);
         return employee;
+    }
+
+    /**
+     * Somebody who left comes back: a new record, as leave, attendance and pay start again. What tells who they are moves over; the old record keeps the tax
+     * numbers its payslips were made with. Afterwards {@link #letGo} the old one, before the new one is saved.
+     */
+    public static Employee rehire(Employee old, String code, String department, String jobTitle, LocalDate hireDate, BigDecimal basicSalary) {
+        if (old.exitDate == null || !old.exitDate.isBefore(hireDate)) {
+            throw HrErrors.NOT_LEFT.toException();
+        }
+        var back = create(code, old.name, department, jobTitle, hireDate, null, basicSalary);
+        back.previousCode = old.code;
+        back.kraPin = old.kraPin;
+        back.idNumber = old.idNumber;
+        back.nssfNumber = old.nssfNumber;
+        back.shaNumber = old.shaNumber;
+        back.userName = old.userName;
+        back.phone = old.phone;
+        back.deviceNumber = old.deviceNumber;
+        back.mayWorkRemotely = old.mayWorkRemotely;
+        return back;
+    }
+
+    /** The user, phone and reader number belong to one record only. */
+    public void letGo() {
+        userName = null;
+        phone = null;
+        deviceNumber = null;
     }
 
     /** hired: only to correct it; null keeps the one on record. */
@@ -203,6 +235,8 @@ public class Employee extends AuditableEntity {
     public boolean isMayWorkRemotely() { return mayWorkRemotely; }
 
     public boolean isHasGivenNotice() { return hasGivenNotice; }
+
+    public String getPreviousCode() { return previousCode; }
 
     public String getKraPin() { return kraPin; }
 

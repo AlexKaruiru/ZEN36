@@ -119,12 +119,12 @@ public sealed class PayrollRun : ApprovableEntity
 }
 
 /// <summary>The working days of a month, and those of them that are not paid.</summary>
-public sealed record PayDays(decimal Working, decimal NotEmployed, decimal UnpaidLeave, decimal Absent)
+public sealed record PayDays(decimal Working, decimal NotEmployed, decimal UnpaidLeave, decimal Absent, decimal Suspended = 0)
 {
     public static readonly PayDays All = new(0, 0, 0, 0);
 
     /// <summary>What part of a monthly amount is due.</summary>
-    public decimal Share => Working == 0 ? 1 : Math.Max(0, Working - NotEmployed - UnpaidLeave - Absent) / Working;
+    public decimal Share => Working == 0 ? 1 : Math.Max(0, Working - NotEmployed - UnpaidLeave - Absent - Suspended) / Working;
 }
 
 /// <summary>To take from a final pay: something not given back.</summary>
@@ -140,7 +140,8 @@ public sealed class Payslip : Entity
     {
         if (days.Share < 1)
         {
-            (FullBasic, WorkingDays, NotEmployedDays, UnpaidLeaveDays, AbsentDays) = (employee.BasicSalary, days.Working, days.NotEmployed, days.UnpaidLeave, days.Absent);
+            (FullBasic, WorkingDays, NotEmployedDays, UnpaidLeaveDays, AbsentDays, SuspendedDays) =
+                (employee.BasicSalary, days.Working, days.NotEmployed, days.UnpaidLeave, days.Absent, days.Suspended);
         }
 
         RunId = runId;
@@ -181,6 +182,9 @@ public sealed class Payslip : Entity
     public decimal UnpaidLeaveDays { get; private set; }
 
     public decimal AbsentDays { get; private set; }
+
+    /// <summary>Whole days not paid: 10 days at half pay are 5.</summary>
+    public decimal SuspendedDays { get; private set; }
 
     public decimal Gross { get; private set; }
 

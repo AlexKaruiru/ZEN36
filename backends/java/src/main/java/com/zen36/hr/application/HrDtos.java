@@ -110,10 +110,11 @@ public final class HrDtos {
     }
 
     public record EmployeeDto(UUID id, String code, String name, String department, String jobTitle, LocalDate hireDate, LocalDate exitDate, BigDecimal basicSalary, boolean hasGivenNotice,
-                              TaxNumbersDto taxNumbers, List<EmployeePayItemDto> payItems) {
+                              TaxNumbersDto taxNumbers, List<EmployeePayItemDto> payItems, String previousCode) {
         static EmployeeDto of(Employee e) {
             return new EmployeeDto(e.getId(), e.getCode(), e.getName(), e.getDepartment(), e.getJobTitle(), e.getHireDate(), e.getExitDate(), e.getBasicSalary(), e.isHasGivenNotice(),
-                TaxNumbersDto.of(e), e.getPayItems().stream().sorted(Comparator.comparing(EmployeePayItem::getPayItemCode)).map(p -> new EmployeePayItemDto(p.getPayItemCode(), p.getAmount())).toList());
+                TaxNumbersDto.of(e), e.getPayItems().stream().sorted(Comparator.comparing(EmployeePayItem::getPayItemCode)).map(p -> new EmployeePayItemDto(p.getPayItemCode(), p.getAmount())).toList(),
+                e.getPreviousCode());
         }
     }
 
@@ -127,10 +128,11 @@ public final class HrDtos {
 
     public record PayslipDto(String employeeCode, String employeeName, BigDecimal basic, BigDecimal gross, BigDecimal taxable, BigDecimal deductions, BigDecimal employerCost,
                            BigDecimal net, BigDecimal fullBasic, BigDecimal workingDays, BigDecimal notEmployedDays, BigDecimal unpaidLeaveDays, BigDecimal absentDays,
-                           List<PayslipLineDto> lines) {
+                           BigDecimal suspendedDays, List<PayslipLineDto> lines) {
         static PayslipDto of(Payslip p) {
             return new PayslipDto(p.getEmployeeCode(), p.getEmployeeName(), p.getBasic(), p.getGross(), p.getTaxable(), p.getDeductions(), p.getEmployerCost(), p.getNet(),
-                p.getFullBasic(), p.getWorkingDays(), p.getNotEmployedDays(), p.getUnpaidLeaveDays(), p.getAbsentDays(), p.getLines().stream().map(PayslipLineDto::of).toList());
+                p.getFullBasic(), p.getWorkingDays(), p.getNotEmployedDays(), p.getUnpaidLeaveDays(), p.getAbsentDays(), p.getSuspendedDays(),
+                p.getLines().stream().map(PayslipLineDto::of).toList());
         }
     }
 

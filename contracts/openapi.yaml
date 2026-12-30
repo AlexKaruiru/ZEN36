@@ -4803,6 +4803,27 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/employees/{code}/rehire:
+    post:
+      tags: [hr]
+      operationId: rehireEmployee
+      summary: "Somebody who left comes back: a new record that points to the old one. Tax numbers and sign-in move over; the old record and its payslips stay."
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RehireRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/hr/employees/{code}/tax-card/{year}:
     get:
       tags: [hr]
@@ -5629,6 +5650,212 @@ paths:
             text/plain:
               schema: { type: string }
         "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/contracts:
+    get:
+      tags: [hr]
+      operationId: listStaffContracts
+      summary: "Employment contracts, newest first, and who works here without one."
+      parameters:
+        - { name: employee, in: query, schema: { type: string }, description: "Only of this staff number." }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffContractsDto" }
+    post:
+      tags: [hr]
+      operationId: addStaffContract
+      summary: "The first contract, or the next one: it takes over from its first day, whatever the one before said."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddStaffContractRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffContractDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/contracts/{id}:
+    put:
+      tags: [hr]
+      operationId: changeStaffContract
+      summary: "Only the latest of a person, and not once it is cancelled."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeStaffContractRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffContractDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/contracts/{id}/confirm:
+    post:
+      tags: [hr]
+      operationId: confirmStaffContract
+      summary: "The probation is passed."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmStaffContractRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffContractDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/contracts/{id}/cancel:
+    post:
+      tags: [hr]
+      operationId: cancelStaffContract
+      summary: "Entered by mistake. It stays on record; the one before counts again."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReasonRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffContractDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/suspensions:
+    get:
+      tags: [hr]
+      operationId: listSuspensions
+      summary: "Newest first."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SuspensionRowDto" } }
+    post:
+      tags: [hr]
+      operationId: suspendEmployee
+      summary: "Suspends somebody. Payroll pays the part given; the days stay unpaid until it ends."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuspendRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuspensionDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/suspensions/{id}:
+    get:
+      tags: [hr]
+      operationId: getSuspension
+      summary: "With what each month left unpaid."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuspensionDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [hr]
+      operationId: changeSuspension
+      summary: "Until it ends. The part that is paid cannot change once a month with it is paid: end it and enter another."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeSuspensionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuspensionDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/suspensions/{id}/end:
+    post:
+      tags: [hr]
+      operationId: endSuspension
+      summary: "The last day of it, and what came out."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EndSuspensionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuspensionDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/suspensions/{id}/cancel:
+    post:
+      tags: [hr]
+      operationId: cancelSuspension
+      summary: "Entered by mistake."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReasonRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuspensionDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/hr/leaving:
     get:
       tags: [hr]
@@ -14642,7 +14869,7 @@ components:
         amount: { type: [number, "null"] }
     EmployeeDto:
       type: object
-      required: [id, code, name, department, jobTitle, hireDate, exitDate, basicSalary, hasGivenNotice, taxNumbers, payItems]
+      required: [id, code, name, department, jobTitle, hireDate, exitDate, basicSalary, hasGivenNotice, taxNumbers, payItems, previousCode]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -14653,6 +14880,7 @@ components:
         exitDate: { type: [string, "null"], format: date }
         basicSalary: { type: number }
         hasGivenNotice: { type: boolean, description: "The last day comes from the notice and is changed there." }
+        previousCode: { type: [string, "null"], description: "Came back: the staff number they had before." }
         payItems: { type: array, items: { $ref: "#/components/schemas/EmployeePayItemDto" } }
         taxNumbers: { $ref: "#/components/schemas/TaxNumbersDto" }
     ClockDirection:
@@ -14669,7 +14897,7 @@ components:
       enum: [Present, Absent, Excused]
     DayStatus:
       type: string
-      enum: [Present, Late, Absent, Excused, OnLeave, Holiday, RestDay, Expected, NotEmployed, NotKept]
+      enum: [Present, Late, Absent, Excused, OnLeave, Holiday, RestDay, Expected, NotEmployed, NotKept, Suspended]
     WorkDayDto:
       type: object
       required: [day, from, to]
@@ -15072,6 +15300,162 @@ components:
       required: [reason]
       properties:
         reason: { type: string }
+    StaffContractKind:
+      type: string
+      enum: [Permanent, FixedTerm, Casual, Internship]
+    StaffContractState:
+      type: string
+      description: "Replaced: a later one took over. Ended: its last day passed, or the person left."
+      enum: [Coming, Running, Ended, Replaced, Cancelled]
+    StaffContractDto:
+      type: object
+      required: [id, number, employeeCode, employeeName, kind, startsOn, endsOn, lastDay, probationEndsOn, confirmedOn, confirmedBy, note, state, isLatest, stillHere, createdBy, cancelledAt, cancelledBy, cancelReason]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, description: "As CON-000001." }
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        kind: { $ref: "#/components/schemas/StaffContractKind" }
+        startsOn: { type: string, format: date }
+        endsOn: { type: [string, "null"], format: date, description: "As agreed; null: open-ended." }
+        lastDay: { type: [string, "null"], format: date, description: "When it really ends: earlier if a later contract took over or the person leaves." }
+        probationEndsOn: { type: [string, "null"], format: date }
+        confirmedOn: { type: [string, "null"], format: date }
+        confirmedBy: { type: [string, "null"] }
+        note: { type: [string, "null"] }
+        state: { $ref: "#/components/schemas/StaffContractState" }
+        isLatest: { type: boolean, description: "The one that can be changed or renewed." }
+        stillHere: { type: boolean, description: "It ended and the person still works here." }
+        createdBy: { type: string }
+        cancelledAt: { type: [string, "null"], format: date-time }
+        cancelledBy: { type: [string, "null"] }
+        cancelReason: { type: [string, "null"] }
+    StaffWithoutContractDto:
+      type: object
+      required: [employeeCode, employeeName, hireDate]
+      properties:
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        hireDate: { type: string, format: date }
+    StaffContractsDto:
+      type: object
+      required: [contracts, without, remindDays, mostProbationMonths]
+      properties:
+        contracts: { type: array, items: { $ref: "#/components/schemas/StaffContractDto" } }
+        without: { type: array, items: { $ref: "#/components/schemas/StaffWithoutContractDto" }, description: "Works here, and has no contract that counts." }
+        remindDays: { type: integer }
+        mostProbationMonths: { type: integer }
+    AddStaffContractRequest:
+      type: object
+      required: [employeeCode, kind, startsOn]
+      properties:
+        employeeCode: { type: string }
+        kind: { $ref: "#/components/schemas/StaffContractKind" }
+        startsOn: { type: string, format: date }
+        endsOn: { type: [string, "null"], format: date }
+        probationEndsOn: { type: [string, "null"], format: date }
+        note: { type: [string, "null"] }
+    ChangeStaffContractRequest:
+      type: object
+      required: [kind, startsOn]
+      properties:
+        kind: { $ref: "#/components/schemas/StaffContractKind" }
+        startsOn: { type: string, format: date }
+        endsOn: { type: [string, "null"], format: date }
+        probationEndsOn: { type: [string, "null"], format: date }
+        note: { type: [string, "null"] }
+    ConfirmStaffContractRequest:
+      type: object
+      required: [confirmedOn]
+      properties:
+        confirmedOn: { type: string, format: date }
+    SuspensionOutcome:
+      type: string
+      enum: [Cleared, Warned, Dismissed, Other]
+    SuspensionState:
+      type: string
+      enum: [Coming, Running, Ended, Cancelled]
+    SuspensionRowDto:
+      type: object
+      required: [id, number, employeeCode, employeeName, fromDate, expectedUntil, endedOn, payPercent, state, outcome]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, description: "As SUS-000001." }
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        fromDate: { type: string, format: date }
+        expectedUntil: { type: [string, "null"], format: date }
+        endedOn: { type: [string, "null"], format: date }
+        payPercent: { type: integer }
+        state: { $ref: "#/components/schemas/SuspensionState" }
+        outcome: { oneOf: [{ $ref: "#/components/schemas/SuspensionOutcome" }, { type: "null" }] }
+    SuspensionMonthDto:
+      type: object
+      required: [period, runNumber, days, withheld, counted]
+      properties:
+        period: { type: string, format: date }
+        runNumber: { type: string }
+        days: { type: number, description: "Whole days not paid; 0: the payroll was made before the suspension was entered." }
+        withheld: { type: number, description: "Of the basic salary." }
+        counted: { type: boolean, description: "The payroll was made after the suspension was entered: the part that is paid can no longer change." }
+    SuspensionDto:
+      type: object
+      required: [id, number, employeeCode, employeeName, fromDate, expectedUntil, endedOn, payPercent, closeSignIn, reason, state, outcome, endNote, months, createdBy, endedAt, endedBy, cancelledAt, cancelledBy, cancelReason]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        employeeCode: { type: string }
+        employeeName: { type: string }
+        fromDate: { type: string, format: date }
+        expectedUntil: { type: [string, "null"], format: date }
+        endedOn: { type: [string, "null"], format: date, description: "The last day of it." }
+        payPercent: { type: integer }
+        closeSignIn: { type: boolean }
+        reason: { type: string }
+        state: { $ref: "#/components/schemas/SuspensionState" }
+        outcome: { oneOf: [{ $ref: "#/components/schemas/SuspensionOutcome" }, { type: "null" }] }
+        endNote: { type: [string, "null"] }
+        months: { type: array, items: { $ref: "#/components/schemas/SuspensionMonthDto" } }
+        createdBy: { type: string }
+        endedAt: { type: [string, "null"], format: date-time }
+        endedBy: { type: [string, "null"] }
+        cancelledAt: { type: [string, "null"], format: date-time }
+        cancelledBy: { type: [string, "null"] }
+        cancelReason: { type: [string, "null"] }
+    SuspendRequest:
+      type: object
+      required: [employeeCode, fromDate, payPercent, closeSignIn, reason]
+      properties:
+        employeeCode: { type: string }
+        fromDate: { type: string, format: date }
+        expectedUntil: { type: [string, "null"], format: date }
+        payPercent: { type: integer, minimum: 0, maximum: 100 }
+        closeSignIn: { type: boolean, description: "They cannot sign in while it lasts." }
+        reason: { type: string }
+    ChangeSuspensionRequest:
+      type: object
+      required: [payPercent, closeSignIn, reason]
+      properties:
+        expectedUntil: { type: [string, "null"], format: date }
+        payPercent: { type: integer, minimum: 0, maximum: 100 }
+        closeSignIn: { type: boolean }
+        reason: { type: string }
+    EndSuspensionRequest:
+      type: object
+      required: [endedOn, outcome]
+      properties:
+        endedOn: { type: string, format: date }
+        outcome: { $ref: "#/components/schemas/SuspensionOutcome" }
+        note: { type: [string, "null"] }
+    RehireRequest:
+      type: object
+      required: [code, hireDate, basicSalary]
+      properties:
+        code: { type: string, description: "A new staff number." }
+        hireDate: { type: string, format: date }
+        department: { type: [string, "null"] }
+        jobTitle: { type: [string, "null"] }
+        basicSalary: { type: number }
     LeavingReason:
       type: string
       enum: [Resigned, ContractEnded, Retired, Redundant, Dismissed, Other]
@@ -15210,7 +15594,7 @@ components:
         amount: { type: number }
     PayslipDto:
       type: object
-      required: [employeeCode, employeeName, basic, gross, taxable, deductions, employerCost, net, fullBasic, workingDays, notEmployedDays, unpaidLeaveDays, absentDays, lines]
+      required: [employeeCode, employeeName, basic, gross, taxable, deductions, employerCost, net, fullBasic, workingDays, notEmployedDays, unpaidLeaveDays, absentDays, suspendedDays, lines]
       properties:
         employeeCode: { type: string }
         employeeName: { type: string }
@@ -15225,6 +15609,7 @@ components:
         notEmployedDays: { type: number }
         unpaidLeaveDays: { type: number }
         absentDays: { type: number }
+        suspendedDays: { type: number, description: "Whole days not paid: 10 days at half pay are 5." }
         lines: { type: array, items: { $ref: "#/components/schemas/PayslipLineDto" } }
     PayrollRunDto:
       type: object

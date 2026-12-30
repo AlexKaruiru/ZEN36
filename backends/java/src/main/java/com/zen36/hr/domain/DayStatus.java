@@ -13,5 +13,7 @@ public enum DayStatus {
     /** Before the first or after the last day of work here. */
     NotEmployed,
     /** A working day from before attendance was kept here: nobody was absent then. */
-    NotKept
+    NotKept,
+    /** May not work: a Suspension. */
+    Suspended
 }

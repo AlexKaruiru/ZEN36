@@ -44,7 +44,7 @@ public sealed record EmployeePayItemDto(string PayItemCode, decimal? Amount);
 
 public sealed record EmployeeDto(
     Guid Id, string Code, string Name, string? Department, string? JobTitle, DateOnly HireDate, DateOnly? ExitDate, decimal BasicSalary, bool HasGivenNotice,
-    TaxNumbersDto TaxNumbers, IReadOnlyList<EmployeePayItemDto> PayItems);
+    TaxNumbersDto TaxNumbers, IReadOnlyList<EmployeePayItemDto> PayItems, string? PreviousCode);
 
 public sealed record CreatePayrollRunRequest(DateOnly Period, DateOnly PayDate);
 
@@ -52,7 +52,7 @@ public sealed record PayslipLineDto(string PayItemCode, string PayItemName, PayI
 
 public sealed record PayslipDto(
     string EmployeeCode, string EmployeeName, decimal Basic, decimal Gross, decimal Taxable, decimal Deductions, decimal EmployerCost, decimal Net,
-    decimal? FullBasic, decimal WorkingDays, decimal NotEmployedDays, decimal UnpaidLeaveDays, decimal AbsentDays, IReadOnlyList<PayslipLineDto> Lines);
+    decimal? FullBasic, decimal WorkingDays, decimal NotEmployedDays, decimal UnpaidLeaveDays, decimal AbsentDays, decimal SuspendedDays, IReadOnlyList<PayslipLineDto> Lines);
 
 /// <summary><c>DepartureId</c>: the final pay of one person. <c>Held</c>, in a preview: who is left out as their pay waits for clearance.</summary>
 public sealed record PayrollRunDto(
@@ -72,7 +72,7 @@ internal static class HrMappings
 
     public static EmployeeDto ToDto(this Employee e) => new(
         e.Id, e.Code, e.Name, e.Department, e.JobTitle, e.HireDate, e.ExitDate, e.BasicSalary, e.HasGivenNotice,
-        new(e.KraPin, e.IdNumber, e.NssfNumber, e.ShaNumber), e.PayItems.OrderBy(p => p.PayItemCode, StringComparer.Ordinal).Select(p => new EmployeePayItemDto(p.PayItemCode, p.Amount)).ToList());
+        new(e.KraPin, e.IdNumber, e.NssfNumber, e.ShaNumber), e.PayItems.OrderBy(p => p.PayItemCode, StringComparer.Ordinal).Select(p => new EmployeePayItemDto(p.PayItemCode, p.Amount)).ToList(), e.PreviousCode);
 
     public static PayrollRunDto ToDto(this PayrollRun r, IReadOnlyList<string>? held = null) => new(
         r.Id, r.Number, r.Period, r.PayDate, r.GrossTotal, r.DeductionsTotal, r.EmployerCostTotal, r.NetTotal, r.JournalId, r.PostingError,
@@ -80,6 +80,6 @@ internal static class HrMappings
         r.Payslips.OrderBy(p => p.EmployeeCode, StringComparer.Ordinal).Select(ToDto).ToList());
 
     public static PayslipDto ToDto(this Payslip p) => new(
-        p.EmployeeCode, p.EmployeeName, p.Basic, p.Gross, p.Taxable, p.Deductions, p.EmployerCost, p.Net, p.FullBasic, p.WorkingDays, p.NotEmployedDays, p.UnpaidLeaveDays, p.AbsentDays,
+        p.EmployeeCode, p.EmployeeName, p.Basic, p.Gross, p.Taxable, p.Deductions, p.EmployerCost, p.Net, p.FullBasic, p.WorkingDays, p.NotEmployedDays, p.UnpaidLeaveDays, p.AbsentDays, p.SuspendedDays,
         p.Lines.OrderBy(l => l.LineNo).Select(l => new PayslipLineDto(l.PayItemCode, l.PayItemName, l.Kind, l.Amount)).ToList());
 }

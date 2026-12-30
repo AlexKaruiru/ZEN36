@@ -24,6 +24,7 @@ import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.security.TokenService;
 import com.zen36.sharedkernel.Error;
 import com.zen36.sharedkernel.Ids;
+import com.zen36.sharedkernel.SignInGate;
 import jakarta.persistence.EntityManager;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
@@ -59,11 +60,12 @@ public class AuthService {
     private final ModuleRegistry registry;
     private final Live<IamOptions> options;
     private final OrganisationService organisation;
+    private final List<SignInGate> gates;
     private final PasswordHasher hasher;
 
     public AuthService(UserRepository users, RoleRepository roles, CredentialRepository credentials, RefreshTokenRepository refreshTokens,
                        PasswordHistoryRepository history, EntityManager em, TokenService tokens, ModuleRegistry registry, Live<IamOptions> options,
-                       OrganisationService organisation) {
+                       OrganisationService organisation, List<SignInGate> gates) {
         this.users = users;
         this.roles = roles;
         this.credentials = credentials;
@@ -74,6 +76,7 @@ public class AuthService {
         this.registry = registry;
         this.options = options;
         this.organisation = organisation;
+        this.gates = gates;
         this.hasher = new PasswordHasher(options.get().passwordHashIterations());
     }
 
@@ -111,6 +114,10 @@ public class AuthService {
         if (!user.canSignIn()) {
             throw IdentityErrors.ACCOUNT_INACTIVE.toException();
         }
+        if (isClosed(user)) {
+            em.persist(new SecurityEvent(SecurityEvent.Kind.LoginFailed, user.getId(), user.getUserName(), null, ip, "Left or suspended", now));
+            throw IdentityErrors.ACCOUNT_CLOSED.toException();
+        }
         if (check.needsRehash()) {
             credential.rehash(hasher.hash(password));
         }
@@ -118,6 +125,9 @@ public class AuthService {
         em.persist(new SecurityEvent(SecurityEvent.Kind.LoginSucceeded, user.getId(), user.getUserName(), null, ip, null, now));
         return issue(user, credential, Ids.newId());
     }
+
+    /** Another module says that this person must not sign in now. */
+    boolean isClosed(AppUser user) { return gates.stream().anyMatch(g -> g.isClosed(user.getUserName().toLowerCase())); }
 
     public TokenResponse refresh(RefreshRequest request) {
         var now = now();
@@ -137,7 +147,7 @@ public class AuthService {
         }
 
         var credential = credentials.findById(token.getUserId()).orElse(null);
-        if (!token.isActive(now) || user == null || !user.canSignIn() || credential == null || credential.isLocked()) {
+        if (!token.isActive(now) || user == null || !user.canSignIn() || credential == null || credential.isLocked() || isClosed(user)) {
             throw IdentityErrors.REFRESH_INVALID.toException();
         }
 

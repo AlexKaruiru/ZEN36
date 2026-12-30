@@ -133,6 +133,25 @@ public static class HrErrors
 
     public static readonly Error ChargeAccountNotSet = Error.Rule("hr.charge_account_not_set", "Choose the account for things not returned in the settings (HR and payroll) first.");
 
+    public static readonly Error OwnRecord = Error.Rule("hr.own_record", "Somebody else has to handle your own contract or suspension.");
+
+    public static readonly Error Suspended = Error.Rule("hr.suspended", "You are suspended and cannot clock in. Ask HR.");
+
+    public static readonly Error SuspensionPayFixed = Error.Conflict(
+        "hr.suspension_pay_fixed", "A month of this suspension has been paid: the part that is paid can no longer change. End it, then enter another.");
+
+    public static readonly Error NotLeft = Error.Conflict("hr.not_left", "They can only come back after their last day of work.");
+
+    public static Error AlreadyBack(string code) => Error.Conflict("hr.already_back", $"They are back already, with staff number {code}.");
+
+    public static Error ContractClosed(string number) => Error.Conflict("hr.contract_closed", $"{number} was cancelled, or a later contract took over: it cannot change.");
+
+    public static Error ContractConfirmed(string number) => Error.Conflict("hr.contract_confirmed", $"{number} has no probation that is open.");
+
+    public static Error SuspensionClosed(string number) => Error.Conflict("hr.suspension_closed", $"{number} has ended or was cancelled and cannot change.");
+
+    public static Error SuspensionClash(string number) => Error.Conflict("hr.suspension_clash", $"{number} is not over by then: end it first.");
+
     public static Error LeavingClosed(string number) => Error.Conflict("hr.leaving_closed", $"{number} is cleared or withdrawn and cannot change.");
 
     public static Error NoticeExists(string name) => Error.Conflict("hr.notice_exists", $"{name} has given notice already.");

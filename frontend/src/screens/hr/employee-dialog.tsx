@@ -9,7 +9,7 @@ import { msg } from "@/lib/i18n/msg";
 import { refresh, useEmployees } from "./shared";
 
 /** Free text, with what other employees have to choose from: the same department is then written the same way. */
-function UsedBefore({
+export function UsedBefore({
   field,
   value,
   onChange,

@@ -280,6 +280,11 @@ public sealed class ClockService(
             return HrErrors.LeaveNotEmployed(employee.Name);
         }
 
+        if (direction == ClockDirection.In && (await records.ListAsync<Suspension>(s => s.EmployeeId == employee.Id && s.CancelledAt == null, ct)).Any(s => s.Covers(Local(now))))
+        {
+            return HrErrors.Suspended;
+        }
+
         var saved = await SaveAsync(employee, now, direction, source, strict: true, ct);
         return saved.IsFailure ? saved.Error : new ClockedDto(employee.Name, saved.Value!.Direction, saved.Value.At);
     }

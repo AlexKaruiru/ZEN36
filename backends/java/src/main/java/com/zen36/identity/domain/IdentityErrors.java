@@ -66,6 +66,7 @@ public final class IdentityErrors {
 
     public static Error hookDeliveryNotFound(UUID id) { return Error.notFound("iam.hook_delivery_not_found", "Delivery " + id + " was not found."); }
 
+    public static final Error ACCOUNT_CLOSED = Error.unauthorized("iam.account_closed", "This account is closed while you do not work here. Ask HR.");
     public static final Error ACCOUNT_INACTIVE = Error.unauthorized("iam.account_inactive", "The account is disabled or not approved yet.");
     public static final Error REFRESH_INVALID = Error.unauthorized("iam.refresh_invalid", "The refresh token is not valid. Sign in again.");
     public static final Error SESSION_EXPIRED = Error.unauthorized("iam.session_expired", "Session ended (inactive too long, or older than the session limit). Sign in again.");

@@ -43,6 +43,8 @@ public sealed class HrModule : IModule
         Setting.Flag("Hr:ClockWith:Card", ClockWith.Card), Setting.Flag("Hr:ClockWith:Ussd", ClockWith.Ussd),
         Setting.Flag("Hr:PayOnlyDaysEmployed", true), Setting.Flag("Hr:DeductUnpaidLeave", true), Setting.Flag("Hr:DeductAbsence", false),
         Setting.Flag("Hr:HoldPayOnNotice", false), Setting.Account("Hr:NotReturnedAccountCode", "Income"), Setting.Flag("Hr:LimitDeductions", true),
+        Setting.Flag("Hr:CloseSignInAfterLeaving", true), Setting.Number("Hr:RemindDays", new HrOptions().RemindDays, 0, 366),
+        Setting.Number("Hr:MostProbationMonths", new HrOptions().MostProbationMonths, 0, 60),
         Setting.Number("Hr:LateAfterMinutes", new HrOptions().LateAfterMinutes, 0, 240),
     ];
 
@@ -64,6 +66,10 @@ public sealed class HrModule : IModule
         services.AddScoped<IHrSetupService, HrSetupService>();
         services.AddScoped<IImportTarget>(sp => new ImportTarget<CreateEmployeeRequest>("employees", sp.GetRequiredService<IHrSetupService>().ImportEmployeesAsync));
         services.AddScoped<LeavingService>();
+        services.AddScoped<StaffContractService>();
+        services.AddScoped<SuspensionService>();
+        services.AddScoped<ISignInGate, StaffSignInGate>();
+        services.AddScoped<IReminderSource, HrReminders>();
         services.AddScoped<IPayrollService, PayrollService>();
         services.AddScoped<PayrollReturnsService>();
         services.AddScoped<Zen36.SharedKernel.Payroll.IPayrollTaxSource, PayrollTaxSource>();

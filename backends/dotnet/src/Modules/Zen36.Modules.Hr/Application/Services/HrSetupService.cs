@@ -162,6 +162,35 @@ public sealed class HrSetupService(IHrRepository store, IChartOfAccounts chart, 
         return employee.ToDto();
     }
 
+    public Task<Result<EmployeeDto>> RehireAsync(string code, RehireRequest request, CancellationToken cancellationToken) => unitOfWork.InTransactionAsync<EmployeeDto>(async ct =>
+    {
+        if (await store.GetEmployeeAsync(Norm(code), true, ct) is not { } old)
+        {
+            return HrErrors.EmployeeNotFound(Norm(code));
+        }
+
+        var staff = await store.ListEmployeesAsync(ct);
+        if (staff.FirstOrDefault(e => e.PreviousCode == old.Code) is { } back)
+        {
+            return HrErrors.AlreadyBack(back.Code);
+        }
+
+        var made = Employee.Rehire(old, request.Code, request.Department, request.JobTitle, request.HireDate, request.BasicSalary);
+        if (made.IsFailure)
+        {
+            return made.Error;
+        }
+
+        if (staff.Any(e => e.Code == made.Value.Code))
+        {
+            return HrErrors.EmployeeExists(made.Value.Code);
+        }
+
+        await unitOfWork.SaveChangesAsync(ct); // the old record lets go of the user and phone first: each belongs to one
+        store.Add(made.Value);
+        return await unitOfWork.TrySaveChangesAsync(ct) ? made.Value.ToDto() : HrErrors.Busy;
+    }, cancellationToken);
+
     public async Task<Result<EmployeeDto>> SetTaxNumbersAsync(string code, TaxNumbersDto request, CancellationToken cancellationToken)
     {
         if (await store.GetEmployeeAsync(Norm(code), true, cancellationToken) is not { } employee)

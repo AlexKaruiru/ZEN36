@@ -515,16 +515,37 @@ People, leave, attendance and pay, with the Kenyan deductions.
 2. Another person approves; journals and payslips are made.
 3. Payroll returns: the monthly lists for KRA, NSSF, SHA and housing levy.
 
+### Contracts
+
+1. Contracts, New contract: person, kind, first and last day, and when probation ends. A permanent contract has no last day.
+2. On the page of the person: **Probation passed**, **Change contract**, or **Renew or new terms**. A renewal takes over from its first day; the older contracts stay as history.
+3. HR is reminded 30 days before a contract or a probation ends (setting).
+4. A contract that ended does not stop the pay by itself. The list "Ended, still working" shows who works on without one: renew it, or **Enter leaving**.
+
+### Suspend somebody
+
+1. Suspensions, Suspend somebody: from when, why, what part of the pay they keep, and whether they may still sign in.
+2. Meanwhile they cannot clock in, are not counted absent, and payroll pays only that part of those days.
+3. **End suspension** with the last day and the outcome. Dismissed: enter the leaving from the same page. Nothing found: the page says how much was kept back; pay it with a pay item for one month.
+
 ### Somebody leaves
+
+Nobody is ever deleted: the record stays, with its payslips.
 
 1. Leaving, New: last day and notice.
 2. Tick what was given back. The final pay takes off what was not.
+3. From the day after the last day their user cannot sign in any more (setting).
+
+### Somebody comes back
+
+On the page of whoever left: **Hire again**, with a new staff number. Tax numbers, phone and user come along; both records show each other.
 
 ## What the system makes sure of
 
 - Rates are data with a date: a new rate counts from its month, and old months stay as they were.
 - Joiners and leavers are paid for their days (setting).
 - What a leaver did not give back is taken only until all deductions reach two thirds of the pay (setting).
+- Nobody can change their own contract or suspension.
 - Whoever enters something cannot approve it. A correction makes the corrector the maker.
 
 ## Papers, lists and reports

@@ -50,7 +50,7 @@ public sealed class AttendanceService(
         var working = Days(period).Where(d => facts.Calendar.HoursOn(d) is not null).ToList();
         return e =>
         {
-            decimal notEmployed = 0, leaveDays = 0, absent = 0;
+            decimal notEmployed = 0, leaveDays = 0, absent = 0, suspended = 0;
             foreach (var day in working)
             {
                 if (day < e.HireDate || day > e.ExitDate)
@@ -60,11 +60,18 @@ public sealed class AttendanceService(
                 }
 
                 var given = facts.Leave[e.Id].Where(l => l.IsGiven && l.FromDate <= day && l.ToDate >= day).ToList();
-                leaveDays += rules.DeductUnpaidLeave ? Math.Min(1, given.Where(l => unpaid.Contains(l.TypeId)).Sum(l => l.Portion)) : 0;
+                var onUnpaidLeave = rules.DeductUnpaidLeave ? Math.Min(1, given.Where(l => unpaid.Contains(l.TypeId)).Sum(l => l.Portion)) : 0;
+                leaveDays += onUnpaidLeave;
+                if (facts.SuspendedOn(e.Id, day) is { } suspension)
+                {
+                    suspended += suspension.UnpaidPart * (1 - onUnpaidLeave); // never absent as well
+                    continue;
+                }
+
                 absent += rules.DeductAbsence && facts.Of(e, day).Status == DayStatus.Absent ? 1 - Math.Min(1, given.Sum(l => l.Portion)) : 0;
             }
 
-            return new(working.Count, notEmployed, leaveDays, absent);
+            return new(working.Count, notEmployed, leaveDays, absent, decimal.Round(suspended, 2, MidpointRounding.AwayFromZero));
         };
     }
 
@@ -197,16 +204,20 @@ public sealed class AttendanceService(
         (await records.ListAsync<ClockEvent>(e => e.Day >= from && e.Day <= to && (employeeId == null || e.EmployeeId == employeeId), ct)).ToLookup(e => e.EmployeeId),
         (await records.ListAsync<LeaveRequest>(l => l.FromDate <= to && l.ToDate >= from && (employeeId == null || l.EmployeeId == employeeId), ct)).ToLookup(l => l.EmployeeId),
         (await records.ListAsync<AttendanceNote>(n => n.Day >= from && n.Day <= to && (employeeId == null || n.EmployeeId == employeeId), ct)).ToDictionary(n => (n.EmployeeId, n.Day)),
+        (await records.ListAsync<Suspension>(s => s.CancelledAt == null && s.FromDate <= to && (s.EndedOn == null || s.EndedOn >= from) && (employeeId == null || s.EmployeeId == employeeId), ct)).ToLookup(s => s.EmployeeId),
         await records.FirstDayKeptAsync(ct), clock.UtcNow, options.Value);
 
     private sealed record Facts(
-        WorkCalendar Calendar, ILookup<Guid, ClockEvent> Events, ILookup<Guid, LeaveRequest> Leave, Dictionary<(Guid, DateOnly), AttendanceNote> Notes, DateOnly? KeptFrom,
+        WorkCalendar Calendar, ILookup<Guid, ClockEvent> Events, ILookup<Guid, LeaveRequest> Leave, Dictionary<(Guid, DateOnly), AttendanceNote> Notes,
+        ILookup<Guid, Suspension> Suspensions, DateOnly? KeptFrom,
         DateTimeOffset Now, HrOptions Options)
     {
+        public Suspension? SuspendedOn(Guid employeeId, DateOnly day) => Suspensions[employeeId].FirstOrDefault(s => s.Covers(day));
+
         public AttendanceDayDto Of(Employee e, DateOnly day)
         {
             var note = Notes.GetValueOrDefault((e.Id, day));
-            var d = DayResult.Of(e, day, Calendar, Events[e.Id], Leave[e.Id], note, KeptFrom, Now, Options.UtcOffset, Options.LateAfterMinutes);
+            var d = DayResult.Of(e, day, Calendar, Events[e.Id], Leave[e.Id], note, KeptFrom, Now, Options.UtcOffset, Options.LateAfterMinutes, SuspendedOn(e.Id, day) is not null);
             var methods = Events[e.Id].Where(x => x.Day == day && x.VoidedAt is null).Select(x => x.Method).Distinct().Order().ToList();
             return new(day, d.Status, d.FirstIn, d.LastOut, d.Hours, d.LeaveDays, d.MissingOut, methods, note?.Mark, note?.Note);
         }

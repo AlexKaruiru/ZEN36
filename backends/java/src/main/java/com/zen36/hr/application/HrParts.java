@@ -33,6 +33,7 @@ class HrParts implements ModuleParts {
             SettingDefinition.flag("Hr:ClockWith:Card", false), SettingDefinition.flag("Hr:ClockWith:Ussd", false),
             SettingDefinition.flag("Hr:PayOnlyDaysEmployed", true), SettingDefinition.flag("Hr:DeductUnpaidLeave", true), SettingDefinition.flag("Hr:DeductAbsence", false),
             SettingDefinition.flag("Hr:HoldPayOnNotice", false), SettingDefinition.account("Hr:NotReturnedAccountCode", "Income"), SettingDefinition.flag("Hr:LimitDeductions", true),
+            SettingDefinition.flag("Hr:CloseSignInAfterLeaving", true), SettingDefinition.number("Hr:RemindDays", 30, 0, 366), SettingDefinition.number("Hr:MostProbationMonths", 12, 0, 60),
             SettingDefinition.number("Hr:LateAfterMinutes", 10, 0, 240));
     }
 

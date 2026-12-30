@@ -3,6 +3,7 @@ package com.zen36.hr.application;
 import static com.zen36.sharedkernel.Checks.code;
 
 import com.zen36.hr.application.HrDtos.*;
+import com.zen36.hr.application.StaffContractDtos.RehireRequest;
 import com.zen36.hr.domain.*;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.ledger.contracts.AccountChecks;
@@ -135,6 +136,24 @@ public class HrSetupService {
         employee.update(r.name(), r.department(), r.jobTitle(), r.exitDate(), r.basicSalary(), r.hireDate());
         store.flush();
         return EmployeeDto.of(employee);
+    }
+
+    /** Somebody who left comes back, with a new staff number that points to the old one. */
+    public EmployeeDto rehire(String code, RehireRequest r) {
+        var old = employee(store, code);
+        var again = store.first(Employee.class, "select e from Employee e where e.previousCode = ?1", old.getCode());
+        if (again != null) {
+            throw HrErrors.alreadyBack(again.getCode()).toException();
+        }
+        var back = Employee.rehire(old, r.code(), r.department(), r.jobTitle(), r.hireDate(), r.basicSalary());
+        if (store.byCode(Employee.class, back.getCode()) != null) {
+            throw HrErrors.employeeExists(back.getCode()).toException();
+        }
+        old.letGo();
+        store.flush();
+        store.add(back);
+        store.flushOr(HrErrors.BUSY);
+        return EmployeeDto.of(back);
     }
 
     /** Somebody hired again has a new record with the same numbers: only those who have not left count as others. */

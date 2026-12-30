@@ -49,6 +49,10 @@ public class Payslip {
     @Column(name = "absent_days", nullable = false, precision = 7, scale = 2)
     private BigDecimal absentDays = BigDecimal.ZERO;
 
+    /** Whole days not paid: 10 days at half pay are 5. */
+    @Column(name = "suspended_days", nullable = false, precision = 7, scale = 2)
+    private BigDecimal suspendedDays = BigDecimal.ZERO;
+
     @Column(name = "gross", nullable = false, precision = 19, scale = 4)
     private BigDecimal gross = BigDecimal.ZERO;
 
@@ -78,6 +82,7 @@ public class Payslip {
             notEmployedDays = days.notEmployed();
             unpaidLeaveDays = days.unpaidLeave();
             absentDays = days.absent();
+            suspendedDays = days.suspended();
         }
         employeeId = employee.getId();
         employeeCode = employee.getCode();
@@ -121,6 +126,8 @@ public class Payslip {
     public BigDecimal getUnpaidLeaveDays() { return unpaidLeaveDays; }
 
     public BigDecimal getAbsentDays() { return absentDays; }
+
+    public BigDecimal getSuspendedDays() { return suspendedDays; }
 
     public BigDecimal getGross() { return gross; }
 

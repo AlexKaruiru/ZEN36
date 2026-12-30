@@ -294,6 +294,10 @@ public class ClockService {
         if (!employee.isEmployedOn(options.get().dayOf(now))) {
             throw HrErrors.leaveNotEmployed(employee.getName()).toException();
         }
+        if (direction == ClockDirection.In && store.list(Suspension.class, "select s from Suspension s where s.employeeId = ?1 and s.cancelledAt is null", employee.getId()).stream()
+            .anyMatch(s -> s.covers(options.get().dayOf(now)))) {
+            throw HrErrors.SUSPENDED.toException();
+        }
         var saved = save(employee, now, direction, source, true);
         return new ClockedDto(employee.getName(), saved.getDirection(), saved.getAt());
     }

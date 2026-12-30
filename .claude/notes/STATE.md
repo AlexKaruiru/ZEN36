@@ -3,7 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), next FD-05 (credit control, reserved stock); the user also asked about employment contracts and suspension (HR-53 to HR-55, open). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), next FD-05 (credit control, reserved stock); staff contracts, suspension and coming back are done (HR-53 to HR-55). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -563,9 +563,15 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | HR-50 | Attendance: no rate limit on device calls | open | – | open |
 | HR-51 | Attendance: the duty rosters of education and hospital do not read leave | open | – | open |
 | HR-52 | Rest of HR scope: org structure, performance, training, discipline | open | open | open |
-| HR-53 | Employment contracts (asked by the user 2026-12-30): kind (permanent, fixed term, casual, intern), start and end, probation, renewals with their history and salary, the signed paper, a reminder before the end. Today only hire date, last day and the reason for leaving | open | open | open |
-| HR-54 | Suspension (asked by the user 2026-12-30): from and to, reason, with full, part or no pay in payroll, no clocking, the outcome (back to work or leaves) | open | open | open |
-| HR-55 | Somebody comes back after clearance: today a new staff number, not linked to the earlier record | open | open | open |
+| HR-53 | Employment contracts: kind, first and last day, probation, renewals with their history, reminders. The signed paper and the template: HR-56 | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
+| HR-54 | Suspension on full, part or no pay: payroll, clock, attendance and sign-in go by it; the outcome leads to the leaving | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
+| HR-55 | Somebody comes back: new staff number that points to the earlier record | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
+| HR-56 | Contract papers (asked by the user 2026-12-30): the company's template with stamp or watermark, and the signed copy of each contract, kept in HR and seen only with HR rights | open | open | open |
+| HR-57 | Pay kept back in a suspension is not paid back by itself when nothing is found (a fixed pay item for one month does it) | open | open | – |
+| HR-58 | Import of contracts from Excel; many contracts at once | open | open | open |
+| HR-59 | What a contract said before a change is only in the audit log, not on the screen; salary is not part of the contract | open | open | open |
+| HR-60 | The user list does not show that an account is closed because the person left or is suspended | open | open | open |
+| HR-61 | Somebody whose first day is still to come shows as "Working" in the list of employees | – | – | open |
 
 **Tax (tax)** · Java: 20 of 20 routes
 
@@ -735,7 +741,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | BK-11 | Scheduled sync and process jobs (today API calls), same-day leaver alerts (needs notifications), dormant-user and password-age reports from the core | open | open | open |
 | BK-12 | Periodic access recertification (managers confirm their staff's roles), segregation-of-duties rules (role pairs no one may hold), temporary/acting roles with an end date | open | open | open |
 | BK-13 | HR employee branch field (today branch comes from the department org unit or the default) | open | open | open |
-| BK-14 | Link ERP `iam` users to staff so leavers lose ERP access too | open | open | open |
+| BK-14 | Leavers and suspended staff lose access: their user cannot sign in or go on with a session (setting `Hr:CloseSignInAfterLeaving`) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | BK-15 | Bank-specific setup template (chart of accounts, posting rules, roles, wording) and regulator reports (CBK) fed from the ERP side | open | open | open |
 
 **Staff tickets (desk)** · Java: 21 of 21 routes

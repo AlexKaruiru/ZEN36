@@ -107,6 +107,15 @@ public sealed class EmployeesController(IHrSetupService setup, IPayrollService p
     public async Task<ActionResult<IReadOnlyList<EmployeePayslipDto>>> Payslips(string code, CancellationToken cancellationToken) =>
         Respond(await payroll.ListPayslipsAsync(code, cancellationToken));
 
+    /// <summary>Somebody who left comes back, with a new staff number that points to the old one.</summary>
+    [RequirePermission("hr.employees.edit")]
+    [HttpPost("{code}/rehire")]
+    public async Task<ActionResult<EmployeeDto>> Rehire(string code, RehireRequest request, CancellationToken cancellationToken)
+    {
+        var result = await setup.RehireAsync(code, request, cancellationToken);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
+    }
+
     /// <summary>KRA PIN, ID, NSSF and SHA numbers, for the returns.</summary>
     [RequirePermission("hr.employees.edit")]
     [HttpPut("{code}/tax-numbers")]

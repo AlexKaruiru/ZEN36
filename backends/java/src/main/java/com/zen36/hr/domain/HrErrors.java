@@ -136,6 +136,25 @@ public final class HrErrors {
 
     public static final Error CHARGE_ACCOUNT_NOT_SET = Error.rule("hr.charge_account_not_set", "Choose the account for things not returned in the settings (HR and payroll) first.");
 
+    public static final Error OWN_RECORD = Error.rule("hr.own_record", "Somebody else has to handle your own contract or suspension.");
+
+    public static final Error SUSPENDED = Error.rule("hr.suspended", "You are suspended and cannot clock in. Ask HR.");
+
+    public static final Error SUSPENSION_PAY_FIXED = Error.conflict("hr.suspension_pay_fixed",
+        "A month of this suspension has been paid: the part that is paid can no longer change. End it, then enter another.");
+
+    public static final Error NOT_LEFT = Error.conflict("hr.not_left", "They can only come back after their last day of work.");
+
+    public static Error alreadyBack(String code) { return Error.conflict("hr.already_back", "They are back already, with staff number " + code + "."); }
+
+    public static Error contractClosed(String number) { return Error.conflict("hr.contract_closed", number + " was cancelled, or a later contract took over: it cannot change."); }
+
+    public static Error contractConfirmed(String number) { return Error.conflict("hr.contract_confirmed", number + " has no probation that is open."); }
+
+    public static Error suspensionClosed(String number) { return Error.conflict("hr.suspension_closed", number + " has ended or was cancelled and cannot change."); }
+
+    public static Error suspensionClash(String number) { return Error.conflict("hr.suspension_clash", number + " is not over by then: end it first."); }
+
     public static Error leavingClosed(String number) { return Error.conflict("hr.leaving_closed", number + " is cleared or withdrawn and cannot change."); }
 
     public static Error noticeExists(String name) { return Error.conflict("hr.notice_exists", name + " has given notice already."); }

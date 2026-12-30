@@ -16,7 +16,7 @@ public record DayResult(DayStatus status, OffsetDateTime firstIn, OffsetDateTime
     public record Rules(WorkCalendar calendar, LocalDate keptFrom, OffsetDateTime now, ZoneOffset wallClock, int lateAfterMinutes) { }
 
     /** One person's records: clockings and leave of any day, HR's note on this day or null. */
-    public record Known(List<ClockEvent> events, List<LeaveRequest> leave, AttendanceNote note) { }
+    public record Known(List<ClockEvent> events, List<LeaveRequest> leave, AttendanceNote note, boolean suspended) { }
 
     /** What a day was, from the clock, the leave, the calendar and what HR says (which wins). */
     public static DayResult of(Employee employee, LocalDate day, Known known, Rules rules) {
@@ -36,16 +36,16 @@ public record DayResult(DayStatus status, OffsetDateTime firstIn, OffsetDateTime
         }
         var missingOut = open != null && Duration.between(open, rules.now()).compareTo(ClockEvent.LONGEST_SHIFT) > 0; // still at work is not a missing out
         var hours = rules.calendar().hoursOn(day);
-        return new DayResult(status(employee, day, known.note(), !clocked.isEmpty(), firstIn, onLeave, hours, rules), firstIn, lastOut,
+        return new DayResult(status(employee, day, known, !clocked.isEmpty(), firstIn, onLeave, hours, rules), firstIn, lastOut,
             BigDecimal.valueOf(worked.toMillis()).divide(BigDecimal.valueOf(3_600_000), 2, RoundingMode.HALF_EVEN), hours == null ? BigDecimal.ZERO : onLeave, missingOut);
     }
 
-    private static DayStatus status(Employee employee, LocalDate day, AttendanceNote note, boolean clocked, OffsetDateTime firstIn, BigDecimal onLeave, WorkCalendar.Hours hours, Rules rules) {
+    private static DayStatus status(Employee employee, LocalDate day, Known known, boolean clocked, OffsetDateTime firstIn, BigDecimal onLeave, WorkCalendar.Hours hours, Rules rules) {
         if (!employee.isEmployedOn(day)) {
             return DayStatus.NotEmployed;
         }
-        if (note != null) {
-            return DayStatus.valueOf(note.getMark().name());
+        if (known.note() != null) {
+            return DayStatus.valueOf(known.note().getMark().name());
         }
         if (clocked) {
             var late = hours != null && onLeave.signum() == 0 && firstIn != null && firstIn.isAfter(day.atTime(hours.from()).atOffset(rules.wallClock()).plusMinutes(rules.lateAfterMinutes()));
@@ -56,6 +56,9 @@ public record DayResult(DayStatus status, OffsetDateTime firstIn, OffsetDateTime
         }
         if (onLeave.compareTo(BigDecimal.ONE) == 0) {
             return DayStatus.OnLeave;
+        }
+        if (known.suspended()) {
+            return DayStatus.Suspended;
         }
         if (!day.isBefore(rules.now().withOffsetSameInstant(rules.wallClock()).toLocalDate())) {
             return DayStatus.Expected;

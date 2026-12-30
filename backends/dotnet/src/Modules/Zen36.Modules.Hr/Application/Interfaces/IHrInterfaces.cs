@@ -96,6 +96,8 @@ public interface IHrSetupService
 
     Task<Result<EmployeeDto>> UpdateEmployeeAsync(string code, UpdateEmployeeRequest request, CancellationToken cancellationToken);
 
+    Task<Result<EmployeeDto>> RehireAsync(string code, RehireRequest request, CancellationToken cancellationToken);
+
     Task<Result<EmployeeDto>> SetTaxNumbersAsync(string code, TaxNumbersDto request, CancellationToken cancellationToken);
 
     Task<Result<EmployeeDto>> SetEmployeePayItemsAsync(string code, SetEmployeePayItemsRequest request, CancellationToken cancellationToken);

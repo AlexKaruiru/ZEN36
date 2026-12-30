@@ -16,15 +16,17 @@ import {
   PageHeader,
   Tabs,
 } from "@/components/ui";
-import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
+import { ScreenLink, useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { type Employee, type EmployeePayslip, type PayItem, payrollApi } from "@/lib/api/hr/payroll";
 import { formatDate, formatMoney, formatMonth } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { ContractsTab } from "./contract-parts";
 import { EmployeeDialog } from "./employee-dialog";
 import { EmployeeItemsDialog } from "./employee-items-dialog";
 import { EmployeeBadge } from "./employees";
 import { NoticeDialog } from "./leaving-parts";
-import { hasLeft, howText, paths, usePayItems } from "./shared";
+import { RehireDialog } from "./rehire-dialog";
+import { hasLeft, howText, paths, useEmployees, usePayItems } from "./shared";
 import { TaxCardTab } from "./tax-card";
 import { TaxNumbersDialog, taxNumberFields } from "./tax-numbers";
 
@@ -46,6 +48,9 @@ function EmployeePage({ employee }: { employee: Employee }) {
   const [editing, setEditing] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [numbers, setNumbers] = useState(false);
+  const [rehiring, setRehiring] = useState(false);
+  const { data: staff } = useEmployees();
+  const again = staff?.find((e) => e.previousCode === employee.code);
   return (
     <>
       <PageHeader
@@ -62,6 +67,9 @@ function EmployeePage({ employee }: { employee: Employee }) {
               <Button variant="secondary" onClick={() => setLeaving(true)}>
                 {msg("hr.leaving.enter")}
               </Button>
+            )}
+            {canEdit && staff && !again && hasLeft(employee) && (
+              <Button onClick={() => setRehiring(true)}>{msg("hr.rehire")}</Button>
             )}
             {canEdit && (
               <Button variant="secondary" onClick={() => setNumbers(true)}>
@@ -86,6 +94,11 @@ function EmployeePage({ employee }: { employee: Employee }) {
                 { label: msg("hr.jobTitle"), value: employee.jobTitle },
                 { label: msg("hr.hired"), value: formatDate(employee.hireDate) },
                 { label: msg("hr.lastDay"), value: employee.exitDate && formatDate(employee.exitDate) },
+                {
+                  label: msg("hr.rehire.before"),
+                  value: employee.previousCode && <PersonLink code={employee.previousCode} />,
+                },
+                { label: msg("hr.rehire.after"), value: again && <PersonLink code={again.code} /> },
                 ...taxNumberFields.map((key) => ({
                   label: msg(`hr.${key}`),
                   value: employee.taxNumbers[key],
@@ -94,20 +107,37 @@ function EmployeePage({ employee }: { employee: Employee }) {
             />
           </CardBody>
         </Card>
-        {seesPay && (
-          <Tabs
-            tabs={[
-              { id: "items", label: msg("menu.hr.pay_items"), content: <Items employee={employee} /> },
-              { id: "payslips", label: msg("pay.payslips"), content: <Payslips code={employee.code} /> },
-              { id: "taxCard", label: msg("hr.taxCard"), content: <TaxCardTab code={employee.code} /> },
-            ]}
-          />
-        )}
+        <Tabs
+          tabs={[
+            {
+              id: "contracts",
+              label: msg("menu.hr.contracts"),
+              content: <ContractsTab employee={employee} />,
+            },
+            ...(seesPay
+              ? [
+                  { id: "items", label: msg("menu.hr.pay_items"), content: <Items employee={employee} /> },
+                  { id: "payslips", label: msg("pay.payslips"), content: <Payslips code={employee.code} /> },
+                  { id: "taxCard", label: msg("hr.taxCard"), content: <TaxCardTab code={employee.code} /> },
+                ]
+              : []),
+          ]}
+        />
       </div>
+      {rehiring && <RehireDialog employee={employee} onClose={() => setRehiring(false)} />}
       {leaving && <NoticeDialog employeeCode={employee.code} onClose={() => setLeaving(false)} />}
       {numbers && <TaxNumbersDialog employee={employee} onClose={() => setNumbers(false)} />}
       {editing && <EmployeeDialog employee={employee} onClose={() => setEditing(false)} />}
     </>
+  );
+}
+
+/** The same person's other staff number. */
+function PersonLink({ code }: { code: string }) {
+  return (
+    <ScreenLink className="text-primary underline" href={`${paths.employees}/${encodeURIComponent(code)}`}>
+      {code}
+    </ScreenLink>
   );
 }
 

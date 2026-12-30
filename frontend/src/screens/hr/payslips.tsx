@@ -66,6 +66,7 @@ export function payDaysText(slip: Payslip): string | null {
     ["pay.days.notEmployed", slip.notEmployedDays],
     ["pay.days.unpaidLeave", slip.unpaidLeaveDays],
     ["pay.days.absent", slip.absentDays],
+    ["pay.days.suspended", slip.suspendedDays],
   ] as const;
   const less = away.filter(([, days]) => days > 0);
   return msg("pay.days", {

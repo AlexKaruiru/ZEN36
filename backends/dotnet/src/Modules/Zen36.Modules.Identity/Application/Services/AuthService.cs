@@ -15,7 +15,7 @@ namespace Zen36.Modules.Identity.Application.Services;
 /// What a user's approved roles grant, cut to the switched-on modules ("*" = all of them). Also answers External mode
 /// (OIDC sign-in elsewhere, permissions from here), see <see cref="IUserPermissionSource"/>.
 /// </summary>
-public sealed class PermissionResolver(IIdentityRepository store, ModuleRegistry registry, IOptionsMonitor<IamOptions> options) : IUserPermissionSource
+public sealed class PermissionResolver(IIdentityRepository store, ModuleRegistry registry, IOptionsMonitor<IamOptions> options, IEnumerable<ISignInGate> gates) : IUserPermissionSource
 {
     public async Task<IReadOnlyCollection<string>> ForUserAsync(AppUser user, CancellationToken cancellationToken)
     {
@@ -27,7 +27,22 @@ public sealed class PermissionResolver(IIdentityRepository store, ModuleRegistry
     }
 
     public async Task<IReadOnlyCollection<string>?> GetPermissionsAsync(string userName, CancellationToken cancellationToken) =>
-        await store.FindUserAsync(userName.Trim().ToLowerInvariant(), cancellationToken) is { CanSignIn: true } user ? await ForUserAsync(user, cancellationToken) : null;
+        await store.FindUserAsync(userName.Trim().ToLowerInvariant(), cancellationToken) is { CanSignIn: true } user && !await IsClosedAsync(user, cancellationToken)
+            ? await ForUserAsync(user, cancellationToken) : null;
+
+    /// <summary>Another module says that this person must not sign in now.</summary>
+    public async Task<bool> IsClosedAsync(AppUser user, CancellationToken cancellationToken)
+    {
+        foreach (var gate in gates)
+        {
+            if (await gate.IsClosedAsync(user.UserName.ToLowerInvariant(), cancellationToken))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public async Task<IReadOnlyCollection<string>?> GetOrgUnitsAsync(string userName, CancellationToken cancellationToken) =>
         await store.FindUserAsync(userName.Trim().ToLowerInvariant(), cancellationToken) is { } user ? await OrgScopeAsync(user.Id, cancellationToken) : [];
@@ -115,6 +130,13 @@ public sealed class AuthService(
             return IdentityErrors.AccountInactive;
         }
 
+        if (await permissions.IsClosedAsync(user, cancellationToken))
+        {
+            store.Add(new SecurityEvent(SecurityEventKind.LoginFailed, user.Id, user.UserName, null, ip, "Left or suspended", now));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return IdentityErrors.AccountClosed;
+        }
+
         if (rehash)
         {
             credential.Rehash(hasher.Hash(request.Password!));
@@ -148,7 +170,7 @@ public sealed class AuthService(
         }
 
         var credential = await store.GetCredentialAsync(token.UserId, cancellationToken);
-        if (!token.IsActive(now) || user is not { CanSignIn: true } || credential is null || credential.IsLocked)
+        if (!token.IsActive(now) || user is not { CanSignIn: true } || credential is null || credential.IsLocked || await permissions.IsClosedAsync(user, cancellationToken))
         {
             return IdentityErrors.RefreshInvalid;
         }

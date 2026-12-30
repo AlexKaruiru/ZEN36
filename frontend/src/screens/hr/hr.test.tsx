@@ -35,6 +35,7 @@ const { answers, calls, sent } = fakeBackend();
 const hr = "/api/v1/hr";
 const ann: Employee = {
   hasGivenNotice: false,
+  previousCode: null,
   id: "1",
   code: "E1",
   name: "Achieng Otieno",
@@ -119,6 +120,7 @@ const slip: Payslip = {
   notEmployedDays: 0,
   unpaidLeaveDays: 0,
   absentDays: 0,
+  suspendedDays: 0,
   employeeCode: "E1",
   employeeName: "Achieng Otieno",
   basic: 100000,
@@ -156,6 +158,7 @@ const run: PayrollRun = {
 const lists = {
   [`GET ${hr}/employees`]: [ann, gone],
   [`GET ${hr}/employees/E1`]: ann,
+  [`GET ${hr}/contracts`]: { contracts: [], without: [], remindDays: 30, mostProbationMonths: 12 },
   [`GET ${hr}/pay-items`]: [house, loan, old, paye],
   [`GET ${hr}/accounts`]: [
     { code: "2320", name: "PAYE payable", type: "Liability" },
@@ -222,6 +225,7 @@ it("changes an employee's own pay items, without those for everyone or switched 
   const user = userEvent.setup();
   answers({ ...lists, [`PUT ${hr}/employees/E1/pay-items`]: ann });
   show(<EmployeeScreen />);
+  await user.click(await screen.findByRole("tab", { name: "Pay items" }));
   expect((await screen.findAllByText("20,000.00"))[0]).toBeVisible();
   expect(screen.getAllByText("2 bands of taxable pay")[0]).toBeVisible(); // for everyone, so also for her
   expect(screen.queryByText("Old allowance")).toBeNull();
@@ -249,9 +253,9 @@ it("shows no pay details to someone who may only see employees", async () => {
   answers(lists);
   show(<EmployeeScreen />);
   expect(await screen.findByText("Accountant")).toBeVisible();
-  expect(screen.queryByRole("tab")).toBeNull();
+  expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Contracts"]);
   expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-  expect(calls()).toEqual([`GET ${hr}/employees/E1`]);
+  expect(calls().filter((c) => /pay|tax/.test(c))).toEqual([]);
 });
 
 it("offers for each kind of pay item only what it can be", async () => {

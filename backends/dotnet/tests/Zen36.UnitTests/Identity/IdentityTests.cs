@@ -38,9 +38,9 @@ public sealed class IdentityTests
     private static CancellationToken Ct => CancellationToken.None;
 
     private AuthService Auth => new(
-        store, store, new Hasher(), new Issuer(), new PermissionResolver(store, registry, options), registry, user, clock, options, Microsoft.Extensions.Options.Options.Create(new AuthOptions()));
+        store, store, new Hasher(), new Issuer(), new PermissionResolver(store, registry, options, []), registry, user, clock, options, Microsoft.Extensions.Options.Options.Create(new AuthOptions()));
 
-    private UserAdminService Admin => new(store, store, Auth, new PermissionResolver(store, registry, options), registry, user, clock, policy);
+    private UserAdminService Admin => new(store, store, Auth, new PermissionResolver(store, registry, options, []), registry, user, clock, policy);
 
     private static T Ok<T>(Result<T> result)
     {

@@ -23,6 +23,7 @@ export const paths = {
   returns: "/hr/payroll-returns",
   leave: "/hr/leave",
   leaving: "/hr/leaving",
+  suspensions: "/hr/suspensions",
   balances: "/hr/leave-balances",
   attendance: "/hr/attendance",
   screens: "/hr/clock-screen",
