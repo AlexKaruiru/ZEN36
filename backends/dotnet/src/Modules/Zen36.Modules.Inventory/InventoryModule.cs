@@ -3,12 +3,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Inventory.Application.Dtos;
 using Zen36.Modules.Inventory.Application.Interfaces;
 using Zen36.Modules.Inventory.Application.Services;
 using Zen36.Modules.Inventory.Contracts;
 using Zen36.Modules.Inventory.Domain;
-using Zen36.Modules.Inventory.Infrastructure.Repositories.Ef;
 using Zen36.Modules.Inventory.Infrastructure;
+using Zen36.Modules.Inventory.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel;
 using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
@@ -52,6 +54,7 @@ public sealed class InventoryModule : IModule
         services.AddScoped<IInvUnitOfWork, EfInvUnitOfWork>();
 
         services.AddScoped<IInventorySetupService, InventorySetupService>();
+        services.AddScoped<IImportTarget>(sp => new ImportTarget<CreateItemRequest>("items", sp.GetRequiredService<IInventorySetupService>().ImportItemsAsync));
         services.AddScoped<ISettingChoices, WarehouseSettingChoices>();
         services.AddScoped<StockService>();
         services.AddScoped<IStockService>(sp => sp.GetRequiredService<StockService>());

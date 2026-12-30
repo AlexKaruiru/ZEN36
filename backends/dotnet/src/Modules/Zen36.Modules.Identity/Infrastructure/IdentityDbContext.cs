@@ -40,6 +40,10 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<AppKey> AppKeys => Set<AppKey>();
 
+    public DbSet<ImportHook> ImportHooks => Set<ImportHook>();
+
+    public DbSet<ImportDelivery> ImportDeliveries => Set<ImportDelivery>();
+
     protected override string Schema => SchemaName;
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>

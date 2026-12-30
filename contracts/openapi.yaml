@@ -7716,6 +7716,196 @@ paths:
               schema: { $ref: "#/components/schemas/ConnectedAppDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/import-targets:
+    get:
+      tags: [iam]
+      operationId: listImportTargets
+      summary: >
+        Lists that can be filled from outside, with their fields: those of the switched-on modules (core.apps.view).
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ImportTargetDto" } }
+  /api/v1/iam/apps/{id}/hooks:
+    get:
+      tags: [iam]
+      operationId: listImportHooks
+      summary: >
+        Incoming webhooks of an app (core.apps.view).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ImportHookDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [iam]
+      operationId: createImportHook
+      summary: >
+        A webhook: which list the records go to and where each field is found in what the other system sends (core.apps.manage). The app's role must allow that list.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveImportHookRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportHookDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/hooks/{hookId}:
+    put:
+      tags: [iam]
+      operationId: changeImportHook
+      summary: >
+        Applies to the next delivery. The list stays.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: hookId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveImportHookRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportHookDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/hooks/try:
+    post:
+      tags: [iam]
+      operationId: tryImportHook
+      summary: >
+        Reads an example the way the webhook would and checks it in full; saves nothing (core.apps.manage and the permission of the list).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TryImportHookRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportHookTrialDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/hooks/{hookId}/deliveries:
+    get:
+      tags: [iam]
+      operationId: listImportDeliveries
+      summary: >
+        What came in, newest first, at most 200 (core.apps.view).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: hookId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/ImportDeliveryStatus" } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ImportDeliveryDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/hooks/{hookId}/deliveries/{deliveryId}:
+    get:
+      tags: [iam]
+      operationId: getImportDelivery
+      summary: >
+        One delivery with what was sent, kept only until it is saved or dismissed (core.apps.view and the permission of the list).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: hookId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: deliveryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportDeliveryDetailDto" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/hooks/{hookId}/deliveries/{deliveryId}/retry:
+    post:
+      tags: [iam]
+      operationId: retryImportDelivery
+      summary: >
+        Runs a refused delivery again, now in the name of who asks (core.apps.manage and the permission of the list).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: hookId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: deliveryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportDeliveryDto" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/apps/{id}/hooks/{hookId}/deliveries/{deliveryId}/dismiss:
+    post:
+      tags: [iam]
+      operationId: dismissImportDelivery
+      summary: >
+        Nothing more to do with a refused delivery; what was sent is wiped (core.apps.manage).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: hookId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: deliveryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportDeliveryDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hooks/{hookId}:
+    post:
+      tags: [iam]
+      operationId: receiveImportHook
+      summary: >
+        Where the other system sends its records, any JSON of at most 1 MB, with the key of the app in X-Api-Key. All rows are saved or none. A record that is refused still answers 200 with status Refused: it waits for a person here, sending it again does not help. The same Idempotency-Key (or, without one, the same body) is never saved twice.
+      parameters:
+        - { name: hookId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportDeliveryDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /api/v1/iam/apps/{id}/keys:
     post:
       tags: [iam]
@@ -15846,6 +16036,86 @@ components:
         lastUsedAt: { type: [string, "null"], format: date-time, description: To the minute. }
         lastAddress: { type: [string, "null"] }
         works: { type: boolean, description: Not withdrawn and not expired. }
+    ImportTargetDto:
+      type: object
+      required: [code, permission, fields]
+      properties:
+        code: { type: string, description: "accounts, customers, suppliers, items, employees or students." }
+        permission: { type: string }
+        fields: { type: array, items: { $ref: "#/components/schemas/ImportFieldDto" } }
+    ImportFieldDto:
+      type: object
+      required: [name, type, required, choices]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [text, number, whole, day, choice] }
+        required: { type: boolean }
+        choices: { type: [array, "null"], items: { type: string } }
+    ImportHookField:
+      type: object
+      required: [field]
+      properties:
+        field: { type: string }
+        from: { type: [string, "null"], maxLength: 200, description: "Where it is in a record, such as customer.name or lines.0.sku." }
+        value: { type: [string, "null"], maxLength: 200, description: Used when nothing is found there. }
+    SaveImportHookRequest:
+      type: object
+      required: [name, target, fields, isActive]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        target: { type: string }
+        rowsAt: { type: [string, "null"], maxLength: 200, description: "Where the records are, such as data.customers. Empty: the whole body, one record or a list." }
+        fields: { type: array, items: { $ref: "#/components/schemas/ImportHookField" } }
+        isActive: { type: boolean }
+    TryImportHookRequest:
+      type: object
+      required: [target, fields, sample]
+      properties:
+        target: { type: string }
+        rowsAt: { type: [string, "null"] }
+        fields: { type: array, items: { $ref: "#/components/schemas/ImportHookField" } }
+        sample: { type: string, description: The JSON as the other system sends it. }
+    ImportHookTrialDto:
+      type: object
+      required: [rows, problems]
+      properties:
+        rows: { type: array, items: { type: object, additionalProperties: true }, description: The records as they were understood. }
+        problems: { type: array, items: { $ref: "#/components/schemas/ImportProblem" } }
+    ImportHookDto:
+      type: object
+      required: [id, name, target, rowsAt, fields, isActive, address, refused, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        target: { type: string }
+        rowsAt: { type: [string, "null"] }
+        fields: { type: array, items: { $ref: "#/components/schemas/ImportHookField" } }
+        isActive: { type: boolean }
+        address: { type: string, description: "Path on this server, /api/v1/hooks/..." }
+        refused: { type: integer, format: int32, description: Deliveries that wait for a person. }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    ImportDeliveryStatus:
+      type: string
+      enum: [Received, Saved, Refused, Dismissed]
+    ImportDeliveryDto:
+      type: object
+      required: [id, receivedAt, status, rows, problems, tries, handledBy, handledAt]
+      properties:
+        id: { type: string, format: uuid }
+        receivedAt: { type: string, format: date-time }
+        status: { $ref: "#/components/schemas/ImportDeliveryStatus" }
+        rows: { type: integer, format: int32 }
+        problems: { type: array, items: { $ref: "#/components/schemas/ImportProblem" }, description: The first 50. }
+        tries: { type: integer, format: int32 }
+        handledBy: { type: [string, "null"], description: Who tried it again or dismissed it. }
+        handledAt: { type: [string, "null"], format: date-time }
+    ImportDeliveryDetailDto:
+      type: object
+      required: [delivery, body]
+      properties:
+        delivery: { $ref: "#/components/schemas/ImportDeliveryDto" }
+        body: { type: [string, "null"] }
     NewAppKeyDto:
       type: object
       required: [key, app]

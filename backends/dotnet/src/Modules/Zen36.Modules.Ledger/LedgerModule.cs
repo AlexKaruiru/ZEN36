@@ -3,12 +3,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.Modules.Ledger.Application.Interfaces;
 using Zen36.Modules.Ledger.Application.Services;
 using Zen36.Modules.Ledger.Contracts;
 using Zen36.Modules.Ledger.Domain;
-using Zen36.Modules.Ledger.Infrastructure.Repositories.Ef;
 using Zen36.Modules.Ledger.Infrastructure;
+using Zen36.Modules.Ledger.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel;
 using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
@@ -116,6 +118,9 @@ public sealed class LedgerModule : IModule
         services.AddScoped<IReceivablesService>(sp => sp.GetRequiredService<ArInvoiceService>());
         services.AddScoped<IArReceiptService, ArReceiptService>();
         services.AddScoped<ISupplierService, SupplierService>();
+        services.AddScoped<IImportTarget>(sp => new ImportTarget<CreateAccountRequest>("accounts", sp.GetRequiredService<IAccountService>().ImportAsync));
+        services.AddScoped<IImportTarget>(sp => new ImportTarget<CreateCustomerRequest>("customers", sp.GetRequiredService<ICustomerService>().ImportAsync));
+        services.AddScoped<IImportTarget>(sp => new ImportTarget<CreateSupplierRequest>("suppliers", sp.GetRequiredService<ISupplierService>().ImportAsync));
         services.AddScoped<ISupplierList>(sp => (SupplierService)sp.GetRequiredService<ISupplierService>());
         services.AddScoped<ApBillService>();
         services.AddScoped<IApBillService>(sp => sp.GetRequiredService<ApBillService>());

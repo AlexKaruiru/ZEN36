@@ -85,6 +85,8 @@ public sealed class IdentityModule : IModule
         services.AddScoped<Contracts.IOrganisation>(sp => sp.GetRequiredService<OrganisationService>());
 
         services.AddScoped<IAppStore, EfAppStore>();
+        services.AddScoped<IHookStore, EfHookStore>();
+        services.AddScoped<ImportHookService>();
         services.AddSingleton<AppCallCounter>();
         services.AddScoped<ConnectedAppService>();
         services.AddScoped<IAppKeySource>(sp => sp.GetRequiredService<ConnectedAppService>());

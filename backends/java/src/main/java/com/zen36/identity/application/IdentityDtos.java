@@ -1,5 +1,10 @@
 package com.zen36.identity.application;
 
+import com.zen36.identity.domain.ImportDelivery;
+import com.zen36.identity.domain.ImportHook;
+import com.zen36.infrastructure.api.ImportTarget;
+import com.zen36.infrastructure.api.RowImport;
+import tools.jackson.databind.JsonNode;
 import com.zen36.identity.domain.OrgUnit;
 import com.zen36.identity.domain.SecurityEvent;
 import com.zen36.infrastructure.auditing.ApprovalStatus;
@@ -52,6 +57,26 @@ public final class IdentityDtos {
                                   List<String> permissionsLeftOut, int requestsPerMinute, List<String> allowedAddresses, boolean isActive, List<AppKeyDto> keys,
                                   ApprovalStatus status, String createdBy, OffsetDateTime createdAt, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks,
                                   String changedBy) { }
+
+    public record ImportTargetDto(String code, String permission, List<ImportTarget.Field> fields) { }
+
+    public record SaveImportHookRequest(String name, String target, String rowsAt, List<ImportHook.Field> fields, boolean isActive) { }
+
+    public record TryImportHookRequest(String target, String rowsAt, List<ImportHook.Field> fields, String sample) { }
+
+    public record ImportHookTrialDto(JsonNode rows, List<RowImport.Problem> problems) { }
+
+    public record ImportHookDto(UUID id, String name, String target, String rowsAt, List<ImportHook.Field> fields, boolean isActive, String address, int refused,
+                                String createdBy, OffsetDateTime createdAt) { }
+
+    public record ImportDeliveryDto(UUID id, OffsetDateTime receivedAt, ImportDelivery.Status status, int rows, List<RowImport.Problem> problems, int tries,
+                                    String handledBy, OffsetDateTime handledAt) {
+        static ImportDeliveryDto of(ImportDelivery d) {
+            return new ImportDeliveryDto(d.getId(), d.getReceivedAt(), d.getStatus(), d.getRows(), d.problems(), d.getTries(), d.getHandledBy(), d.getHandledAt());
+        }
+    }
+
+    public record ImportDeliveryDetailDto(ImportDeliveryDto delivery, String body) { }
 
     public record NewAppKeyDto(String key, ConnectedAppDto app) { }
 

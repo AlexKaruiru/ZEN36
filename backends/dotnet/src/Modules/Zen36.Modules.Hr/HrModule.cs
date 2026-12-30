@@ -3,11 +3,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Hr.Application.Dtos;
 using Zen36.Modules.Hr.Application.Interfaces;
 using Zen36.Modules.Hr.Application.Services;
 using Zen36.Modules.Hr.Domain;
-using Zen36.Modules.Hr.Infrastructure.Repositories.Ef;
 using Zen36.Modules.Hr.Infrastructure;
+using Zen36.Modules.Hr.Infrastructure.Repositories.Ef;
+using Zen36.SharedKernel;
 using Zen36.SharedKernel.Notifications;
 using Zen36.SharedKernel.Settings;
 
@@ -60,6 +62,7 @@ public sealed class HrModule : IModule
         services.AddScoped<IHrUnitOfWork, EfHrUnitOfWork>();
         services.AddScoped<Contracts.IStaffDirectory, EfStaffDirectory>();
         services.AddScoped<IHrSetupService, HrSetupService>();
+        services.AddScoped<IImportTarget>(sp => new ImportTarget<CreateEmployeeRequest>("employees", sp.GetRequiredService<IHrSetupService>().ImportEmployeesAsync));
         services.AddScoped<LeavingService>();
         services.AddScoped<IPayrollService, PayrollService>();
         services.AddScoped<PayrollReturnsService>();

@@ -74,14 +74,18 @@ public abstract class ApiTest {
         public BigDecimal number(String field) { return body.path(field).decimalValue().stripTrailingZeros(); }
     }
 
-    /** who: null = nobody, "Bearer x" = a token, "Key x" = an outside app, else a dev user name. */
+    /** who: null = nobody, "Bearer x" = a token, "Key x" = an outside app ("Key x y": with Idempotency-Key y), else a dev user name. */
     protected Reply send(String who, String method, String path, String json) throws Exception {
         if (mvc == null) {
             mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(context.getBean(SecurityWeb.SignInFilter.class)).build();
         }
         var request = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), "/api/v1/" + path).contentType("application/json");
         if (who != null) {
-            request.header(who.startsWith("Bearer ") ? "Authorization" : who.startsWith("Key ") ? "X-Api-Key" : "X-Dev-User", who.startsWith("Key ") ? who.substring(4) : who);
+            var key = who.startsWith("Key ") ? who.split(" ") : null;
+            request.header(who.startsWith("Bearer ") ? "Authorization" : key != null ? "X-Api-Key" : "X-Dev-User", key != null ? key[1] : who);
+            if (key != null && key.length > 2) {
+                request.header("Idempotency-Key", key[2]);
+            }
         }
         if (json != null) {
             request.content(json.replace('\'', '"'));

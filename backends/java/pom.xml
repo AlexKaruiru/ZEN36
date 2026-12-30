@@ -92,6 +92,7 @@
         <directory>${project.basedir}/../..</directory>
         <includes>
           <include>modules/*.json</include>
+          <include>contracts/imports.json</include>
         </includes>
       </resource>
     </resources>

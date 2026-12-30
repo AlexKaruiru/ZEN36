@@ -4,6 +4,7 @@ using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Modules.Education.Application;
 using Zen36.Modules.Education.Infrastructure;
+using Zen36.SharedKernel;
 using Zen36.SharedKernel.Settings;
 
 namespace Zen36.Modules.Education;
@@ -36,6 +37,7 @@ public sealed class EducationModule : IModule
         services.AddScoped<IEducationRepository, EfEducationRepository>();
         services.AddScoped<IEducationUnitOfWork, EfEducationUnitOfWork>();
         services.AddScoped<ISchoolService, SchoolService>();
+        services.AddScoped<IImportTarget>(sp => new ImportTarget<AdmitStudentRequest>("students", sp.GetRequiredService<ISchoolService>().ImportStudentsAsync));
         services.AddScoped<SchoolDeskService>();
         services.AddScoped<IBoardingService, BoardingService>();
         services.AddScoped<ITimetableService, TimetableService>();

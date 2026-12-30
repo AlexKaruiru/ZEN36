@@ -27,6 +27,8 @@ class ArchitectureTests {
         "Notifications.list", "Notifications.count", "Notifications.read", "Notifications.preferences", "Notifications.setPreferences",
         // Reporting checks each report's own permission, and lists only the user's own runs and schedules without rpt.runs.view_all.
         "ReportList.list", "ReportList.get", "ReportList.run", "ReportList.export", "ReportRuns.list", "ReportRuns.get", "ReportRuns.file", "ReportSchedules.list",
+        // Only the app the webhook belongs to, and the permission of its list.
+        "Hooks.receive",
         // A teacher sees only their own week.
         "Timetables.mine");
 

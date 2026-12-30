@@ -214,6 +214,39 @@ internal sealed class AppKeyConfiguration : IEntityTypeConfiguration<AppKey>
     }
 }
 
+internal sealed class ImportHookConfiguration : IEntityTypeConfiguration<ImportHook>
+{
+    public void Configure(EntityTypeBuilder<ImportHook> b)
+    {
+        b.ToTable("import_hooks");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Target).HasMaxLength(30).IsRequired();
+        b.Property(x => x.RowsAt).HasMaxLength(200);
+        b.Property(x => x.FieldsJson).HasColumnName("fields").HasColumnType("jsonb").IsRequired();
+        b.Ignore(x => x.Fields);
+        b.HasIndex(x => x.AppId);
+        b.HasOne<ConnectedApp>().WithMany().HasForeignKey(x => x.AppId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ImportDeliveryConfiguration : IEntityTypeConfiguration<ImportDelivery>
+{
+    public void Configure(EntityTypeBuilder<ImportDelivery> b)
+    {
+        b.ToTable("import_deliveries");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.DeliveryKey).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.ProblemsJson).HasColumnName("problems").HasColumnType("jsonb").IsRequired();
+        b.Property(x => x.HandledBy).HasMaxLength(100);
+        b.Ignore(x => x.Problems);
+        b.HasIndex(x => new { x.HookId, x.DeliveryKey }).IsUnique();
+        b.HasIndex(x => new { x.HookId, x.ReceivedAt });
+        b.HasOne<ImportHook>().WithMany().HasForeignKey(x => x.HookId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class MailMessageConfiguration : IEntityTypeConfiguration<MailMessage>
 {
     public void Configure(EntityTypeBuilder<MailMessage> b)

@@ -2,8 +2,10 @@ package com.zen36.identity.api;
 
 import com.zen36.identity.application.IdentityDtos.*;
 import com.zen36.identity.application.ConnectedAppService;
+import com.zen36.identity.application.ImportHookService;
 import com.zen36.identity.application.OrganisationService;
 import com.zen36.identity.application.UserAdminService;
+import com.zen36.identity.domain.ImportDelivery;
 import com.zen36.infrastructure.security.AllowAnonymous;
 import com.zen36.infrastructure.security.RequirePermission;
 import java.time.OffsetDateTime;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -198,6 +201,71 @@ public final class AdminControllers {
         @PostMapping("/{id}/keys/{keyId}/revoke")
         @RequirePermission("core.apps.manage")
         public ConnectedAppDto revokeKey(@PathVariable UUID id, @PathVariable UUID keyId) { return apps.revokeKey(id, keyId); }
+    }
+
+    /** Webhooks of a connected app: which list, which fields, what came in. */
+    @RestController
+    @RequestMapping("/api/v1/iam/apps/{id}/hooks")
+    public static class ImportHooks {
+
+        private final ImportHookService hooks;
+
+        public ImportHooks(ImportHookService hooks) { this.hooks = hooks; }
+
+        @GetMapping
+        @RequirePermission("core.apps.view")
+        public List<ImportHookDto> list(@PathVariable UUID id) { return hooks.list(id); }
+
+        @PostMapping
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("core.apps.manage")
+        public ImportHookDto create(@PathVariable UUID id, @RequestBody SaveImportHookRequest request) { return hooks.create(id, request); }
+
+        @PutMapping("/{hookId}")
+        @RequirePermission("core.apps.manage")
+        public ImportHookDto change(@PathVariable UUID id, @PathVariable UUID hookId, @RequestBody SaveImportHookRequest request) { return hooks.change(id, hookId, request); }
+
+        @PostMapping("/try")
+        @RequirePermission("core.apps.manage")
+        public ImportHookTrialDto tryOut(@PathVariable UUID id, @RequestBody TryImportHookRequest request) { return hooks.tryOut(id, request); }
+
+        @GetMapping("/{hookId}/deliveries")
+        @RequirePermission("core.apps.view")
+        public List<ImportDeliveryDto> deliveries(@PathVariable UUID id, @PathVariable UUID hookId, @RequestParam(required = false) ImportDelivery.Status status) {
+            return hooks.deliveries(id, hookId, status);
+        }
+
+        @GetMapping("/{hookId}/deliveries/{deliveryId}")
+        @RequirePermission("core.apps.view")
+        public ImportDeliveryDetailDto delivery(@PathVariable UUID id, @PathVariable UUID hookId, @PathVariable UUID deliveryId) { return hooks.delivery(id, hookId, deliveryId); }
+
+        @PostMapping("/{hookId}/deliveries/{deliveryId}/retry")
+        @RequirePermission("core.apps.manage")
+        public ImportDeliveryDto retry(@PathVariable UUID id, @PathVariable UUID hookId, @PathVariable UUID deliveryId) { return hooks.retry(id, hookId, deliveryId); }
+
+        @PostMapping("/{hookId}/deliveries/{deliveryId}/dismiss")
+        @RequirePermission("core.apps.manage")
+        public ImportDeliveryDto dismiss(@PathVariable UUID id, @PathVariable UUID hookId, @PathVariable UUID deliveryId) { return hooks.dismiss(id, hookId, deliveryId); }
+    }
+
+    /** Where other systems send their records. */
+    @RestController
+    @RequestMapping("/api/v1")
+    public static class Hooks {
+
+        private final ImportHookService hooks;
+
+        public Hooks(ImportHookService hooks) { this.hooks = hooks; }
+
+        @GetMapping("/iam/import-targets")
+        @RequirePermission("core.apps.view")
+        public List<ImportTargetDto> targets() { return hooks.targets(); }
+
+        /** Only for the app the webhook belongs to; the service checks it, and the permission of the list. The body as it was sent: its hash tells whether it came before. */
+        @PostMapping("/hooks/{hookId}")
+        public ImportDeliveryDto receive(@PathVariable UUID hookId, @RequestBody byte[] body, @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+            return hooks.receive(hookId, new String(body, java.nio.charset.StandardCharsets.UTF_8), idempotencyKey);
+        }
     }
 
     @RestController

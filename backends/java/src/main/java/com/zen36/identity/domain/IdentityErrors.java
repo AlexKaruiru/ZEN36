@@ -48,6 +48,24 @@ public final class IdentityErrors {
 
     public static final Error INVALID_CREDENTIALS = Error.unauthorized("iam.invalid_credentials", "User name or password is wrong.");
     public static final Error ACCOUNT_LOCKED = Error.unauthorized("iam.account_locked", "The account is locked. Ask an administrator to unlock it.");
+    public static final Error HOOK_INVALID = Error.validation("iam.hook_invalid",
+        "A webhook needs a name of at most 100 characters and a list to fill; the list cannot change later.");
+    public static final Error HOOK_TOO_MANY = Error.rule("iam.hook_too_many", "An app has at most " + ImportHook.MAX_PER_APP + " webhooks.");
+    public static final Error HOOK_BODY = Error.validation("iam.hook_body", "Send JSON of at most 1 MB.");
+    public static final Error HOOK_KEY = Error.validation("iam.hook_key", "The Idempotency-Key is at most 100 characters.");
+    public static final Error HOOK_LIST_FORBIDDEN = Error.forbidden("iam.hook_list_forbidden", "You may not add records to this list.");
+    public static final Error HOOK_NOT_WAITING = Error.rule("iam.hook_not_waiting", "This delivery is saved, dismissed or being worked on.");
+
+    public static Error hookNotAllowed(String permission) {
+        return Error.rule("iam.hook_not_allowed", "The role of this app does not have " + permission + ", so it cannot fill this list.");
+    }
+
+    public static Error hookField(String why) { return Error.validation("iam.hook_field", why); }
+
+    public static Error hookNotFound(UUID id) { return Error.notFound("iam.hook_not_found", "Webhook " + id + " was not found."); }
+
+    public static Error hookDeliveryNotFound(UUID id) { return Error.notFound("iam.hook_delivery_not_found", "Delivery " + id + " was not found."); }
+
     public static final Error ACCOUNT_INACTIVE = Error.unauthorized("iam.account_inactive", "The account is disabled or not approved yet.");
     public static final Error REFRESH_INVALID = Error.unauthorized("iam.refresh_invalid", "The refresh token is not valid. Sign in again.");
     public static final Error SESSION_EXPIRED = Error.unauthorized("iam.session_expired", "Session ended (inactive too long, or older than the session limit). Sign in again.");

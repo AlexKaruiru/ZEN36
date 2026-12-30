@@ -1,0 +1,75 @@
+[
+  {
+    "code": "accounts", "module": "fin", "permission": "fin.accounts.edit",
+    "fields": [
+      {"name": "code", "type": "text", "required": true},
+      {"name": "name", "type": "text", "required": true},
+      {"name": "type", "type": "choice", "required": true, "choices": ["Asset", "Liability", "Equity", "Income", "Expense"]}
+    ]
+  },
+  {
+    "code": "customers", "module": "fin", "permission": "fin.ar.edit",
+    "fields": [
+      {"name": "code", "type": "text", "required": true},
+      {"name": "name", "type": "text", "required": true},
+      {"name": "currencyCode", "type": "text", "required": true},
+      {"name": "receivableAccountCode", "type": "text", "required": true},
+      {"name": "paymentTermsDays", "type": "whole", "required": true},
+      {"name": "creditLimit", "type": "number", "required": false},
+      {"name": "taxNumber", "type": "text", "required": false},
+      {"name": "email", "type": "text", "required": false}
+    ]
+  },
+  {
+    "code": "suppliers", "module": "fin", "permission": "fin.ap.edit",
+    "fields": [
+      {"name": "code", "type": "text", "required": true},
+      {"name": "name", "type": "text", "required": true},
+      {"name": "currencyCode", "type": "text", "required": true},
+      {"name": "payableAccountCode", "type": "text", "required": true},
+      {"name": "paymentTermsDays", "type": "whole", "required": true},
+      {"name": "taxNumber", "type": "text", "required": false},
+      {"name": "email", "type": "text", "required": false}
+    ]
+  },
+  {
+    "code": "items", "module": "inv", "permission": "inv.setup.edit",
+    "fields": [
+      {"name": "code", "type": "text", "required": true},
+      {"name": "name", "type": "text", "required": true},
+      {"name": "unit", "type": "text", "required": true},
+      {"name": "inventoryAccountCode", "type": "text", "required": true},
+      {"name": "adjustmentAccountCode", "type": "text", "required": true},
+      {"name": "reorderLevel", "type": "number", "required": false}
+    ]
+  },
+  {
+    "code": "employees", "module": "hr", "permission": "hr.employees.edit",
+    "fields": [
+      {"name": "code", "type": "text", "required": true},
+      {"name": "name", "type": "text", "required": true},
+      {"name": "department", "type": "text", "required": false},
+      {"name": "jobTitle", "type": "text", "required": false},
+      {"name": "hireDate", "type": "day", "required": true},
+      {"name": "exitDate", "type": "day", "required": false},
+      {"name": "basicSalary", "type": "number", "required": true}
+    ]
+  },
+  {
+    "code": "students", "module": "edu", "permission": "edu.students.manage",
+    "fields": [
+      {"name": "admissionNo", "type": "text", "required": true},
+      {"name": "streamCode", "type": "text", "required": true},
+      {"name": "year", "type": "whole", "required": true},
+      {"name": "admittedOn", "type": "day", "required": true},
+      {"name": "firstName", "type": "text", "required": true},
+      {"name": "lastName", "type": "text", "required": true},
+      {"name": "otherNames", "type": "text", "required": false},
+      {"name": "gender", "type": "text", "required": false},
+      {"name": "dateOfBirth", "type": "day", "required": false},
+      {"name": "guardianName", "type": "text", "required": false},
+      {"name": "guardianPhone", "type": "text", "required": false},
+      {"name": "guardianEmail", "type": "text", "required": false}
+    ]
+  }
+]

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229165157_AddConnectedApps";
+    public override string LastMigrationId => "20261230054420_AddImportHooks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -378,6 +378,141 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_connected_apps_role_id");
 
                 b.ToTable("connected_apps", "iam");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.ImportDelivery", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Body")
+                    .HasColumnType("text")
+                    .HasColumnName("body");
+
+                b.Property<string>("DeliveryKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("delivery_key");
+
+                b.Property<DateTimeOffset?>("HandledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("handled_at");
+
+                b.Property<string>("HandledBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("handled_by");
+
+                b.Property<Guid>("HookId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("hook_id");
+
+                b.Property<string>("ProblemsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("problems");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("received_at");
+
+                b.Property<int>("Rows")
+                    .HasColumnType("integer")
+                    .HasColumnName("rows");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("TriedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("tried_at");
+
+                b.Property<int>("Tries")
+                    .HasColumnType("integer")
+                    .HasColumnName("tries");
+
+                b.HasKey("Id")
+                    .HasName("pk_import_deliveries");
+
+                b.HasIndex("HookId", "DeliveryKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_import_deliveries_hook_id_delivery_key");
+
+                b.HasIndex("HookId", "ReceivedAt")
+                    .HasDatabaseName("ix_import_deliveries_hook_id_received_at");
+
+                b.ToTable("import_deliveries", "iam");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.ImportHook", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AppId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("app_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("FieldsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("fields");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<string>("RowsAt")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("rows_at");
+
+                b.Property<string>("Target")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("target");
+
+                b.HasKey("Id")
+                    .HasName("pk_import_hooks");
+
+                b.HasIndex("AppId")
+                    .HasDatabaseName("ix_import_hooks_app_id");
+
+                b.ToTable("import_hooks", "iam");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.MailMessage", b =>
@@ -1267,6 +1402,26 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_connected_apps_roles_role_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.ImportDelivery", b =>
+            {
+                b.HasOne("Zen36.Modules.Identity.Domain.ImportHook", null)
+                    .WithMany()
+                    .HasForeignKey("HookId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_import_deliveries_import_hooks_hook_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Identity.Domain.ImportHook", b =>
+            {
+                b.HasOne("Zen36.Modules.Identity.Domain.ConnectedApp", null)
+                    .WithMany()
+                    .HasForeignKey("AppId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_import_hooks_connected_apps_app_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Identity.Domain.OrgUnit", b =>
