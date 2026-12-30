@@ -17,6 +17,8 @@ export interface ImportColumn {
 
 export interface ImportKind {
   route: keyof ImportRows;
+  /** The list as webhooks know it (contracts/imports.json). */
+  target: string;
   title: MessageId;
   /** The screen with the list. */
   list: string;
@@ -74,7 +76,13 @@ const party = {
 
 export const accountsImport = kind(
   "/v1/ledger/accounts/import",
-  { title: "import.accounts", list: "/ledger/accounts", listTitle: "menu.fin.accounts", id: "code" },
+  {
+    target: "accounts",
+    title: "import.accounts",
+    list: "/ledger/accounts",
+    listTitle: "menu.fin.accounts",
+    id: "code",
+  },
   {
     code: {
       label: "ledger.col.code",
@@ -107,6 +115,7 @@ export const accountsImport = kind(
 export const customersImport = kind(
   "/v1/ledger/ar/customers/import",
   {
+    target: "customers",
     title: "import.customers",
     list: "/ledger/receivables/customers",
     listTitle: "menu.fin.receivables_customers",
@@ -147,6 +156,7 @@ export const customersImport = kind(
 export const suppliersImport = kind(
   "/v1/ledger/ap/suppliers/import",
   {
+    target: "suppliers",
     title: "import.suppliers",
     list: "/ledger/payables/suppliers",
     listTitle: "menu.fin.payables_suppliers",
@@ -188,7 +198,7 @@ export const suppliersImport = kind(
 
 export const itemsImport = kind(
   "/v1/inv/items/import",
-  { title: "import.items", list: "/inv/items", listTitle: "menu.inv.items", id: "code" },
+  { target: "items", title: "import.items", list: "/inv/items", listTitle: "menu.inv.items", id: "code" },
   {
     code: {
       label: "ledger.col.code",
@@ -234,7 +244,13 @@ export const itemsImport = kind(
 
 export const employeesImport = kind(
   "/v1/hr/employees/import",
-  { title: "import.employees", list: "/hr/employees", listTitle: "menu.hr.employees", id: "code" },
+  {
+    target: "employees",
+    title: "import.employees",
+    list: "/hr/employees",
+    listTitle: "menu.hr.employees",
+    id: "code",
+  },
   {
     code: {
       label: "hr.staffNo",
@@ -297,7 +313,13 @@ export const employeesImport = kind(
 
 export const studentsImport = kind(
   "/v1/edu/students/import",
-  { title: "import.students", list: "/school/students", listTitle: "menu.edu.students", id: "admissionNo" },
+  {
+    target: "students",
+    title: "import.students",
+    list: "/school/students",
+    listTitle: "menu.edu.students",
+    id: "admissionNo",
+  },
   {
     admissionNo: {
       label: "school.admissionNo",

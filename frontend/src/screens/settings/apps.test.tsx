@@ -96,6 +96,7 @@ it("shows a new key once and withdraws it", async () => {
   const user = userEvent.setup();
   let now = shop;
   answers({
+    [`GET ${A}/a1/hooks`]: [],
     [`GET ${A}/a1`]: () => now,
     [`POST ${A}/a1/keys`]: () => {
       now = { ...shop, keys: [key] };
@@ -124,7 +125,7 @@ it("shows a new key once and withdraws it", async () => {
 
 it("makes no key before approval, and nothing at all for those who may only look", async () => {
   permissions = ["core.apps.view"];
-  answers({ [`GET ${A}/a1`]: { ...shop, status: "Pending" } });
+  answers({ [`GET ${A}/a1/hooks`]: [], [`GET ${A}/a1`]: { ...shop, status: "Pending" } });
   show(<ConnectedAppScreen />);
   expect(await screen.findByText("Keys can be made after approval.")).toBeInTheDocument();
   for (const name of ["Make a key", "Edit", "Switch off"]) {

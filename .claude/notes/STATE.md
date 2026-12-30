@@ -857,7 +857,12 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | MG-06 | Separate area for copied tables, with matching lists | open | open | open |
 | MG-07 | Readers for SQL Server, MySQL and Oracle | open | – | open |
 | MG-08 | Archive of old history, search and print only | open | open | open |
-| MG-09 | Imports by webhook: another system sends its records in with its app key, through the same import step (asked by the user 2026-12-29, after MG-01) | open | open | open |
+| MG-09 | Imports by webhook: another system sends its records in with its app key, through the same import step (asked by the user 2026-12-29, after MG-01; `iam/015`-`016`, `contracts/imports.json`, `src/screens/settings/apps/hook*.tsx`) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
+| MG-10 | Webhooks that change records already there, not only add new ones | open | open | open |
+| MG-11 | Webhooks from senders that cannot set a header: signed messages (HMAC), form-encoded bodies | open | open | open |
+| MG-12 | A person is told when a delivery is refused | open | open | open |
+| MG-13 | Old delivery rows are cleaned up after a time | open | – | open |
+| MG-14 | Lists of matching values for webhooks (their "M" is our "Male") | open | open | open |
 | MG-10 | Java lists that are not paged show at most 1,000 records: after a big import the rest cannot be found in the list | - | open | open |
 
 **Days, time and calendars**

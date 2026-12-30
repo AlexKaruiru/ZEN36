@@ -2404,6 +2404,22 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/settings/apps/app")),
   },
   {
+    path: "/settings/apps/:id/hooks/new",
+    title: "hook.new",
+    icon: Plug,
+    module: "core",
+    needs: ["core.apps.manage"],
+    component: lazy(() => import("@/screens/settings/apps/hook-new")),
+  },
+  {
+    path: "/settings/apps/:id/hooks/:hookId",
+    title: "hook.one",
+    icon: Plug,
+    module: "core",
+    needs: ["core.apps.view"],
+    component: lazy(() => import("@/screens/settings/apps/hook")),
+  },
+  {
     path: "/settings/organisation",
     title: "menu.core.organisation",
     icon: Building2,

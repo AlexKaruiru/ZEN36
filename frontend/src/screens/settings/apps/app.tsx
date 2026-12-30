@@ -24,11 +24,13 @@ import {
   Section,
   StatusBadge,
 } from "@/components/ui";
-import { useCan, useScreenTab } from "@/components/workspace/workspace";
+import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { type AppKey, appsApi, type ConnectedApp } from "@/lib/api/settings/apps";
+import { hooksApi, type ImportHook } from "@/lib/api/settings/hooks";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { actionName, areaName, groupPermissions, splitPermission } from "@/lib/permissions";
+import { importKinds } from "@/screens/import/kinds";
 import { AppForm } from "./form";
 
 const refresh = [["iam"]];
@@ -119,6 +121,7 @@ function AppPage({ app }: { app: ConnectedApp }) {
           </CardBody>
         </Card>
         <Keys app={app} canManage={canManage} />
+        <Hooks app={app} canManage={canManage} />
         <Section title={msg("app.may")}>
           <Card>
             <CardBody className="space-y-6">
@@ -159,6 +162,66 @@ function Allowed({ permissions }: { permissions: string[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Addresses where the app sends records for our lists, in its own words. */
+function Hooks({ app, canManage }: { app: ConnectedApp; canManage: boolean }) {
+  const { open } = useWorkspace();
+  const hooks = useQuery({
+    queryKey: ["iam", "apps", app.id, "hooks"],
+    queryFn: () => hooksApi.list(app.id),
+  });
+  const columns: Column<ImportHook>[] = [
+    { accessorKey: "name", header: msg("app.name"), meta: { primary: true } },
+    {
+      id: "list",
+      header: msg("hook.list"),
+      accessorFn: (h) => {
+        const kind = importKinds.find((k) => k.target === h.target);
+        return kind ? msg(kind.listTitle) : h.target;
+      },
+    },
+    {
+      accessorKey: "refused",
+      header: msg("hook.waiting"),
+      cell: ({ row: { original: h } }) =>
+        h.refused > 0 ? <Badge tone="danger">{formatNumber(h.refused)}</Badge> : formatNumber(0),
+    },
+    {
+      accessorKey: "isActive",
+      header: msg("ledger.col.status"),
+      cell: ({ row: { original: h } }) => (
+        <Badge tone={h.isActive ? "success" : "neutral"}>{msg(h.isActive ? "hook.on" : "app.off")}</Badge>
+      ),
+    },
+  ];
+  return (
+    <Section
+      title={msg("hook.title")}
+      description={msg("hook.intro")}
+      actions={
+        canManage && (
+          <Button variant="secondary" onClick={() => open(`/settings/apps/${app.id}/hooks/new`)}>
+            {msg("hook.new")}
+          </Button>
+        )
+      }
+    >
+      <QueryState query={hooks}>
+        {(rows) => (
+          <DataTable
+            label={msg("hook.title")}
+            columns={columns}
+            rows={rows}
+            rowId={(h) => h.id}
+            onRowClick={(h) => open(`/settings/apps/${app.id}/hooks/${h.id}`)}
+            preview={false}
+            empty={<EmptyState title={msg("hook.none")} />}
+          />
+        )}
+      </QueryState>
+    </Section>
   );
 }
 

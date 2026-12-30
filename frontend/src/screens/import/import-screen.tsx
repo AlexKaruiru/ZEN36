@@ -43,7 +43,8 @@ const problemColumns: Column<RowProblem>[] = [
   { accessorKey: "message", header: msg("import.problem") },
 ];
 
-const previewColumns = (kind: ImportKind): Column<ReadRow>[] => [
+/** The rows as they were understood. */
+export const previewColumns = (kind: ImportKind): Column<ReadRow>[] => [
   { id: "row", accessorFn: (r) => r.number, header: msg("import.row") },
   ...kind.columns.map(
     (c): Column<ReadRow> => ({

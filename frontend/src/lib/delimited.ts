@@ -66,7 +66,8 @@ function separatorOf(text: string): string {
   return count(";") > count(",") ? ";" : ",";
 }
 
-const plain = (header: string) =>
+/** A heading in lower case letters, words apart. */
+export const plain = (header: string) =>
   header
     .toLowerCase()
     .replace(/\(.*?\)/g, "")

@@ -87,6 +87,18 @@ Who may sign in, what each person may see and do, and how the system behaves for
 
 If something looks wrong, choose Switch off: all its keys stop at once. Its work is recorded as `app:` and its code.
 
+### Another system should send us its new customers or items
+
+For accounts, customers, suppliers, items, staff and students. The app must be connected first, with a role that may add to that list.
+
+1. Open the connected app, Incoming webhooks, Add a webhook.
+2. Choose the list and paste an example of what the other system sends. Most fields are found by themselves.
+3. For what the other system does not send, such as the receivable account, type a fixed value.
+4. Choose Try the example. It shows the records as they would be saved, and what is wrong. Nothing is saved.
+5. Save, then give the makers of the other system the address shown and the key of the app.
+
+What comes in is listed on the webhook. A refused message waits there with its reason: remove the cause and choose Try again, or Dismiss. All records of a message are saved, or none; the same message never saves twice.
+
 ### Bring in a list from Excel
 
 For accounts, customers, suppliers, items, staff and students, for example when you start with ZEN36.
