@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230071657_AddBatches";
+    public override string LastMigrationId => "20261230110620_AddLandedCost";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -207,6 +207,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("unit");
+
+                b.Property<decimal?>("Weight")
+                    .HasPrecision(19, 6)
+                    .HasColumnType("numeric(19,6)")
+                    .HasColumnName("weight");
 
                 b.HasKey("Id")
                     .HasName("pk_items");
@@ -526,6 +531,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("reverses_id");
 
+                b.Property<string>("SoldAccountCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("sold_account_code");
+
                 b.Property<string>("SourceKey")
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
@@ -602,7 +612,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("stock_documents", "inv", t =>
                     {
-                        t.HasCheckConstraint("ck_stock_documents_contra", "(kind IN ('Receipt', 'Issue')) = (contra_account_code IS NOT NULL)");
+                        t.HasCheckConstraint("ck_stock_documents_contra", "(kind IN ('Receipt', 'Issue', 'CostChange')) = (contra_account_code IS NOT NULL)");
 
                         t.HasCheckConstraint("ck_stock_documents_posted", "posted_at IS NULL OR total_value IS NOT NULL");
 
@@ -615,6 +625,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<decimal?>("AddedCost")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("added_cost");
 
                 b.Property<Guid>("DocumentId")
                     .HasColumnType("uuid")
@@ -662,7 +677,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("stock_document_lines", "inv", t =>
                     {
-                        t.HasCheckConstraint("ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0)");
+                        t.HasCheckConstraint("ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0) AND (added_cost IS NULL OR added_cost >= 0)");
                     });
             });
 
@@ -773,7 +788,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("stock_moves", "inv", t =>
                     {
-                        t.HasCheckConstraint("ck_stock_moves_after", "quantity <> 0 AND quantity_after >= 0 AND value_after >= 0");
+                        t.HasCheckConstraint("ck_stock_moves_after", "(quantity <> 0) = (kind <> 'CostChange') AND quantity_after >= 0 AND value_after >= 0");
                     });
             });
 

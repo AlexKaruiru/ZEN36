@@ -190,6 +190,79 @@ internal sealed class PurchaseReturnLineConfiguration : IEntityTypeConfiguration
     }
 }
 
+internal sealed class LandedCostConfiguration : IEntityTypeConfiguration<LandedCost>
+{
+    public void Configure(EntityTypeBuilder<LandedCost> b)
+    {
+        b.ToTable("landed_costs", t => t.HasCheckConstraint("ck_landed_costs_amounts", "total > 0 AND (posted_at IS NULL OR (in_stock >= 0 AND in_stock <= total))"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Reference).HasMaxLength(50);
+        b.Property(x => x.Notes).HasMaxLength(500);
+        b.Property(x => x.WarehouseCode).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Total).HasPrecision(19, 4);
+        b.Property(x => x.InStock).HasPrecision(19, 4);
+        b.Property(x => x.StockDocumentNumber).HasMaxLength(20);
+        b.Property(x => x.PostingError).HasMaxLength(LandedCost.PostingErrorMaxLength);
+        b.Ignore(x => x.IsPosted);
+        b.Ignore(x => x.ReadyToPost);
+        b.Ignore(x => x.SourceKey);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasMany(x => x.Receipts).WithOne().HasForeignKey(l => l.LandedCostId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.Costs).WithOne().HasForeignKey(l => l.LandedCostId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.Items).WithOne().HasForeignKey(l => l.LandedCostId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Receipts).UsePropertyAccessMode(PropertyAccessMode.Field);
+        b.Navigation(x => x.Costs).UsePropertyAccessMode(PropertyAccessMode.Field);
+        b.Navigation(x => x.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class LandedCostReceiptConfiguration : IEntityTypeConfiguration<LandedCostReceipt>
+{
+    public void Configure(EntityTypeBuilder<LandedCostReceipt> b)
+    {
+        b.ToTable("landed_cost_receipts");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ReceiptNumber).HasMaxLength(20).IsRequired();
+        b.Property(x => x.OrderNumber).HasMaxLength(20).IsRequired();
+        b.HasIndex(x => new { x.LandedCostId, x.ReceiptId }).IsUnique();
+        b.HasOne<GoodsReceipt>().WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class LandedCostLineConfiguration : IEntityTypeConfiguration<LandedCostLine>
+{
+    public void Configure(EntityTypeBuilder<LandedCostLine> b)
+    {
+        b.ToTable("landed_cost_lines", t => t.HasCheckConstraint("ck_landed_cost_lines_amount", "amount > 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Amount).HasPrecision(19, 4);
+        b.Property(x => x.Basis).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.ItemCode).HasMaxLength(30);
+        b.HasIndex(x => new { x.LandedCostId, x.LineNo }).IsUnique();
+    }
+}
+
+internal sealed class LandedCostItemConfiguration : IEntityTypeConfiguration<LandedCostItem>
+{
+    public void Configure(EntityTypeBuilder<LandedCostItem> b)
+    {
+        b.ToTable("landed_cost_items", t => t.HasCheckConstraint("ck_landed_cost_items_amounts", "quantity > 0 AND value >= 0 AND share >= 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ItemCode).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.Property(x => x.Value).HasPrecision(19, 4);
+        b.Property(x => x.UnitWeight).HasPrecision(19, 6);
+        b.Property(x => x.Share).HasPrecision(19, 4);
+        b.HasIndex(x => new { x.LandedCostId, x.ItemCode }).IsUnique();
+    }
+}
+
 internal sealed class ProcDocumentCounterConfiguration : IEntityTypeConfiguration<ProcDocumentCounter>
 {
     public void Configure(EntityTypeBuilder<ProcDocumentCounter> b)

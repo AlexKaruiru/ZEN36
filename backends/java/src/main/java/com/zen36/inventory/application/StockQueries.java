@@ -162,7 +162,7 @@ public class StockQueries implements InventoryCatalog {
                 .map(p -> new PackInfo(p.getName(), p.getQuantity(), p.priceWith(i.getPrice()), i.barcodesOf(p.getName()))).toList())).toList();
     }
 
-    private static ItemInfo info(Item i) { return new ItemInfo(i.getCode(), i.getName(), i.getUnit(), i.isActive(), i.isTracksBatches()); }
+    private static ItemInfo info(Item i) { return new ItemInfo(i.getCode(), i.getName(), i.getUnit(), i.isActive(), i.isTracksBatches(), i.getWeight()); }
 
     private static WarehouseInfo info(Warehouse w) { return new WarehouseInfo(w.getCode(), w.getName(), w.isActive()); }
 

@@ -37,7 +37,7 @@ public sealed class StockPlan
             var balance = balances.GetValueOrDefault((item.Id, document.WarehouseId));
             var onHand = balance?.Quantity ?? 0m;
             var held = balance?.Value ?? 0m;
-            if (balance?.LastMoveDate is { } last && last > document.Date)
+            if (document.Kind != StockDocumentKind.CostChange && balance?.LastMoveDate is { } last && last > document.Date)
             {
                 return InvErrors.BackDated(item.Code, document.WarehouseCode, last);
             }
@@ -117,6 +117,23 @@ public sealed class StockPlan
                         plan._lines[line.Id] = (0m, 0m);
                     }
 
+                    break;
+                }
+
+                case StockDocumentKind.CostChange:
+                {
+                    // May be dated before the last movement: no quantity moves, and the bills of a shipment come late.
+                    var cost = line.AddedCost!.Value;
+                    var value = onHand >= line.Quantity ? cost : Round(cost * onHand / line.Quantity, decimals);
+                    plan._lines[line.Id] = (0m, value);
+                    if (value != 0)
+                    {
+                        plan._changes.Add(new Change(item.Id, document.WarehouseId, 0m, value));
+                    }
+
+                    plan.Post(item.InventoryAccountCode, value);
+                    plan.Post(document.SoldAccountCode ?? item.AdjustmentAccountCode, cost - value);
+                    plan.Post(document.ContraAccountCode!, -cost);
                     break;
                 }
             }

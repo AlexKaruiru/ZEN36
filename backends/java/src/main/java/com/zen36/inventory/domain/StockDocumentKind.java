@@ -15,7 +15,10 @@ public enum StockDocumentKind {
     Transfer("ST"),
 
     /** Physical count: each line is the counted quantity; the difference goes to the item's adjustment account. */
-    Count("SC");
+    Count("SC"),
+
+    /** Costs added to goods received earlier (landed cost); no quantity moves. Made only by another module. */
+    CostChange("SV");
 
     private final String prefix;
 

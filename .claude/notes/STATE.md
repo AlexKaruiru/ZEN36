@@ -3,7 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; next stage 2: FD-03 landed cost, FD-06 price rules, WD-01, WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: landed cost (first half of FD-03) is done; next foreign orders into stock (PR-05), FD-06 price rules, WD-01, WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -410,7 +410,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | IN-02 | Item groups (done); default accounts per group, so a new item needs only its group | part: groups done 2026-12-30 | part: groups done 2026-12-30 | part: groups done 2026-12-30 |
 | IN-03 | Packs of an item (crate of 24) at the till (done); buying, receiving, issuing and counting in packs | part: till done 2026-12-30 | part: till done 2026-12-30 | part: till done 2026-12-30 |
 | IN-04 | Batches with expiry dates: first expired goes out first, expired stock never by itself, trace from supplier to customer (`inv/008`-`009`, `proc/007`-`008`) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
-| IN-05 | Landed cost | open | open | open |
+| IN-05 | Landed cost: in Procurement, over goods receipts (`inv/010`-`011`, `proc/009`-`010`) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | IN-13 | Serial numbers: one number per piece (phones, machines), with warranty and who has it | open | open | open |
 | IN-14 | Switch an item that has stock to batches (today its stock must be counted down to nothing first), and correct a wrong expiry date (today: count that batch out and in under another number) | open | open | open |
 | IN-15 | Choose the batch on a delivery, a return and at the till (today: first to expire goes, a return goes back to the batches it left from). A sale at the till is not traced to a customer | open | open | open |
@@ -420,7 +420,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | IN-09 | Read in the code, not proven: a warehouse can be switched off while stock is being posted into it (no lock; items have one) | open | – | done 2026-12-29 |
 | IN-10 | What IN-07 needs from the backend: search documents, barcode, balances as at a past date, stock per branch | open | – | open |
 
-**Procurement (proc)** · Java: 24 of 24 routes
+**Procurement (proc)** · Java: 31 of 31 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
@@ -438,6 +438,9 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PR-11 | GRNI rounding: receipt and bill round per line separately, may leave cents on split invoices | open | – | open |
 | PR-12 | An e-mail to a supplier or customer has no address filled in for someone who may not see them | open | open | open |
 | PR-13 | Orders: search beyond the newest 500 | open | open | open |
+| PR-14 | Landed cost: a posted one cannot be corrected or taken back (now: a stock count or a journal) | open | open | open |
+| PR-15 | Landed cost: the bill of the carrier or agent is entered by hand in payables against the landed cost account; nothing shows how much of that account is still waited for, per shipment | open | open | open |
+| PR-16 | Import duty and VAT worked out from the customs value and tariff code | open | open | open |
 
 **Sales (sales)** · Java: 42 of 42 routes
 
@@ -947,7 +950,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 |---|---|---|---|---|
 | FD-01 | Item groups, packs, barcodes, price and tax per item. Sell a crate or a bottle, stock counts bottles; several barcodes per item and per pack. Buying in packs is IN-03 | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | FD-02 | Batches, expiry and serial numbers. First expired goes out first; recall: where did this batch go? Serial numbers are IN-13 | part: batches done 2026-12-30 | part: batches done 2026-12-30 | part: batches done 2026-12-30 |
-| FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity | open | open | open |
+| FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity. Foreign orders are PR-05 | part: landed cost done 2026-12-30 | part: landed cost done 2026-12-30 | part: landed cost done 2026-12-30 |
 | FD-04 | Analysis codes on ledger lines. Department, project, fund or branch on every line, filled by the modules, in every report and budget | open | open | open |
 | FD-05 | Credit control and reserved stock. Limit and overdue check on orders, with an approved exception | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | FD-06 | Price rules. Promotions with dates, buy-X-get-Y, prices with tax included, one engine for Sales and the till | open | open | open |
@@ -1063,6 +1066,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 
 **Procurement (proc)**
 - Returns to supplier (stock out + debit note) (2026-12-29)
+- Landed cost (2026-12-30): `LC-`, policy `proc.landed_cost`, rights of goods receipts. Shares freight and duty over 1 to 20 posted receipts into one warehouse; Inventory posts it as `CostChange` (`SV-`, `IStockCosting`): value without quantity, may be dated before the last movement. The part for goods already gone goes to `Procurement:SoldGoodsCostAccountCode`, or the item's adjustment account
 - The purchase forms fill their lists from `GET proc/choices` (names only), so a buyer needs no ledger or inventory permission (2026-12-29)
 - Demo user `buyer` (BUYER, Purchasing officer): Procurement without approvals (2026-12-29); also in the Java backend's demo levels
 

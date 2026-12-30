@@ -215,7 +215,9 @@ class InventoryApiTests extends ApiTest {
         var receive = new ReceiveStock(new Source("proc:grn:1", "proc", "buyer.two", "GRN-1"), day, "wh1", "2100", List.of(new ReceiveLine("ink", n("10"), n("22"), null)), "Paper Mills");
         var first = asBuyer(() -> stock.receive(receive));
         assertTrue(first.posted());
-        assertEquals(first, asBuyer(() -> stock.receive(receive)));
+        var again = asBuyer(() -> stock.receive(receive));
+        assertEquals(List.of(first.documentId(), first.number(), true), List.of(again.documentId(), again.number(), again.posted()));
+        assertEquals(0, first.value().compareTo(again.value()));
         var receipt = get(DOCS + "/" + first.documentId());
         assertEquals(List.of("Approved", "buyer.two", "Approved in proc (GRN-1).", "From proc"),
             List.of(receipt.text("status"), receipt.text("verifiedBy"), receipt.text("verifierRemarks"), receipt.text("notes")));

@@ -16,6 +16,9 @@ public enum StockDocumentKind
 
     /// <summary>Physical count: each line is the counted quantity; the difference goes to the item's adjustment account.</summary>
     Count,
+
+    /// <summary>Costs added to goods received earlier (landed cost); no quantity moves. Made only by another module.</summary>
+    CostChange,
 }
 
 /// <summary>
@@ -73,6 +76,9 @@ public sealed class StockDocument : ApprovableEntity
     /// <summary>Set when another module created it (e.g. "proc:grn:&lt;id&gt;"); unique, so a retry finds it.</summary>
     public string? SourceKey { get; private set; }
 
+    /// <summary>CostChange: debited for goods that are gone; null: the item's adjustment account.</summary>
+    public string? SoldAccountCode { get; private set; }
+
     public IReadOnlyList<StockDocumentLine> Lines => _lines;
 
     public bool IsPosted => PostedAt is not null;
@@ -88,6 +94,7 @@ public sealed class StockDocument : ApprovableEntity
         StockDocumentKind.Receipt => "SR",
         StockDocumentKind.Issue => "SI",
         StockDocumentKind.Transfer => "ST",
+        StockDocumentKind.CostChange => "SV",
         _ => "SC",
     };
 
@@ -117,7 +124,7 @@ public sealed class StockDocument : ApprovableEntity
             return InvErrors.ToWarehouseNotAllowed;
         }
 
-        var needsContra = kind is StockDocumentKind.Receipt or StockDocumentKind.Issue;
+        var needsContra = kind is StockDocumentKind.Receipt or StockDocumentKind.Issue or StockDocumentKind.CostChange;
         if (needsContra != !string.IsNullOrWhiteSpace(contraAccount) || contraAccount?.Trim().Length > 20)
         {
             return InvErrors.ContraAccountRequired;
@@ -147,7 +154,7 @@ public sealed class StockDocument : ApprovableEntity
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };
 
-        foreach (var (item, quantity, unitCost, given) in lines)
+        foreach (var (item, quantity, unitCost, given, addedCost) in lines)
         {
             if (!item.IsActive)
             {
@@ -175,13 +182,18 @@ public sealed class StockDocument : ApprovableEntity
                 return InvErrors.UnitCostInvalid;
             }
 
+            if (kind == StockDocumentKind.CostChange != (addedCost is not null) || addedCost is < 0 || (addedCost is { } added && decimal.Round(added, 4) != added))
+            {
+                return InvErrors.CostChangeInvalid;
+            }
+
             var batches = BatchRules.Check(kind, date, item, quantity, given, sendsBack);
             if (batches.IsFailure)
             {
                 return batches.Error;
             }
 
-            document._lines.Add(new StockDocumentLine(document.Id, item, quantity, unitCost, batches.Value));
+            document._lines.Add(new StockDocumentLine(document.Id, item, quantity, unitCost, batches.Value, addedCost));
         }
 
         return document;
@@ -220,8 +232,9 @@ public sealed class StockDocument : ApprovableEntity
         return Result.Success();
     }
 
-    public void SetSource(string sourceKey, string? party, Guid? reversesId)
+    public void SetSource(string sourceKey, string? party, Guid? reversesId, string? soldAccount = null)
     {
+        SoldAccountCode = string.IsNullOrWhiteSpace(soldAccount) ? null : soldAccount.Trim();
         SourceKey = sourceKey;
         Party = string.IsNullOrWhiteSpace(party) ? null : party.Trim()[..Math.Min(party.Trim().Length, 200)];
         ReversesId = reversesId;
@@ -240,7 +253,8 @@ public sealed class StockDocument : ApprovableEntity
 }
 
 /// <param name="UnitCost">Receipts need one, counts may have one.</param>
-public sealed record StockLineSpec(Item Item, decimal Quantity, decimal? UnitCost, IReadOnlyList<BatchQuantity>? Batches = null);
+/// <param name="AddedCost">CostChange only: the costs of all of the quantity.</param>
+public sealed record StockLineSpec(Item Item, decimal Quantity, decimal? UnitCost, IReadOnlyList<BatchQuantity>? Batches = null, decimal? AddedCost = null);
 
 public sealed class StockDocumentLine : Entity
 {
@@ -248,13 +262,14 @@ public sealed class StockDocumentLine : Entity
 
     private StockDocumentLine() { } // EF Core
 
-    internal StockDocumentLine(Guid documentId, Item item, decimal quantity, decimal? unitCost, IReadOnlyList<BatchQuantity> batches)
+    internal StockDocumentLine(Guid documentId, Item item, decimal quantity, decimal? unitCost, IReadOnlyList<BatchQuantity> batches, decimal? addedCost)
     {
         DocumentId = documentId;
         ItemId = item.Id;
         ItemCode = item.Code;
         Quantity = quantity;
         UnitCost = unitCost;
+        AddedCost = addedCost;
         _batches.AddRange(batches.Select(b => new StockDocumentLineBatch(Id, b)));
     }
 
@@ -271,6 +286,9 @@ public sealed class StockDocumentLine : Entity
 
     /// <summary>For an issue only when goods go back to a supplier: what the supplier charged. They leave at average cost.</summary>
     public decimal? UnitCost { get; private set; }
+
+    /// <summary>CostChange: the costs made for all of the quantity.</summary>
+    public decimal? AddedCost { get; private set; }
 
     /// <summary>Signed change in the (source) warehouse; set when posted. For a count: counted minus on hand.</summary>
     public decimal? QuantityChange { get; private set; }

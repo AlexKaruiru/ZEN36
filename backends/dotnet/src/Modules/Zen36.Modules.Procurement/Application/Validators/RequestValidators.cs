@@ -50,6 +50,16 @@ public sealed class CreatePurchaseReturnRequestValidator : AbstractValidator<Cre
     }
 }
 
+public sealed class CreateLandedCostRequestValidator : AbstractValidator<CreateLandedCostRequest>
+{
+    public CreateLandedCostRequestValidator()
+    {
+        RuleFor(x => x.ReceiptIds).NotEmpty().Must(r => r is null || r.Count <= LandedCost.MaxReceipts);
+        RuleFor(x => x.Costs).NotEmpty().Must(c => c is null || c.Count <= LandedCost.MaxCosts);
+        RuleForEach(x => x.Costs).NotNull();
+    }
+}
+
 internal static class ValidationExtensions
 {
     public static Error ToError(this ValidationResult result) =>

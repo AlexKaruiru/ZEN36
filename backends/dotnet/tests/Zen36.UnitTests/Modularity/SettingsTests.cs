@@ -62,7 +62,7 @@ public sealed class SettingsTests
     {
         var types = Modules.SelectMany(m => m.GetType().Assembly.GetExportedTypes())
             .Select(t => t.GetField("RecordType", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string).OfType<string>()
-            .Concat(Enum.GetValues<StockDocumentKind>().Select(StockDocument.RecordTypeOf));
+            .Concat(Enum.GetValues<StockDocumentKind>().Where(k => k != StockDocumentKind.CostChange).Select(StockDocument.RecordTypeOf));
         Assert.Equal(types.Select(t => Setting.Approval(t).Key).Order(StringComparer.Ordinal), All.Select(s => s.Key).Where(k => k.StartsWith("Approvals:", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
     }
 

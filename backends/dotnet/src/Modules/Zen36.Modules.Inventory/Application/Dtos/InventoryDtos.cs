@@ -17,7 +17,7 @@ public sealed record UpdateWarehouseRequest(string Name, bool IsActive);
 
 public sealed record ItemDto(
     Guid Id, string Code, string Name, string Unit, string InventoryAccountCode, string AdjustmentAccountCode, decimal? ReorderLevel, bool IsActive,
-    string? GroupCode, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<ItemPackDto> Packs, bool TracksBatches);
+    string? GroupCode, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<ItemPackDto> Packs, bool TracksBatches, decimal? Weight);
 
 /// <param name="Price">Of the whole pack, tax included; null: the unit price times the quantity.</param>
 public sealed record ItemPackDto(string Name, decimal Quantity, decimal? Price, IReadOnlyList<string>? Barcodes);
@@ -25,7 +25,7 @@ public sealed record ItemPackDto(string Name, decimal Quantity, decimal? Price, 
 /// <param name="Price">Selling price of one unit, tax included.</param>
 public sealed record CreateItemRequest(
     string Code, string Name, string Unit, string InventoryAccountCode, string AdjustmentAccountCode, decimal? ReorderLevel,
-    string? GroupCode = null, decimal? Price = null, string? TaxCode = null, string? Barcode = null, bool? TracksBatches = null);
+    string? GroupCode = null, decimal? Price = null, string? TaxCode = null, string? Barcode = null, bool? TracksBatches = null, decimal? Weight = null);
 
 /// <summary>Replaces all of it.</summary>
 public sealed record ItemSellingRequest(
@@ -41,7 +41,7 @@ public sealed record UpdateItemGroupRequest(string Name, bool IsActive);
 
 /// <summary>Accounts and batches can change only while the item has no stock.</summary>
 /// <param name="TracksBatches">Null: leave as it is.</param>
-public sealed record UpdateItemRequest(string Name, string Unit, decimal? ReorderLevel, bool IsActive, string InventoryAccountCode, string AdjustmentAccountCode, bool? TracksBatches = null);
+public sealed record UpdateItemRequest(string Name, string Unit, decimal? ReorderLevel, bool IsActive, string InventoryAccountCode, string AdjustmentAccountCode, bool? TracksBatches = null, decimal? Weight = null);
 
 /// <param name="ExpiryDate">Last day it may be used or sold; null: it does not expire.</param>
 public sealed record BatchQuantityDto(string Batch, DateOnly? ExpiryDate, decimal Quantity);
@@ -56,7 +56,7 @@ public sealed record CreateStockDocumentRequest(
     string? Reference, string? Notes, IReadOnlyList<StockDocumentLineRequest> Lines);
 
 public sealed record StockDocumentLineDto(
-    Guid ItemId, string ItemCode, decimal Quantity, decimal? UnitCost, decimal? QuantityChange, decimal? Value, IReadOnlyList<BatchQuantityDto> Batches);
+    Guid ItemId, string ItemCode, decimal Quantity, decimal? UnitCost, decimal? QuantityChange, decimal? Value, IReadOnlyList<BatchQuantityDto> Batches, decimal? AddedCost);
 
 public sealed record StockDocumentDto(
     Guid Id, string Number, StockDocumentKind Kind, DateOnly Date, string WarehouseCode, string? ToWarehouseCode, string? ContraAccountCode,
@@ -89,7 +89,7 @@ internal static class InvMappings
         new(i.Id, i.Code, i.Name, i.Unit, i.InventoryAccountCode, i.AdjustmentAccountCode, i.ReorderLevel, i.IsActive,
             i.GroupCode, i.Price, i.TaxCode, i.BarcodesOf(null),
             i.Packs.OrderBy(p => p.Quantity).Select(p => new ItemPackDto(p.Name, p.Quantity, p.Price, i.BarcodesOf(p.Name))).ToList(),
-            i.TracksBatches);
+            i.TracksBatches, i.Weight);
 
     public static IReadOnlyList<string> BarcodesOf(this Item i, string? pack) =>
         i.Barcodes.Where(b => b.Pack == pack).Select(b => b.Code).Order(StringComparer.Ordinal).ToList();
@@ -99,7 +99,7 @@ internal static class InvMappings
     public static StockDocumentDto ToDto(this StockDocument d) => new(
         d.Id, d.Number, d.Kind, d.Date, d.WarehouseCode, d.ToWarehouseCode, d.ContraAccountCode, d.Reference, d.Notes, d.TotalValue,
         d.Status, d.JournalId, d.PostedAt, d.PostingError, d.VerifiedBy, d.VerifiedAt, d.VerifierRemarks, d.CreatedBy, d.CreatedAt, d.Maker, d.ChangedAt,
-        d.Lines.Select(l => new StockDocumentLineDto(l.ItemId, l.ItemCode, l.Quantity, l.UnitCost, l.QuantityChange, l.Value, l.Batches.ToDtos())).ToList(), d.Party);
+        d.Lines.Select(l => new StockDocumentLineDto(l.ItemId, l.ItemCode, l.Quantity, l.UnitCost, l.QuantityChange, l.Value, l.Batches.ToDtos(), l.AddedCost)).ToList(), d.Party);
 
     private static List<BatchQuantityDto> ToDtos(this IEnumerable<StockDocumentLineBatch> batches) =>
         batches.OrderBy(b => b.ExpiryDate ?? DateOnly.MaxValue).ThenBy(b => b.Code, StringComparer.Ordinal).Select(b => new BatchQuantityDto(b.Code, b.ExpiryDate, b.Quantity)).ToList();

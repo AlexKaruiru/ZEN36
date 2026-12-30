@@ -17,7 +17,7 @@ namespace Zen36.Modules.Inventory.Application.Services;
 /// A ledger refusal is stored on the document and committed; stock does not move; POST /post retries.
 /// If stock is short when approving, the approval is refused (and rolled back) with the reason.
 /// </summary>
-// Not yet: FIFO valuation, serial numbers, landed cost, receipts from purchase orders.
+// Not yet: FIFO valuation, serial numbers.
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class StockService(
     IStockRepository stock,
@@ -32,7 +32,7 @@ public sealed class StockService(
     IClock clock,
     IApprovalPolicy approvals,
     IOptionsMonitor<InventoryOptions> options,
-    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IInventoryCatalog, IInventoryList, IStockOnHand, IItemSelling
+    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IStockCosting, IInventoryCatalog, IInventoryList, IStockOnHand, IItemSelling
 {
     public const string SourceModule = "inv";
 
@@ -53,6 +53,11 @@ public sealed class StockService(
 
     private async Task<Result<StockDocumentDto>> SaveAsync(Guid? correctId, CreateStockDocumentRequest request, CancellationToken cancellationToken)
     {
+        if (request.Kind == StockDocumentKind.CostChange)
+        {
+            return InvErrors.CostChangeInvalid;
+        }
+
         var needed = request.Kind switch
         {
             StockDocumentKind.Receipt => "inv.receipts.edit",
@@ -138,6 +143,29 @@ public sealed class StockService(
             (warehouse, lines) => new CreateStockDocumentRequest(
                 StockDocumentKind.Issue, command.Date, warehouse, null, command.ContraAccountCode, command.Reference, $"Sent back by {command.SourceModule}", lines),
             cancellationToken);
+
+    public async Task<Result<StockReceived>> AddCostsAsync(AddStockCostsCommand command, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(command.SoldAccountCode))
+        {
+            var sold = await chart.CheckAsync([(command.SoldAccountCode, AccountChecks.IssueTarget)], cancellationToken);
+            if (sold.IsFailure)
+            {
+                return sold.Error;
+            }
+        }
+
+        return await FromSourceAsync(
+            new StockSource(command.SourceKey, command.SourceModule, command.ApprovedBy, command.Reference)
+            {
+                SoldAccount = command.SoldAccountCode,
+                AddedCosts = command.Lines.Select(l => l.Amount).ToList(),
+            },
+            new CreateStockDocumentRequest(
+                StockDocumentKind.CostChange, command.Date, command.WarehouseCode, null, command.ContraAccountCode, command.Reference,
+                $"From {command.SourceModule}", command.Lines.Select(l => new StockDocumentLineRequest(l.ItemCode, l.Quantity, null)).ToList()),
+            cancellationToken);
+    }
 
     /// <summary>The opposite of an earlier document of the same module, for all or part of its lines, at a cost taken from that document.</summary>
     private async Task<Result<StockReceived>> ReverseAsync(
@@ -225,14 +253,14 @@ public sealed class StockService(
         var created = await CreateCoreAsync(request, source, cancellationToken);
         return created.IsFailure ? created.Error : Done(created.Value.ToDto());
 
-        static StockReceived Done(StockDocumentDto d) => new(d.Id, d.Number, d.PostedAt is not null, d.PostingError);
+        static StockReceived Done(StockDocumentDto d) => new(d.Id, d.Number, d.PostedAt is not null, d.PostingError, d.TotalValue);
     }
 
     public async Task<IReadOnlyList<InventoryItemInfo>> GetItemsAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-        (await items.GetByCodesAsync(codes.Select(Normalize).Distinct().ToList(), cancellationToken)).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive, i.TracksBatches)).ToList();
+        (await items.GetByCodesAsync(codes.Select(Normalize).Distinct().ToList(), cancellationToken)).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive, i.TracksBatches, i.Weight)).ToList();
 
     public async Task<IReadOnlyList<InventoryItemInfo>> ListItemsAsync(CancellationToken cancellationToken) =>
-        (await items.ListAsync(true, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive, i.TracksBatches)).ToList();
+        (await items.ListAsync(true, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive, i.TracksBatches, i.Weight)).ToList();
 
     public async Task<IReadOnlyList<InventoryWarehouseInfo>> ListWarehousesAsync(CancellationToken cancellationToken) =>
         (await warehouses.ListAsync(cancellationToken)).OrderBy(w => w.Code, StringComparer.Ordinal).Select(w => new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive)).ToList();
@@ -294,7 +322,7 @@ public sealed class StockService(
             }
 
             lines.Add(new StockLineSpec(
-                item, request.Lines[i].Quantity, request.Lines[i].UnitCost, request.Lines[i].Batches?.Select(b => new BatchQuantity(b.Batch, b.ExpiryDate, b.Quantity)).ToList()));
+                item, request.Lines[i].Quantity, request.Lines[i].UnitCost, request.Lines[i].Batches?.Select(b => new BatchQuantity(b.Batch, b.ExpiryDate, b.Quantity)).ToList(), source?.AddedCosts?[i]));
         }
 
         var expiry = await CheckExpiryAsync(request.Kind, lines, cancellationToken);
@@ -306,7 +334,7 @@ public sealed class StockService(
         var contraTypes = request.Kind switch
         {
             StockDocumentKind.Receipt when source is { Reverses: true } => AccountChecks.IssueTarget, // where it was issued to
-            StockDocumentKind.Receipt => AccountChecks.ReceiptSource,
+            StockDocumentKind.Receipt or StockDocumentKind.CostChange => AccountChecks.ReceiptSource,
             StockDocumentKind.Issue when source is { Reverses: true } => AccountChecks.ReceiptSource,
             StockDocumentKind.Issue => AccountChecks.IssueTarget,
             _ => null,
@@ -362,7 +390,7 @@ public sealed class StockService(
             else
             {
                 // Approved in the calling module; its maker/checker trail lives there.
-                document.SetSource(source.SourceKey, source.Party, source.ReversesId);
+                document.SetSource(source.SourceKey, source.Party, source.ReversesId, source.SoldAccount);
                 document.AutoApprove(source.ApprovedBy, $"Approved in {source.SourceModule} ({source.Reference}).", clock.UtcNow);
             }
 
@@ -533,4 +561,9 @@ public sealed class StockService(
 internal sealed record StockSource(string SourceKey, string SourceModule, string ApprovedBy, string Reference, string? Party = null, Guid? ReversesId = null)
 {
     public bool Reverses => ReversesId is not null;
+
+    public string? SoldAccount { get; init; }
+
+    /// <summary>CostChange only, one for each line.</summary>
+    public IReadOnlyList<decimal>? AddedCosts { get; init; }
 }

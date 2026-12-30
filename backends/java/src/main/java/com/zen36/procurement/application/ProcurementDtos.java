@@ -5,6 +5,7 @@ import com.zen36.procurement.domain.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -107,6 +108,38 @@ public final class ProcurementDtos {
                 r.getInvoiceId(), r.getInvoiceNumber(), r.getDate(), r.getReason(), r.getDebitNoteId(), r.getDebitNoteNumber(), r.getStockDocumentNumber(), r.getPostedAt(),
                 r.getPostingError(), r.getStatus(), r.getVerifiedBy(), r.getVerifiedAt(), r.getVerifierRemarks(), r.getCreatedBy(), r.getCreatedAt(),
                 r.getLines().stream().map(PurchaseReturnLineDto::of).toList());
+        }
+    }
+
+    /** amount: base currency, without tax that is claimed back. itemCode: only for this item; null: shared over all. */
+    public record LandedCostLineDto(String description, @NotNull BigDecimal amount, @NotNull CostBasis basis, String itemCode) { }
+
+    public record CreateLandedCostRequest(@NotEmpty @Size(max = LandedCost.MAX_RECEIPTS) List<@NotNull UUID> receiptIds, @NotNull LocalDate date, String reference, String notes,
+                           @NotEmpty @Size(max = LandedCost.MAX_COSTS) List<@NotNull @Valid LandedCostLineDto> costs) { }
+
+    public record LandedCostReceiptDto(UUID receiptId, String receiptNumber, String orderNumber) { }
+
+    /** weight: of the whole quantity, in kg. share: its part of the costs. */
+    public record LandedCostItemDto(String itemCode, String description, BigDecimal quantity, BigDecimal value, BigDecimal weight, BigDecimal share, BigDecimal unitCost,
+                           BigDecimal landedUnitCost) {
+        static LandedCostItemDto of(LandedCostItem i) {
+            return new LandedCostItemDto(i.getItemCode(), i.getDescription(), i.getQuantity(), i.getValue(), i.getUnitWeight() == null ? null : i.getQuantity().multiply(i.getUnitWeight()),
+                i.getShare(), perUnit(i.getValue(), i), perUnit(i.getValue().add(i.getShare()), i));
+        }
+
+        private static BigDecimal perUnit(BigDecimal amount, LandedCostItem i) { return amount.divide(i.getQuantity(), 4, RoundingMode.HALF_UP); }
+    }
+
+    /** inStock: added to the value of the stock; the rest was for goods that are gone. */
+    public record LandedCostDto(UUID id, String number, LocalDate date, String reference, String notes, String warehouseCode, BigDecimal total, BigDecimal inStock, String stockDocumentNumber,
+                           OffsetDateTime postedAt, String postingError, ApprovalStatus status, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks,
+                           String createdBy, OffsetDateTime createdAt, List<LandedCostReceiptDto> receipts, List<LandedCostLineDto> costs, List<LandedCostItemDto> items) {
+        static LandedCostDto of(LandedCost c) {
+            return new LandedCostDto(c.getId(), c.getNumber(), c.getDate(), c.getReference(), c.getNotes(), c.getWarehouseCode(), c.getTotal(), c.getInStock(), c.getStockDocumentNumber(),
+                c.getPostedAt(), c.getPostingError(), c.getStatus(), c.getVerifiedBy(), c.getVerifiedAt(), c.getVerifierRemarks(), c.getCreatedBy(), c.getCreatedAt(),
+                c.getReceipts().stream().map(r -> new LandedCostReceiptDto(r.getReceiptId(), r.getReceiptNumber(), r.getOrderNumber())).toList(),
+                c.getCosts().stream().map(l -> new LandedCostLineDto(l.getDescription(), l.getAmount(), l.getBasis(), l.getItemCode())).toList(),
+                c.getItems().stream().map(LandedCostItemDto::of).toList());
         }
     }
 

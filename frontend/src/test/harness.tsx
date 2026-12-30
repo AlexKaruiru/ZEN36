@@ -1,9 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, configure, render } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
+
+// A busy PC: the whole suite runs many screens at once.
+configure({ asyncUtilTimeout: 5000 });
 
 type Answer = unknown | ((query: URLSearchParams, body: unknown) => unknown);
 

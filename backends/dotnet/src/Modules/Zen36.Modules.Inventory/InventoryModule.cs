@@ -33,7 +33,7 @@ public sealed class InventoryModule : IModule
     /// <inheritdoc />
     public IReadOnlyList<SettingDefinition> Settings =>
     [
-        .. Enum.GetValues<StockDocumentKind>().Select(kind => Setting.Approval(StockDocument.RecordTypeOf(kind))),
+        .. Enum.GetValues<StockDocumentKind>().Where(kind => kind != StockDocumentKind.CostChange).Select(kind => Setting.Approval(StockDocument.RecordTypeOf(kind))),
     ];
 
     /// <inheritdoc />
@@ -62,6 +62,7 @@ public sealed class InventoryModule : IModule
         services.AddScoped<IStockIssuing>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IStockTakeBack>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IStockSendBack>(sp => sp.GetRequiredService<StockService>());
+        services.AddScoped<IStockCosting>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IInventoryCatalog>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IInventoryList>(sp => sp.GetRequiredService<StockService>());
         services.AddScoped<IItemSelling>(sp => sp.GetRequiredService<StockService>());

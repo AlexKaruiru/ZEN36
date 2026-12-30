@@ -33,6 +33,7 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         b.Property(x => x.InventoryAccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.AdjustmentAccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.ReorderLevel).HasPrecision(19, 4);
+        b.Property(x => x.Weight).HasPrecision(19, 6);
         b.HasIndex(x => x.Code).IsUnique();
         b.Property(x => x.GroupCode).HasMaxLength(30);
         b.Property(x => x.Price).HasPrecision(19, 4);
@@ -90,7 +91,7 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         b.ToTable("stock_documents", t =>
         {
             t.HasCheckConstraint("ck_stock_documents_transfer", "(kind = 'Transfer') = (to_warehouse_id IS NOT NULL) AND (to_warehouse_id IS NULL OR to_warehouse_id <> warehouse_id)");
-            t.HasCheckConstraint("ck_stock_documents_contra", "(kind IN ('Receipt', 'Issue')) = (contra_account_code IS NOT NULL)");
+            t.HasCheckConstraint("ck_stock_documents_contra", "(kind IN ('Receipt', 'Issue', 'CostChange')) = (contra_account_code IS NOT NULL)");
             t.HasCheckConstraint("ck_stock_documents_posted", "posted_at IS NULL OR total_value IS NOT NULL");
         });
         b.HasKey(x => x.Id);
@@ -107,6 +108,7 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         b.Ignore(x => x.ReadyToPost);
         b.Ignore(x => x.RecordType);
         b.Property(x => x.SourceKey).HasMaxLength(100);
+        b.Property(x => x.SoldAccountCode).HasMaxLength(20);
         b.Property(x => x.Party).HasMaxLength(200);
         b.HasIndex(x => x.ReversesId).HasFilter("reverses_id IS NOT NULL");
         b.HasOne<StockDocument>().WithMany().HasForeignKey(x => x.ReversesId).OnDelete(DeleteBehavior.Restrict);
@@ -125,12 +127,13 @@ internal sealed class StockDocumentLineConfiguration : IEntityTypeConfiguration<
     public void Configure(EntityTypeBuilder<StockDocumentLine> b)
     {
         b.ToTable("stock_document_lines", t => t.HasCheckConstraint(
-            "ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0)"));
+            "ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0) AND (added_cost IS NULL OR added_cost >= 0)"));
         b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(30).IsRequired();
         b.Property(x => x.Quantity).HasPrecision(19, 4);
         b.Property(x => x.UnitCost).HasPrecision(19, 6);
+        b.Property(x => x.AddedCost).HasPrecision(19, 4);
         b.Property(x => x.QuantityChange).HasPrecision(19, 4);
         b.Property(x => x.Value).HasPrecision(19, 4);
         b.HasIndex(x => new { x.DocumentId, x.ItemId }).IsUnique();
@@ -219,7 +222,7 @@ internal sealed class StockMoveConfiguration : IEntityTypeConfiguration<StockMov
 {
     public void Configure(EntityTypeBuilder<StockMove> b)
     {
-        b.ToTable("stock_moves", t => t.HasCheckConstraint("ck_stock_moves_after", "quantity <> 0 AND quantity_after >= 0 AND value_after >= 0"));
+        b.ToTable("stock_moves", t => t.HasCheckConstraint("ck_stock_moves_after", "(quantity <> 0) = (kind <> 'CostChange') AND quantity_after >= 0 AND value_after >= 0"));
         b.HasKey(x => x.Id);
         b.Property(x => x.DocumentNumber).HasMaxLength(20).IsRequired();
         b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);

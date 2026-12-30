@@ -348,7 +348,7 @@ From an order to a supplier to a bill that matches what really came in.
 
 1. **Suppliers** in Finance.
 2. **Items** and **Warehouses** in Inventory.
-3. The account for goods received but not invoiced (System settings).
+3. The account for goods received but not invoiced (System settings). For importers also the two accounts for landed costs.
 
 ## Daily work
 
@@ -358,6 +358,16 @@ From an order to a supplier to a bill that matches what really came in.
 2. Send the order as PDF or by e-mail.
 3. Goods receipts, New: enter what came in, all or a part, with batch numbers for items kept in batches. Stock goes up.
 4. Supplier invoices, New: matched with what came in at the order price; it becomes a supplier bill.
+
+### Add freight, duty and clearing
+
+1. Open the goods receipt and choose **Add freight or duty**, or open Landed costs, New. More receipts of the same shipment can be added.
+2. Enter each cost and how it is shared: by value, quantity or weight, or only for one item. Leave out VAT that you claim back.
+3. **Show the shares** tells what each item will cost. Save; another person approves.
+4. What is still in stock becomes dearer. The part for goods already sold is booked as a cost at once.
+5. Enter the bill of the carrier or agent in Finance, Payables, against the account set under System settings (Landed costs, not billed yet).
+
+To share by weight, give the item its weight in Inventory.
 
 ### Send goods back
 

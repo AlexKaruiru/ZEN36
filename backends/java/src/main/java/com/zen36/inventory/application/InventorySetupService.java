@@ -87,6 +87,7 @@ public class InventorySetupService {
         }
         applySelling(item, new ItemSellingRequest(r.groupCode(), r.price(), r.taxCode(), clean(r.barcode()) == null ? List.of() : List.of(r.barcode()), List.of()));
         item.setTracksBatches(Boolean.TRUE.equals(r.tracksBatches()));
+        item.setWeight(r.weight());
         store.add(item);
         store.flushOr(InvErrors.itemExists(item.getCode()));
         return ItemDto.of(item);
@@ -169,6 +170,7 @@ public class InventorySetupService {
             throw InvErrors.itemHasStock(item.getCode()).toException();
         }
         item.updateDetails(r.name(), r.unit(), r.reorderLevel(), r.isActive());
+        item.setWeight(r.weight());
         if (batchesChange) {
             item.setTracksBatches(r.tracksBatches());
         }

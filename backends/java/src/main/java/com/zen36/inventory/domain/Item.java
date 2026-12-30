@@ -51,6 +51,11 @@ public class Item extends AuditableEntity {
     @Column(name = "tracks_batches", nullable = false)
     private boolean tracksBatches;
 
+    /** Of one unit, in kg; null: not known. Freight can be shared by it. */
+    @Column(name = "weight", precision = 19, scale = 6)
+    private BigDecimal weight;
+
+    private static final BigDecimal WEIGHT_LIMIT = new BigDecimal("1000000");
     private static final int MAX_BARCODES = 20;
     private static final int MAX_PACKS = 10;
     private static final BigDecimal PRICE_LIMIT = new BigDecimal("1000000000");
@@ -170,6 +175,15 @@ public class Item extends AuditableEntity {
         }
         inventoryAccountCode = inventoryAccount.trim();
         adjustmentAccountCode = adjustmentAccount.trim();
+    }
+
+    public BigDecimal getWeight() { return weight; }
+
+    public void setWeight(BigDecimal kilograms) {
+        if (kilograms != null && (kilograms.signum() <= 0 || kilograms.compareTo(WEIGHT_LIMIT) > 0 || !fits(kilograms, 6))) {
+            throw InvErrors.WEIGHT_INVALID.toException();
+        }
+        weight = kilograms;
     }
 
     public String getCode() { return code; }

@@ -239,6 +239,12 @@ export const itemsImport = kind(
       type: "number",
       example: "50",
     },
+    weight: {
+      label: "item.weight",
+      names: ["weight", "weight kg", "unit weight", "net weight", "kg"],
+      type: "number",
+      example: "1",
+    },
     groupCode: {
       label: "selling.group",
       names: ["group code", "item group", "category", "department"],

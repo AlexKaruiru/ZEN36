@@ -8,11 +8,16 @@ export type PurchaseOrder = Schemas["PurchaseOrderDto"];
 export type GoodsReceipt = Schemas["GoodsReceiptDto"];
 export type SupplierInvoice = Schemas["SupplierInvoiceDto"];
 export type PurchaseReturn = Schemas["PurchaseReturnDto"];
+export type LandedCost = Schemas["LandedCostDto"];
+export type LandedCostItem = Schemas["LandedCostItemDto"];
+export type LandedCostRequest = Schemas["CreateLandedCostRequest"];
+export type CostBasis = Schemas["CostBasis"];
 
 const orders = "/v1/proc/purchase-orders";
 const receipts = "/v1/proc/goods-receipts";
 const invoices = "/v1/proc/supplier-invoices";
 const returns = "/v1/proc/returns";
+const landedCosts = "/v1/proc/landed-costs";
 type Decision = "approve" | "reject";
 
 /** Lists: the newest 500. */
@@ -54,4 +59,15 @@ export const purchasingApi = {
     send<PurchaseReturn>("POST", `${returns}/${id}/${decision}`, { remarks }),
   /** Once more to inventory and payables, after one of them refused. */
   postReturn: (id: string) => send<PurchaseReturn>("POST", `${returns}/${id}/post`, {}),
+
+  landedCosts: () => get<LandedCost[]>(landedCosts),
+  landedCost: (id: string) => get<LandedCost>(`${landedCosts}/${id}`),
+  /** What each item would cost; saves nothing. */
+  previewLandedCost: (request: LandedCostRequest) =>
+    send<LandedCostItem[]>("POST", `${landedCosts}/preview`, request),
+  createLandedCost: (request: LandedCostRequest) => send<LandedCost>("POST", landedCosts, request),
+  decideLandedCost: (id: string, decision: Decision, remarks: string | null) =>
+    send<LandedCost>("POST", `${landedCosts}/${id}/${decision}`, { remarks }),
+  /** Once more to inventory, after it refused. */
+  postLandedCost: (id: string) => send<LandedCost>("POST", `${landedCosts}/${id}/post`, {}),
 };

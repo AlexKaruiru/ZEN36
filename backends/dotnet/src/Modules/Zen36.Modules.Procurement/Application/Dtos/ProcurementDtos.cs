@@ -60,8 +60,38 @@ public sealed record PurchaseReturnDto(
     ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks, string CreatedBy, DateTimeOffset CreatedAt,
     IReadOnlyList<PurchaseReturnLineDto> Lines);
 
+/// <param name="Amount">Base currency, without tax that is claimed back.</param>
+/// <param name="ItemCode">Only for this item; null: shared over all.</param>
+public sealed record LandedCostLineDto(string Description, decimal Amount, CostBasis Basis, string? ItemCode = null);
+
+public sealed record CreateLandedCostRequest(IReadOnlyList<Guid> ReceiptIds, DateOnly Date, string? Reference, string? Notes, IReadOnlyList<LandedCostLineDto> Costs);
+
+public sealed record LandedCostReceiptDto(Guid ReceiptId, string ReceiptNumber, string OrderNumber);
+
+/// <param name="Weight">Of the whole quantity, in kg.</param>
+/// <param name="Share">Its part of the costs.</param>
+public sealed record LandedCostItemDto(
+    string ItemCode, string Description, decimal Quantity, decimal Value, decimal? Weight, decimal Share, decimal UnitCost, decimal LandedUnitCost);
+
+/// <param name="InStock">Added to the value of the stock; the rest was for goods that are gone.</param>
+public sealed record LandedCostDto(
+    Guid Id, string Number, DateOnly Date, string? Reference, string? Notes, string WarehouseCode, decimal Total, decimal? InStock, string? StockDocumentNumber,
+    DateTimeOffset? PostedAt, string? PostingError, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
+    string CreatedBy, DateTimeOffset CreatedAt,
+    IReadOnlyList<LandedCostReceiptDto> Receipts, IReadOnlyList<LandedCostLineDto> Costs, IReadOnlyList<LandedCostItemDto> Items);
+
 internal static class ProcMappings
 {
+    public static LandedCostDto ToDto(this LandedCost c) => new(
+        c.Id, c.Number, c.Date, c.Reference, c.Notes, c.WarehouseCode, c.Total, c.InStock, c.StockDocumentNumber, c.PostedAt, c.PostingError,
+        c.Status, c.VerifiedBy, c.VerifiedAt, c.VerifierRemarks, c.CreatedBy, c.CreatedAt,
+        c.Receipts.OrderBy(r => r.ReceiptNumber, StringComparer.Ordinal).Select(r => new LandedCostReceiptDto(r.ReceiptId, r.ReceiptNumber, r.OrderNumber)).ToList(),
+        c.Costs.OrderBy(l => l.LineNo).Select(l => new LandedCostLineDto(l.Description, l.Amount, l.Basis, l.ItemCode)).ToList(),
+        c.Items.OrderBy(i => i.ItemCode, StringComparer.Ordinal).Select(i => new LandedCostItemDto(
+            i.ItemCode, i.Description, i.Quantity, i.Value, i.Quantity * i.UnitWeight, i.Share, PerUnit(i.Value, i.Quantity), PerUnit(i.Value + i.Share, i.Quantity))).ToList());
+
+    private static decimal PerUnit(decimal amount, decimal quantity) => decimal.Round(amount / quantity, 4, MidpointRounding.AwayFromZero);
+
     public static PurchaseReturnDto ToDto(this PurchaseReturn r) => new(
         r.Id, r.Number, r.OrderId, r.OrderNumber, r.SupplierCode, r.ReceiptId, r.ReceiptNumber, r.InvoiceId, r.InvoiceNumber,
         r.Date, r.Reason, r.DebitNoteId, r.DebitNoteNumber, r.StockDocumentNumber, r.PostedAt, r.PostingError,

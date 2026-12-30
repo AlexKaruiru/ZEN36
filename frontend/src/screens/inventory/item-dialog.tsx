@@ -23,6 +23,7 @@ export function ItemDialog({ item, hasStock, onClose, onSaved }: ItemDialogProps
     name: item?.name ?? "",
     unit: item?.unit ?? "",
     reorderLevel: item?.reorderLevel?.toString() ?? "",
+    weight: item?.weight?.toString() ?? "",
     inventoryAccountCode: item?.inventoryAccountCode ?? "",
     adjustmentAccountCode: item?.adjustmentAccountCode ?? "",
     tracksBatches: item?.tracksBatches ?? false,
@@ -33,6 +34,7 @@ export function ItemDialog({ item, hasStock, onClose, onSaved }: ItemDialogProps
       name: form.name.trim(),
       unit: form.unit.trim(),
       reorderLevel: form.reorderLevel.trim() ? parseAmount(form.reorderLevel) : null,
+      weight: form.weight.trim() ? parseAmount(form.weight) : null,
       inventoryAccountCode: form.inventoryAccountCode,
       adjustmentAccountCode: form.adjustmentAccountCode,
       tracksBatches: form.tracksBatches,
@@ -72,6 +74,9 @@ export function ItemDialog({ item, hasStock, onClose, onSaved }: ItemDialogProps
         </Field>
         <Field label={msg("stock.reorderLevel")} hint={msg("item.reorderHint")}>
           <AmountInput value={form.reorderLevel} onChange={(e) => set({ reorderLevel: e.target.value })} />
+        </Field>
+        <Field label={msg("item.weight")} hint={msg("item.weightHint")}>
+          <AmountInput value={form.weight} onChange={(e) => set({ weight: e.target.value })} />
         </Field>
       </div>
       {hasStock ? (

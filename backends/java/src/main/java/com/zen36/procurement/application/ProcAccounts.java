@@ -26,4 +26,14 @@ final class ProcAccounts {
         CHECKS.check(chart, new Wanted(code, LIABILITY));
         return code;
     }
+
+    /** Where the bills of carriers and agents wait: its own account, or the one of goods received. */
+    static String landedCost(ChartOfAccounts chart, ProcurementOptions options) {
+        var code = clean(options.landedCostAccountCode());
+        if (code == null) {
+            return grni(chart, options);
+        }
+        CHECKS.check(chart, new Wanted(code, LIABILITY));
+        return code;
+    }
 }

@@ -182,6 +182,20 @@ public sealed class Item : AuditableEntity
 
     public void SetTracksBatches(bool tracks) => TracksBatches = tracks;
 
+    /// <summary>Of one unit, in kg; null: not known. Freight can be shared by it.</summary>
+    public decimal? Weight { get; private set; }
+
+    public Result SetWeight(decimal? weight)
+    {
+        if (weight is <= 0 or > 1_000_000m || (weight is { } w && decimal.Round(w, 6) != w))
+        {
+            return InvErrors.WeightInvalid;
+        }
+
+        Weight = weight;
+        return Result.Success();
+    }
+
     public IReadOnlyList<ItemPack> Packs => _packs;
 
     /// <summary>Of the unit and of the packs.</summary>

@@ -24,7 +24,11 @@ export const CountStock = () => <NewStockDocument kind="Count" />;
 export function CorrectStockScreen() {
   const id = useScreenTab().params.id ?? "";
   const document = useQuery({ queryKey: ["inv", "document", id], queryFn: () => stockApi.document(id) });
-  return <QueryState query={document}>{(d) => <NewStockDocument kind={d.kind} correcting={d} />}</QueryState>;
+  return (
+    <QueryState query={document}>
+      {(d) => d.kind !== "CostChange" && <NewStockDocument kind={d.kind} correcting={d} />}
+    </QueryState>
+  );
 }
 
 const blank = () => ({

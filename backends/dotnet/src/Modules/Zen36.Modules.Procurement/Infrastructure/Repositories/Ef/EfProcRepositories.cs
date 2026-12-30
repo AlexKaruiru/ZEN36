@@ -62,6 +62,22 @@ internal sealed class EfPurchaseReturnRepository(ProcurementDbContext db) : IPur
     public void Add(PurchaseReturn purchaseReturn) => db.Returns.Add(purchaseReturn);
 }
 
+internal sealed class EfLandedCostRepository(ProcurementDbContext db) : ILandedCostRepository
+{
+    public async Task<IReadOnlyList<LandedCost>> ListAsync(CancellationToken cancellationToken) =>
+        await All.AsNoTracking().OrderByDescending(c => c.Number).Take(500).ToListAsync(cancellationToken);
+
+    public Task<LandedCost?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = All.Where(c => c.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public void Add(LandedCost landedCost) => db.LandedCosts.Add(landedCost);
+
+    private IQueryable<LandedCost> All => db.LandedCosts.Include(c => c.Receipts).Include(c => c.Costs).Include(c => c.Items).AsSplitQuery();
+}
+
 internal sealed class EfProcUnitOfWork(ProcurementDbContext db) : IProcUnitOfWork
 {
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);

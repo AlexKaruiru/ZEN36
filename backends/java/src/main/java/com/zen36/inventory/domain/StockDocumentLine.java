@@ -35,6 +35,10 @@ public class StockDocumentLine {
     @Column(name = "unit_cost", precision = 19, scale = 6)
     private BigDecimal unitCost;
 
+    /** CostChange: the costs made for all of the quantity. */
+    @Column(name = "added_cost", precision = 19, scale = 4)
+    private BigDecimal addedCost;
+
     /** Signed change in the (source) warehouse; set when posted. For a count: counted minus on hand. */
     @Column(name = "quantity_change", precision = 19, scale = 4)
     private BigDecimal quantityChange;
@@ -49,12 +53,13 @@ public class StockDocumentLine {
 
     protected StockDocumentLine() { }
 
-    StockDocumentLine(StockDocument document, Item item, BigDecimal quantity, BigDecimal unitCost, List<BatchQuantity> batches) {
+    StockDocumentLine(StockDocument document, Item item, BigDecimal quantity, BigDecimal unitCost, List<BatchQuantity> batches, BigDecimal addedCost) {
         this.document = document;
         itemId = item.getId();
         itemCode = item.getCode();
         this.quantity = quantity;
         this.unitCost = unitCost;
+        this.addedCost = addedCost;
         batches.forEach(this::addBatch);
     }
 
@@ -83,6 +88,8 @@ public class StockDocumentLine {
     public BigDecimal getQuantity() { return quantity; }
 
     public BigDecimal getUnitCost() { return unitCost; }
+
+    public BigDecimal getAddedCost() { return addedCost; }
 
     public BigDecimal getQuantityChange() { return quantityChange; }
 

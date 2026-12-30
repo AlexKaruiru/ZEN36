@@ -57,6 +57,10 @@ public final class InvErrors {
 
     public static Error itemNotFound(String code) { return Error.notFound("inv.item_not_found", "Item " + code + " was not found."); }
 
+    public static final Error WEIGHT_INVALID = Error.validation("inv.weight_invalid", "Weight: more than 0 kg, at most 6 decimals.");
+
+    public static final Error COST_CHANGE_INVALID = Error.validation("inv.cost_change_invalid", "Costs are added to stock by a landed cost in Procurement, not here.");
+
     public static Error itemIdNotFound(UUID id) { return Error.notFound("inv.item_not_found", "Item " + id + " was not found."); }
 
     public static Error itemExists(String code) { return Error.conflict("inv.item_exists", "Item " + code + " already exists."); }

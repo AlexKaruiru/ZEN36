@@ -3807,6 +3807,123 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/landed-costs:
+    get:
+      tags: [procurement]
+      operationId: listLandedCosts
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LandedCostDto" } }
+    post:
+      tags: [procurement]
+      operationId: createLandedCost
+      summary: 'Number LC-nnnnnn. Freight, duty, clearing and other costs of goods already received, shared over them by value, quantity or weight. Goods that went back are left out. Approval per policy proc.landed_cost. When approved the goods still in the warehouse become dearer (Dr inventory); the share of goods that are gone goes to Procurement:SoldGoodsCostAccountCode, or the item adjustment account when that is empty; Cr Procurement:LandedCostAccountCode, or the goods-received account when that is empty, where the bills of the carrier or agent are booked against. A refusal is kept in postingError.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLandedCostRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LandedCostDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/landed-costs/preview:
+    post:
+      tags: [procurement]
+      operationId: previewLandedCost
+      summary: What each item would cost with these costs shared. Saves nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLandedCostRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LandedCostItemDto" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/landed-costs/{id}:
+    get:
+      tags: [procurement]
+      operationId: getLandedCost
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LandedCostDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/landed-costs/{id}/approve:
+    post:
+      tags: [procurement]
+      operationId: approveLandedCost
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LandedCostDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/landed-costs/{id}/reject:
+    post:
+      tags: [procurement]
+      operationId: rejectLandedCost
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LandedCostDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/landed-costs/{id}/post:
+    post:
+      tags: [procurement]
+      operationId: postLandedCost
+      summary: Book an approved landed cost that was refused earlier (see postingError) again. Safe to repeat.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LandedCostDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/proc/supplier-invoices:
     get:
       tags: [procurement]
@@ -13886,7 +14003,7 @@ components:
         isActive: { type: boolean }
     ItemDto:
       type: object
-      required: [id, code, name, unit, inventoryAccountCode, adjustmentAccountCode, reorderLevel, isActive, groupCode, price, taxCode, barcodes, packs, tracksBatches]
+      required: [id, code, name, unit, inventoryAccountCode, adjustmentAccountCode, reorderLevel, isActive, groupCode, price, taxCode, barcodes, packs, tracksBatches, weight]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -13902,6 +14019,7 @@ components:
         barcodes: { type: array, items: { type: string }, description: "Of one unit; those of a pack are with the pack." }
         packs: { type: array, items: { $ref: "#/components/schemas/ItemPack" } }
         tracksBatches: { type: boolean, description: "Kept in batches with an expiry date; what expires first goes out first." }
+        weight: { type: [number, "null"], description: "Of one unit, in kg." }
     CreateItemRequest:
       type: object
       required: [code, name, unit, inventoryAccountCode, adjustmentAccountCode]
@@ -13917,6 +14035,7 @@ components:
         taxCode: { type: [string, "null"], maxLength: 20 }
         barcode: { type: [string, "null"], maxLength: 50 }
         tracksBatches: { type: [boolean, "null"], description: "Null: no." }
+        weight: { type: [number, "null"], exclusiveMinimum: 0, description: "Of one unit, in kg, at most 6 decimals. Used to share freight." }
     ItemPack:
       type: object
       required: [name, quantity]
@@ -13971,9 +14090,11 @@ components:
         inventoryAccountCode: { type: string, maxLength: 20 }
         adjustmentAccountCode: { type: string, maxLength: 20 }
         tracksBatches: { type: [boolean, "null"], description: "Can change only while the item has no stock. Null: leave as it is." }
+        weight: { type: [number, "null"], exclusiveMinimum: 0, description: "Of one unit, in kg, at most 6 decimals. Used to share freight." }
     StockDocumentKind:
       type: string
-      enum: [Receipt, Issue, Transfer, Count]
+      enum: [Receipt, Issue, Transfer, Count, CostChange]
+      description: "CostChange: value added to goods in stock (landed cost); only made by Procurement, never entered."
     StockDocumentLineRequest:
       type: object
       required: [itemCode, quantity]
@@ -13999,7 +14120,7 @@ components:
         lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/StockDocumentLineRequest" } }
     StockDocumentLineDto:
       type: object
-      required: [itemId, itemCode, quantity, unitCost, quantityChange, value, batches]
+      required: [itemId, itemCode, quantity, unitCost, quantityChange, value, batches, addedCost]
       properties:
         itemId: { type: string, format: uuid }
         itemCode: { type: string }
@@ -14008,6 +14129,7 @@ components:
         quantityChange: { type: [number, "null"], description: "Signed change in the (source) warehouse; set when posted." }
         value: { type: [number, "null"], description: "Value moved; set when posted." }
         batches: { type: array, items: { $ref: "#/components/schemas/BatchQuantity" }, description: "As entered; once posted, what was taken." }
+        addedCost: { type: [number, "null"], description: "CostChange: the costs for quantity units; value is the part for what was still in stock." }
     StockDocumentDto:
       type: object
       required: [id, number, kind, date, warehouseCode, toWarehouseCode, contraAccountCode, reference, notes, totalValue, status, journalId, postedAt, postingError, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines, party]
@@ -14264,6 +14386,69 @@ components:
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         lines: { type: array, items: { $ref: "#/components/schemas/PurchaseReturnLineDto" } }
+    CostBasis:
+      type: string
+      enum: [Value, Quantity, Weight]
+    LandedCostLine:
+      type: object
+      required: [description, amount, basis]
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200, examples: [Sea freight] }
+        amount: { type: number, exclusiveMinimum: 0, description: "Base currency, without tax that is claimed back." }
+        basis: { $ref: "#/components/schemas/CostBasis" }
+        itemCode: { type: [string, "null"], maxLength: 30, description: "Only for this item, such as its import duty. Null: shared over all." }
+    CreateLandedCostRequest:
+      type: object
+      required: [receiptIds, date, costs]
+      properties:
+        receiptIds: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Posted goods receipts into one warehouse." }
+        date: { type: string, format: date }
+        reference: { type: [string, "null"], maxLength: 50, description: "Such as the bill of lading or customs entry." }
+        notes: { type: [string, "null"], maxLength: 500 }
+        costs: { type: array, minItems: 1, maxItems: 50, items: { $ref: "#/components/schemas/LandedCostLine" } }
+    LandedCostReceiptDto:
+      type: object
+      required: [receiptId, receiptNumber, orderNumber]
+      properties:
+        receiptId: { type: string, format: uuid }
+        receiptNumber: { type: string }
+        orderNumber: { type: string }
+    LandedCostItemDto:
+      type: object
+      required: [itemCode, description, quantity, value, weight, share, unitCost, landedUnitCost]
+      properties:
+        itemCode: { type: string }
+        description: { type: string }
+        quantity: { type: number, description: "Received, less what went back." }
+        value: { type: number, description: "At the price of the supplier, base currency." }
+        weight: { type: [number, "null"], description: "Of the whole quantity, in kg; null when the item has no weight." }
+        share: { type: number, description: "Its part of the costs." }
+        unitCost: { type: number, description: "Before." }
+        landedUnitCost: { type: number, description: "With the costs." }
+    LandedCostDto:
+      type: object
+      required: [id, number, date, reference, notes, warehouseCode, total, inStock, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, receipts, costs, items]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [LC-000001] }
+        date: { type: string, format: date }
+        reference: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        warehouseCode: { type: string }
+        total: { type: number }
+        inStock: { type: [number, "null"], description: "Added to the value of the stock; the rest was for goods that are gone. Set when posted." }
+        stockDocumentNumber: { type: [string, "null"], description: "Inventory document (SV-...)." }
+        postedAt: { type: [string, "null"], format: date-time }
+        postingError: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        receipts: { type: array, items: { $ref: "#/components/schemas/LandedCostReceiptDto" } }
+        costs: { type: array, items: { $ref: "#/components/schemas/LandedCostLine" } }
+        items: { type: array, items: { $ref: "#/components/schemas/LandedCostItemDto" } }
     SupplierInvoiceLineRequest:
       type: object
       required: [lineNo, quantity, unitPrice]

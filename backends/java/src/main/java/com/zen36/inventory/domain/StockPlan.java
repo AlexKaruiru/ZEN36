@@ -59,6 +59,7 @@ public final class StockPlan {
                 case Issue -> issue(line, item, held);
                 case Transfer -> transfer(line, item, held);
                 case Count -> count(line, item, held);
+                case CostChange -> addCost(line, item, held);
             }
         }
     }
@@ -141,6 +142,19 @@ public final class StockPlan {
         }
     }
 
+    /** What is still here takes its part of the costs; the rest was for goods that are gone. */
+    private void addCost(StockDocumentLine line, ItemAccounts item, StockBalance held) {
+        var cost = line.getAddedCost();
+        var value = held.getQuantity().compareTo(line.getQuantity()) >= 0 ? cost : round(cost.multiply(held.getQuantity()).divide(line.getQuantity(), MathContext.DECIMAL128));
+        lines.put(line.getId(), new Posted(ZERO, value));
+        if (value.signum() != 0) {
+            changes.add(new Change(new Place(item.id(), document.getWarehouseId()), ZERO, value));
+        }
+        post(item.inventoryAccount(), value);
+        post(document.getSoldAccountCode() != null ? document.getSoldAccountCode() : item.adjustmentAccount(), cost.subtract(value));
+        post(document.getContraAccountCode(), cost.negate());
+    }
+
     /** Nothing held yet: an empty balance that is not saved. */
     private StockBalance heldAt(ItemAccounts item, UUID warehouse, String warehouseCode) {
         var held = balances.get(new Place(item.id(), warehouse));
@@ -148,7 +162,8 @@ public final class StockPlan {
             return new StockBalance(item.id(), warehouse);
         }
         LocalDate last = held.getLastMoveDate();
-        if (last != null && last.isAfter(document.getDate())) {
+        // Costs may be dated before the last movement: no quantity moves, and the bills of a shipment come late.
+        if (document.getKind() != StockDocumentKind.CostChange && last != null && last.isAfter(document.getDate())) {
             throw InvErrors.backDated(item.code(), warehouseCode, last).toException();
         }
         return held;

@@ -156,7 +156,7 @@ public sealed class BatchPlan
                 return given.Error;
             }
 
-            if (item.TracksBatches)
+            if (item.TracksBatches && document.Kind != StockDocumentKind.CostChange)
             {
                 var added = plan.Add(line, item, given.Value);
                 if (added.IsFailure)

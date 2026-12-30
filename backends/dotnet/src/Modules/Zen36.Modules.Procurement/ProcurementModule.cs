@@ -31,7 +31,9 @@ public sealed class ProcurementModule : IModule
     public IReadOnlyList<SettingDefinition> Settings =>
     [
         Setting.Approval(PurchaseOrder.RecordType), Setting.Approval(GoodsReceipt.RecordType), Setting.Approval(PurchaseReturn.RecordType),
+        Setting.Approval(LandedCost.RecordType),
         Setting.Account("Procurement:GoodsReceivedNotInvoicedAccountCode", "Liability"),
+        Setting.Account("Procurement:LandedCostAccountCode", "Liability"), Setting.Account("Procurement:SoldGoodsCostAccountCode", "Expense"),
     ];
 
     /// <inheritdoc />
@@ -40,6 +42,7 @@ public sealed class ProcurementModule : IModule
         ApprovalNotice.For<PurchaseOrder>("proc.orders.approve", "/proc/purchase-orders/:id", PurchaseOrder.RecordType, r => r.Number, about: r => r.SupplierName, amount: r => (r.NetTotal, r.CurrencyCode)),
         ApprovalNotice.For<GoodsReceipt>("proc.receipts.approve", "/proc/goods-receipts/:id", GoodsReceipt.RecordType, r => r.Number, about: r => r.OrderNumber),
         ApprovalNotice.For<PurchaseReturn>("proc.receipts.approve", "/proc/returns/:id", PurchaseReturn.RecordType, r => r.Number, about: r => r.SupplierCode, party: PartyKinds.Supplier),
+        ApprovalNotice.For<LandedCost>("proc.receipts.approve", "/proc/landed-costs/:id", LandedCost.RecordType, r => r.Number, about: r => r.Reference ?? r.WarehouseCode),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -52,6 +55,8 @@ public sealed class ProcurementModule : IModule
         services.AddScoped<IPurchasingService, PurchasingService>();
         services.AddScoped<IPurchaseReturnRepository, EfPurchaseReturnRepository>();
         services.AddScoped<IPurchaseReturnService, PurchaseReturnService>();
+        services.AddScoped<ILandedCostRepository, EfLandedCostRepository>();
+        services.AddScoped<ILandedCostService, LandedCostService>();
         services.AddScoped<PurchaseChoicesService>();
 
         services.AddValidatorsFromAssemblyContaining<ProcurementModule>(includeInternalTypes: true);

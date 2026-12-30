@@ -32,7 +32,7 @@ class InventoryParts implements ModuleParts {
     public String code() { return "inv"; }
 
     @Override
-    public List<SettingDefinition> settings() { return Arrays.stream(StockDocumentKind.values()).map(k -> SettingDefinition.approval(k.recordType())).toList(); }
+    public List<SettingDefinition> settings() { return Arrays.stream(StockDocumentKind.values()).filter(k -> k != StockDocumentKind.CostChange).map(k -> SettingDefinition.approval(k.recordType())).toList(); }
 
     @Override
     public List<ApprovalNotice<?>> approvalNotices() {

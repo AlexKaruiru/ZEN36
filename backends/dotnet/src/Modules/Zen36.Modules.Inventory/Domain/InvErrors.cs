@@ -14,6 +14,10 @@ public static class InvErrors
 
     public static readonly Error ReorderLevelInvalid = Error.Validation("inv.reorder_level_invalid", "Reorder level must be 0 or more.");
 
+    public static readonly Error WeightInvalid = Error.Validation("inv.weight_invalid", "Weight: more than 0 kg, at most 6 decimals.");
+
+    public static readonly Error CostChangeInvalid = Error.Validation("inv.cost_change_invalid", "Costs are added to stock by a landed cost in Procurement, not here.");
+
     public static readonly Error PriceInvalid = Error.Validation("inv.price_invalid", "Price: more than 0, at most 2 decimals.");
 
     public static readonly Error PackInvalid = Error.Validation(

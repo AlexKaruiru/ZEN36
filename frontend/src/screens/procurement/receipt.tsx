@@ -76,6 +76,11 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
                 {msg("prt.fromReceipt")}
               </Button>
             )}
+            {canReturn && receipt.postedAt && receipt.lines.some((l) => l.itemCode) && (
+              <Button variant="secondary" onClick={() => open(`${paths.receipts}/${receipt.id}/costs`)}>
+                {msg("landed.fromReceipt")}
+              </Button>
+            )}
             <ApprovalActions
               name={receipt.number}
               record={receipt}

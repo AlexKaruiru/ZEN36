@@ -8,7 +8,9 @@ export type Item = Schemas["ItemDto"];
 export type ItemGroup = Schemas["ItemGroupDto"];
 export type Warehouse = Schemas["WarehouseDto"];
 export type StockAccount = Schemas["StockAccountDto"];
-export type StockKind = Schemas["StockDocumentKind"];
+export type AnyStockKind = Schemas["StockDocumentKind"];
+/** Those entered in Inventory; a cost change comes from a landed cost in Procurement. */
+export type StockKind = Exclude<AnyStockKind, "CostChange">;
 export type StockDocument = Schemas["StockDocumentDto"];
 export type StockBalance = Schemas["StockBalanceDto"];
 export type StockMove = Schemas["StockMoveDto"];
@@ -67,7 +69,7 @@ export const stockApi = {
   reorder: () => get<ReorderRow[]>("/v1/inv/reorder"),
 
   /** The newest 500. */
-  documents: (kind?: StockKind) => get<StockDocument[]>(`${documents}${query({ kind })}`),
+  documents: (kind?: AnyStockKind) => get<StockDocument[]>(`${documents}${query({ kind })}`),
   document: (id: string) => get<StockDocument>(`${documents}/${id}`),
   createDocument: (request: Schemas["CreateStockDocumentRequest"]) =>
     send<StockDocument>("POST", documents, request),

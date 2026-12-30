@@ -6,6 +6,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { PurchaseOrder } from "@/lib/api/procurement/purchasing";
 import { fakeBackend, pick, show } from "@/test/harness";
 import NewSupplierInvoiceScreen from "./invoice-new";
+import LandedCostScreen from "./landed-cost";
+import NewLandedCostScreen from "./landed-cost-new";
 import OrderScreen from "./order";
 import NewOrderScreen, { CorrectOrderScreen } from "./order-new";
 import ReceiptScreen from "./receipt";
@@ -437,4 +439,88 @@ it("shows a return to a supplier with its debit note", async () => {
     "/ledger/payables/debit-notes/n1",
   );
   expect(screen.getByText("Sent back")).toBeVisible();
+});
+
+const landed = {
+  id: "lc1",
+  number: "LC-000001",
+  date: "2026-12-10",
+  reference: "BL-778",
+  notes: null,
+  warehouseCode: "MAIN",
+  total: 3000,
+  inStock: 2000,
+  stockDocumentNumber: "SV-000001",
+  postedAt: "2026-12-11T08:00:00Z",
+  postingError: null,
+  status: "Approved",
+  verifiedBy: "bob",
+  verifiedAt: "2026-12-11T08:00:00Z",
+  verifierRemarks: null,
+  createdBy: "ann",
+  createdAt: "2026-12-10T08:00:00Z",
+  receipts: [{ receiptId: "r1", receiptNumber: "GRN-000001", orderNumber: "PO-000001" }],
+  costs: [{ description: "Sea freight", amount: 3000, basis: "Weight", itemCode: null }],
+  items: [
+    {
+      itemCode: "PAPER",
+      description: "Printing paper A4",
+      quantity: 60,
+      value: 30000,
+      weight: 150,
+      share: 3000,
+      unitCost: 500,
+      landedUnitCost: 550,
+    },
+  ],
+};
+
+it("shares freight over goods received, and shows it before it is saved", async () => {
+  const user = userEvent.setup();
+  params = { id: "r1" };
+  const received = { ...receipt, status: "Approved", postedAt: "2026-12-04T09:00:00Z" };
+  answers({
+    "GET /api/v1/proc/goods-receipts": [
+      received,
+      { ...received, id: "r2", number: "GRN-000002" },
+      { ...received, id: "r3", number: "GRN-000003", warehouseCode: "SHOP" },
+      { ...receipt, id: "r4", number: "GRN-000004" },
+    ],
+    "POST /api/v1/proc/landed-costs/preview": landed.items,
+    "POST /api/v1/proc/landed-costs": { ...landed, status: "Pending", postedAt: null },
+  });
+  show(<NewLandedCostScreen />);
+  expect(await screen.findByRole("button", { name: "Remove GRN-000001" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Save landed cost" })).toBeDisabled();
+  // Only what is in stock, in the same warehouse.
+  await user.click(screen.getByRole("combobox", { name: "Add a goods receipt" }));
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+    "GRN-000002, Printing paper A4PO-000001",
+  ]);
+  await user.click(screen.getByRole("option"));
+  await user.type(screen.getByRole("textbox", { name: /^Cost/ }), "Sea freight");
+  await user.type(screen.getByRole("textbox", { name: /Amount/ }), "3000");
+  await user.selectOptions(screen.getByRole("combobox", { name: /Shared by/ }), "Weight");
+  await user.click(screen.getByRole("button", { name: "Show the shares" }));
+  expect(await screen.findByRole("table", { name: "What each item costs" })).toHaveTextContent("550.00");
+  // What was typed since makes the shares old.
+  await user.type(screen.getByRole("textbox", { name: /Amount/ }), "0");
+  expect(screen.queryByRole("table", { name: "What each item costs" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Save landed cost" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/proc/landed-costs/lc1"));
+  expect(sent("POST /api/v1/proc/landed-costs")).toMatchObject({
+    receiptIds: ["r1", "r2"],
+    costs: [{ description: "Sea freight", amount: 30000, basis: "Weight", itemCode: null }],
+  });
+});
+
+it("shows how much of a landed cost was for goods already gone", async () => {
+  params = { id: "lc1" };
+  answers({ "GET /api/v1/proc/landed-costs/lc1": landed });
+  show(<LandedCostScreen />);
+  expect(await screen.findByRole("link", { name: "GRN-000001" })).toHaveAttribute(
+    "href",
+    "/proc/goods-receipts/r1",
+  );
+  expect(screen.getByText("For goods already gone").parentElement).toHaveTextContent("1,000.00");
 });

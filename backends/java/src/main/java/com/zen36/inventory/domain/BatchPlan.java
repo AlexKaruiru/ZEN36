@@ -44,12 +44,13 @@ public final class BatchPlan {
             var item = items.get(line.getItemId());
             // Again: the item may have been switched to batches, or back, since the document was entered.
             var given = BatchRules.check(document.getKind(), document.getDate(), item.code(), item.tracksBatches(), line.getQuantity(), line.batches(), document.getReversesId() != null);
-            if (item.tracksBatches()) {
+            if (item.tracksBatches() && document.getKind() != StockDocumentKind.CostChange) {
                 given.forEach(b -> BatchRules.checkSameExpiry(document.getKind(), item.code(), b, batches.get(new Key(item.id(), b.code()))));
                 switch (document.getKind()) {
                     case Receipt -> given.forEach(b -> moves.add(new Move(batch(item, b), document.getWarehouseId(), b.quantity())));
                     case Count -> count(item, given);
                     case Issue, Transfer -> take(line, item, given);
+                    case CostChange -> { }
                 }
             }
         }

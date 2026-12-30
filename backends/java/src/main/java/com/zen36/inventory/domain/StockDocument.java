@@ -29,8 +29,10 @@ public class StockDocument extends ApprovableEntity {
     public static final int MAX_LINES = 500;
     private static final int POSTING_ERROR_MAX_LENGTH = 500;
 
-    /** unitCost: receipts need one, counts may have one. batches: null when none were given. */
-    public record LineSpec(Item item, BigDecimal quantity, BigDecimal unitCost, List<BatchQuantity> batches) { }
+    /** unitCost: receipts need one, counts may have one. batches: null when none were given. addedCost: CostChange only, the costs of all of the quantity. */
+    public record LineSpec(Item item, BigDecimal quantity, BigDecimal unitCost, List<BatchQuantity> batches, BigDecimal addedCost) {
+        public LineSpec(Item item, BigDecimal quantity, BigDecimal unitCost, List<BatchQuantity> batches) { this(item, quantity, unitCost, batches, null); }
+    }
 
     @Column(name = "number", nullable = false, length = 20)
     private String number;
@@ -56,6 +58,10 @@ public class StockDocument extends ApprovableEntity {
 
     @Column(name = "contra_account_code", length = 20)
     private String contraAccountCode;
+
+    /** CostChange: debited for goods that are gone; null: the item's adjustment account. */
+    @Column(name = "sold_account_code", length = 20)
+    private String soldAccountCode;
 
     @Column(name = "reference", length = 50)
     private String reference;
@@ -100,7 +106,7 @@ public class StockDocument extends ApprovableEntity {
                                        List<LineSpec> lines, boolean sendsBack) {
         checkWarehouses(kind, warehouse, to);
         var contra = clean(contraAccount);
-        if ((kind == StockDocumentKind.Receipt || kind == StockDocumentKind.Issue) != (contra != null) || longer(contra, 20)) {
+        if ((kind == StockDocumentKind.Receipt || kind == StockDocumentKind.Issue || kind == StockDocumentKind.CostChange) != (contra != null) || longer(contra, 20)) {
             throw InvErrors.CONTRA_ACCOUNT_REQUIRED.toException();
         }
         if (longer(clean(reference), 50) || longer(clean(notes), 500)) {
@@ -123,7 +129,7 @@ public class StockDocument extends ApprovableEntity {
         for (var l : lines) {
             checkLine(kind, l, sendsBack);
             var batches = BatchRules.check(kind, date, l.item().getCode(), l.item().isTracksBatches(), l.quantity(), l.batches(), sendsBack);
-            document.lines.add(new StockDocumentLine(document, l.item(), l.quantity(), l.unitCost(), batches));
+            document.lines.add(new StockDocumentLine(document, l.item(), l.quantity(), l.unitCost(), batches, l.addedCost()));
         }
         return document;
     }
@@ -151,13 +157,16 @@ public class StockDocument extends ApprovableEntity {
         if (l.quantity().signum() < 0 || l.quantity().signum() == 0 && kind != StockDocumentKind.Count || !fits(l.quantity(), 4)) {
             throw InvErrors.QUANTITY_INVALID.toException();
         }
+        if ((kind == StockDocumentKind.CostChange) != (l.addedCost() != null) || l.addedCost() != null && (l.addedCost().signum() < 0 || !fits(l.addedCost(), 4))) {
+            throw InvErrors.COST_CHANGE_INVALID.toException();
+        }
         if (l.unitCost() == null) {
             if (kind == StockDocumentKind.Receipt) {
                 throw InvErrors.unitCostRequired(code).toException();
             }
             return;
         }
-        if (kind == StockDocumentKind.Transfer || kind == StockDocumentKind.Issue && !sendsBack) {
+        if (kind == StockDocumentKind.Transfer || kind == StockDocumentKind.CostChange || kind == StockDocumentKind.Issue && !sendsBack) {
             throw InvErrors.unitCostNotAllowed(code).toException();
         }
         if (l.unitCost().signum() < 0 || !fits(l.unitCost(), 6)) {
@@ -192,6 +201,10 @@ public class StockDocument extends ApprovableEntity {
         party = longer(name, 200) ? name.substring(0, 200) : name;
         reversesId = reverses;
     }
+
+    public void setSoldAccount(String code) { soldAccountCode = clean(code); }
+
+    public String getSoldAccountCode() { return soldAccountCode; }
 
     public String getParty() { return party; }
 

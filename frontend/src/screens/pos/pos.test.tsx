@@ -228,7 +228,7 @@ it("opens a shift in the cashier's own name before anything is sold", async () =
 });
 
 it("sells: scan, price, payment, change; and sends a lost sale again under the same reference", async () => {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null }); // as fast as a scanner, also on a busy PC
   let refuse = true;
   answers({
     ...setup,

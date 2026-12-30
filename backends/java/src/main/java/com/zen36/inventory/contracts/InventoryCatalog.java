@@ -34,8 +34,8 @@ public interface InventoryCatalog {
     /** quantity: units in one pack. price: of the whole pack, tax included; worked out from the unit price when it has none of its own. */
     record PackInfo(String name, BigDecimal quantity, BigDecimal price, List<String> barcodes) { }
 
-    /** tracksBatches: receiving it needs batches. */
-    record ItemInfo(String code, String name, String unit, boolean isActive, boolean tracksBatches) { }
+    /** tracksBatches: receiving it needs batches. weight: of one unit, in kg; null: not known. */
+    record ItemInfo(String code, String name, String unit, boolean isActive, boolean tracksBatches, BigDecimal weight) { }
 
     record WarehouseInfo(String code, String name, boolean isActive) { }
 

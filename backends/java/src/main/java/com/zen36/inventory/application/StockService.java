@@ -116,8 +116,10 @@ public class StockService implements StockMovements {
 
     // ---- For other modules
 
-    /** source: the module that already approved it. reversesId: the document whose goods come back or go back. */
-    private record Origin(Source source, String party, UUID reversesId, List<String> contraTypes) { }
+    /** source: the module that already approved it. reversesId: the document whose goods come back or go back. addedCosts: CostChange only, one for each line. */
+    private record Origin(Source source, String party, UUID reversesId, List<String> contraTypes, String soldAccount, List<BigDecimal> addedCosts) {
+        Origin(Source source, String party, UUID reversesId, List<String> contraTypes) { this(source, party, reversesId, contraTypes, null, null); }
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -159,6 +161,16 @@ public class StockService implements StockMovements {
     public Moved issue(IssueStock c) {
         return fromSource(new Origin(c.source(), c.party(), null, InvAccounts.ISSUE_TARGET), new CreateStockDocumentRequest(StockDocumentKind.Issue, c.date(), c.warehouseCode(), null, c.contraAccountCode(), c.source().reference(),
             "For " + c.source().module(), c.lines().stream().map(l -> new StockDocumentLineRequest(l.itemCode(), l.quantity(), null, null)).toList()));
+    }
+
+    @Override
+    public Moved addCosts(AddStockCosts c) {
+        if (clean(c.soldAccountCode()) != null) {
+            InvAccounts.CHECKS.check(chart, new Wanted(c.soldAccountCode(), InvAccounts.ISSUE_TARGET));
+        }
+        return fromSource(new Origin(c.source(), null, null, InvAccounts.RECEIPT_SOURCE, c.soldAccountCode(), c.lines().stream().map(CostLine::amount).toList()),
+            new CreateStockDocumentRequest(StockDocumentKind.CostChange, c.date(), c.warehouseCode(), null, c.contraAccountCode(), c.source().reference(), "From " + c.source().module(),
+                c.lines().stream().map(l -> new StockDocumentLineRequest(l.itemCode(), l.quantity(), null, null)).toList()));
     }
 
     @Override
@@ -255,7 +267,7 @@ public class StockService implements StockMovements {
             document = store.lock(StockDocument.class, document.getId());
             postIfApproved(document);
         }
-        return new Moved(document.getId(), document.getNumber(), document.isPosted(), document.getPostingError());
+        return new Moved(document.getId(), document.getNumber(), document.isPosted(), document.getPostingError(), document.getTotalValue());
     }
 
     private StockDocument bySource(String key) { return store.first(StockDocument.class, "select d from StockDocument d where d.sourceKey = ?1", key); }
@@ -268,12 +280,14 @@ public class StockService implements StockMovements {
         var to = clean(r.toWarehouseCode()) == null ? null : warehouse(r.toWarehouseCode());
         var items = items(r.lines().stream().map(StockDocumentLineRequest::itemCode).toList());
         var lines = new ArrayList<LineSpec>();
-        for (var l : r.lines()) {
+        for (var i = 0; i < r.lines().size(); i++) {
+            var l = r.lines().get(i);
             var item = items.get(code(l.itemCode()));
             if (item == null) {
                 throw InvErrors.itemNotFound(l.itemCode()).toException();
             }
-            lines.add(new LineSpec(item, l.quantity(), l.unitCost(), l.batches() == null ? List.of() : l.batches().stream().map(BatchQuantityDto::toQuantity).toList()));
+            lines.add(new LineSpec(item, l.quantity(), l.unitCost(), l.batches() == null ? List.of() : l.batches().stream().map(BatchQuantityDto::toQuantity).toList(),
+                origin == null || origin.addedCosts() == null ? null : origin.addedCosts().get(i)));
         }
         checkExpiry(r.kind(), lines);
         var types = origin != null ? origin.contraTypes() : r.kind() == StockDocumentKind.Receipt ? InvAccounts.RECEIPT_SOURCE : r.kind() == StockDocumentKind.Issue ? InvAccounts.ISSUE_TARGET : null;
@@ -296,6 +310,7 @@ public class StockService implements StockMovements {
             // Approved in the calling module; its maker/checker trail lives there.
             var source = origin.source();
             entered.setSource(source.key(), origin.party(), origin.reversesId());
+            entered.setSoldAccount(origin.soldAccount());
             entered.autoApprove(source.approvedBy(), "Approved in " + source.module() + " (" + source.reference() + ").");
         }
         store.add(entered);
@@ -388,6 +403,7 @@ public class StockService implements StockMovements {
             case Issue -> "inv.issues.edit";
             case Transfer -> "inv.transfers.edit";
             case Count -> "inv.counts.edit";
+            case CostChange -> throw InvErrors.COST_CHANGE_INVALID.toException();
         };
         if (!CurrentUser.get().has(needed)) {
             throw Error.forbidden("auth.permission_required", "You need the permission " + needed + ".").toException();

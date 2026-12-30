@@ -9,6 +9,7 @@ import com.zen36.infrastructure.settings.Live;
 import com.zen36.infrastructure.settings.SettingDefinition;
 import com.zen36.infrastructure.settings.SettingOverrides;
 import com.zen36.procurement.domain.GoodsReceipt;
+import com.zen36.procurement.domain.LandedCost;
 import com.zen36.procurement.domain.PurchaseOrder;
 import com.zen36.procurement.domain.PurchaseReturn;
 import java.util.List;
@@ -31,7 +32,8 @@ class ProcurementParts implements ModuleParts {
     @Override
     public List<SettingDefinition> settings() {
         return List.of(SettingDefinition.approval(PurchaseOrder.RECORD_TYPE), SettingDefinition.approval(GoodsReceipt.RECORD_TYPE), SettingDefinition.approval(PurchaseReturn.RECORD_TYPE),
-            SettingDefinition.account("Procurement:GoodsReceivedNotInvoicedAccountCode", "Liability"));
+            SettingDefinition.approval(LandedCost.RECORD_TYPE), SettingDefinition.account("Procurement:GoodsReceivedNotInvoicedAccountCode", "Liability"),
+            SettingDefinition.account("Procurement:LandedCostAccountCode", "Liability"), SettingDefinition.account("Procurement:SoldGoodsCostAccountCode", "Expense"));
     }
 
     @Override
@@ -42,6 +44,8 @@ class ProcurementParts implements ModuleParts {
             ApprovalNotice.of(GoodsReceipt.class, "proc.receipts.approve", "/proc/goods-receipts/:id", GoodsReceipt.RECORD_TYPE, GoodsReceipt::getNumber)
                 .about(GoodsReceipt::getOrderNumber),
             ApprovalNotice.of(PurchaseReturn.class, "proc.receipts.approve", "/proc/returns/:id", PurchaseReturn.RECORD_TYPE, PurchaseReturn::getNumber)
-                .about(PartyNames.SUPPLIER, PurchaseReturn::getSupplierCode));
+                .about(PartyNames.SUPPLIER, PurchaseReturn::getSupplierCode),
+            ApprovalNotice.of(LandedCost.class, "proc.receipts.approve", "/proc/landed-costs/:id", LandedCost.RECORD_TYPE, LandedCost::getNumber)
+                .about(c -> c.getReference() == null ? c.getWarehouseCode() : c.getReference()));
     }
 }

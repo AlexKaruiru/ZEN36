@@ -45,7 +45,8 @@ public sealed record ItemPackInfo(string Name, decimal Quantity, decimal? Price,
 public sealed record StockOnHandInfo(string ItemCode, string ItemName, string Unit, decimal Quantity);
 
 /// <param name="TracksBatches">Receiving it needs batches.</param>
-public sealed record InventoryItemInfo(string Code, string Name, string Unit, bool IsActive, bool TracksBatches = false);
+/// <param name="Weight">Of one unit, in kg; null: not known.</param>
+public sealed record InventoryItemInfo(string Code, string Name, string Unit, bool IsActive, bool TracksBatches = false, decimal? Weight = null);
 
 public sealed record InventoryWarehouseInfo(string Code, string Name, bool IsActive);
 
@@ -78,7 +79,28 @@ public sealed record ReceiveStockLine(string ItemCode, decimal Quantity, decimal
 public sealed record ReceivedBatch(string Code, DateOnly? ExpiryDate, decimal Quantity);
 
 /// <param name="PostingError">Why the ledger refused it (stock did not move); null once posted.</param>
-public sealed record StockReceived(Guid DocumentId, string Number, bool Posted, string? PostingError);
+/// <param name="Value">Value moved; null until posted.</param>
+public sealed record StockReceived(Guid DocumentId, string Number, bool Posted, string? PostingError, decimal? Value = null);
+
+/// <summary>
+/// How other modules make goods in stock dearer (Procurement: freight, duty and clearing of goods received earlier). No quantity moves. Of the costs
+/// of N units, what is still in the warehouse takes its part (Dr item inventory account); the rest was for goods that are gone (Dr
+/// <see cref="AddStockCostsCommand.SoldAccountCode"/>). Cr the contra account. Idempotent on the source key like the others.
+/// </summary>
+public interface IStockCosting
+{
+    /// <summary><see cref="StockReceived.Value"/> is what the stock became dearer by.</summary>
+    Task<Result<StockReceived>> AddCostsAsync(AddStockCostsCommand command, CancellationToken cancellationToken);
+}
+
+/// <param name="SoldAccountCode">For goods that are gone; null: each item's adjustment account.</param>
+public sealed record AddStockCostsCommand(
+    string SourceKey, string SourceModule, string ApprovedBy, DateOnly Date, string WarehouseCode, string ContraAccountCode, string? SoldAccountCode, string Reference,
+    IReadOnlyList<AddStockCostLine> Lines);
+
+/// <param name="Quantity">Units the costs were made for.</param>
+/// <param name="Amount">Base currency, for all of them.</param>
+public sealed record AddStockCostLine(string ItemCode, decimal Quantity, decimal Amount);
 
 /// <summary>
 /// How other modules take stock out (Sales: deliveries). Like <see cref="IStockReceiving"/>: created approved, posts at

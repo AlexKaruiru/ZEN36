@@ -19,6 +19,7 @@ export const paths = {
   receipts: "/proc/goods-receipts",
   invoices: "/proc/supplier-invoices",
   returns: "/proc/returns",
+  landedCosts: "/proc/landed-costs",
 };
 
 /** Open orders only, or old ones would be missing: the backend sends the newest 500. */

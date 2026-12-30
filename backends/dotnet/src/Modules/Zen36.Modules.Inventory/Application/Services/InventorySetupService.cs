@@ -121,6 +121,12 @@ public sealed class InventorySetupService(
         }
 
         item.SetTracksBatches(request.TracksBatches ?? false);
+        var weight = item.SetWeight(request.Weight);
+        if (weight.IsFailure)
+        {
+            return weight.Error;
+        }
+
         items.Add(item);
         return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? item.ToDto() : InvErrors.ItemExists(item.Code);
     }
@@ -231,6 +237,12 @@ public sealed class InventorySetupService(
             }
 
             item.SetTracksBatches(request.TracksBatches ?? item.TracksBatches);
+            var weight = item.SetWeight(request.Weight);
+            if (weight.IsFailure)
+            {
+                return weight.Error;
+            }
+
             if (accountsChange)
             {
                 var set = item.SetAccounts(request.InventoryAccountCode ?? string.Empty, request.AdjustmentAccountCode ?? string.Empty);

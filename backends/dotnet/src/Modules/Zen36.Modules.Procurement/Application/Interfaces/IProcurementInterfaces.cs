@@ -53,6 +53,34 @@ public interface IPurchaseReturnService
     Task<Result<PurchaseReturnDto>> PostAsync(Guid id, CancellationToken cancellationToken);
 }
 
+public interface ILandedCostRepository
+{
+    Task<IReadOnlyList<LandedCost>> ListAsync(CancellationToken cancellationToken);
+
+    Task<LandedCost?> GetAsync(Guid id, bool track, CancellationToken cancellationToken);
+
+    void Add(LandedCost landedCost);
+}
+
+public interface ILandedCostService
+{
+    Task<IReadOnlyList<LandedCostDto>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Result<LandedCostDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>What each item would cost. Saves nothing.</summary>
+    Task<Result<IReadOnlyList<LandedCostItemDto>>> PreviewAsync(CreateLandedCostRequest request, CancellationToken cancellationToken);
+
+    Task<Result<LandedCostDto>> CreateAsync(CreateLandedCostRequest request, CancellationToken cancellationToken);
+
+    Task<Result<LandedCostDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    Task<Result<LandedCostDto>> RejectAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+
+    /// <summary>Books an approved one again after a refusal.</summary>
+    Task<Result<LandedCostDto>> PostAsync(Guid id, CancellationToken cancellationToken);
+}
+
 public interface IProcUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);

@@ -78,6 +78,27 @@ public static class ProcErrors
     public static Error ReturnPostingFailed(string number, string reason) =>
         Error.Rule("proc.return_posting_failed", $"{number} is approved but could not be booked: {reason} Fix the cause, then post again.");
 
+    public static Error LandedCostNotFound(Guid id) => Error.NotFound("proc.landed_cost_not_found", $"Landed cost {id} was not found.");
+
+    public static readonly Error LandedCostReceiptsInvalid = Error.Validation("proc.landed_cost_receipts", "Choose 1 to 20 goods receipts, each once.");
+
+    public static readonly Error LandedCostOneWarehouse = Error.Rule("proc.landed_cost_one_warehouse", "Choose goods receipts into the same warehouse; share the costs of others apart.");
+
+    public static readonly Error LandedCostTooEarly = Error.Validation("proc.landed_cost_too_early", "The date cannot be before the goods were received.");
+
+    public static Error NothingInStockOf(string number) => Error.Rule("proc.nothing_in_stock_of", $"{number} brought nothing into stock that costs can be added to.");
+
+    public static readonly Error CostsRequired = Error.Validation("proc.costs_required", "Enter 1 to 50 costs.");
+
+    public static Error CostInvalid(int lineNo) =>
+        Error.Validation("proc.cost_invalid", $"Cost {lineNo}: needs a description (max 200) and an amount above 0 with no more decimals than the currency has.");
+
+    public static Error CostItemNotReceived(int lineNo, string item) => Error.Rule("proc.cost_item_not_received", $"Cost {lineNo}: {item} is not on these goods receipts.");
+
+    public static Error WeightMissing(string item) => Error.Rule("proc.weight_missing", $"{item} has no weight yet. Enter it on the item, or share by value or quantity.");
+
+    public static Error NoValueToShareBy(int lineNo) => Error.Rule("proc.no_value_to_share_by", $"Cost {lineNo}: these goods were free, so share it by quantity or weight.");
+
     public static Error InvoiceNotFound(Guid id) => Error.NotFound("proc.invoice_not_found", $"Supplier invoice {id} was not found.");
 
     public static Error BillDuplicate(string supplier, string number) =>

@@ -3,6 +3,7 @@ package com.zen36.procurement.api;
 import com.zen36.infrastructure.auditing.ApprovalDecisionRequest;
 import com.zen36.infrastructure.security.RequirePermission;
 import com.zen36.procurement.application.ProcurementDtos.*;
+import com.zen36.procurement.application.LandedCostService;
 import com.zen36.procurement.application.PurchaseChoicesService;
 import com.zen36.procurement.application.PurchaseReturnService;
 import com.zen36.procurement.application.PurchasingService;
@@ -14,7 +15,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** The 24 proc routes of the contract, the same as the controllers of Zen36.Modules.Procurement. */
+/** The 31 proc routes of the contract, the same as the controllers of Zen36.Modules.Procurement. */
 public final class ProcurementControllers {
 
     private ProcurementControllers() { }
@@ -168,6 +169,52 @@ public final class ProcurementControllers {
                 throw ProcErrors.returnPostingFailed(back.number(), back.postingError()).toException(); // saved by now; the caller still has to hear about it
             }
             return back;
+        }
+    }
+
+    @RestController
+    @RequestMapping("/api/v1/proc/landed-costs")
+    public static class LandedCosts {
+
+        private final LandedCostService landedCosts;
+
+        public LandedCosts(LandedCostService landedCosts) { this.landedCosts = landedCosts; }
+
+        @GetMapping
+        @RequirePermission("proc.orders.view")
+        public List<LandedCostDto> list() { return landedCosts.list(); }
+
+        @GetMapping("/{id}")
+        @RequirePermission("proc.orders.view")
+        public LandedCostDto get(@PathVariable UUID id) { return landedCosts.get(id); }
+
+        @PostMapping
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("proc.receipts.edit")
+        public LandedCostDto create(@Valid @RequestBody CreateLandedCostRequest request) { return landedCosts.create(request); }
+
+        /** What each item would cost. Saves nothing. */
+        @PostMapping("/preview")
+        @RequirePermission("proc.receipts.edit")
+        public List<LandedCostItemDto> preview(@Valid @RequestBody CreateLandedCostRequest request) { return landedCosts.preview(request); }
+
+        @PostMapping("/{id}/approve")
+        @RequirePermission("proc.receipts.approve")
+        public LandedCostDto approve(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest request) { return landedCosts.approve(id, request); }
+
+        @PostMapping("/{id}/reject")
+        @RequirePermission("proc.receipts.approve")
+        public LandedCostDto reject(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest request) { return landedCosts.reject(id, request); }
+
+        /** Books an approved landed cost again (after fixing why it was refused). */
+        @PostMapping("/{id}/post")
+        @RequirePermission("proc.receipts.approve")
+        public LandedCostDto post(@PathVariable UUID id) {
+            var landed = landedCosts.post(id);
+            if (landed.postingError() != null) {
+                throw ProcErrors.postingFailed(landed.number(), landed.postingError()).toException(); // saved by now; the caller still has to hear about it
+            }
+            return landed;
         }
     }
 

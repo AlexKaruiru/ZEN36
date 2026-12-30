@@ -32,17 +32,17 @@ public final class InventoryDtos {
     public record UpdateWarehouseRequest(String name, boolean isActive) { }
 
     public record ItemDto(UUID id, String code, String name, String unit, String inventoryAccountCode, String adjustmentAccountCode, BigDecimal reorderLevel, boolean isActive,
-                          String groupCode, BigDecimal price, String taxCode, List<String> barcodes, List<ItemPackDto> packs, boolean tracksBatches) {
+                          String groupCode, BigDecimal price, String taxCode, List<String> barcodes, List<ItemPackDto> packs, boolean tracksBatches, BigDecimal weight) {
         static ItemDto of(Item i) {
             return new ItemDto(i.getId(), i.getCode(), i.getName(), i.getUnit(), i.getInventoryAccountCode(), i.getAdjustmentAccountCode(), i.getReorderLevel(), i.isActive(),
                 i.getGroupCode(), i.getPrice(), i.getTaxCode(), i.barcodesOf(null),
-                i.getPacks().stream().sorted(Comparator.comparing(ItemPack::getQuantity)).map(p -> new ItemPackDto(p.getName(), p.getQuantity(), p.getPrice(), i.barcodesOf(p.getName()))).toList(), i.isTracksBatches());
+                i.getPacks().stream().sorted(Comparator.comparing(ItemPack::getQuantity)).map(p -> new ItemPackDto(p.getName(), p.getQuantity(), p.getPrice(), i.barcodesOf(p.getName()))).toList(), i.isTracksBatches(), i.getWeight());
         }
     }
 
     public record CreateItemRequest(@NotBlank @Size(max = 30) String code, @NotBlank @Size(max = 200) String name, @NotBlank @Size(max = 20) String unit,
                                     @NotBlank @Size(max = 20) String inventoryAccountCode, @NotBlank @Size(max = 20) String adjustmentAccountCode, @PositiveOrZero BigDecimal reorderLevel, String groupCode, BigDecimal price, String taxCode,
-                                    String barcode, Boolean tracksBatches) { }
+                                    String barcode, Boolean tracksBatches, BigDecimal weight) { }
 
     /** price: of the whole pack, tax included; null: the unit price times the quantity. */
     public record ItemPackDto(String name, BigDecimal quantity, BigDecimal price, List<String> barcodes) { }
@@ -60,8 +60,9 @@ public final class InventoryDtos {
 
     public record UpdateItemGroupRequest(String name, boolean isActive) { }
 
-    /** Accounts and batches can change only while the item has no stock. tracksBatches: null leaves it as it is. */
-    public record UpdateItemRequest(String name, String unit, BigDecimal reorderLevel, boolean isActive, String inventoryAccountCode, String adjustmentAccountCode, Boolean tracksBatches) { }
+    /** Accounts and batches can change only while the item has no stock. tracksBatches: null leaves it as it is. weight: of one unit, in kg; null: not known. */
+    public record UpdateItemRequest(String name, String unit, BigDecimal reorderLevel, boolean isActive, String inventoryAccountCode, String adjustmentAccountCode, Boolean tracksBatches,
+                                    BigDecimal weight) { }
 
     /** expiryDate: last day it may be used or sold; null: it does not expire. */
     public record BatchQuantityDto(@NotNull String batch, LocalDate expiryDate, @NotNull BigDecimal quantity) {
@@ -80,10 +81,10 @@ public final class InventoryDtos {
                                              @NotEmpty @Size(max = StockDocument.MAX_LINES) List<@NotNull @Valid StockDocumentLineRequest> lines) { }
 
     public record StockDocumentLineDto(UUID itemId, String itemCode, BigDecimal quantity, BigDecimal unitCost, BigDecimal quantityChange, BigDecimal value,
-                                       List<BatchQuantityDto> batches) {
+                                       List<BatchQuantityDto> batches, BigDecimal addedCost) {
         static StockDocumentLineDto of(StockDocumentLine l) {
             return new StockDocumentLineDto(l.getItemId(), l.getItemCode(), l.getQuantity(), l.getUnitCost(), l.getQuantityChange(), l.getValue(),
-                l.batches().stream().map(BatchQuantityDto::of).toList());
+                l.batches().stream().map(BatchQuantityDto::of).toList(), l.getAddedCost());
         }
     }
 

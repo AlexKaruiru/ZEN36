@@ -16,7 +16,7 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230071711_AddBatches";
+    public override string LastMigrationId => "20261230110636_AddLandedCost";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -233,6 +233,276 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_goods_receipt_lines_quantity", "quantity > 0");
                     });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.LandedCost", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<decimal?>("InStock")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("in_stock");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("notes");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<DateTimeOffset?>("PostedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("posted_at");
+
+                b.Property<string>("PostingError")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("posting_error");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("reference");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<string>("StockDocumentNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("stock_document_number");
+
+                b.Property<decimal>("Total")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("total");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.Property<string>("WarehouseCode")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("warehouse_code");
+
+                b.HasKey("Id")
+                    .HasName("pk_landed_costs");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_landed_costs_number");
+
+                b.ToTable("landed_costs", "proc", t =>
+                    {
+                        t.HasCheckConstraint("ck_landed_costs_amounts", "total > 0 AND (posted_at IS NULL OR (in_stock >= 0 AND in_stock <= total))");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.LandedCostItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<string>("ItemCode")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("item_code");
+
+                b.Property<Guid>("LandedCostId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("landed_cost_id");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.Property<decimal>("Share")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("share");
+
+                b.Property<decimal?>("UnitWeight")
+                    .HasPrecision(19, 6)
+                    .HasColumnType("numeric(19,6)")
+                    .HasColumnName("unit_weight");
+
+                b.Property<decimal>("Value")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("value");
+
+                b.HasKey("Id")
+                    .HasName("pk_landed_cost_items");
+
+                b.HasIndex("LandedCostId", "ItemCode")
+                    .IsUnique()
+                    .HasDatabaseName("ix_landed_cost_items_landed_cost_id_item_code");
+
+                b.ToTable("landed_cost_items", "proc", t =>
+                    {
+                        t.HasCheckConstraint("ck_landed_cost_items_amounts", "quantity > 0 AND value >= 0 AND share >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.LandedCostLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<string>("Basis")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("basis");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<string>("ItemCode")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("item_code");
+
+                b.Property<Guid>("LandedCostId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("landed_cost_id");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.HasKey("Id")
+                    .HasName("pk_landed_cost_lines");
+
+                b.HasIndex("LandedCostId", "LineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_landed_cost_lines_landed_cost_id_line_no");
+
+                b.ToTable("landed_cost_lines", "proc", t =>
+                    {
+                        t.HasCheckConstraint("ck_landed_cost_lines_amount", "amount > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.LandedCostReceipt", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("LandedCostId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("landed_cost_id");
+
+                b.Property<string>("OrderNumber")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("order_number");
+
+                b.Property<Guid>("ReceiptId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("receipt_id");
+
+                b.Property<string>("ReceiptNumber")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("receipt_number");
+
+                b.HasKey("Id")
+                    .HasName("pk_landed_cost_receipts");
+
+                b.HasIndex("ReceiptId")
+                    .HasDatabaseName("ix_landed_cost_receipts_receipt_id");
+
+                b.HasIndex("LandedCostId", "ReceiptId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_landed_cost_receipts_landed_cost_id_receipt_id");
+
+                b.ToTable("landed_cost_receipts", "proc");
             });
 
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.PurchaseOrder", b =>
@@ -894,6 +1164,43 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_goods_receipt_lines_goods_receipts_receipt_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.LandedCostItem", b =>
+            {
+                b.HasOne("Zen36.Modules.Procurement.Domain.LandedCost", null)
+                    .WithMany("Items")
+                    .HasForeignKey("LandedCostId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_landed_cost_items_landed_costs_landed_cost_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.LandedCostLine", b =>
+            {
+                b.HasOne("Zen36.Modules.Procurement.Domain.LandedCost", null)
+                    .WithMany("Costs")
+                    .HasForeignKey("LandedCostId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_landed_cost_lines_landed_costs_landed_cost_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.LandedCostReceipt", b =>
+            {
+                b.HasOne("Zen36.Modules.Procurement.Domain.LandedCost", null)
+                    .WithMany("Receipts")
+                    .HasForeignKey("LandedCostId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_landed_cost_receipts_landed_costs_landed_cost_id");
+
+                b.HasOne("Zen36.Modules.Procurement.Domain.GoodsReceipt", null)
+                    .WithMany()
+                    .HasForeignKey("ReceiptId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_landed_cost_receipts_goods_receipts_receipt_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.PurchaseOrderLine", b =>
             {
                 b.HasOne("Zen36.Modules.Procurement.Domain.PurchaseOrder", null)
@@ -965,6 +1272,15 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceiptLine", b =>
             {
                 b.Navigation("Batches");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.LandedCost", b =>
+            {
+                b.Navigation("Costs");
+
+                b.Navigation("Items");
+
+                b.Navigation("Receipts");
             });
 
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.PurchaseOrder", b =>

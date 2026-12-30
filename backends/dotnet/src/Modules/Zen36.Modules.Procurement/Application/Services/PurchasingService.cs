@@ -17,7 +17,7 @@ namespace Zen36.Modules.Procurement.Application.Services;
 /// and our PI number as reference, if our own save was lost). No distributed transactions.
 /// </summary>
 // Not yet: requisitions, RFQs/tenders, price tolerance and price variance, foreign-currency stock orders,
-// landed cost, budget commitments.
+// budget commitments.
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class PurchasingService(
     IProcRepository store,

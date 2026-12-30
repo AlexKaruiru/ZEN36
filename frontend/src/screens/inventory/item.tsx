@@ -142,6 +142,7 @@ function ItemPage({ item }: { item: Item }) {
                   label: msg("stock.reorderLevel"),
                   value: item.reorderLevel !== null && formatNumber(item.reorderLevel),
                 },
+                { label: msg("item.weight"), value: item.weight !== null && formatNumber(item.weight) },
                 { label: msg("item.inventoryAccount"), value: account(item.inventoryAccountCode) },
                 { label: msg("item.adjustmentAccount"), value: account(item.adjustmentAccountCode) },
               ]}

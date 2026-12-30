@@ -17,7 +17,7 @@ import {
   Select,
 } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace/workspace";
-import { type StockDocument, type StockKind, stockApi } from "@/lib/api/inventory/stock";
+import { type AnyStockKind, type StockDocument, stockApi } from "@/lib/api/inventory/stock";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { allKinds, documentValue, kinds, paths } from "./shared";
@@ -32,7 +32,7 @@ type View = keyof typeof views;
 export default function StockDocumentsScreen() {
   const { open, access } = useWorkspace();
   const [view, setView] = useState<View>("all");
-  const [kind, setKind] = useState<StockKind | "">("");
+  const [kind, setKind] = useState<AnyStockKind | "">("");
   const documents = useQuery({
     queryKey: ["inv", "documents", { kind }],
     queryFn: () => stockApi.documents(kind || undefined),
@@ -112,10 +112,10 @@ export default function StockDocumentsScreen() {
                 <Select
                   aria-label={msg("stock.what")}
                   value={kind}
-                  onChange={(e) => setKind(e.target.value as StockKind | "")}
+                  onChange={(e) => setKind(e.target.value as AnyStockKind | "")}
                 >
                   <option value="">{msg("stock.allKinds")}</option>
-                  {allKinds.map((k) => (
+                  {[...allKinds, "CostChange" as const].map((k) => (
                     <option key={k} value={k}>
                       {msg(`stock.kinds.${k}`)}
                     </option>

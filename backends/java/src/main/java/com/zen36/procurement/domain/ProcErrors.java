@@ -23,6 +23,26 @@ public final class ProcErrors {
 
     public static final Error SUPPLIER_INVOICE_NUMBER_REQUIRED = Error.validation("proc.supplier_invoice_number_required", "The supplier's invoice number is required (max 50).");
 
+    public static Error landedCostNotFound(UUID id) { return Error.notFound("proc.landed_cost_not_found", "Landed cost " + id + " was not found."); }
+
+    public static final Error LANDED_COST_RECEIPTS_INVALID = Error.validation("proc.landed_cost_receipts", "Choose 1 to 20 goods receipts, each once.");
+
+    public static final Error LANDED_COST_ONE_WAREHOUSE = Error.rule("proc.landed_cost_one_warehouse", "Choose goods receipts into the same warehouse; share the costs of others apart.");
+
+    public static final Error LANDED_COST_TOO_EARLY = Error.validation("proc.landed_cost_too_early", "The date cannot be before the goods were received.");
+
+    public static Error nothingInStockOf(String number) { return Error.rule("proc.nothing_in_stock_of", number + " brought nothing into stock that costs can be added to."); }
+
+    public static final Error COSTS_REQUIRED = Error.validation("proc.costs_required", "Enter 1 to 50 costs.");
+
+    public static Error costInvalid(int lineNo) { return Error.validation("proc.cost_invalid", "Cost " + lineNo + ": needs a description (max 200) and an amount above 0 with no more decimals than the currency has."); }
+
+    public static Error costItemNotReceived(int lineNo, String item) { return Error.rule("proc.cost_item_not_received", "Cost " + lineNo + ": " + item + " is not on these goods receipts."); }
+
+    public static Error weightMissing(String item) { return Error.rule("proc.weight_missing", item + " has no weight yet. Enter it on the item, or share by value or quantity."); }
+
+    public static Error noValueToShareBy(int lineNo) { return Error.rule("proc.no_value_to_share_by", "Cost " + lineNo + ": these goods were free, so share it by quantity or weight."); }
+
     public static Error lineInvalid(int lineNo) { return Error.validation("proc.line_invalid", "Line " + lineNo + ": give an item code or an expense account (not both), a description (max 200), quantity above 0 (4 decimals) and unit price 0 or more (6 decimals)."); }
 
     public static Error supplierNotFound(String code) { return Error.notFound("proc.supplier_not_found", "Supplier " + code + " was not found."); }

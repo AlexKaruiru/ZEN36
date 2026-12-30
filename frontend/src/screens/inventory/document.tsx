@@ -82,6 +82,7 @@ function DocumentPage({ document }: { document: StockDocument }) {
   }
   if (document.lines.some((l) => l.unitCost !== null))
     columns.push(amount("unitCost", msg("stock.unitCost"), (l) => l.unitCost));
+  if (kind === "CostChange") columns.push(amount("addedCost", msg("stock.costs"), (l) => l.addedCost));
   if (document.postedAt)
     columns.push(amount("value", msg("stock.value"), isCount ? lineValue : (l) => l.value));
 
@@ -122,11 +123,13 @@ function DocumentPage({ document }: { document: StockDocument }) {
         actions={
           <>
             <PreviewButton of={asPaper} />
-            <CorrectButton
-              record={document}
-              permission={kinds[kind].permission}
-              path={`${paths.documents}/${document.id}`}
-            />
+            {kind !== "CostChange" && (
+              <CorrectButton
+                record={document}
+                permission={kinds[kind].permission}
+                path={`${paths.documents}/${document.id}`}
+              />
+            )}
             <ApprovalActions
               name={document.number}
               record={document}
@@ -163,7 +166,13 @@ function DocumentPage({ document }: { document: StockDocument }) {
                 },
                 { label: msg("ledger.journal.date"), value: formatDate(document.date) },
                 {
-                  label: msg(kind === "Issue" ? "stock.chargedTo" : "stock.cameFrom"),
+                  label: msg(
+                    kind === "Issue"
+                      ? "stock.chargedTo"
+                      : kind === "CostChange"
+                        ? "stock.costsOwed"
+                        : "stock.cameFrom",
+                  ),
                   value: contra && `${contra} ${accounts.find((a) => a.code === contra)?.name ?? ""}`,
                 },
                 { label: msg("ledger.journal.reference"), value: document.reference },
