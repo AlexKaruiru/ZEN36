@@ -119,8 +119,11 @@ public sealed class CompanyDetails : AuditableEntity
 
     public string? Logo { get; private set; }
 
+    /// <summary>Of the screens, for everyone who has not picked their own: a ready-made colour (green) or #rrggbb.</summary>
+    public string? Colour { get; private set; }
+
     /// <summary>Replaces everything; empty = not printed.</summary>
-    public Result Change(string? address, string? phone, string? email, string? website, string? taxPin, string? logo, string? paymentDetails = null)
+    public Result Change(string? address, string? phone, string? email, string? website, string? taxPin, string? logo, string? paymentDetails = null, string? colour = null)
     {
         var pin = Clean(taxPin)?.ToUpperInvariant();
         var (a, p, e, w, pay, l) = (Clean(address), Clean(phone), Clean(email), Clean(website), Clean(paymentDetails), Clean(logo));
@@ -144,11 +147,21 @@ public sealed class CompanyDetails : AuditableEntity
             return OrganisationErrors.CompanyInvalid("The logo must be a PNG or JPEG picture of at most 150 KB.");
         }
 
-        (Address, Phone, Email, Website, TaxPin, PaymentDetails, Logo) = (a, p, e, w, pin, pay, l);
+        var c = Clean(colour)?.ToLowerInvariant();
+        if (c is not null && !IsColour(c))
+        {
+            return OrganisationErrors.CompanyInvalid("The colour is the name of a ready-made one, or # and six digits or letters a to f.");
+        }
+
+        (Address, Phone, Email, Website, TaxPin, PaymentDetails, Logo, Colour) = (a, p, e, w, pin, pay, l, c);
         return Result.Success();
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>The names are the frontend's (skins.ts): one it does not know shows the usual colour.</summary>
+    private static bool IsColour(string colour) =>
+        colour[0] == '#' ? colour.Length == 7 && colour.Skip(1).All(char.IsAsciiHexDigitLower) : colour.Length <= 20 && colour.All(char.IsAsciiLetterLower);
 
     /// <summary>The first bytes must be those of a PNG or JPEG: a file named so may be something else.</summary>
     private static bool IsPicture(string logo)

@@ -1,6 +1,7 @@
 "use client";
 
 import { Blocks, History, ShieldCheck } from "lucide-react";
+import { BrandMark, useBrand } from "@/components/brand";
 import { type DemoAccount, SignInForm } from "@/components/session/sign-in-form";
 import { AppearanceMenu } from "@/components/shell/appearance-menu";
 import { msg } from "@/lib/i18n/msg";
@@ -13,14 +14,9 @@ const points = [
 
 function Brand() {
   return (
-    <p className="flex items-center gap-3 font-semibold text-xl tracking-tight">
-      <span
-        className="flex size-9 items-center justify-center rounded-md bg-primary font-bold text-base text-on-primary"
-        aria-hidden
-      >
-        Z
-      </span>
-      {msg("app.title")}
+    <p className="flex min-w-0 items-center gap-3 font-semibold text-xl tracking-tight">
+      <BrandMark className="size-9 text-base" />
+      <span className="truncate">{useBrand().name}</span>
     </p>
   );
 }
@@ -33,6 +29,7 @@ interface LoginProps {
 
 /** The form, beside a panel in the customer's colour that is dark in both modes. Phones show only the form. */
 export function Login({ next, mustChange, demo }: LoginProps) {
+  const { name } = useBrand();
   return (
     <div className="grid min-h-dvh lg:grid-cols-[5fr_6fr]">
       <aside
@@ -56,12 +53,15 @@ export function Login({ next, mustChange, demo }: LoginProps) {
             ))}
           </ul>
         </div>
-        <p className="text-muted text-sm">{msg("signIn.closing")}</p>
+        <p className="text-muted text-sm">
+          {msg("signIn.closing")}
+          {name !== msg("app.title") && ` ${msg("signIn.runsOn")}`}
+        </p>
       </aside>
 
       <div className="flex flex-col">
         <header className="flex h-16 items-center justify-between px-4 sm:px-8 lg:justify-end">
-          <div className="lg:hidden">
+          <div className="min-w-0 lg:hidden">
             <Brand />
           </div>
           <AppearanceMenu />

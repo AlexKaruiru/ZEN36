@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { forgetBrand } from "@/lib/brand";
 import { backendDown, backendUrl, problem, sessionEnded } from "@/lib/session/backend";
 import { readSession, sessionCookie } from "@/lib/session/cookie";
 
@@ -8,6 +9,8 @@ import { readSession, sessionCookie } from "@/lib/session/cookie";
  */
 const forwardedHeaders = ["content-type", "accept", "accept-language"];
 const returnedHeaders = ["content-type", "content-disposition"];
+/** What changes the name, logo or colour on every page. */
+const companyPaths = /^v1\/iam\/(company|org-units)\b/;
 
 async function forward(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -35,6 +38,7 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
       body: hasBody ? await request.arrayBuffer() : undefined,
       cache: "no-store",
     });
+    if (hasBody && response.ok && companyPaths.test(path.join("/"))) forgetBrand();
     const back = new Headers();
     for (const name of returnedHeaders) {
       const value = response.headers.get(name);

@@ -3,7 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), next FD-02 (batches, expiry), FD-05 (credit control, reserved stock). Branding per client (BR-01, BR-02; asked by the user 2026-12-30) comes right after FD-01. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), next FD-02 (batches, expiry), FD-05 (credit control, reserved stock). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -499,8 +499,8 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | RT-19 | A month with many receipts lists each one in the VAT return's documents; iTax wants sales to unregistered buyers as one sum | open | open | open |
 | RT-20 | Clothes and baby shops: one article in sizes and colours, sold and counted per size | open | open | open |
 | RT-21 | Wines and spirits: ask the age before a sale, sale hours of the licence, deposit on returnable bottles and crates, a bottle also sold by the tot | open | open | open |
-| BR-01 | The client's name and logo in the menu, on the sign-in page and the browser tab (today "ZEN36"; papers already carry the client's letterhead) | open | open | open |
-| BR-02 | The client's colour chosen on the settings screen (today only on the server: `ZEN36_DEFAULT_SKIN`); each user may still choose another | open | open | open |
+| BR-01 | The client's name and logo in the menu, on the sign-in page and the browser tab (`GET iam/brand`, needs no sign-in) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
+| BR-02 | The client's colour, chosen under Settings, Organisation, Logo, colour, address and PIN; each user may still choose another and go back to it | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | BR-03 | Starter sets per kind of shop (baby shop, wines and spirits, hardware, chemist): modules, menu, item groups, roles, words. Part of FD-10 | open | open | open |
 
 **HR, leave, attendance, payroll (hr)** · Java: 76 of 76 routes

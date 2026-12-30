@@ -1,10 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
 import { PictureField } from "@/components/picture-field";
 import { QueryState } from "@/components/query-state";
+import { SkinField } from "@/components/skin-field";
 import { Dialog, Field, Input, Textarea, toast } from "@/components/ui";
 import { type Company, organisationApi } from "@/lib/api/settings/organisation";
 import { msg } from "@/lib/i18n/msg";
@@ -35,7 +37,9 @@ function CompanyForm({ company, onClose }: { company: Company; onClose: () => vo
     taxPin: company.taxPin ?? "",
     paymentDetails: company.paymentDetails ?? "",
     logo: company.logo ?? null,
+    colour: company.colour ?? "",
   });
+  const router = useRouter();
   const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }));
   return (
     <ActionDialog
@@ -46,7 +50,10 @@ function CompanyForm({ company, onClose }: { company: Company; onClose: () => vo
       submitLabel={msg("org.savePapers")}
       action={() => organisationApi.setCompany(form)}
       refresh={[queryKey]}
-      onDone={() => toast.success(msg("party.saved", { name: company.name ?? "" }))}
+      onDone={() => {
+        toast.success(msg("party.saved", { name: company.name ?? "" }));
+        router.refresh(); // the menu, the tab and the colours come from the server
+      }}
     >
       <PictureField
         label={msg("org.logo")}
@@ -54,6 +61,12 @@ function CompanyForm({ company, onClose }: { company: Company; onClose: () => vo
         value={form.logo}
         limit={logoLimit}
         onChange={(logo) => set({ logo })}
+      />
+      <SkinField
+        label={msg("org.colour")}
+        hint={msg("org.colourHint")}
+        value={form.colour}
+        onChange={(colour) => set({ colour })}
       />
       <Field label={msg("org.address")} hint={msg("org.addressHint")}>
         <Textarea

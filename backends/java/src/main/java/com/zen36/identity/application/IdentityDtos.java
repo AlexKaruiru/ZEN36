@@ -97,10 +97,13 @@ public final class IdentityDtos {
     public record SetOrgUnitActiveRequest(Boolean isActive) { }
 
     /** What papers print about the client. name: the company in the organisation; null when there is none yet. */
-    public record CompanyDto(String name, String address, String phone, String email, String website, String taxPin, String logo, String paymentDetails) { }
+    public record CompanyDto(String name, String address, String phone, String email, String website, String taxPin, String logo, String paymentDetails, String colour) { }
+
+    /** What anyone may see before signing in. */
+    public record BrandDto(String name, String logo, String colour) { }
 
     /** Replaces everything; leave out what is not to be printed. logo: a PNG or JPEG as a data URL. */
-    public record SetCompanyRequest(String address, String phone, String email, String website, String taxPin, String logo, String paymentDetails) { }
+    public record SetCompanyRequest(String address, String phone, String email, String website, String taxPin, String logo, String paymentDetails, String colour) { }
 
     public record SetUserScopeRequest(List<String> unitCodes) { }
 

@@ -276,6 +276,14 @@ public sealed class IdentityTests
 
         Assert.Equal(png, (await org.GetCompanyAsync(Ct)).Logo); // a refused change changes nothing
         Assert.Null(Ok(await org.SetCompanyAsync(request with { Logo = null }, Ct)).Logo);
+
+        foreach (var colour in new[] { "#12345", "#12345g", "red;", "a colour" })
+        {
+            Assert.Equal("iam.company_invalid", (await org.SetCompanyAsync(request with { Colour = colour }, Ct)).Error.Code);
+        }
+
+        Ok(await org.SetCompanyAsync(request with { Colour = " #7B4B2A " }, Ct));
+        Assert.Equal(new BrandDto("Zen Ltd", png, "#7b4b2a"), await org.GetBrandAsync(Ct));
     }
 
     [Fact]

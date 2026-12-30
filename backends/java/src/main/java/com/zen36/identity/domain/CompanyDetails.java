@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.UUID;
 
 /** What the client's papers print besides the company's name. One row, with the id of the company's OrgUnit. */
@@ -39,12 +40,16 @@ public class CompanyDetails extends AuditableEntity {
     @Column(name = "logo", length = 200000)
     private String logo;
 
+    /** Of the screens, for everyone who has not picked their own: a ready-made colour (green) or #rrggbb. */
+    @Column(name = "colour", length = 20)
+    private String colour;
+
     protected CompanyDetails() { }
 
     public CompanyDetails(UUID companyId) { id = companyId; }
 
     /** Replaces everything; empty = not printed. */
-    public void change(String newAddress, String newPhone, String newEmail, String newWebsite, String newPin, String newLogo, String howToPay) {
+    public void change(String newAddress, String newPhone, String newEmail, String newWebsite, String newPin, String newLogo, String howToPay, String newColour) {
         var a = clean(newAddress);
         var p = clean(newPhone);
         var e = clean(newEmail);
@@ -64,6 +69,12 @@ public class CompanyDetails extends AuditableEntity {
         if (picture != null && !isPicture(picture)) {
             throw IdentityErrors.companyInvalid("The logo must be a PNG or JPEG picture of at most 150 KB.").toException();
         }
+        // The names are the frontend's (skins.ts): one it does not know shows the usual colour.
+        var c = clean(newColour) == null ? null : clean(newColour).toLowerCase(Locale.ROOT);
+        if (c != null && !c.matches("#[0-9a-f]{6}|[a-z]{1,20}")) {
+            throw IdentityErrors.companyInvalid("The colour is the name of a ready-made one, or # and six digits or letters a to f.").toException();
+        }
+        colour = c;
         address = a;
         phone = p;
         email = e;
@@ -99,4 +110,5 @@ public class CompanyDetails extends AuditableEntity {
     public String getTaxPin() { return taxPin; }
     public String getPaymentDetails() { return paymentDetails; }
     public String getLogo() { return logo; }
+    public String getColour() { return colour; }
 }

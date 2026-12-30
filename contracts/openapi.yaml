@@ -8260,6 +8260,18 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/iam/brand:
+    get:
+      tags: [iam]
+      operationId: getBrand
+      summary: The client's name, logo and colour, for the sign-in page, the menu and the browser tab. Needs no sign-in.
+      security: []
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandDto" }
   /api/v1/iam/company:
     get:
       tags: [iam]
@@ -16432,6 +16444,13 @@ components:
         name: { type: string, maxLength: 100 }
         kind: { $ref: "#/components/schemas/OrgUnitKind" }
         parentCode: { type: [string, "null"] }
+    BrandDto:
+      type: object
+      description: All null when not set up.
+      properties:
+        name: { type: [string, "null"] }
+        logo: { type: [string, "null"], description: "PNG or JPEG as a data URL." }
+        colour: { type: [string, "null"], description: "See CompanyDto." }
     CompanyDto:
       type: object
       properties:
@@ -16443,6 +16462,7 @@ components:
         taxPin: { type: [string, "null"] }
         paymentDetails: { type: [string, "null"], description: "Bank account or paybill, printed on invoices and statements." }
         logo: { type: [string, "null"], description: "PNG or JPEG as a data URL." }
+        colour: { type: [string, "null"], description: "Of the screens, for everyone who has not picked their own: the name of a ready-made colour (green) or #rrggbb." }
     SetCompanyRequest:
       type: object
       properties:
@@ -16453,6 +16473,7 @@ components:
         taxPin: { type: [string, "null"], maxLength: 20 }
         paymentDetails: { type: [string, "null"], maxLength: 500 }
         logo: { type: [string, "null"], maxLength: 200000, description: "PNG or JPEG as a data URL." }
+        colour: { type: [string, "null"], maxLength: 20, description: "See CompanyDto." }
     MailStatus:
       type: string
       enum: [Queued, Sent, Failed]

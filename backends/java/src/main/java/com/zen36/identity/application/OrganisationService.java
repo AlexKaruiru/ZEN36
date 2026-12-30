@@ -2,6 +2,7 @@ package com.zen36.identity.application;
 
 import com.zen36.identity.domain.CompanyDetails;
 import com.zen36.infrastructure.settings.Live;
+import com.zen36.identity.application.IdentityDtos.BrandDto;
 import com.zen36.identity.application.IdentityDtos.CompanyDto;
 import com.zen36.identity.application.IdentityDtos.SetCompanyRequest;
 import com.zen36.identity.application.IdentityDtos.CreateOrgUnitRequest;
@@ -93,12 +94,17 @@ public class OrganisationService implements Organisation {
         return companyDto(company, company == null ? null : store.find(CompanyDetails.class, company.getId()));
     }
 
+    public BrandDto brand() {
+        var c = company();
+        return new BrandDto(c.name(), c.logo(), c.colour());
+    }
+
     public CompanyDto setCompany(SetCompanyRequest r) {
         var company = units().stream().filter(u -> u.getKind() == OrgUnit.Kind.Company).findFirst().orElseThrow(IdentityErrors.NO_COMPANY::toException);
         store.lock(OrgUnit.class, company.getId());
         var found = store.find(CompanyDetails.class, company.getId());
         var details = found == null ? new CompanyDetails(company.getId()) : found;
-        details.change(r.address(), r.phone(), r.email(), r.website(), r.taxPin(), r.logo(), r.paymentDetails());
+        details.change(r.address(), r.phone(), r.email(), r.website(), r.taxPin(), r.logo(), r.paymentDetails(), r.colour());
         if (found == null) {
             store.add(details);
         }
@@ -108,8 +114,8 @@ public class OrganisationService implements Organisation {
 
     private static CompanyDto companyDto(OrgUnit company, CompanyDetails d) {
         var name = company == null ? null : company.getName();
-        return d == null ? new CompanyDto(name, null, null, null, null, null, null, null)
-            : new CompanyDto(name, d.getAddress(), d.getPhone(), d.getEmail(), d.getWebsite(), d.getTaxPin(), d.getLogo(), d.getPaymentDetails());
+        return d == null ? new CompanyDto(name, null, null, null, null, null, null, null, null)
+            : new CompanyDto(name, d.getAddress(), d.getPhone(), d.getEmail(), d.getWebsite(), d.getTaxPin(), d.getLogo(), d.getPaymentDetails(), d.getColour());
     }
 
     public UserScopeDto getUserScope(UUID userId) {

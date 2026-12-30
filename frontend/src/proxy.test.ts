@@ -116,3 +116,8 @@ it("lets a page run only its own scripts, with a new number each time, and no si
   expect(policies[0]).not.toBe(policies[1]);
   expect((await visit("/api/v1/iam/me", cookie(900))).headers.has("content-security-policy")).toBe(false);
 });
+
+it("lets a visitor who has not signed in see the client's logo, and nothing else behind it", async () => {
+  expect((await visit("/api/brand/logo?v=1")).status).toBe(200);
+  expect((await visit("/api/brand/other")).status).toBe(401);
+});

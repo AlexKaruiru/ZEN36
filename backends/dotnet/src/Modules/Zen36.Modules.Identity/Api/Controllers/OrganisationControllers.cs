@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Identity.Application.Services;
@@ -26,6 +27,15 @@ public sealed class OrgUnitsController(OrganisationService organisation) : Ident
     [HttpPost("{id:guid}/active")]
     public async Task<ActionResult<OrgUnitDto>> SetActive(Guid id, SetOrgUnitActiveRequest request, CancellationToken cancellationToken) =>
         Respond(await organisation.SetActiveAsync(id, request.IsActive, cancellationToken));
+}
+
+/// <summary>Read by the web server for the sign-in page, the menu and the browser tab.</summary>
+[Route("iam/brand")]
+public sealed class BrandController(OrganisationService organisation) : IdentityControllerBase
+{
+    [AllowAnonymous]
+    [HttpGet]
+    public async Task<ActionResult<BrandDto>> Get(CancellationToken cancellationToken) => Ok(await organisation.GetBrandAsync(cancellationToken));
 }
 
 /// <summary>Address, tax PIN and logo for the documents. Everyone who signs in may read it: they print papers.</summary>

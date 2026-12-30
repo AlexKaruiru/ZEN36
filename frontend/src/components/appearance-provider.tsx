@@ -7,7 +7,11 @@ import { type Mode, modeCookie, type Skin, skinCookie, skinProps } from "@/lib/t
 interface Appearance {
   skin: Skin;
   mode: Mode;
+  /** The colour of the company, for everyone who has not picked their own. */
+  companySkin: Skin | null;
   setSkin: (skin: Skin) => void;
+  /** Forgets the own pick, so that a later change of the company's colour shows here too. */
+  followCompany: () => void;
   setMode: (mode: Mode) => void;
 }
 
@@ -17,35 +21,45 @@ const AppearanceContext = createContext<Appearance | null>(null);
 export function AppearanceProvider({
   skin,
   mode,
+  companySkin = null,
   children,
 }: {
   skin: Skin;
   mode: Mode;
+  companySkin?: Skin | null;
   children: ReactNode;
 }) {
-  const [current, setCurrent] = useState({ skin, mode });
-  const value = useMemo<Appearance>(
-    () => ({
-      ...current,
-      setSkin: (next) => {
-        const root = document.documentElement;
-        const look = skinProps(next);
-        root.dataset.skin = look["data-skin"];
-        for (const name of ["--skin-h", "--skin-c"] as const) {
-          root.style.removeProperty(name);
-          if (look.style) root.style.setProperty(name, String(look.style[name]));
-        }
-        remember(skinCookie, next);
-        setCurrent((c) => ({ ...c, skin: next }));
+  // Only what was picked since this page came: the rest follows the server, which knows the cookies.
+  const [picked, setPicked] = useState<{ skin?: Skin; mode?: Mode }>({});
+  const value = useMemo<Appearance>(() => {
+    const setSkin = (next: Skin) => {
+      const root = document.documentElement;
+      const look = skinProps(next);
+      root.dataset.skin = look["data-skin"];
+      for (const name of ["--skin-h", "--skin-c"] as const) {
+        root.style.removeProperty(name);
+        if (look.style) root.style.setProperty(name, String(look.style[name]));
+      }
+      remember(skinCookie, next);
+      setPicked((p) => ({ ...p, skin: next }));
+    };
+    return {
+      skin,
+      mode,
+      ...picked,
+      companySkin,
+      setSkin,
+      followCompany: () => {
+        if (companySkin) setSkin(companySkin);
+        remember(skinCookie, null);
       },
       setMode: (next) => {
         document.documentElement.dataset.mode = next;
         remember(modeCookie, next);
-        setCurrent((c) => ({ ...c, mode: next }));
+        setPicked((p) => ({ ...p, mode: next }));
       },
-    }),
-    [current],
-  );
+    };
+  }, [skin, mode, companySkin, picked]);
   return <AppearanceContext value={value}>{children}</AppearanceContext>;
 }
 

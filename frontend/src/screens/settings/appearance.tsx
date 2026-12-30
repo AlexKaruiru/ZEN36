@@ -3,7 +3,7 @@
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useAppearance } from "@/components/appearance-provider";
-import { Card, CardBody, Field, Input, PageHeader } from "@/components/ui";
+import { Button, Card, CardBody, Field, Input, PageHeader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { msg } from "@/lib/i18n/msg";
 import { type CustomSkin, isCustomSkin, modes, skinIds, skinProps } from "@/lib/theme/skins";
@@ -48,7 +48,7 @@ function Choice({
 
 /** Pick by eye: each tile is drawn in its own skin, using the current light or dark mode. */
 export default function AppearanceScreen() {
-  const { skin, mode, setSkin, setMode } = useAppearance();
+  const { skin, mode, companySkin, setSkin, setMode, followCompany } = useAppearance();
   return (
     <div className="space-y-8">
       <PageHeader title={msg("appearance.title")} description={msg("appearance.intro")} />
@@ -77,6 +77,11 @@ export default function AppearanceScreen() {
           ))}
         </div>
         <OwnColour />
+        {companySkin && skin !== companySkin && (
+          <Button variant="secondary" className="mt-3" onClick={followCompany}>
+            {msg("appearance.followCompany")}
+          </Button>
+        )}
       </fieldset>
       <fieldset>
         <legend className="mb-3 font-semibold">{msg("appearance.mode")}</legend>

@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useBrand } from "@/components/brand";
 import { Alert, Button, Card, ConfirmDialog, EmptyState, Skeleton, toast } from "@/components/ui";
 import type { ModuleEntitlement } from "@/lib/api/types";
 import { msg } from "@/lib/i18n/msg";
@@ -157,9 +158,10 @@ export function WorkspaceProvider({ userName, loaded, children }: WorkspaceProvi
   }, [unsaved]);
 
   const activeTitle = active && titleOf(active);
+  const { name: brandName } = useBrand();
   useEffect(() => {
-    if (activeTitle) document.title = `${activeTitle} · ${msg("app.title")}`;
-  }, [activeTitle]);
+    if (activeTitle) document.title = `${activeTitle} · ${brandName}`;
+  }, [activeTitle, brandName]);
   const setTitle = useCallback((tab: string, title: string) => {
     setNames((all) => (all[tab] === title ? all : { ...all, [tab]: title }));
   }, []);

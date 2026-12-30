@@ -15,6 +15,8 @@ vi.mock("@/components/workspace/workspace", () => ({
   useCan: (p: string) => permissions.includes(p),
   ScreenLink: (props: { href: string; children: ReactNode }) => <a {...props}>{props.children}</a>,
 }));
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/picture", () => ({
   shrinkPicture: async (file: File) => {
     if (file.type !== "image/png") throw new Error("no picture");
@@ -167,7 +169,7 @@ it("keeps what documents print about the company", async () => {
     [`PUT ${I}/company`]: company,
   });
   show(<OrganisationScreen />);
-  await act(user, "Zen Ltd", "Address, PIN and logo");
+  await act(user, "Zen Ltd", "Logo, colour, address and PIN");
   const address = await screen.findByRole("textbox", { name: /^Address/ });
   expect(address).toHaveValue("Old Road");
   await user.clear(address);
@@ -177,8 +179,16 @@ it("keeps what documents print about the company", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("not a picture");
   await user.upload(screen.getByLabelText("Logo"), new File(["x"], "logo.png", { type: "image/png" }));
   expect(await screen.findByRole("img", { name: "Logo" })).toBeVisible();
+  const colour = screen.getByLabelText("Colour of the screens");
+  await user.selectOptions(colour, "Another colour");
+  const code = screen.getByLabelText("Colour code");
+  await user.clear(code);
+  await user.type(code, "12ab");
+  expect(screen.getByText(/^Use # and six/)).toBeVisible();
+  await user.selectOptions(colour, "Pink");
   await user.click(screen.getByRole("button", { name: "Save details" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(refresh).toHaveBeenCalled();
   expect(sent(`PUT ${I}/company`)).toEqual({
     address: "12 Moi Avenue",
     phone: "",
@@ -187,8 +197,9 @@ it("keeps what documents print about the company", async () => {
     website: "",
     taxPin: "P051234567A",
     logo: "data:image/png;base64,small",
+    colour: "pink",
   });
   // Only the company has them.
   await user.click(screen.getByRole("button", { name: "Actions for Nairobi" }));
-  expect(screen.queryByRole("menuitem", { name: "Address, PIN and logo" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "Logo, colour, address and PIN" })).toBeNull();
 });

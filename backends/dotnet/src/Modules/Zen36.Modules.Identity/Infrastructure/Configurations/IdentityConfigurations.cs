@@ -151,6 +151,7 @@ internal sealed class CompanyDetailsConfiguration : IEntityTypeConfiguration<Com
         b.Property(x => x.TaxPin).HasMaxLength(20);
         b.Property(x => x.PaymentDetails).HasMaxLength(500);
         b.Property(x => x.Logo).HasMaxLength(CompanyDetails.MaxLogo);
+        b.Property(x => x.Colour).HasMaxLength(20);
         b.HasOne<OrgUnit>().WithOne().HasForeignKey<CompanyDetails>(x => x.Id).OnDelete(DeleteBehavior.Restrict);
     }
 }

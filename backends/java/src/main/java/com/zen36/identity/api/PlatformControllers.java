@@ -1,6 +1,7 @@
 package com.zen36.identity.api;
 
 import com.zen36.identity.application.IdentityDtos.ApprovalDecisionRequest;
+import com.zen36.identity.application.IdentityDtos.BrandDto;
 import com.zen36.identity.application.IdentityDtos.CompanyDto;
 import com.zen36.identity.application.IdentityDtos.SetCompanyRequest;
 import com.zen36.identity.application.MailService;
@@ -17,6 +18,7 @@ import com.zen36.identity.domain.IdentityErrors;
 import com.zen36.identity.domain.MailMessage;
 import com.zen36.infrastructure.notifications.WaitingApprovals;
 import com.zen36.infrastructure.notifications.WaitingApprovals.Waiting;
+import com.zen36.infrastructure.security.AllowAnonymous;
 import com.zen36.infrastructure.security.RequirePermission;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +44,19 @@ import org.springframework.web.multipart.MultipartFile;
 public final class PlatformControllers {
 
     private PlatformControllers() { }
+
+    /** Read by the web server for the sign-in page, the menu and the browser tab. */
+    @RestController
+    @RequestMapping("/api/v1/iam/brand")
+    public static class Brand {
+        private final OrganisationService organisation;
+
+        public Brand(OrganisationService organisation) { this.organisation = organisation; }
+
+        @AllowAnonymous
+        @GetMapping
+        public BrandDto get() { return organisation.brand(); }
+    }
 
     /** Everyone who signs in may read it: they print papers. */
     @RestController

@@ -58,7 +58,7 @@ Who may sign in, what each person may see and do, and how the system behaves for
 
 ## Set up once, in this order
 
-1. **Organisation**: the company's name, logo and KRA PIN (they appear on every paper), then branches and departments.
+1. **Organisation**: the company's name, logo and KRA PIN (they appear on every paper), then branches and departments. The name and logo also show in the menu, on the sign-in page and on the browser tab. Pick the colour of the screens there too: everyone sees it who has not picked their own.
 2. **Roles**: tick the permissions. A role is what a job needs, not a person.
 3. **Users**: add each person with one or more roles; they change the first password themselves.
 4. **System settings**: what each module needs, such as accounts, limits and approval rules, and the company's **time zone**, which decides what day it is.

@@ -38,7 +38,7 @@ Eight sectors look like eight products. They are not. Most of what they miss tod
 
 | ID | Foundation | Closes | Used by | Size |
 |---|---|---|---|---|
-| FD-01 | **Item groups, units and packs, barcodes.** Buy a carton, stock pieces, sell either; several barcodes per item | IN-02, IN-03, PS-01 (part), PS-11 | All that hold stock | M |
+| FD-01 | **Item groups, units and packs, barcodes.** Done 2026-12-30, except buying in packs (IN-03). Buy a carton, stock pieces, sell either; several barcodes per item | IN-02, IN-03, PS-01 (part), PS-11 | All that hold stock | M |
 | FD-02 | **Batches, expiry and serial numbers.** First expired goes out first; recall: where did this batch go? | IN-04, HM-19 (part) | Distribution, retail, pharmacy, hospital, factory, farm, hotel | L |
 | FD-03 | **Landed cost and foreign orders into stock.** Freight, duty and clearing shared over the goods by value, weight or quantity | IN-05, PR-05 | Distribution, retail, factory | M |
 | FD-04 | **Analysis codes on ledger lines.** Department, project, fund or branch on every line, filled by the modules, in every report and budget | GL-06, PJ-09, BU-02 (part) | NGO, construction, services, hotel, farm, everyone's management | L |
@@ -161,7 +161,7 @@ Two different businesses, so two packs.
 | 9 | WD-03, supermarket back office (wave 4 of the retail research) | **Supermarket with branches, van sales** |
 | 10 | AG-01 to AG-04, MF-04 to MF-06, the rest | **Farm, larger factory** |
 
-**A single shop** (baby shop, wines and spirits, hardware) is the same product with its own settings, never its own code: its name, logo and colour (BR-01, BR-02, right after FD-01), only the menus it needs, and a starter set (BR-03). What such a shop needs beyond that is a normal feature every client can have: sizes and colours (RT-20), age check and bottle deposits (RT-21).
+**A single shop** (baby shop, wines and spirits, hardware) is the same product with its own settings, never its own code: its name, logo and colour (BR-01, BR-02, done 2026-12-30), only the menus it needs, and a starter set (BR-03). What such a shop needs beyond that is a normal feature every client can have: sizes and colours (RT-20), age check and bottle deposits (RT-21).
 
 FD-10 grows with each stage: a sector becomes selectable at onboarding only when its stage is finished.
 

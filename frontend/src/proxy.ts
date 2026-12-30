@@ -38,8 +38,9 @@ export async function proxy(request: NextRequest): Promise<Response> {
   };
 
   if (isApi) {
-    // Signing in and out works without a session.
-    if (!session && !pathname.startsWith("/api/auth/")) return answer(sessionEnded());
+    // Signing in and out works without a session, and the sign-in page shows the client's logo.
+    if (!session && !pathname.startsWith("/api/auth/") && pathname !== "/api/brand/logo")
+      return answer(sessionEnded());
   } else if (pathname === "/login") {
     if (session && !session.mustChangePassword)
       return answer(NextResponse.redirect(new URL("/", request.url)));

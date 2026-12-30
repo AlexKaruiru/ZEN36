@@ -79,6 +79,9 @@ class PlatformApiTests extends ApiTest {
         assertEquals(List.of("Acme Ltd", "0700", "P051234567X", PNG), List.of(set.text("name"), set.text("phone"), set.text("taxPin"), set.text("logo")));
         assertNull(ok("maker", "PUT", "iam/company", "{'phone':'0711'}").text("taxPin")); // replaces everything
         assertEquals("0711", ok("other", "GET", "iam/company", null).text("phone"));
+        refused(400, "iam.company_invalid", "maker", "PUT", "iam/company", "{'colour':'#12345g'}");
+        ok("maker", "PUT", "iam/company", "{'phone':'0711','colour':' #7B4B2A '}");
+        assertEquals("{\"name\":\"Acme Ltd\",\"logo\":null,\"colour\":\"#7b4b2a\"}", expect(200, null, "GET", "iam/brand", null).body().toString());
     }
 
     private JsonNode setting(String key) throws Exception {

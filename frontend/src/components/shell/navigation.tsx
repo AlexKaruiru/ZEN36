@@ -11,6 +11,7 @@ import {
   Star,
 } from "lucide-react";
 import { Fragment, useEffect, useId, useState } from "react";
+import { BrandMark, useBrand } from "@/components/brand";
 import { Button, Drawer, Menu, MenuItem, MenuLabel } from "@/components/ui";
 import { ScreenLink, useWorkspace } from "@/components/workspace/workspace";
 import { cn } from "@/lib/cn";
@@ -28,15 +29,15 @@ import { sectionKey, useMenu } from "./menu-state";
 import { useScreenSearch } from "./screen-search";
 
 function Brand({ short }: { short?: boolean }) {
+  const { name } = useBrand();
   return (
-    <ScreenLink href={homePath} className="flex items-center gap-2.5 font-semibold text-lg tracking-tight">
-      <span
-        className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary font-bold text-on-primary text-sm"
-        aria-hidden
-      >
-        Z
-      </span>
-      <span className={short ? "sr-only" : undefined}>{msg("app.title")}</span>
+    <ScreenLink
+      href={homePath}
+      title={name}
+      className="flex min-w-0 items-center gap-2.5 font-semibold text-lg tracking-tight"
+    >
+      <BrandMark className="size-7 text-sm" />
+      <span className={short ? "sr-only" : "truncate"}>{name}</span>
     </ScreenLink>
   );
 }
