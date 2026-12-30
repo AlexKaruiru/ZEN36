@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.Extensions.Options;
 using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.Modules.Ledger.Application.Interfaces;
 using Zen36.Modules.Ledger.Application.Validators;
@@ -24,6 +25,7 @@ public sealed class ApBillService(
     ICurrentUser currentUser,
     IClock clock,
     IApprovalPolicy approvals,
+    IOptionsMonitor<LedgerOptions> options,
     IValidator<CreateBillRequest> validator) : IApBillService, IPayablesService
 {
     public async Task<IReadOnlyList<BillDto>> ListAsync(string? supplierCode, bool openOnly, CancellationToken cancellationToken) =>
@@ -200,7 +202,7 @@ public sealed class ApBillService(
                 tax = split.Value.Tax;
             }
 
-            specs.Add(new BillLineSpec(l.Description, l.ExpenseAccountCode, l.Quantity, l.UnitPrice, taxCode, net, tax));
+            specs.Add(new BillLineSpec(l.Description, l.ExpenseAccountCode, l.Quantity, l.UnitPrice, taxCode, net, tax, currency.IsBase ? null : l.BaseNet));
         }
 
         var codes = specs.Select(x => x.ExpenseAccountCode.Trim()).Distinct().ToList();
@@ -266,6 +268,7 @@ public sealed class ApBillService(
     /// <summary>
     /// Dr each expense account, Dr each tax code's input account, Cr supplier's payable, all in base currency at the
     /// bill date's rate. Each debit is rounded on its own and the credit is their sum, so the journal always balances.
+    /// A line that clears what was booked at another rate debits exactly that; the difference is realised exchange gain or loss.
     /// </summary>
     private async Task<Result> PostAsync(ApBill bill, CancellationToken ct)
     {
@@ -284,11 +287,23 @@ public sealed class ApBillService(
 
         var rate = conversion.Value.Rate;
         var debits = new Dictionary<string, decimal>();
-        void Debit(string account, decimal amount) => debits[account] = debits.GetValueOrDefault(account) + baseCurrency.Round(amount * rate);
+        void Debit(string account, decimal amount) => debits[account] = debits.GetValueOrDefault(account) + amount;
+        var fx = options.CurrentValue.RealizedFxAccountCode;
 
         foreach (var line in bill.Lines)
         {
-            Debit(line.ExpenseAccountCode, line.Net);
+            var net = baseCurrency.Round(line.Net * rate);
+            Debit(line.ExpenseAccountCode, line.BaseNet ?? net);
+            if (line.BaseNet is { } cleared && cleared != net)
+            {
+                if (string.IsNullOrWhiteSpace(fx))
+                {
+                    return LedgerErrors.FxAccountMissing;
+                }
+
+                Debit(fx, net - cleared);
+            }
+
             if (line.Tax != 0 && line.TaxCode is not null)
             {
                 var tax = await taxCodes.GetAsync(line.TaxCode, false, ct);
@@ -297,12 +312,12 @@ public sealed class ApBillService(
                     return LedgerErrors.TaxCodeNotFound(line.TaxCode);
                 }
 
-                Debit(tax.InputAccountCode, line.Tax);
+                Debit(tax.InputAccountCode, baseCurrency.Round(line.Tax * rate));
             }
         }
 
         var lines = new List<PostingLine> { new(supplier.PayableAccountCode, 0, debits.Values.Sum(), $"{bill.SupplierCode} {bill.Number} ({bill.SupplierInvoiceNumber})") };
-        lines.AddRange(debits.Where(c => c.Value != 0).Select(c => new PostingLine(c.Key, c.Value, 0)));
+        lines.AddRange(debits.Where(c => c.Value != 0).Select(c => TradePosting.Line(c.Key, c.Value)));
 
         var journal = await posting.PostAsync(
             new PostJournalCommand(bill.BillDate, bill.Number, $"AP bill {bill.Number} {bill.SupplierCode}", lines, "fin"), ct);

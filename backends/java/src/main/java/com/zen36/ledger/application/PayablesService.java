@@ -140,7 +140,8 @@ public class PayablesService implements Payables {
         var lines = documents.price(input, currency, LedgerErrors::billLineInvalid);
         var existing = correctId == null ? null : lockBill(correctId);
         var created = ApBill.create(existing == null ? documents.nextNumber("ap_bill", "BILL") : existing.getNumber(), supplier, theirNumber, billDate, reference, description, lines.stream().map(l ->
-            new ApBill.LineSpec(l.input().description(), l.input().accountCode(), l.input().quantity(), l.input().unitPrice(), l.taxCode(), l.net(), l.tax())).toList());
+            new ApBill.LineSpec(l.input().description(), l.input().accountCode(), l.input().quantity(), l.input().unitPrice(), l.taxCode(), l.net(), l.tax(),
+                currency.isBase() ? null : l.input().baseNet())).toList());
         var bill = existing == null ? created : existing;
         if (existing != null) {
             existing.correct(created, store::flush);
@@ -167,7 +168,7 @@ public class PayablesService implements Payables {
         var conversion = exchange.toBase(bill.getCurrencyCode(), bill.getGrossTotal(), bill.getBillDate());
         var debits = DocumentSupport.totals();
         for (var line : bill.getLines()) {
-            DocumentSupport.add(debits, line.getExpenseAccountCode(), line.getNet(), conversion.rate(), base);
+            documents.add(debits, line.getExpenseAccountCode(), line.getNet(), line.getBaseNet(), conversion.rate(), base);
             if (line.getTax().signum() != 0) {
                 DocumentSupport.add(debits, documents.tax(line.getTaxCode()).getInputAccountCode(), line.getTax(), conversion.rate(), base);
             }
@@ -177,7 +178,7 @@ public class PayablesService implements Payables {
             bill.getSupplierCode() + " " + bill.getNumber() + " (" + bill.getSupplierInvoiceNumber() + ")"));
         debits.forEach((account, amount) -> {
             if (amount.signum() != 0) {
-                lines.add(new PostingLine(account, amount, BigDecimal.ZERO, null));
+                lines.add(new PostingLine(account, amount.max(BigDecimal.ZERO), amount.negate().max(BigDecimal.ZERO), null)); // a credit is an exchange gain
             }
         });
         var journal = posting.post(new PostJournalCommand(bill.getBillDate(), bill.getNumber(),
@@ -291,7 +292,7 @@ public class PayablesService implements Payables {
     @Override
     public BillCreated createBill(CreateBillCommand c) {
         var bill = save(null, c.sourceModule(), c.supplierCode(), c.supplierInvoiceNumber(), c.billDate(), c.reference(), c.description(),
-            c.lines().stream().map(l -> new Input(l.description(), l.expenseAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList());
+            c.lines().stream().map(l -> new Input(l.description(), l.expenseAccountCode(), l.quantity(), l.unitPrice(), l.taxCode(), l.baseNet())).toList());
         return new BillCreated(bill.getId(), bill.getNumber(), bill.getGrossTotal(), bill.isPosted());
     }
 

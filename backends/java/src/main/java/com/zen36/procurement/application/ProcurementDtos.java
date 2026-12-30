@@ -53,20 +53,21 @@ public final class ProcurementDtos {
     public record CreateGoodsReceiptRequest(@NotNull UUID orderId, @NotNull LocalDate date, @Size(max = 500) String notes,
                            @NotEmpty List<@NotNull @Valid GoodsReceiptLineRequest> lines) { }
 
-    public record GoodsReceiptLineDto(int orderLineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice, List<BatchQuantityDto> batches) {
-        static GoodsReceiptLineDto of(GoodsReceiptLine l) {
+    public record GoodsReceiptLineDto(int orderLineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice, BigDecimal unitCost,
+                           List<BatchQuantityDto> batches) {
+        static GoodsReceiptLineDto of(GoodsReceipt r, GoodsReceiptLine l) {
             return new GoodsReceiptLineDto(l.getOrderLineNo(), l.getItemCode(), l.getDescription(), l.getQuantity(), l.getUnitPrice(),
-                l.batches().stream().map(b -> new BatchQuantityDto(b.code(), b.expiryDate(), b.quantity())).toList());
+                r.isPosted() && l.getItemCode() != null ? r.unitCost(l) : null, l.batches().stream().map(b -> new BatchQuantityDto(b.code(), b.expiryDate(), b.quantity())).toList());
         }
     }
 
     public record GoodsReceiptDto(UUID id, String number, UUID orderId, String orderNumber, LocalDate date, String warehouseCode, String notes, String stockDocumentNumber,
                            OffsetDateTime postedAt, String postingError, ApprovalStatus status, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks,
-                           String createdBy, OffsetDateTime createdAt, List<GoodsReceiptLineDto> lines) {
+                           String createdBy, OffsetDateTime createdAt, BigDecimal exchangeRate, LocalDate rateDate, List<GoodsReceiptLineDto> lines) {
         static GoodsReceiptDto of(GoodsReceipt r) {
             return new GoodsReceiptDto(r.getId(), r.getNumber(), r.getOrderId(), r.getOrderNumber(), r.getDate(), r.getWarehouseCode(), r.getNotes(),
                 r.getStockDocumentNumber(), r.getPostedAt(), r.getPostingError(), r.getStatus(), r.getVerifiedBy(), r.getVerifiedAt(), r.getVerifierRemarks(),
-                r.getCreatedBy(), r.getCreatedAt(), r.getLines().stream().map(GoodsReceiptLineDto::of).toList());
+                r.getCreatedBy(), r.getCreatedAt(), r.getExchangeRate(), r.getRateDate(), r.getLines().stream().map(l -> GoodsReceiptLineDto.of(r, l)).toList());
         }
     }
 

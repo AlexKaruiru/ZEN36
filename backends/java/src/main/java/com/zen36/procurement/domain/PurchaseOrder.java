@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.hibernate.annotations.SQLRestriction;
 
 /**
@@ -137,9 +138,10 @@ public class PurchaseOrder extends ApprovableEntity {
         }
     }
 
-    public void receive(List<LineQuantity> quantities) {
+    /** values: by line, what the goods were booked at in stock; for foreign currency only. */
+    public void receive(List<LineQuantity> quantities, Map<Integer, BigDecimal> values) {
         checkReceive(quantities);
-        quantities.forEach(q -> line(q.lineNo()).addReceived(q.quantity()));
+        quantities.forEach(q -> line(q.lineNo()).addReceived(q.quantity(), values.getOrDefault(q.lineNo(), BigDecimal.ZERO)));
     }
 
     /** 3-way match: never more invoiced than received, at the order price. An order closed early is still invoiced for what was received. */
@@ -159,15 +161,15 @@ public class PurchaseOrder extends ApprovableEntity {
     }
 
     /** The order closes itself once every line is fully invoiced. */
-    public void invoice(List<LineQuantity> quantities) {
+    public void invoice(List<LineQuantity> quantities, int decimals) {
         checkInvoice(quantities);
-        quantities.forEach(q -> line(q.lineNo()).addInvoiced(q.quantity()));
+        quantities.forEach(q -> line(q.lineNo()).addInvoiced(q.quantity(), decimals));
         closeWhenDone();
     }
 
-    /** Goods that went back before they were invoiced; the return has checked them. */
-    public void sendBack(List<LineQuantity> quantities) {
-        quantities.forEach(q -> line(q.lineNo()).addReturned(q.quantity()));
+    /** Goods that went back before they were invoiced; the return has checked them. values: by line, what left the stock; for foreign currency only. */
+    public void sendBack(List<LineQuantity> quantities, Map<Integer, BigDecimal> values) {
+        quantities.forEach(q -> line(q.lineNo()).addReturned(q.quantity(), values.getOrDefault(q.lineNo(), BigDecimal.ZERO)));
         closeWhenDone();
     }
 

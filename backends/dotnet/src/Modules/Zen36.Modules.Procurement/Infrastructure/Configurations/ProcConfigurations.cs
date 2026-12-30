@@ -36,7 +36,7 @@ internal sealed class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<
         {
             t.HasCheckConstraint("ck_purchase_order_lines_kind", "(item_code IS NULL) <> (expense_account_code IS NULL)");
         b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
-            t.HasCheckConstraint("ck_purchase_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND received >= 0 AND received <= quantity AND invoiced >= 0 AND returned >= 0 AND invoiced + returned <= received");
+            t.HasCheckConstraint("ck_purchase_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND received >= 0 AND received <= quantity AND invoiced >= 0 AND returned >= 0 AND invoiced + returned <= received AND unbilled_value >= 0");
         });
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(30);
@@ -49,6 +49,7 @@ internal sealed class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Received).HasPrecision(19, 4);
         b.Property(x => x.Invoiced).HasPrecision(19, 4);
         b.Property(x => x.Returned).HasPrecision(19, 4);
+        b.Property(x => x.UnbilledValue).HasPrecision(19, 4).HasDefaultValue(0m);
         b.Ignore(x => x.IsDone);
         b.Ignore(x => x.IsStock);
         b.Ignore(x => x.ToReceive);
@@ -69,6 +70,7 @@ internal sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<Goods
         b.Property(x => x.Notes).HasMaxLength(500);
         b.Property(x => x.StockDocumentNumber).HasMaxLength(20);
         b.Property(x => x.PostingError).HasMaxLength(GoodsReceipt.PostingErrorMaxLength);
+        b.Property(x => x.ExchangeRate).HasPrecision(18, 8);
         b.Ignore(x => x.IsPosted);
         b.Ignore(x => x.ReadyToPost);
         b.Ignore(x => x.IsOpen);

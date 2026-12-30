@@ -3,7 +3,13 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: landed cost (first half of FD-03) is done; next foreign orders into stock (PR-05), FD-06 price rules, WD-01, WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Start here (2026-12-31): offers (FD-06).** Stopped in the middle on 2026-12-30; the .NET code is written, **never compiled or tested**, and not committed (it lies in the working tree of the office PC: `Inventory/**/Offer*.cs`, `Contracts/IOffers.cs`, `contracts/offer-cases.json`, changes in Inventory and Pos).
+  1. Design: offers live in Inventory (`inv.offers`, `inv.offer_scopes`), because both Sales and the till depend on it. Kinds: percent off, amount off, N for one price, buy X get Y. First and last day, days of the week, hours; approved by someone else (`inv.documents.approve`), stopped at once without approval. `OfferEngine` is a pure function; `contracts/offer-cases.json` is to be run by .NET, Java and the browser. One offer per line, the best one; a price the cashier changed gets none. The receipt line keeps discount, offer code and name.
+  2. Left on .NET: build, unit test over the shared cases, migrations `inv/012` and `pos/004` (with guards), `OfferApiTests`, setting and notification texts.
+  3. Then: contract (`openapi.yaml`), Java, screens (offers list and form, the till with the same engine in TypeScript, the receipt), guides, checks, commit.
+  4. After that offers on quotes and sales orders (prices there are before tax), then WD-01 and WD-02.
+  5. Still to try in the browser: a foreign order on `zen36_dev`. It needs US dollar with an approved rate, a supplier in dollars and an account for exchange differences (`Ledger:RealizedFxAccountCode`); **ask the user before adding the account**.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: FD-03 (landed cost, foreign orders into stock) is done; next FD-06 price rules (started, see below), WD-01, WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -429,7 +435,8 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PR-02 | RFQs/tenders | open | open | open |
 | PR-03 | Supplier evaluation | open | open | open |
 | PR-04 | Price tolerance on invoice match + price variance account (v1: invoice price must equal order price) | open | open | open |
-| PR-05 | Foreign-currency orders with stock lines (needs FX into inventory cost) | open | open | open |
+| PR-05 | Foreign-currency orders with stock lines (`ledger/026`, `proc/011`) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
+| PR-17 | A bill or debit note for foreign goods that finance rejects leaves the order counted as invoiced, so goods received and not billed stays open (as PR-07) | open | – | open |
 | PR-06 | Returns: the supplier's own credit note number, a printed return note | open | open | open |
 | PR-07 | Returns: when finance rejects the debit note the return stays booked | open | – | open |
 | PR-08 | Two order lines with the same item cannot be on one receipt or delivery (Inventory refuses the item twice) | open | – | open |
@@ -950,7 +957,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 |---|---|---|---|---|
 | FD-01 | Item groups, packs, barcodes, price and tax per item. Sell a crate or a bottle, stock counts bottles; several barcodes per item and per pack. Buying in packs is IN-03 | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | FD-02 | Batches, expiry and serial numbers. First expired goes out first; recall: where did this batch go? Serial numbers are IN-13 | part: batches done 2026-12-30 | part: batches done 2026-12-30 | part: batches done 2026-12-30 |
-| FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity. Foreign orders are PR-05 | part: landed cost done 2026-12-30 | part: landed cost done 2026-12-30 | part: landed cost done 2026-12-30 |
+| FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity. Foreign orders are PR-05 | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | FD-04 | Analysis codes on ledger lines. Department, project, fund or branch on every line, filled by the modules, in every report and budget | open | open | open |
 | FD-05 | Credit control and reserved stock. Limit and overdue check on orders, with an approved exception | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | FD-06 | Price rules. Promotions with dates, buy-X-get-Y, prices with tax included, one engine for Sales and the till | open | open | open |
@@ -1066,6 +1073,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 
 **Procurement (proc)**
 - Returns to supplier (stock out + debit note) (2026-12-29)
+- Foreign orders into stock (2026-12-30): a receipt takes the ledger's rate of its day (`exchange_rate`), stock comes in at price x rate. The order line keeps what is not billed yet in base currency (`unbilled_value`); a bill line carries it as `base_net` and clears exactly that, the rest goes to `Ledger:RealizedFxAccountCode`. Debit notes the same
 - Landed cost (2026-12-30): `LC-`, policy `proc.landed_cost`, rights of goods receipts. Shares freight and duty over 1 to 20 posted receipts into one warehouse; Inventory posts it as `CostChange` (`SV-`, `IStockCosting`): value without quantity, may be dated before the last movement. The part for goods already gone goes to `Procurement:SoldGoodsCostAccountCode`, or the item's adjustment account
 - The purchase forms fill their lists from `GET proc/choices` (names only), so a buyer needs no ledger or inventory permission (2026-12-29)
 - Demo user `buyer` (BUYER, Purchasing officer): Procurement without approvals (2026-12-29); also in the Java backend's demo levels

@@ -28,7 +28,8 @@ import org.hibernate.annotations.SQLRestriction;
 public class TradeNote extends ApprovableEntity implements CreditSource, AuditNamed {
 
     /** One priced line, tax already worked out in the party's currency. */
-    public record LineSpec(String description, String accountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode, BigDecimal net, BigDecimal tax) { }
+    public record LineSpec(String description, String accountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode, BigDecimal net, BigDecimal tax,
+                           BigDecimal baseNet) { }
 
     /** Everything of a note but its number, checked by the service. */
     public record Spec(UUID partyId, String partyCode, String currencyCode, LocalDate date, OpenDocument document, String partyNumber, String description,

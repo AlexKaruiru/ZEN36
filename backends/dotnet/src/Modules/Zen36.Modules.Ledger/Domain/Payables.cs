@@ -99,7 +99,7 @@ public sealed class Supplier : AuditableEntity
 }
 
 /// <summary>One priced bill line, tax already worked out in the bill currency.</summary>
-public sealed record BillLineSpec(string Description, string ExpenseAccountCode, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Tax);
+public sealed record BillLineSpec(string Description, string ExpenseAccountCode, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Tax, decimal? BaseNet = null);
 
 /// <summary>
 /// A supplier bill (their invoice to us). Maker-checker per the approval policy ("fin.ap_bill"); it posts to the ledger the
@@ -192,7 +192,7 @@ public sealed class ApBill : ApprovableEntity, IOpenDocument
         for (var i = 0; i < lines.Count; i++)
         {
             var l = lines[i];
-            if (l.Quantity <= 0 || l.UnitPrice < 0 || l.Net < 0 || l.Tax < 0 || string.IsNullOrWhiteSpace(l.Description) || string.IsNullOrWhiteSpace(l.ExpenseAccountCode))
+            if (l.Quantity <= 0 || l.UnitPrice < 0 || l.Net < 0 || l.Tax < 0 || l.BaseNet < 0 || string.IsNullOrWhiteSpace(l.Description) || string.IsNullOrWhiteSpace(l.ExpenseAccountCode))
             {
                 return LedgerErrors.BillLineInvalid(i + 1);
             }
@@ -214,7 +214,7 @@ public sealed class ApBill : ApprovableEntity, IOpenDocument
         for (var i = 0; i < lines.Count; i++)
         {
             var l = lines[i];
-            bill._lines.Add(new ApBillLine(i + 1, l.Description.Trim(), l.ExpenseAccountCode.Trim(), l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Tax));
+            bill._lines.Add(new ApBillLine(i + 1, l.Description.Trim(), l.ExpenseAccountCode.Trim(), l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Tax, l.BaseNet));
         }
 
         bill.NetTotal = lines.Sum(l => l.Net);
@@ -305,7 +305,7 @@ public sealed class ApBillLine : Entity
 {
     private ApBillLine() { } // EF Core
 
-    internal ApBillLine(int lineNo, string description, string expenseAccountCode, decimal quantity, decimal unitPrice, string? taxCode, decimal net, decimal tax)
+    internal ApBillLine(int lineNo, string description, string expenseAccountCode, decimal quantity, decimal unitPrice, string? taxCode, decimal net, decimal tax, decimal? baseNet)
     {
         LineNo = lineNo;
         Description = description;
@@ -315,6 +315,7 @@ public sealed class ApBillLine : Entity
         TaxCode = taxCode;
         Net = net;
         Tax = tax;
+        BaseNet = baseNet;
     }
 
     public Guid ApBillId { get; private set; }
@@ -334,6 +335,9 @@ public sealed class ApBillLine : Entity
     public decimal Net { get; private set; }
 
     public decimal Tax { get; private set; }
+
+    /// <summary>What it clears in the base currency, when another module booked that before at another rate; null: at the bill's rate.</summary>
+    public decimal? BaseNet { get; private set; }
 }
 
 /// <summary>

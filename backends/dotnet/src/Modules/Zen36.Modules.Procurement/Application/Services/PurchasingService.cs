@@ -26,6 +26,7 @@ public sealed class PurchasingService(
     IStockReceiving receiving,
     IChartOfAccounts chart,
     ITaxService taxes,
+    IExchangeRateService exchange,
     IProcUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IClock clock,
@@ -170,6 +171,12 @@ public sealed class PurchasingService(
             }
 
             var receipt = created.Value;
+            var rated = await SetRateAsync(receipt, order, ct); // now: the one who enters it can ask for the rate
+            if (rated.IsFailure)
+            {
+                return rated.Error;
+            }
+
             var receivable = await receiving.CheckAsync(receipt.Date, StockLines(receipt), ct); // now: once approved, nobody can correct a batch
             if (receivable.IsFailure)
             {
@@ -270,7 +277,8 @@ public sealed class PurchasingService(
                 var bill = await payables.CreateBillAsync(
                     new CreateApBillCommand(
                         order.SupplierCode, invoice.SupplierInvoiceNumber, invoice.InvoiceDate, number, $"Purchase order {order.Number}",
-                        invoice.BillLines(order, grni).Select(l => new ApBillLineInput(l.Description, l.Account, l.Quantity, l.UnitPrice, l.TaxCode)).ToList(),
+                        invoice.BillLines(order, grni, await IsForeignAsync(order, ct), options.CurrentValue.AmountDecimals)
+                            .Select(l => new ApBillLineInput(l.Description, l.Account, l.Quantity, l.UnitPrice, l.TaxCode, l.BaseNet)).ToList(),
                         SourceModule),
                     ct);
                 if (bill.IsFailure)
@@ -281,7 +289,7 @@ public sealed class PurchasingService(
                 invoice.LinkBill(bill.Value.InvoiceId, bill.Value.Number, bill.Value.GrossTotal);
             }
 
-            var invoiced = order.Invoice(invoice.Quantities());
+            var invoiced = order.Invoice(invoice.Quantities(), options.CurrentValue.AmountDecimals);
             if (invoiced.IsFailure)
             {
                 return invoiced.Error;
@@ -295,7 +303,35 @@ public sealed class PurchasingService(
 
     private static List<ReceiveStockLine> StockLines(GoodsReceipt receipt) =>
         receipt.Lines.Where(l => l.ItemCode is not null).Select(l => new ReceiveStockLine(
-            l.ItemCode!, l.Quantity, l.UnitPrice, l.Batches.Select(b => new ReceivedBatch(b.Code, b.ExpiryDate, b.Quantity)).ToList())).ToList();
+            l.ItemCode!, l.Quantity, receipt.UnitCost(l), l.Batches.Select(b => new ReceivedBatch(b.Code, b.ExpiryDate, b.Quantity)).ToList())).ToList();
+
+    private async Task<bool> IsForeignAsync(PurchaseOrder order, CancellationToken ct) =>
+        await payables.GetSupplierAsync(order.SupplierCode, ct) is { IsBaseCurrency: false };
+
+    /// <summary>Stock is kept in the base currency: foreign goods come in at the rate of the day of the receipt.</summary>
+    private async Task<Result> SetRateAsync(GoodsReceipt receipt, PurchaseOrder order, CancellationToken ct)
+    {
+        if (!receipt.HasStock || !await IsForeignAsync(order, ct))
+        {
+            return Result.Success();
+        }
+
+        var conversion = await exchange.ConvertToBaseAsync(order.CurrencyCode, 1m, receipt.Date, ct);
+        if (conversion.IsFailure)
+        {
+            return conversion.Error;
+        }
+
+        receipt.SetRate(conversion.Value.Rate, conversion.Value.RateDate);
+        return Result.Success();
+    }
+
+    private async Task<Result> RefuseAsync(GoodsReceipt receipt, string reason, CancellationToken ct)
+    {
+        receipt.MarkPostingFailed(reason);
+        await unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
 
     private async Task<Result> PostReceiptIfApprovedAsync(GoodsReceipt receipt, PurchaseOrder order, CancellationToken ct)
     {
@@ -319,6 +355,12 @@ public sealed class PurchasingService(
                 return grni.Error;
             }
 
+            var rated = await SetRateAsync(receipt, order, ct);
+            if (rated.IsFailure)
+            {
+                return await RefuseAsync(receipt, rated.Error.Message, ct);
+            }
+
             var received = await receiving.ReceiveAsync(
                 new ReceiveStockCommand(
                     receipt.SourceKey, SourceModule, receipt.VerifiedBy ?? currentUser.UserName ?? "system", receipt.Date, receipt.WarehouseCode!, grni.Value,
@@ -327,15 +369,14 @@ public sealed class PurchasingService(
             var refusal = received.IsFailure ? received.Error.Message : received.Value.Posted ? null : received.Value.PostingError ?? "not posted";
             if (refusal is not null)
             {
-                receipt.MarkPostingFailed(refusal);
-                await unitOfWork.SaveChangesAsync(ct);
-                return Result.Success();
+                return await RefuseAsync(receipt, refusal, ct);
             }
 
             stockNumber = received.Value.Number;
         }
 
-        var applied = order.Receive(receipt.Quantities());
+        var decimals = options.CurrentValue.AmountDecimals;
+        var applied = order.Receive(receipt.Quantities(), receipt.Lines.ToDictionary(l => l.OrderLineNo, l => receipt.ForeignValue(l.OrderLineNo, l.Quantity, decimals) ?? 0m));
         if (applied.IsFailure)
         {
             return applied;
@@ -351,11 +392,6 @@ public sealed class PurchasingService(
         var itemCodes = request.Lines.Where(l => !string.IsNullOrWhiteSpace(l.ItemCode)).Select(l => l.ItemCode!.Trim().ToUpperInvariant()).Distinct().ToList();
         if (itemCodes.Count > 0)
         {
-            if (!supplier.IsBaseCurrency)
-            {
-                return ProcErrors.StockNeedsBaseCurrency(supplier.Code);
-            }
-
             var found = (await catalog.GetItemsAsync(itemCodes, ct)).ToDictionary(i => i.Code);
             foreach (var code in itemCodes)
             {

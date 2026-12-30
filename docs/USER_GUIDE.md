@@ -359,6 +359,12 @@ From an order to a supplier to a bill that matches what really came in.
 3. Goods receipts, New: enter what came in, all or a part, with batch numbers for items kept in batches. Stock goes up.
 4. Supplier invoices, New: matched with what came in at the order price; it becomes a supplier bill.
 
+### Order in another currency
+
+1. Order from a supplier whose currency is, for example, US dollar. Prices are in dollars.
+2. The goods come into stock at the approved exchange rate of the day of the receipt; the receipt shows the rate and the cost in stock. Without a rate the receipt is refused: enter one in Finance, Currencies.
+3. The bill follows its own day's rate. The difference is booked as an exchange gain or loss by itself.
+
 ### Add freight, duty and clearing
 
 1. Open the goods receipt and choose **Add freight or duty**, or open Landed costs, New. More receipts of the same shipment can be added.

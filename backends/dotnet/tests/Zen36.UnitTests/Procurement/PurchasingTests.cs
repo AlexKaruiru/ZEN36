@@ -27,7 +27,7 @@ public sealed class PurchasingTests
     private readonly Options options = new();
 
     private PurchasingService Service => new(
-        store, ledger, inventory, inventory, ledger, ledger, store, new User("checker"), new Clock(), policy, options,
+        store, ledger, inventory, inventory, ledger, ledger, ledger, store, new User("checker"), new Clock(), policy, options,
         new CreatePurchaseOrderRequestValidator(), new CreateGoodsReceiptRequestValidator(), new CreateSupplierInvoiceRequestValidator());
 
     private static CreatePurchaseOrderRequest Order(string supplier = "ACME", string? warehouse = "MAIN", params OrderLineRequest[] lines) =>
@@ -55,7 +55,6 @@ public sealed class PurchasingTests
     public async Task Order_checks_supplier_items_warehouse_and_lines()
     {
         Assert.Equal("proc.supplier_not_found", (await Service.CreateOrderAsync(Order("NOBODY"), CancellationToken.None)).Error.Code);
-        Assert.Equal("proc.stock_needs_base_currency", (await Service.CreateOrderAsync(Order("USDCO"), CancellationToken.None)).Error.Code);
         Assert.Equal("proc.warehouse_required", (await Service.CreateOrderAsync(Order(warehouse: null), CancellationToken.None)).Error.Code);
         Assert.Equal("proc.item_not_found", (await Service.CreateOrderAsync(Order(lines: new OrderLineRequest("GHOST", null, "?", 1m, 1m, null)), CancellationToken.None)).Error.Code);
         Assert.Equal("proc.line_invalid", (await Service.CreateOrderAsync(Order(lines: new OrderLineRequest("PAPER", "6200", "Both", 1m, 1m, null)), CancellationToken.None)).Error.Code);
@@ -64,6 +63,31 @@ public sealed class PurchasingTests
         var service = await Service.CreateOrderAsync(Order("USDCO", null, new OrderLineRequest(null, "6200", "Consulting", 2m, 150m, null)), CancellationToken.None);
         Assert.True(service.IsSuccess); // foreign currency is fine for service lines
         Assert.Equal(300m, service.Value.NetTotal);
+    }
+
+    [Fact]
+    public async Task Foreign_goods_come_in_at_the_rate_of_the_day_and_the_bills_clear_exactly_that()
+    {
+        var order = (await Service.CreateOrderAsync(Order("USDCO", "MAIN", new OrderLineRequest("PAPER", null, "A4 paper", 9m, 1.11m, null)), CancellationToken.None)).Value;
+        ledger.Rate = null;
+        var line = new GoodsReceiptLineRequest(1, 9m);
+        Assert.Equal("ledger.rate_not_found", (await Service.CreateReceiptAsync(new CreateGoodsReceiptRequest(order.Id, Day, null, [line]), CancellationToken.None)).Error.Code);
+
+        ledger.Rate = 129.55m;
+        var receipt = await ReceiveAsync(order.Id, line);
+
+        Assert.Equal((129.55m, (DateOnly?)Day.AddDays(2)), (receipt.ExchangeRate!.Value, receipt.RateDate));
+        Assert.Equal((1.11m, 143.8005m), (receipt.Lines[0].UnitPrice, receipt.Lines[0].UnitCost!.Value));
+        Assert.Equal(143.8005m, inventory.Calls.Single().Lines.Single().UnitCost);
+        Assert.Equal(1_294.20m, store.Orders.Single().Lines[0].UnbilledValue); // 9 x 143.8005
+
+        foreach (var (quantity, number) in new[] { (2m, "INV-1"), (2m, "INV-2"), (5m, "INV-3") })
+        {
+            Assert.True((await Service.CreateInvoiceAsync(new CreateSupplierInvoiceRequest(order.Id, number, Day.AddDays(3), [new InvoiceLineRequest(1, quantity, 1.11m)]), CancellationToken.None)).IsSuccess);
+        }
+
+        Assert.Equal([287.60m, 287.60m, 719.00m], ledger.Bills.Select(b => b.Lines.Single().BaseNet!.Value)); // together what the stock was booked at
+        Assert.Equal(0m, store.Orders.Single().Lines[0].UnbilledValue);
     }
 
     [Fact]
@@ -194,8 +218,15 @@ public sealed class PurchasingTests
         Assert.Empty(inventory.Calls);
     }
 
-    private sealed class FakeLedger : IPayablesService, IChartOfAccounts, ITaxService
+    private sealed class FakeLedger : IPayablesService, IChartOfAccounts, ITaxService, IExchangeRateService
     {
+        public decimal? Rate { get; set; } = 130m;
+
+        public Task<Result<CurrencyConversion>> ConvertToBaseAsync(string currencyCode, decimal amount, DateOnly date, CancellationToken cancellationToken) =>
+            Task.FromResult<Result<CurrencyConversion>>(Rate is { } rate
+                ? new CurrencyConversion(currencyCode, amount, "KES", rate, date, amount * rate)
+                : Error.Rule("ledger.rate_not_found", "no rate"));
+
         public List<CreateApBillCommand> Bills { get; } = [];
 
         public ExistingApBill? Existing { get; set; }

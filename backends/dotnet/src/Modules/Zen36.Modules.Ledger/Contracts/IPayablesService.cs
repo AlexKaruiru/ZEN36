@@ -46,6 +46,10 @@ public sealed record CreateApBillCommand(
     string SourceModule);
 
 /// <summary>Input tax is added on top of quantity x price (exclusive) when TaxCode is given.</summary>
-public sealed record ApBillLineInput(string Description, string ExpenseAccountCode, decimal Quantity, decimal UnitPrice, string? TaxCode);
+/// <param name="BaseNet">
+/// Foreign currency only: what the line clears on its account in the base currency, when the caller booked it there earlier at another rate
+/// (goods received before the bill). The difference to the bill's own rate is a realised exchange gain or loss. Null: at the bill's rate.
+/// </param>
+public sealed record ApBillLineInput(string Description, string ExpenseAccountCode, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal? BaseNet = null);
 
 public sealed record ApBillCreated(Guid InvoiceId, string Number, decimal GrossTotal, bool Posted);

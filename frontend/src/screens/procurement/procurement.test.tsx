@@ -259,6 +259,24 @@ it("shows why an approved receipt is not in stock and posts it again", async () 
   await waitFor(() => expect(screen.queryByText("The period is closed.")).toBeNull());
 });
 
+it("shows the exchange rate of a foreign receipt and what the goods cost in stock", async () => {
+  params = { id: "r1" };
+  const lines = [{ ...receipt.lines[0], unitPrice: 10, unitCost: 1295.5 }];
+  answers({
+    "GET /api/v1/proc/goods-receipts/r1": {
+      ...receipt,
+      status: "Approved",
+      postedAt: "2026-12-05T08:00:00Z",
+      exchangeRate: 129.55,
+      rateDate: "2026-12-01",
+      lines,
+    },
+  });
+  show(<ReceiptScreen />);
+  expect(await screen.findByText("129.55 of 01 Dec 2026")).toBeVisible();
+  expect(within(screen.getByRole("table")).getByText("1,295.50")).toBeVisible();
+});
+
 it("matches a supplier invoice at the order's price, with the total to compare", async () => {
   const user = userEvent.setup();
   answers({

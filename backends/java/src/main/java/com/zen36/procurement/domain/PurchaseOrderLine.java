@@ -59,6 +59,10 @@ public class PurchaseOrderLine {
     @Column(name = "returned", nullable = false, precision = 19, scale = 4)
     private BigDecimal returned = BigDecimal.ZERO;
 
+    /** Foreign currency only: what goods received and not invoiced yet were booked at in stock, in the base currency. The bill clears exactly this. */
+    @Column(name = "unbilled_value", nullable = false, precision = 19, scale = 4)
+    private BigDecimal unbilledValue = BigDecimal.ZERO;
+
     protected PurchaseOrderLine() { }
 
     static PurchaseOrderLine create(PurchaseOrder order, int lineNo, PurchaseOrder.LineInput in, int decimals) {
@@ -95,11 +99,25 @@ public class PurchaseOrderLine {
 
     boolean isDone() { return invoiced.add(returned).compareTo(quantity) == 0; }
 
-    void addReceived(BigDecimal more) { received = received.add(more); }
+    /** The part of the unbilled value that an invoice of this quantity clears; the last one clears all that is left. */
+    public BigDecimal valueOf(BigDecimal part, int decimals) {
+        return part.compareTo(toInvoice()) >= 0 ? unbilledValue : unbilledValue.multiply(part).divide(toInvoice(), decimals, RoundingMode.HALF_UP);
+    }
 
-    void addInvoiced(BigDecimal more) { invoiced = invoiced.add(more); }
+    void addReceived(BigDecimal more, BigDecimal value) {
+        received = received.add(more);
+        unbilledValue = unbilledValue.add(value);
+    }
 
-    void addReturned(BigDecimal more) { returned = returned.add(more); }
+    void addInvoiced(BigDecimal more, int decimals) {
+        unbilledValue = unbilledValue.subtract(valueOf(more, decimals));
+        invoiced = invoiced.add(more);
+    }
+
+    void addReturned(BigDecimal more, BigDecimal value) {
+        returned = returned.add(more);
+        unbilledValue = unbilledValue.subtract(value).max(BigDecimal.ZERO);
+    }
 
     public UUID getId() { return id; }
 

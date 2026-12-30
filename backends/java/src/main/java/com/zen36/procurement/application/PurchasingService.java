@@ -16,9 +16,9 @@ import com.zen36.inventory.contracts.StockMovements.*;
 import com.zen36.inventory.contracts.StockMovements;
 import com.zen36.ledger.contracts.AccountChecks.Wanted;
 import com.zen36.ledger.contracts.ChartOfAccounts;
+import com.zen36.ledger.contracts.ExchangeRates;
 import com.zen36.ledger.contracts.Payables.CreateBillCommand;
 import com.zen36.ledger.contracts.Payables.Line;
-import com.zen36.ledger.contracts.Payables.SupplierInfo;
 import com.zen36.ledger.contracts.Payables;
 import com.zen36.ledger.contracts.TaxCalculator;
 import com.zen36.procurement.application.ProcurementDtos.*;
@@ -55,11 +55,12 @@ public class PurchasingService {
     private final StockMovements stock;
     private final ChartOfAccounts chart;
     private final TaxCalculator taxes;
+    private final ExchangeRates exchange;
     private final OwnTransaction ownTransaction;
     private final ApprovalPolicy approvals;
     private final Live<ProcurementOptions> options;
 
-    PurchasingService(Store store, DocumentNumbers numbers, Payables payables, InventoryCatalog catalog, StockMovements stock, ChartOfAccounts chart, TaxCalculator taxes,
+    PurchasingService(Store store, DocumentNumbers numbers, Payables payables, InventoryCatalog catalog, StockMovements stock, ChartOfAccounts chart, TaxCalculator taxes, ExchangeRates exchange,
                       OwnTransaction ownTransaction, ApprovalPolicy approvals, Live<ProcurementOptions> options) {
         this.store = store;
         this.numbers = numbers;
@@ -68,6 +69,7 @@ public class PurchasingService {
         this.stock = stock;
         this.chart = chart;
         this.taxes = taxes;
+        this.exchange = exchange;
         this.ownTransaction = ownTransaction;
         this.approvals = approvals;
         this.options = options;
@@ -98,7 +100,7 @@ public class PurchasingService {
         if (!supplier.isActive()) {
             throw ProcErrors.supplierInactive(supplier.code()).toException();
         }
-        checkReferences(r, supplier);
+        checkReferences(r);
         var existing = correctId == null ? null : lockOrder(correctId);
         var created = PurchaseOrder.create(existing != null ? existing.getNumber() : numbers.next("proc", "PO", "PO"), supplier,
             new Terms(r.orderDate(), r.expectedDate(), r.warehouseCode(), r.reference(), r.notes(),
@@ -117,12 +119,9 @@ public class PurchasingService {
         return order;
     }
 
-    private void checkReferences(CreatePurchaseOrderRequest r, SupplierInfo supplier) {
+    private void checkReferences(CreatePurchaseOrderRequest r) {
         var itemCodes = r.lines().stream().map(l -> code(l.itemCode())).filter(c -> !c.isEmpty()).distinct().toList();
         if (!itemCodes.isEmpty()) {
-            if (!supplier.isBaseCurrency()) {
-                throw ProcErrors.stockNeedsBaseCurrency(supplier.code()).toException();
-            }
             var items = catalog.items(itemCodes).stream().collect(Collectors.toMap(ItemInfo::code, i -> i));
             for (var item : itemCodes) {
                 if (!items.containsKey(item)) {
@@ -188,6 +187,7 @@ public class PurchasingService {
             throw ProcErrors.receiptOpen(order.getNumber()).toException();
         }
         var receipt = GoodsReceipt.create(numbers.next("proc", "GRN", "GRN"), order, r.date(), r.notes(), r.lines().stream().map(l -> new LineQuantity(l.lineNo(), l.quantity())).toList(), batches(r.lines()));
+        setRate(receipt, order); // now: the one who enters it can ask for the rate
         stock.checkReceive(receipt.getDate(), stockLines(receipt)); // now: once approved, nobody can correct a batch
         approvals.apply(receipt, GoodsReceipt.RECORD_TYPE);
         store.add(receipt);
@@ -216,7 +216,7 @@ public class PurchasingService {
     }
 
     private static List<ReceiveLine> stockLines(GoodsReceipt receipt) {
-        return receipt.getLines().stream().filter(l -> l.getItemCode() != null).map(l -> new ReceiveLine(l.getItemCode(), l.getQuantity(), l.getUnitPrice(), l.batches())).toList();
+        return receipt.getLines().stream().filter(l -> l.getItemCode() != null).map(l -> new ReceiveLine(l.getItemCode(), l.getQuantity(), receipt.unitCost(l), l.batches())).toList();
     }
 
     /** A line that is there twice is refused later. */
@@ -231,11 +231,12 @@ public class PurchasingService {
         }
         order.checkReceive(receipt.quantities());
         String stockNumber = null;
-        var lines = stockLines(receipt);
-        if (!lines.isEmpty()) {
-            var command = new ReceiveStock(new Source(receipt.sourceKey(), SOURCE_MODULE, receipt.getVerifiedBy(), receipt.getNumber()), receipt.getDate(), receipt.getWarehouseCode(),
-                ProcAccounts.grni(chart, options.get()), lines, order.getSupplierName());
+        if (receipt.hasStock()) {
+            var grni = ProcAccounts.grni(chart, options.get());
             try {
+                ownTransaction.run(() -> setRate(receipt, order));
+                var command = new ReceiveStock(new Source(receipt.sourceKey(), SOURCE_MODULE, receipt.getVerifiedBy(), receipt.getNumber()), receipt.getDate(),
+                    receipt.getWarehouseCode(), grni, stockLines(receipt), order.getSupplierName());
                 stockNumber = ownTransaction.run(() -> stock.receive(command)).numberOrRefusal();
             } catch (DomainException refused) {
                 receipt.markPostingFailed(refused.error().message());
@@ -243,9 +244,23 @@ public class PurchasingService {
                 return;
             }
         }
-        order.receive(receipt.quantities());
+        order.receive(receipt.quantities(), receipt.foreignValues(receipt.quantities(), options.get().amountDecimals()));
         receipt.markPosted(stockNumber);
         store.flush();
+    }
+
+    private boolean isForeign(PurchaseOrder order) {
+        var supplier = payables.supplier(order.getSupplierCode());
+        return supplier != null && !supplier.isBaseCurrency();
+    }
+
+    /** Stock is kept in the base currency: foreign goods come in at the rate of the day of the receipt. */
+    private GoodsReceipt setRate(GoodsReceipt receipt, PurchaseOrder order) {
+        if (receipt.hasStock() && isForeign(order)) {
+            var conversion = exchange.toBase(order.getCurrencyCode(), BigDecimal.ONE, receipt.getDate());
+            receipt.setRate(conversion.rate(), conversion.rateDate());
+        }
+        return receipt;
     }
 
     private GoodsReceiptDto changeReceipt(UUID id, BiConsumer<GoodsReceipt, PurchaseOrder> work) {
@@ -298,20 +313,22 @@ public class PurchasingService {
             }
             invoice.linkBill(existing.billId(), existing.number(), existing.grossTotal());
         } else {
+            var foreign = isForeign(order);
             var command = new CreateBillCommand(order.getSupplierCode(), invoice.getSupplierInvoiceNumber(), invoice.getInvoiceDate(), number, "Purchase order " + order.getNumber(),
-                invoice.getLines().stream().map(l -> billLine(order, l.getOrderLineNo(), l.getQuantity(), l.getUnitPrice(), grni)).toList(), SOURCE_MODULE);
+                invoice.getLines().stream().map(l -> billLine(order, l.getOrderLineNo(), l.getQuantity(), l.getUnitPrice(), grni,
+                    foreign && order.line(l.getOrderLineNo()).isStock() ? order.line(l.getOrderLineNo()).valueOf(l.getQuantity(), options.get().amountDecimals()) : null)).toList(), SOURCE_MODULE);
             var bill = ownTransaction.run(() -> payables.createBill(command));
             invoice.linkBill(bill.billId(), bill.number(), bill.grossTotal());
         }
-        order.invoice(invoice.quantities());
+        order.invoice(invoice.quantities(), options.get().amountDecimals());
         store.add(invoice);
         store.flush();
         return SupplierInvoiceDto.of(invoice);
     }
 
-    /** What an order line is on a bill or a debit note: stock clears what the receipt credited, the rest is the line's own expense. */
-    static Line billLine(PurchaseOrder order, int lineNo, BigDecimal quantity, BigDecimal unitPrice, String grni) {
+    /** What an order line is on a bill or a debit note: stock clears what the receipt credited, the rest is the line's own expense. baseNet: see Payables.Line. */
+    static Line billLine(PurchaseOrder order, int lineNo, BigDecimal quantity, BigDecimal unitPrice, String grni, BigDecimal baseNet) {
         var line = order.line(lineNo);
-        return new Line(order.getNumber() + "/" + lineNo + " " + line.getDescription(), line.isStock() ? grni : line.getExpenseAccountCode(), quantity, unitPrice, line.getTaxCode());
+        return new Line(order.getNumber() + "/" + lineNo + " " + line.getDescription(), line.isStock() ? grni : line.getExpenseAccountCode(), quantity, unitPrice, line.getTaxCode(), baseNet);
     }
 }

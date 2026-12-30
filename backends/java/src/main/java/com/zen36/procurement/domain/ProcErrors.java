@@ -49,8 +49,6 @@ public final class ProcErrors {
 
     public static Error supplierInactive(String code) { return Error.rule("proc.supplier_inactive", "Supplier " + code + " is inactive."); }
 
-    public static Error stockNeedsBaseCurrency(String code) { return Error.rule("proc.stock_needs_base_currency", "Supplier " + code + " is not in the base currency: stock items can only be ordered in the base currency for now."); }
-
     public static Error itemNotFound(String code) { return Error.notFound("proc.item_not_found", "Item " + code + " was not found in inventory."); }
 
     public static Error itemInactive(String code) { return Error.rule("proc.item_inactive", "Item " + code + " is inactive."); }

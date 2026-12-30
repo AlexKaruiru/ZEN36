@@ -28,8 +28,16 @@ public interface Payables {
     record CreateBillCommand(String supplierCode, String supplierInvoiceNumber, LocalDate billDate, String reference, String description, List<Line> lines,
                              String sourceModule) { }
 
-    /** Input tax is added on top of quantity x price when taxCode is given. */
-    record Line(String description, String expenseAccountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode) { }
+    /**
+     * Input tax is added on top of quantity x price when taxCode is given. baseNet, for foreign currency only: what the line clears on its account in
+     * the base currency, when the caller booked it there earlier at another rate (goods received before the bill). The difference to the bill's own
+     * rate is a realised exchange gain or loss. Null: at the bill's rate.
+     */
+    record Line(String description, String expenseAccountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode, BigDecimal baseNet) {
+        public Line(String description, String expenseAccountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode) {
+            this(description, expenseAccountCode, quantity, unitPrice, taxCode, null);
+        }
+    }
 
     record BillCreated(UUID billId, String number, BigDecimal grossTotal, boolean posted) { }
 }

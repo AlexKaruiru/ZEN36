@@ -6,6 +6,7 @@ import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.ledger.application.LedgerDtos.ApprovalDecisionRequest;
 import com.zen36.ledger.application.TradeCreditDtos.*;
 import com.zen36.ledger.contracts.ExchangeRates;
+import com.zen36.ledger.contracts.Payables;
 import com.zen36.ledger.contracts.PostingService;
 import com.zen36.ledger.contracts.PostingService.PostJournalCommand;
 import com.zen36.ledger.contracts.PostingService.PostingLine;
@@ -74,10 +75,10 @@ public class TradeCreditService implements TradeNoteBooking {
 
     public TradeNoteDto getNote(TradeSide side, UUID id) { return TradeNoteDto.of(note(side, id, false)); }
 
-    public TradeNoteDto createNote(TradeSide side, SaveTradeNoteRequest r) { return TradeNoteDto.of(saveNote(side, null, r, null, null)); }
+    public TradeNoteDto createNote(TradeSide side, SaveTradeNoteRequest r) { return TradeNoteDto.of(saveNote(side, null, r, null, null, List.of())); }
 
     /** Corrects one that still waits for approval. It keeps its number and waits again, for someone other than whoever corrected it. */
-    public TradeNoteDto correctNote(TradeSide side, UUID id, SaveTradeNoteRequest r) { return TradeNoteDto.of(saveNote(side, id, r, null, null)); }
+    public TradeNoteDto correctNote(TradeSide side, UUID id, SaveTradeNoteRequest r) { return TradeNoteDto.of(saveNote(side, id, r, null, null, List.of())); }
 
     public TradeNoteDto approveNote(TradeSide side, UUID id, ApprovalDecisionRequest decision) {
         var note = note(side, id, true);
@@ -96,24 +97,25 @@ public class TradeCreditService implements TradeNoteBooking {
     @Override
     public Booked creditInvoice(CreditInvoiceCommand c) {
         return book(TradeSide.Receivable, c.sourceModule(), c.reference(), new SaveTradeNoteRequest(c.customerCode(), c.date(), c.invoiceId(), null, c.description(),
-            c.lines().stream().map(l -> new TradeNoteLineRequest(l.description(), l.incomeAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList()));
+            c.lines().stream().map(l -> new TradeNoteLineRequest(l.description(), l.incomeAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList()), List.of());
     }
 
     @Override
     public Booked debitBill(DebitBillCommand c) {
         return book(TradeSide.Payable, c.sourceModule(), c.reference(), new SaveTradeNoteRequest(c.supplierCode(), c.date(), c.billId(), null, c.description(),
-            c.lines().stream().map(l -> new TradeNoteLineRequest(l.description(), l.expenseAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList()));
+            c.lines().stream().map(l -> new TradeNoteLineRequest(l.description(), l.expenseAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList()),
+            c.lines().stream().map(Payables.Line::baseNet).toList());
     }
 
-    /** The note this module booked under its reference before, or a new one. */
-    private Booked book(TradeSide side, String module, String reference, SaveTradeNoteRequest r) {
+    /** The note this module booked under its reference before, or a new one. baseNets: per line, see Payables.Line; empty: none. */
+    private Booked book(TradeSide side, String module, String reference, SaveTradeNoteRequest r, List<BigDecimal> baseNets) {
         var earlier = store.first(TradeNote.class, "select n from TradeNote n where n.sourceModule = ?1 and n.reference = ?2", module, reference);
-        var note = earlier != null ? earlier : saveNote(side, null, r, module, reference);
+        var note = earlier != null ? earlier : saveNote(side, null, r, module, reference, baseNets);
         return new Booked(note.getId(), note.getNumber(), note.getGrossTotal(), note.isPosted());
     }
 
-    private TradeNote saveNote(TradeSide side, UUID correctId, SaveTradeNoteRequest r, String module, String reference) {
-        var spec = check(side, r);
+    private TradeNote saveNote(TradeSide side, UUID correctId, SaveTradeNoteRequest r, String module, String reference, List<BigDecimal> baseNets) {
+        var spec = check(side, r, baseNets);
         var existing = correctId == null ? null : note(side, correctId, true);
         var number = existing != null ? existing.getNumber()
             : side == TradeSide.Receivable ? documents.nextNumber("ar_credit_note", "CN") : documents.nextNumber("ap_debit_note", "DBN");
@@ -136,15 +138,19 @@ public class TradeCreditService implements TradeNoteBooking {
         return note;
     }
 
-    private TradeNote.Spec check(TradeSide side, SaveTradeNoteRequest r) {
+    private TradeNote.Spec check(TradeSide side, SaveTradeNoteRequest r, List<BigDecimal> baseNets) {
         var party = party(side, r.partyCode());
         var currency = SetupServices.currency(store, party.currencyCode());
         var document = r.documentId() == null ? null : document(side, r.documentId());
-        var lines = documents.priceTakenBack(r.lines().stream().map(l ->
-            new DocumentSupport.Input(l.description(), l.accountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList(), currency);
+        var input = new ArrayList<DocumentSupport.Input>();
+        for (var l : r.lines()) {
+            input.add(new DocumentSupport.Input(l.description(), l.accountCode(), l.quantity(), l.unitPrice(), l.taxCode(),
+                baseNets.isEmpty() || currency.isBase() ? null : baseNets.get(input.size())));
+        }
+        var lines = documents.priceTakenBack(input, currency);
         return new TradeNote.Spec(party.id(), party.code(), party.currencyCode(), r.date(), document, side == TradeSide.Payable ? r.partyNumber() : null,
             r.description(), lines.stream().map(l -> new TradeNote.LineSpec(l.input().description(), l.input().accountCode(), l.input().quantity(),
-                l.input().unitPrice(), l.taxCode(), l.net(), l.tax())).toList());
+                l.input().unitPrice(), l.taxCode(), l.net(), l.tax(), l.input().baseNet())).toList());
     }
 
     /**
@@ -171,7 +177,7 @@ public class TradeCreditService implements TradeNoteBooking {
         }
         var takenBack = DocumentSupport.totals();
         for (var line : note.getLines()) {
-            DocumentSupport.add(takenBack, line.getAccountCode(), line.getNet(), rate, base);
+            documents.add(takenBack, line.getAccountCode(), line.getNet(), line.getBaseNet(), rate, base);
             if (line.getTax().signum() != 0) {
                 var tax = documents.tax(line.getTaxCode());
                 DocumentSupport.add(takenBack, side == TradeSide.Receivable ? tax.getOutputAccountCode() : tax.getInputAccountCode(), line.getTax(), rate, base);

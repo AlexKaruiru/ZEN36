@@ -39,6 +39,11 @@ public sealed class GoodsReceipt : ApprovableEntity
 
     public string? PostingError { get; private set; }
 
+    /// <summary>Base units per 1 unit of the order's currency on the day of the receipt; null for the base currency, or not posted yet.</summary>
+    public decimal? ExchangeRate { get; private set; }
+
+    public DateOnly? RateDate { get; private set; }
+
     public IReadOnlyList<GoodsReceiptLine> Lines => _lines;
 
     public bool IsPosted => PostedAt is not null;
@@ -105,6 +110,18 @@ public sealed class GoodsReceipt : ApprovableEntity
 
     public IReadOnlyList<(int LineNo, decimal Quantity)> Quantities() => _lines.Select(l => (l.OrderLineNo, l.Quantity)).ToList();
 
+    /// <summary>Before posting; the day's rate may have been corrected since an attempt that was refused.</summary>
+    public void SetRate(decimal rate, DateOnly? rateDate) => (ExchangeRate, RateDate) = (rate, rateDate);
+
+    /// <summary>What one unit costs in stock, in the base currency.</summary>
+    public decimal UnitCost(GoodsReceiptLine line) => decimal.Round(line.UnitPrice * (ExchangeRate ?? 1m), 6, MidpointRounding.AwayFromZero);
+
+    /// <summary>What <paramref name="quantity"/> of an order line was booked at in stock, in the base currency; null: not a foreign order, or not stock.</summary>
+    public decimal? ForeignValue(int orderLineNo, decimal quantity, int decimals) =>
+        ExchangeRate is not null && _lines.FirstOrDefault(l => l.OrderLineNo == orderLineNo) is { ItemCode: not null } line
+            ? decimal.Round(quantity * UnitCost(line), decimals, MidpointRounding.AwayFromZero)
+            : null;
+
     public void MarkPosted(string? stockDocumentNumber, DateTimeOffset now)
     {
         StockDocumentNumber = stockDocumentNumber;
@@ -143,7 +160,7 @@ public sealed class GoodsReceiptLine : Entity
 
     public decimal Quantity { get; private set; }
 
-    /// <summary>The order price: stock is valued at it (base currency only, for now).</summary>
+    /// <summary>The order price, in the currency of the order; stock is valued at <see cref="GoodsReceipt.UnitCost"/>.</summary>
     public decimal UnitPrice { get; private set; }
 
     /// <summary>For items kept in batches; Inventory checks them.</summary>
@@ -233,12 +250,14 @@ public sealed class SupplierInvoice : AuditableEntity
         return invoice;
     }
 
-    /// <summary>AP bill lines: (description, account, quantity, unit price, tax code).</summary>
-    public IReadOnlyList<(string Description, string Account, decimal Quantity, decimal UnitPrice, string? TaxCode)> BillLines(PurchaseOrder order, string grniAccount) =>
+    /// <summary>AP bill lines. The base net is only for stock in a foreign currency: what its receipts were booked at. Before the order counts the invoice.</summary>
+    public IReadOnlyList<(string Description, string Account, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal? BaseNet)> BillLines(
+        PurchaseOrder order, string grniAccount, bool foreign, int decimals) =>
         _lines.Select(l =>
         {
             var line = order.Line(l.OrderLineNo).Value;
-            return ($"{order.Number}/{line.LineNo} {line.Description}", line.IsStock ? grniAccount : line.ExpenseAccountCode!, l.Quantity, l.UnitPrice, line.TaxCode);
+            return ($"{order.Number}/{line.LineNo} {line.Description}", line.IsStock ? grniAccount : line.ExpenseAccountCode!, l.Quantity, l.UnitPrice, line.TaxCode,
+                foreign && line.IsStock ? line.ValueOf(l.Quantity, decimals) : (decimal?)null);
         }).ToList();
 
     public IReadOnlyList<(int LineNo, decimal Quantity, decimal UnitPrice)> Quantities() => _lines.Select(l => (l.OrderLineNo, l.Quantity, l.UnitPrice)).ToList();

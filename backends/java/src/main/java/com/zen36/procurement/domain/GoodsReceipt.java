@@ -7,8 +7,11 @@ import static com.zen36.sharedkernel.Checks.longer;
 import com.zen36.infrastructure.auditing.PostableEntity;
 import com.zen36.inventory.contracts.StockMovements.ReceivedBatch;
 import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -47,6 +50,13 @@ public class GoodsReceipt extends PostableEntity {
     @OrderBy("orderLineNo")
     private List<GoodsReceiptLine> lines = new ArrayList<>();
 
+    /** Base units per 1 unit of the order's currency on the day of the receipt; null for the base currency, or not posted yet. */
+    @Column(name = "exchange_rate", precision = 18, scale = 8)
+    private BigDecimal exchangeRate;
+
+    @Column(name = "rate_date")
+    private LocalDate rateDate;
+
     protected GoodsReceipt() { }
 
     /** batches: by order line number, for items kept in batches; Inventory checks them. */
@@ -77,6 +87,29 @@ public class GoodsReceipt extends PostableEntity {
         return receipt;
     }
 
+    public boolean hasStock() { return lines.stream().anyMatch(l -> l.getItemCode() != null); }
+
+    /** Before posting; the day's rate may have been corrected since an attempt that was refused. */
+    public void setRate(BigDecimal rate, LocalDate day) {
+        exchangeRate = rate;
+        rateDate = day;
+    }
+
+    /** What one unit costs in stock, in the base currency. */
+    public BigDecimal unitCost(GoodsReceiptLine line) {
+        return exchangeRate == null ? line.getUnitPrice() : line.getUnitPrice().multiply(exchangeRate).setScale(6, RoundingMode.HALF_UP);
+    }
+
+    /** What these quantities were booked at in stock, by order line, in the base currency. Empty when the order is not foreign; services are left out. */
+    public Map<Integer, BigDecimal> foreignValues(List<LineQuantity> quantities, int decimals) {
+        var values = new HashMap<Integer, BigDecimal>();
+        for (var q : quantities) {
+            lines.stream().filter(l -> exchangeRate != null && l.getItemCode() != null && l.getOrderLineNo() == q.lineNo())
+                .forEach(l -> values.put(q.lineNo(), q.quantity().multiply(unitCost(l)).setScale(decimals, RoundingMode.HALF_UP)));
+        }
+        return values;
+    }
+
     public String sourceKey() { return sourceKey("proc:grn:"); }
 
     public List<LineQuantity> quantities() { return lines.stream().map(l -> new LineQuantity(l.getOrderLineNo(), l.getQuantity())).toList(); }
@@ -94,4 +127,8 @@ public class GoodsReceipt extends PostableEntity {
     public String getWarehouseCode() { return warehouseCode; }
 
     public String getNotes() { return notes; }
+
+    public BigDecimal getExchangeRate() { return exchangeRate; }
+
+    public LocalDate getRateDate() { return rateDate; }
 }

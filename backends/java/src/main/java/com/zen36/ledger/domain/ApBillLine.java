@@ -42,6 +42,10 @@ public class ApBillLine {
     @Column(name = "tax", nullable = false, precision = 19, scale = 4)
     private BigDecimal tax;
 
+    /** What it counts for in the base currency, when another module booked that before at another rate; null: at the rate of the document. */
+    @Column(name = "base_net", precision = 19, scale = 4)
+    private BigDecimal baseNet;
+
     protected ApBillLine() { }
 
     ApBillLine(ApBill bill, int lineNo, ApBill.LineSpec l) {
@@ -54,6 +58,7 @@ public class ApBillLine {
         this.taxCode = l.taxCode();
         this.net = l.net();
         this.tax = l.tax();
+        this.baseNet = l.baseNet();
     }
 
     /** Moved from a checked copy to the record that is corrected. */
@@ -70,4 +75,5 @@ public class ApBillLine {
     public String getTaxCode() { return taxCode; }
     public BigDecimal getNet() { return net; }
     public BigDecimal getTax() { return tax; }
+    public BigDecimal getBaseNet() { return baseNet; }
 }

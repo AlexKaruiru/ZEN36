@@ -16,7 +16,7 @@ public enum CostBasis
 public sealed record CostInput(string Description, decimal Amount, CostBasis Basis, string? ItemCode);
 
 /// <summary>One item of the receipts, less what went back.</summary>
-/// <param name="Value">At the price of the supplier.</param>
+/// <param name="Value">At the price of the supplier, in the base currency.</param>
 /// <param name="UnitWeight">In kg; null: not known.</param>
 public sealed record LandedGoods(string ItemCode, string Description, decimal Quantity, decimal Value, decimal? UnitWeight);
 
@@ -135,12 +135,12 @@ public sealed class LandedCost : ApprovableEntity
 
         var back = returns.Where(r => r.IsPosted).SelectMany(r => r.Lines.Select(l => (r.ReceiptId, l.OrderLineNo, l.Quantity))).ToLookup(l => (l.ReceiptId, l.OrderLineNo), l => l.Quantity);
         var goods = receipts
-            .SelectMany(r => r.Lines.Where(l => l.ItemCode is not null).Select(l => (Line: l, Quantity: l.Quantity - back[(r.Id, l.OrderLineNo)].Sum())))
+            .SelectMany(r => r.Lines.Where(l => l.ItemCode is not null).Select(l => (Line: l, UnitCost: r.UnitCost(l), Quantity: l.Quantity - back[(r.Id, l.OrderLineNo)].Sum())))
             .Where(l => l.Quantity > 0)
             .GroupBy(l => l.Line.ItemCode!)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => new LandedGoods(
-                g.Key, g.First().Line.Description, g.Sum(l => l.Quantity), Round(g.Sum(l => l.Quantity * l.Line.UnitPrice), decimals), weights.GetValueOrDefault(g.Key)))
+                g.Key, g.First().Line.Description, g.Sum(l => l.Quantity), Round(g.Sum(l => l.Quantity * l.UnitCost), decimals), weights.GetValueOrDefault(g.Key)))
             .ToList();
         return goods.Count == 0 ? ProcErrors.NothingInStockOf(receipts[0].Number) : goods;
     }

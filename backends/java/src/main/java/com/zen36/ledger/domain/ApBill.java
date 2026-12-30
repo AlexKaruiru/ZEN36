@@ -17,7 +17,8 @@ public class ApBill extends ApprovableEntity implements OpenDocument {
 
     public static final String RECORD_TYPE = "fin.ap_bill";
 
-    public record LineSpec(String description, String expenseAccountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode, BigDecimal net, BigDecimal tax) { }
+    public record LineSpec(String description, String expenseAccountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode, BigDecimal net, BigDecimal tax,
+                           BigDecimal baseNet) { }
 
     @Column(name = "number", nullable = false, length = 20)
     private String number;

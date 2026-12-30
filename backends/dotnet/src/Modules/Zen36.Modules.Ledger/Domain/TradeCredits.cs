@@ -77,7 +77,7 @@ public interface ICreditSource
 }
 
 /// <summary>One priced line of a note, tax already worked out in the party's currency.</summary>
-public sealed record TradeNoteLineSpec(string Description, string AccountCode, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Tax);
+public sealed record TradeNoteLineSpec(string Description, string AccountCode, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal Net, decimal Tax, decimal? BaseNet = null);
 
 /// <summary>Everything of a note but its number, checked by the service.</summary>
 public sealed record TradeNoteSpec(
@@ -339,7 +339,7 @@ public sealed class TradeNoteLine : Entity
     }
 
     internal TradeNoteLine(int lineNo, TradeNoteLineSpec l) =>
-        (LineNo, Description, AccountCode, Quantity, UnitPrice, TaxCode, Net, Tax) = (lineNo, l.Description.Trim(), l.AccountCode.Trim(), l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Tax);
+        (LineNo, Description, AccountCode, Quantity, UnitPrice, TaxCode, Net, Tax, BaseNet) = (lineNo, l.Description.Trim(), l.AccountCode.Trim(), l.Quantity, l.UnitPrice, l.TaxCode, l.Net, l.Tax, l.BaseNet);
 
     public Guid TradeNoteId { get; private set; }
 
@@ -359,6 +359,9 @@ public sealed class TradeNoteLine : Entity
     public decimal Net { get; private set; }
 
     public decimal Tax { get; private set; }
+
+    /// <summary>What is taken back in the base currency, when another module booked that before at another rate; null: at the rate of the note.</summary>
+    public decimal? BaseNet { get; private set; }
 }
 
 /// <summary>

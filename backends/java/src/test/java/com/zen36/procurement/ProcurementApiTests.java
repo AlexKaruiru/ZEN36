@@ -107,7 +107,6 @@ class ProcurementApiTests extends ApiTest {
         var paper = stockLine("PAPER", "1", "1");
         refused(400, "request.invalid", "maker", "POST", ORDERS, order("S1", "01", "MAIN"));
         refused(404, "proc.supplier_not_found", "maker", "POST", ORDERS, order("NOBODY", "01", "MAIN", paper));
-        refused(422, "proc.stock_needs_base_currency", "maker", "POST", ORDERS, order("USDCO", "01", "MAIN", paper));
         refused(400, "proc.warehouse_required", "maker", "POST", ORDERS, order("S1", "01", null, paper));
         refused(404, "proc.warehouse_not_found", "maker", "POST", ORDERS, order("S1", "01", "NONE", paper));
         refused(404, "proc.item_not_found", "maker", "POST", ORDERS, order("S1", "01", "MAIN", stockLine("GHOST", "1", "1")));

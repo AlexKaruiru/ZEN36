@@ -120,7 +120,7 @@ public class PurchaseReturnService {
             return;
         }
         if (invoice == null) {
-            order.sendBack(back.quantities());
+            order.sendBack(back.quantities(), receipt.foreignValues(back.quantities(), options.get().amountDecimals()));
         }
         back.markPosted(stockNumber);
         store.flush();
@@ -145,8 +145,9 @@ public class PurchaseReturnService {
         }
         var charged = back.getLines().stream().filter(l -> l.getUnitPrice().signum() > 0).toList(); // nothing to debit on what was free
         if (invoice != null && !charged.isEmpty()) {
+            var values = receipt.foreignValues(back.quantities(), options.get().amountDecimals()); // what the stock gave back to that account
             var command = new DebitBillCommand(order.getSupplierCode(), invoice.getBillId(), back.getDate(), back.getNumber(), back.getReason(),
-                charged.stream().map(l -> PurchasingService.billLine(order, l.getOrderLineNo(), l.getQuantity(), l.getUnitPrice(), grni)).toList(), PurchasingService.SOURCE_MODULE);
+                charged.stream().map(l -> PurchasingService.billLine(order, l.getOrderLineNo(), l.getQuantity(), l.getUnitPrice(), grni, values.get(l.getOrderLineNo()))).toList(), PurchasingService.SOURCE_MODULE);
             var note = ownTransaction.run(() -> notes.debitBill(command));
             back.linkDebitNote(note.noteId(), note.number());
         }

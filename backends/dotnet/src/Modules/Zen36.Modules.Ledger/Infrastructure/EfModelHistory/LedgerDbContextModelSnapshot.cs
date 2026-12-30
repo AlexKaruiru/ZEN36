@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228194813_AddTradeNoteSource";
+    public override string LastMigrationId => "20261230124513_AddForeignStockOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -276,6 +276,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("ap_bill_id");
 
+                b.Property<decimal?>("BaseNet")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("base_net");
+
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -326,7 +331,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ap_bill_lines", "ledger", t =>
                     {
-                        t.HasCheckConstraint("ck_ap_bill_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0");
+                        t.HasCheckConstraint("ck_ap_bill_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0 AND base_net >= 0");
                     });
             });
 
@@ -2472,6 +2477,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("account_code");
 
+                b.Property<decimal?>("BaseNet")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("base_net");
+
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -2520,7 +2530,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("trade_note_lines", "ledger", t =>
                     {
-                        t.HasCheckConstraint("ck_trade_note_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0");
+                        t.HasCheckConstraint("ck_trade_note_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0 AND base_net >= 0");
                     });
             });
 

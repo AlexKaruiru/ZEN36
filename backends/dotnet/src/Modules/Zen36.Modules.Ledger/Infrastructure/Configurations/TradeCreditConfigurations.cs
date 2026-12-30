@@ -55,7 +55,7 @@ internal sealed class TradeNoteLineConfiguration : IEntityTypeConfiguration<Trad
 {
     public void Configure(EntityTypeBuilder<TradeNoteLine> b)
     {
-        b.ToTable("trade_note_lines", t => t.HasCheckConstraint("ck_trade_note_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0"));
+        b.ToTable("trade_note_lines", t => t.HasCheckConstraint("ck_trade_note_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net >= 0 AND tax >= 0 AND base_net >= 0"));
         b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.Description).HasMaxLength(200).IsRequired();
@@ -65,6 +65,7 @@ internal sealed class TradeNoteLineConfiguration : IEntityTypeConfiguration<Trad
         b.Property(x => x.TaxCode).HasMaxLength(TaxCode.CodeMaxLength);
         b.Property(x => x.Net).HasPrecision(19, 4);
         b.Property(x => x.Tax).HasPrecision(19, 4);
+        b.Property(x => x.BaseNet).HasPrecision(19, 4);
         b.HasIndex(x => new { x.TradeNoteId, x.LineNo }).IsUnique();
     }
 }

@@ -169,7 +169,8 @@ public sealed class PurchaseOrder : ApprovableEntity
         return Result.Success();
     }
 
-    public Result Receive(IReadOnlyList<(int LineNo, decimal Quantity)> lines)
+    /// <param name="values">Foreign currency only: by line, what the goods were booked at in stock.</param>
+    public Result Receive(IReadOnlyList<(int LineNo, decimal Quantity)> lines, IReadOnlyDictionary<int, decimal>? values = null)
     {
         var check = CanReceive(lines);
         if (check.IsFailure)
@@ -179,7 +180,7 @@ public sealed class PurchaseOrder : ApprovableEntity
 
         foreach (var (lineNo, quantity) in lines)
         {
-            Line(lineNo).Value.AddReceived(quantity);
+            Line(lineNo).Value.AddReceived(quantity, values?.GetValueOrDefault(lineNo) ?? 0m);
         }
 
         return Result.Success();
@@ -216,7 +217,7 @@ public sealed class PurchaseOrder : ApprovableEntity
     }
 
     /// <summary>Records an invoice; the order closes itself once every line is fully invoiced.</summary>
-    public Result Invoice(IReadOnlyList<(int LineNo, decimal Quantity, decimal UnitPrice)> lines)
+    public Result Invoice(IReadOnlyList<(int LineNo, decimal Quantity, decimal UnitPrice)> lines, int decimals)
     {
         var check = CanInvoice(lines);
         if (check.IsFailure)
@@ -226,7 +227,7 @@ public sealed class PurchaseOrder : ApprovableEntity
 
         foreach (var (lineNo, quantity, _) in lines)
         {
-            Line(lineNo).Value.AddInvoiced(quantity);
+            Line(lineNo).Value.AddInvoiced(quantity, decimals);
         }
 
         CloseWhenDone();
@@ -234,11 +235,12 @@ public sealed class PurchaseOrder : ApprovableEntity
     }
 
     /// <summary>Goods that went back before they were invoiced (checked by the return).</summary>
-    public void SendBack(IEnumerable<(int LineNo, decimal Quantity)> lines)
+    /// <param name="lines">The value is what left the stock, for foreign currency only.</param>
+    public void SendBack(IEnumerable<(int LineNo, decimal Quantity, decimal Value)> lines)
     {
-        foreach (var (lineNo, quantity) in lines)
+        foreach (var (lineNo, quantity, value) in lines)
         {
-            Line(lineNo).Value.AddReturned(quantity);
+            Line(lineNo).Value.AddReturned(quantity, value);
         }
 
         CloseWhenDone();
@@ -312,6 +314,9 @@ public sealed class PurchaseOrderLine : Entity
     /// <summary>Went back before it was invoiced, so no invoice is expected for it.</summary>
     public decimal Returned { get; private set; }
 
+    /// <summary>Foreign currency only: what goods received and not invoiced yet were booked at in stock, in the base currency. The bill clears exactly this.</summary>
+    public decimal UnbilledValue { get; private set; }
+
     public bool IsStock => ItemCode is not null;
 
     public decimal ToReceive => Quantity - Received;
@@ -349,9 +354,25 @@ public sealed class PurchaseOrderLine : Entity
         };
     }
 
-    internal void AddReceived(decimal quantity) => Received += quantity;
+    /// <summary>The part of <see cref="UnbilledValue"/> that an invoice of <paramref name="quantity"/> clears; the last one clears all that is left.</summary>
+    public decimal ValueOf(decimal quantity, int decimals) =>
+        quantity >= ToInvoice ? UnbilledValue : decimal.Round(UnbilledValue * quantity / ToInvoice, decimals, MidpointRounding.AwayFromZero);
 
-    internal void AddInvoiced(decimal quantity) => Invoiced += quantity;
+    internal void AddReceived(decimal quantity, decimal value)
+    {
+        Received += quantity;
+        UnbilledValue += value;
+    }
 
-    internal void AddReturned(decimal quantity) => Returned += quantity;
+    internal void AddInvoiced(decimal quantity, int decimals)
+    {
+        UnbilledValue -= ValueOf(quantity, decimals);
+        Invoiced += quantity;
+    }
+
+    internal void AddReturned(decimal quantity, decimal value)
+    {
+        Returned += quantity;
+        UnbilledValue = Math.Max(0m, UnbilledValue - value);
+    }
 }

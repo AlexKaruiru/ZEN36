@@ -24,9 +24,6 @@ public static class ProcErrors
 
     public static Error SupplierInactive(string code) => Error.Rule("proc.supplier_inactive", $"Supplier {code} is inactive.");
 
-    public static Error StockNeedsBaseCurrency(string code) =>
-        Error.Rule("proc.stock_needs_base_currency", $"Supplier {code} is not in the base currency: stock items can only be ordered in the base currency for now.");
-
     public static Error ItemNotFound(string code) => Error.NotFound("proc.item_not_found", $"Item {code} was not found in inventory.");
 
     public static Error ItemInactive(string code) => Error.Rule("proc.item_inactive", $"Item {code} is inactive.");

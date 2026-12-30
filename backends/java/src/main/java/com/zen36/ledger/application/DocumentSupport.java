@@ -25,7 +25,10 @@ import org.springframework.stereotype.Component;
 @Component
 class DocumentSupport {
 
-    record Input(String description, String accountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode) { }
+    /** baseNet: see Payables.Line. */
+    record Input(String description, String accountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode, BigDecimal baseNet) {
+        Input(String description, String accountCode, BigDecimal quantity, BigDecimal unitPrice, String taxCode) { this(description, accountCode, quantity, unitPrice, taxCode, null); }
+    }
 
     record Priced(Input input, String taxCode, BigDecimal net, BigDecimal tax) { }
 
@@ -86,6 +89,16 @@ class DocumentSupport {
     /** Adds amount x rate, rounded to base currency, to the account's total. Each part is rounded on its own; the control side is their sum. */
     static void add(Map<String, BigDecimal> totals, String account, BigDecimal amount, BigDecimal rate, Currency base) {
         totals.merge(account, base.round(amount.multiply(rate)), BigDecimal::add);
+    }
+
+    /** A line that was booked at another rate before (baseNet) counts for exactly that; the difference is realised exchange gain or loss. */
+    void add(Map<String, BigDecimal> totals, String account, BigDecimal net, BigDecimal baseNet, BigDecimal rate, Currency base) {
+        var atRate = base.round(net.multiply(rate));
+        var booked = baseNet == null ? atRate : baseNet;
+        totals.merge(account, booked, BigDecimal::add);
+        if (booked.compareTo(atRate) != 0) {
+            totals.merge(realisedFxAccount(), atRate.subtract(booked), BigDecimal::add);
+        }
     }
 
     static Map<String, BigDecimal> totals() { return new LinkedHashMap<>(); }

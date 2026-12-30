@@ -132,7 +132,7 @@ public class LandedCost extends PostableEntity {
                 var quantity = line.getQuantity().subtract(back.getOrDefault(new ReceiptLine(receipt.getId(), line.getOrderLineNo()), BigDecimal.ZERO));
                 if (line.getItemCode() != null && quantity.signum() > 0) {
                     goods.merge(line.getItemCode(),
-                        new LandedGoods(line.getItemCode(), line.getDescription(), quantity, quantity.multiply(line.getUnitPrice()), weights.get(line.getItemCode())),
+                        new LandedGoods(line.getItemCode(), line.getDescription(), quantity, quantity.multiply(receipt.unitCost(line)), weights.get(line.getItemCode())),
                         (a, b) -> new LandedGoods(a.itemCode(), a.description(), a.quantity().add(b.quantity()), a.value().add(b.value()), a.unitWeight()));
                 }
             }

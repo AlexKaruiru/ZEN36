@@ -134,7 +134,7 @@ public sealed class PurchaseReturnService(
 
         if (invoice is null)
         {
-            order.SendBack(back.Lines.Select(l => (l.OrderLineNo, l.Quantity)));
+            order.SendBack(back.Lines.Select(l => (l.OrderLineNo, l.Quantity, receipt!.ForeignValue(l.OrderLineNo, l.Quantity, options.CurrentValue.AmountDecimals) ?? 0m)));
         }
 
         back.MarkPosted(booked.Value.StockNumber, clock.UtcNow);
@@ -185,7 +185,8 @@ public sealed class PurchaseReturnService(
             var lines = back.Lines.Where(l => l.UnitPrice > 0).Select(l =>
             {
                 var line = order.Line(l.OrderLineNo).Value;
-                return new ApBillLineInput($"{order.Number}/{line.LineNo} {line.Description}", line.IsStock ? grni : line.ExpenseAccountCode!, l.Quantity, l.UnitPrice, line.TaxCode);
+                return new ApBillLineInput($"{order.Number}/{line.LineNo} {line.Description}", line.IsStock ? grni : line.ExpenseAccountCode!, l.Quantity, l.UnitPrice, line.TaxCode,
+                    receipt.ForeignValue(l.OrderLineNo, l.Quantity, options.CurrentValue.AmountDecimals)); // what the stock gave back to that account
             }).ToList();
             var note = await notes.DebitBillAsync(
                 new DebitBillCommand(order.SupplierCode, invoice.BillId, back.Date, back.Number, back.Reason, lines, PurchasingService.SourceModule), ct);

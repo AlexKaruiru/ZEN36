@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.Extensions.Options;
 using Zen36.Modules.Ledger.Application.Dtos;
 using Zen36.Modules.Ledger.Application.Interfaces;
 using Zen36.Modules.Ledger.Application.Validators;
@@ -22,6 +23,7 @@ public sealed class TradeNoteService(
     ICurrentUser currentUser,
     IClock clock,
     IApprovalPolicy approvals,
+    IOptionsMonitor<LedgerOptions> options,
     IValidator<SaveTradeNoteRequest> validator) : ITradeNoteService, ITradeNoteBooking
 {
     public async Task<IReadOnlyList<TradeNoteDto>> ListAsync(TradeSide side, string? partyCode, Guid? documentId, CancellationToken cancellationToken) =>
@@ -39,7 +41,7 @@ public sealed class TradeNoteService(
             new SaveTradeNoteRequest(
                 command.CustomerCode, command.Date, command.InvoiceId, null, command.Description,
                 [.. command.Lines.Select(l => new TradeNoteLineRequest(l.Description, l.IncomeAccountCode, l.Quantity, l.UnitPrice, l.TaxCode))]),
-            cancellationToken);
+            null, cancellationToken);
 
     public Task<Result<TradeNoteBooked>> DebitBillAsync(DebitBillCommand command, CancellationToken cancellationToken) =>
         BookAsync(
@@ -47,22 +49,26 @@ public sealed class TradeNoteService(
             new SaveTradeNoteRequest(
                 command.SupplierCode, command.Date, command.BillId, null, command.Description,
                 [.. command.Lines.Select(l => new TradeNoteLineRequest(l.Description, l.ExpenseAccountCode, l.Quantity, l.UnitPrice, l.TaxCode))]),
-            cancellationToken);
+            [.. command.Lines.Select(l => l.BaseNet)], cancellationToken);
 
     /// <summary>The note this module booked under its reference before, or a new one.</summary>
-    private async Task<Result<TradeNoteBooked>> BookAsync(TradeSide side, string module, string reference, SaveTradeNoteRequest request, CancellationToken cancellationToken)
+    private async Task<Result<TradeNoteBooked>> BookAsync(
+        TradeSide side, string module, string reference, SaveTradeNoteRequest request, IReadOnlyList<decimal?>? baseNets, CancellationToken cancellationToken)
     {
         if (await store.FindNoteAsync(module, reference, cancellationToken) is { } earlier)
         {
             return new TradeNoteBooked(earlier.Id, earlier.Number, earlier.GrossTotal, earlier.IsPosted);
         }
 
-        var saved = await SaveCoreAsync(side, null, request, (module, reference), cancellationToken);
+        var saved = await SaveCoreAsync(side, null, request, new NoteSource(module, reference, baseNets), cancellationToken);
         return saved.IsFailure ? saved.Error : new TradeNoteBooked(saved.Value.Id, saved.Value.Number, saved.Value.GrossTotal, saved.Value.JournalId is not null);
     }
 
+    /// <param name="BaseNets">Per line, see <see cref="ApBillLineInput"/>.</param>
+    private sealed record NoteSource(string Module, string Reference, IReadOnlyList<decimal?>? BaseNets);
+
     private async Task<Result<TradeNoteDto>> SaveCoreAsync(
-        TradeSide side, Guid? correctId, SaveTradeNoteRequest request, (string Module, string Reference)? source, CancellationToken cancellationToken)
+        TradeSide side, Guid? correctId, SaveTradeNoteRequest request, NoteSource? source, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -70,7 +76,7 @@ public sealed class TradeNoteService(
             return validation.ToError();
         }
 
-        var checkedNote = await CheckAsync(side, request, cancellationToken);
+        var checkedNote = await CheckAsync(side, request, source?.BaseNets, cancellationToken);
         if (checkedNote.IsFailure)
         {
             return checkedNote.Error;
@@ -159,7 +165,7 @@ public sealed class TradeNoteService(
             return note.ToDto();
         }, cancellationToken);
 
-    private async Task<Result<TradeNoteSpec>> CheckAsync(TradeSide side, SaveTradeNoteRequest request, CancellationToken ct)
+    private async Task<Result<TradeNoteSpec>> CheckAsync(TradeSide side, SaveTradeNoteRequest request, IReadOnlyList<decimal?>? baseNets, CancellationToken ct)
     {
         var code = request.PartyCode.Trim().ToUpperInvariant();
         var party = await store.GetPartyAsync(side, code, ct);
@@ -185,7 +191,7 @@ public sealed class TradeNoteService(
         }
 
         var specs = new List<TradeNoteLineSpec>();
-        foreach (var l in request.Lines)
+        foreach (var (i, l) in request.Lines.Index())
         {
             var net = currency.Round(l.Quantity * l.UnitPrice);
             var tax = 0m;
@@ -207,7 +213,7 @@ public sealed class TradeNoteService(
                 tax = split.Value.Tax;
             }
 
-            specs.Add(new TradeNoteLineSpec(l.Description, l.AccountCode, l.Quantity, l.UnitPrice, taxCode, net, tax));
+            specs.Add(new TradeNoteLineSpec(l.Description, l.AccountCode, l.Quantity, l.UnitPrice, taxCode, net, tax, currency.IsBase ? null : baseNets?[i]));
         }
 
         var codes = specs.Select(x => x.AccountCode.Trim()).Distinct().ToList();
@@ -222,7 +228,8 @@ public sealed class TradeNoteService(
 
     /// <summary>
     /// The mirror image of an invoice (Dr income and output tax, Cr receivable) or of a bill (Dr payable, Cr expense and input tax), at the
-    /// rate of the invoice or bill it is for, so that it clears exactly; without one, at the rate of the note's date.
+    /// rate of the invoice or bill it is for, so that it clears exactly; without one, at the rate of the note's date. A line that takes back what
+    /// was booked at another rate takes back exactly that; the difference is realised exchange gain or loss, as on the bill.
     /// </summary>
     private async Task<Result> PostAsync(TradeNote note, CancellationToken ct)
     {
@@ -262,10 +269,22 @@ public sealed class TradeNoteService(
 
         var receivable = note.Side == TradeSide.Receivable;
         var takenBack = new Dictionary<string, decimal>();
-        void TakeBack(string account, decimal amount) => takenBack[account] = takenBack.GetValueOrDefault(account) + baseCurrency.Round(amount * rate);
+        void TakeBack(string account, decimal amount) => takenBack[account] = takenBack.GetValueOrDefault(account) + amount;
+        var fx = options.CurrentValue.RealizedFxAccountCode;
         foreach (var line in note.Lines)
         {
-            TakeBack(line.AccountCode, line.Net);
+            var net = baseCurrency.Round(line.Net * rate);
+            TakeBack(line.AccountCode, line.BaseNet ?? net);
+            if (line.BaseNet is { } booked && booked != net)
+            {
+                if (string.IsNullOrWhiteSpace(fx))
+                {
+                    return LedgerErrors.FxAccountMissing;
+                }
+
+                TakeBack(fx, net - booked);
+            }
+
             if (line.Tax != 0 && line.TaxCode is not null)
             {
                 var tax = await taxCodes.GetAsync(line.TaxCode, false, ct);
@@ -274,7 +293,7 @@ public sealed class TradeNoteService(
                     return LedgerErrors.TaxCodeNotFound(line.TaxCode);
                 }
 
-                TakeBack(taxAccount, line.Tax);
+                TakeBack(taxAccount, baseCurrency.Round(line.Tax * rate));
             }
         }
 

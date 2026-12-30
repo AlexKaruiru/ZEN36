@@ -16,7 +16,7 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230110636_AddLandedCost";
+    public override string LastMigrationId => "20261230124621_AddForeignStockOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -57,6 +57,11 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("deleted_by");
+
+                b.Property<decimal?>("ExchangeRate")
+                    .HasPrecision(18, 8)
+                    .HasColumnType("numeric(18,8)")
+                    .HasColumnName("exchange_rate");
 
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean")
@@ -105,6 +110,10 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("posting_error");
+
+                b.Property<DateOnly?>("RateDate")
+                    .HasColumnType("date")
+                    .HasColumnName("rate_date");
 
                 b.Property<string>("Status")
                     .IsRequired()
@@ -703,6 +712,13 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("tax_code");
 
+                b.Property<decimal>("UnbilledValue")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasDefaultValue(0m)
+                    .HasColumnName("unbilled_value");
+
                 b.Property<decimal>("UnitPrice")
                     .HasPrecision(19, 6)
                     .HasColumnType("numeric(19,6)")
@@ -719,7 +735,7 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_purchase_order_lines_kind", "(item_code IS NULL) <> (expense_account_code IS NULL)");
 
-                        t.HasCheckConstraint("ck_purchase_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND received >= 0 AND received <= quantity AND invoiced >= 0 AND returned >= 0 AND invoiced + returned <= received");
+                        t.HasCheckConstraint("ck_purchase_order_lines_quantities", "quantity > 0 AND unit_price >= 0 AND received >= 0 AND received <= quantity AND invoiced >= 0 AND returned >= 0 AND invoiced + returned <= received AND unbilled_value >= 0");
                     });
             });
 

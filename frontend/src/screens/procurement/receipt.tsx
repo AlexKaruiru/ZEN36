@@ -39,6 +39,13 @@ const columns: Column<GoodsReceipt["lines"][number]>[] = [
   },
 ];
 
+const unitCost: Column<GoodsReceipt["lines"][number]> = {
+  accessorKey: "unitCost",
+  header: msg("grn.unitCost"),
+  meta: { numeric: true },
+  cell: ({ row }) => (row.original.unitCost === null ? null : formatMoney(row.original.unitCost)),
+};
+
 export default function ReceiptScreen() {
   const id = useScreenTab().params.id ?? "";
   const receipt = useQuery({ queryKey: ["proc", "receipt", id], queryFn: () => purchasingApi.receipt(id) });
@@ -112,6 +119,16 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
                 { label: msg("grn.date"), value: formatDate(receipt.date) },
                 { label: msg("stock.warehouse"), value: receipt.warehouseCode },
                 { label: msg("grn.stockDocument"), value: receipt.stockDocumentNumber },
+                {
+                  label: msg("doc.rate"),
+                  value:
+                    receipt.exchangeRate &&
+                    receipt.rateDate &&
+                    msg("doc.rateOf", {
+                      rate: formatNumber(receipt.exchangeRate),
+                      date: formatDate(receipt.rateDate),
+                    }),
+                },
                 ...approvalFacts(receipt),
               ]}
             />
@@ -119,7 +136,11 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
         </Card>
         <DataTable
           label={msg("order.lines")}
-          columns={receipt.lines.some((l) => l.batches.length > 0) ? [...columns, batches] : columns}
+          columns={[
+            ...columns,
+            ...(receipt.exchangeRate && receipt.postedAt ? [unitCost] : []),
+            ...(receipt.lines.some((l) => l.batches.length > 0) ? [batches] : []),
+          ]}
           rows={receipt.lines}
           rowId={(l) => String(l.orderLineNo)}
           searchable={false}
