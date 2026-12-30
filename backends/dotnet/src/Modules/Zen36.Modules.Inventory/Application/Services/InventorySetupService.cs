@@ -19,6 +19,9 @@ public sealed class InventorySetupService(
     IValidator<CreateWarehouseRequest> warehouseValidator,
     IValidator<CreateItemRequest> itemValidator) : IInventorySetupService
 {
+    public async Task<IReadOnlyList<ItemTaxCodeDto>> ListTaxCodesAsync(CancellationToken cancellationToken) =>
+        (await taxCodes.ListUsableAsync(cancellationToken)).Where(t => t.ForSales).Select(t => new ItemTaxCodeDto(t.Code, t.Name, t.Rate)).ToList();
+
     public async Task<IReadOnlyList<StockAccountDto>> ListAccountsAsync(CancellationToken cancellationToken) =>
         (await accountList.ListActiveAsync(cancellationToken)).Select(a => new StockAccountDto(a.Code, a.Name, a.Type)).ToList();
 

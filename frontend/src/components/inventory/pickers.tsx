@@ -11,6 +11,7 @@ import { msg } from "@/lib/i18n/msg";
 export const useItems = () => useQuery({ queryKey: ["inv", "items"], queryFn: stockApi.items });
 export const useWarehouses = () =>
   useQuery({ queryKey: ["inv", "warehouses"], queryFn: stockApi.warehouses });
+export const useItemGroups = () => useQuery({ queryKey: ["inv", "groups"], queryFn: stockApi.groups });
 /** Names of accounts, for people who may not see the ledger (a storekeeper). */
 export const useStockAccounts = () => useQuery({ queryKey: ["inv", "accounts"], queryFn: stockApi.accounts });
 export const useBalances = (filter: BalanceFilter = {}, enabled = true) =>

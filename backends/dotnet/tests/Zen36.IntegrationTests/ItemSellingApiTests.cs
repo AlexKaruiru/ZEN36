@@ -53,6 +53,7 @@ public sealed class ItemSellingApiTests(PostgresApiFixture fixture) : IClassFixt
         await Send("maker", HttpMethod.Post, "inv/item-groups", new { code = "DRINKS", name = "Again" }, HttpStatusCode.Conflict, "inv.group_exists");
         await Send("maker", HttpMethod.Post, "inv/items", Item("SODA", "FOOD"), HttpStatusCode.NotFound, "inv.group_not_found");
         await Send("maker", HttpMethod.Post, "inv/items", Item("SODA", tax: "V8"), HttpStatusCode.UnprocessableEntity, "inv.tax_code_unusable");
+        Assert.Equal("V16", (await Send("maker", HttpMethod.Get, "inv/tax-codes", null, HttpStatusCode.OK))[0].GetProperty("code").GetString());
         var soda = await Created("inv/items", Item("SODA", "drinks", 58m, "v16", "6161100"));
         Assert.Equal(("DRINKS", 58m, "V16", "6161100"),
             (soda.GetProperty("groupCode").GetString(), soda.GetProperty("price").GetDecimal(), soda.GetProperty("taxCode").GetString(), soda.GetProperty("barcodes")[0].GetString()));

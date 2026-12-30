@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** The 23 inv routes of the contract, the same as the controllers of Zen36.Modules.Inventory. */
+/** The 24 inv routes of the contract, the same as the controllers of Zen36.Modules.Inventory. */
 public final class InventoryControllers {
 
     private InventoryControllers() { }
@@ -179,6 +179,11 @@ public final class InventoryControllers {
         @GetMapping("/accounts")
         @RequirePermission("inv.stock.view")
         public List<StockAccountDto> accounts() { return setup.accounts(); }
+
+        /** Tax codes an item can be sold with. */
+        @GetMapping("/tax-codes")
+        @RequirePermission("inv.stock.view")
+        public List<ItemTaxCodeDto> taxCodes() { return setup.taxCodes(); }
 
         /** On hand, value and average cost per item per warehouse (stock valuation). */
         @GetMapping("/balances")

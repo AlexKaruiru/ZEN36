@@ -50,6 +50,8 @@ public final class InventoryDtos {
     /** Replaces all of it. price: of one unit, tax included. */
     public record ItemSellingRequest(String groupCode, BigDecimal price, String taxCode, List<String> barcodes, List<@NotNull ItemPackDto> packs) { }
 
+    public record ItemTaxCodeDto(String code, String name, BigDecimal rate) { }
+
     public record ItemGroupDto(UUID id, String code, String name, boolean isActive) {
         static ItemGroupDto of(ItemGroup g) { return new ItemGroupDto(g.getId(), g.getCode(), g.getName(), g.isActive()); }
     }

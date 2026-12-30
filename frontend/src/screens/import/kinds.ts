@@ -239,6 +239,29 @@ export const itemsImport = kind(
       type: "number",
       example: "50",
     },
+    groupCode: {
+      label: "selling.group",
+      names: ["group code", "item group", "category", "department"],
+      shared: true,
+      example: "DRINKS",
+    },
+    price: {
+      label: "selling.price",
+      names: ["price", "selling price", "retail price", "sale price", "unit price"],
+      type: "number",
+      example: "58.00",
+    },
+    taxCode: {
+      label: "selling.tax",
+      names: ["tax code", "vat code", "tax class"],
+      shared: true,
+      example: "V16",
+    },
+    barcode: {
+      label: "import.barcode",
+      names: ["bar code", "ean", "ean13", "gtin", "upc"],
+      example: "6161100000017",
+    },
   },
 );
 

@@ -3,7 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** industry stage 1: FD-01 (item groups, units, packs, barcodes, price and tax class per item, which also closes RT-02), FD-02 (batches, expiry), FD-05 (credit control, reserved stock). Branding per client (BR-01, BR-02; asked by the user 2026-12-30) comes right after FD-01. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), next FD-02 (batches, expiry), FD-05 (credit control, reserved stock). Branding per client (BR-01, BR-02; asked by the user 2026-12-30) comes right after FD-01. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -238,6 +238,7 @@ Approval that is not an `ApprovableEntity` (project time, core banking access) r
 
 ## Progress score (71 / 100 on 2026-12-30)
 
+Changed 2026-12-30, later: Inventory 68 to 72 and Point of sale 65 to 69 (groups, packs, barcodes, fixed prices built on both backends and tried).
 Changed 2026-12-30: Point of sale 62 to 65 (receipts reach the VAT return and the eTIMS queue, safe scanning, blind cash-up), Operations 45 to 48 (lists from Excel and from other systems). The average moved by less than one point: the faults were found by reading, and the score had not known of them.
 
 Changed 2026-12-29, 70 to 71: Operations 35 to 45 (deployment guide, backup and restore tried once, checks on GitHub written, client register with a settings file; still no server and no alerts), Healthcare 60 to 62 and Projects 72 to 74 (a rejected invoice can be billed again; days follow the company's time zone).
@@ -255,10 +256,10 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Receivables and payables | 78% | no withholding tax on payments, no payment runs |
 | Cash and bank | 75% | foreign-currency bank accounts; one statement line to several entries |
 | Fixed assets | 75% | part-month depreciation, partial disposal, maintenance |
-| Inventory | 68% | basics missing: batches and expiry, units, item groups |
+| Inventory | 72% | basics missing: batches and expiry, buying in packs |
 | Procurement | 72% | no requisitions or quotations from suppliers; no price tolerance |
 | Sales | 74% | no credit-limit check, no reserved stock, no deposits or pro-forma |
-| Point of sale | 65% | a cashier can type any price (RT-02), one oversold item holds back the shift's stock (RT-03), no barcodes, no refund after cash-up, no offline tills |
+| Point of sale | 69% | one oversold item holds back the shift's stock (RT-03), no refund after cash-up, no promotions, no offline tills |
 | HR, leave, attendance, payroll | 77% | no bank file, loans or KRA upload files; an accountant has not checked a month |
 | Tax | 64% | live eTIMS and iTax files (outside: KRA) |
 | CRM | 68% | correcting details, customer or order from a won deal |
@@ -406,8 +407,8 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 |---|---|---|---|---|
 | IN-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | IN-01 | FIFO valuation (weighted average only now) | open | open | open |
-| IN-02 | Item groups with default accounts | open | open | open |
-| IN-03 | Units conversion | open | open | open |
+| IN-02 | Item groups (done); default accounts per group, so a new item needs only its group | part: groups done 2026-12-30 | part: groups done 2026-12-30 | part: groups done 2026-12-30 |
+| IN-03 | Packs of an item (crate of 24) at the till (done); buying, receiving, issuing and counting in packs | part: till done 2026-12-30 | part: till done 2026-12-30 | part: till done 2026-12-30 |
 | IN-04 | Serial/batch numbers | open | open | open |
 | IN-05 | Landed cost | open | open | open |
 | IN-06 | Posting uses one module-wide lock: revisit (per-item locks) if volume grows | open | – | open |
@@ -459,7 +460,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | PS-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
-| PS-01 | Use the price lists of Sales (today the till sends the price; `GET pos/tills/{code}/catalog` offers the price last sold for in 90 days), discounts and promotions, barcode lookup | open | open | open |
+| PS-01 | Use the price lists of Sales at the till, discounts and promotions (barcode lookup and a fixed price per item are done, FD-01) | open | open | open |
 | PS-02 | Refunds/returns after cash-up (credit receipt, stock back in), exchanges | open | open | open |
 | PS-03 | Customers on account (sale to an AR customer via `IReceivablesService`), loyalty points | open | open | open |
 | PS-04 | Cash drops / pay-outs / float top-ups during a shift | open | open | open |
@@ -469,7 +470,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PS-08 | Receipt print/e-mail templates, fiscal device / e-TIMS (KRA) signing | open | open | open |
 | PS-09 | Rounding rule per receipt, if a tax authority asks for it (today per line) | open | – | open |
 | PS-10 | The shift list reads every sale of up to 500 shifts to add up totals: slow in a busy shop, needs a summary query | open | – | open |
-| PS-11 | Item codes longer than 20 characters (Inventory allows 30) cannot be sold at a till | open | – | open |
+| PS-11 | Item codes longer than 20 characters could not be sold at a till | done 2026-12-30 | – | done 2026-12-30 |
 | PS-12 | Names of the ledger account and warehouse need `inv.stock.view` as well as `pos.setup.manage` | open | open | open |
 | PS-13 | The ledger journal is shown as a number, without a link | – | open | – |
 
@@ -478,7 +479,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | RT-01 | Till sales in the VAT return and the eTIMS queue | done 2026-12-30 | – | done 2026-12-30 |
-| RT-02 | Fixed price and tax class per item at the till; change only with a right or a supervisor's PIN, logged (needs: FD-01) | open | open | open |
+| RT-02 | Fixed price and tax class per item at the till; change only with the right `pos.prices.change`, kept on the receipt line (done). Still open: a supervisor's PIN at the till instead of the cashier's own right | part: done 2026-12-30 | part: done 2026-12-30 | part: done 2026-12-30 |
 | RT-03 | Oversold item: block only that line, let a supervisor correct the stock with a reason, post the rest (needs: Decision on TIS 6.29) | open | open | open |
 | RT-04 | Hold and recall a sale; free a till and count it later | open | open | open |
 | RT-05 | Till speed and safe scanning: exact match only for scans, sound and clear message, no full reload after each sale | – | done 2026-12-30 (sale screen still loads its lists again after each sale) | – |
@@ -928,7 +929,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| FD-01 | Item groups, units and packs, barcodes. Buy a carton, stock pieces, sell either; several barcodes per item | open | open | open |
+| FD-01 | Item groups, packs, barcodes, price and tax per item. Sell a crate or a bottle, stock counts bottles; several barcodes per item and per pack. Buying in packs is IN-03 | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | FD-02 | Batches, expiry and serial numbers. First expired goes out first; recall: where did this batch go? | open | open | open |
 | FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity | open | open | open |
 | FD-04 | Analysis codes on ledger lines. Department, project, fund or branch on every line, filled by the modules, in every report and budget | open | open | open |

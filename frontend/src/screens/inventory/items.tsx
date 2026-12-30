@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { ImportButton } from "@/components/import-button";
-import { useBalances, useItems } from "@/components/inventory/pickers";
+import { useBalances, useItemGroups, useItems } from "@/components/inventory/pickers";
 import { QueryState } from "@/components/query-state";
-import { Badge, Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
+import { Badge, Button, type Column, DataTable, EmptyState, PageHeader, Select } from "@/components/ui";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import type { Item } from "@/lib/api/inventory/stock";
-import { formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { ItemDialog } from "./item-dialog";
 import { paths } from "./shared";
@@ -18,6 +18,8 @@ export default function ItemsScreen() {
   const { data: balances } = useBalances();
   const canEdit = useCan("inv.setup.edit");
   const [adding, setAdding] = useState(false);
+  const { data: groups = [] } = useItemGroups();
+  const [group, setGroup] = useState("");
   const show = (i: Item) => open(`${paths.items}/${encodeURIComponent(i.code)}`);
 
   const onHand = new Map<string, number>();
@@ -33,6 +35,12 @@ export default function ItemsScreen() {
       cell: ({ row }) => balances && formatNumber(onHand.get(row.original.code) ?? 0),
     },
     { accessorKey: "unit", header: msg("stock.unit") },
+    {
+      accessorKey: "price",
+      header: msg("selling.price"),
+      meta: { numeric: true },
+      cell: ({ row }) => row.original.price !== null && formatMoney(row.original.price),
+    },
     {
       accessorKey: "reorderLevel",
       header: msg("stock.reorderLevel"),
@@ -70,7 +78,23 @@ export default function ItemsScreen() {
           <DataTable
             label={msg("menu.inv.items")}
             columns={columns}
-            rows={rows}
+            rows={group ? rows.filter((i) => i.groupCode === group) : rows}
+            toolbar={
+              groups.length > 0 && (
+                <Select
+                  aria-label={msg("selling.group")}
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                >
+                  <option value="">{msg("selling.allGroups")}</option>
+                  {groups.map((g) => (
+                    <option key={g.code} value={g.code}>
+                      {g.name}
+                    </option>
+                  ))}
+                </Select>
+              )
+            }
             rowId={(i) => i.id}
             onRowClick={show}
             empty={<EmptyState title={msg("item.empty")} />}

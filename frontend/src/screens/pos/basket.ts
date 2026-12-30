@@ -1,15 +1,47 @@
 import type { PaymentKind, TillCatalog } from "@/lib/api/pos/pos";
-import { parseAmount } from "@/lib/format";
+import { formatNumber, parseAmount } from "@/lib/format";
+import { msg } from "@/lib/i18n/msg";
 
 export type TillItem = TillCatalog["items"][number];
 
 /** Quantity and price as typed. */
 export interface BasketLine {
   item: TillItem;
+  /** Name of the pack sold; null: units. Quantity and price are then of whole packs. */
+  pack: string | null;
   quantity: string;
   price: string;
   /** "" = no tax. */
   taxCode: string;
+}
+
+/** The same item in units and in packs are two lines. */
+export const lineKey = (line: Pick<BasketLine, "item" | "pack">) => `${line.item.code}|${line.pack ?? ""}`;
+
+const packOf = ({ item, pack }: Pick<BasketLine, "item" | "pack">) => item.packs.find((p) => p.name === pack);
+
+/** What it must cost; null: the cashier types a price. */
+export const fixedPrice = (line: Pick<BasketLine, "item" | "pack">) =>
+  line.pack === null ? line.item.price : (packOf(line)?.price ?? null);
+
+/** Units of an item that leave the stock, over all its lines; a line without a usable quantity counts for none. */
+export const unitsInBasket = (lines: BasketLine[], item: TillItem) =>
+  lines
+    .filter((l) => l.item.code === item.code)
+    .reduce((sum, l) => sum + (parseAmount(l.quantity) || 0) * (packOf(l)?.quantity ?? 1), 0);
+
+/** "Soda 500ml, Crate of 24" */
+export function lineName(line: Pick<BasketLine, "item" | "pack">): string {
+  const pack = packOf(line);
+  if (!pack) return line.item.name;
+  return `${line.item.name}, ${msg("selling.packOf", { name: pack.name, quantity: formatNumber(pack.quantity) })}`;
+}
+
+function newLine(item: TillItem, pack: string | null, quantity: string): BasketLine {
+  const fixed = fixedPrice({ item, pack });
+  const price = fixed ?? (pack === null ? item.lastPrice : null);
+  const taxCode = fixed === null ? (item.taxCode ?? item.lastTaxCode) : item.taxCode;
+  return { item, pack, quantity, price: price === null ? "" : price.toFixed(2), taxCode: taxCode ?? "" };
 }
 
 const decimals = (value: number, most: number) => Number(value.toFixed(most)) === value;
@@ -26,22 +58,40 @@ export function lineTotal(line: BasketLine): number {
 export const basketTotal = (lines: BasketLine[]) => cents(lines.reduce((sum, l) => sum + lineTotal(l), 0));
 
 /** One more of it when it is in the basket already. */
-export function addItem(lines: BasketLine[], item: TillItem): BasketLine[] {
-  if (lines.some((l) => l.item.code === item.code)) {
+export function addItem(lines: BasketLine[], item: TillItem, pack: string | null = null): BasketLine[] {
+  const key = lineKey({ item, pack });
+  if (lines.some((l) => lineKey(l) === key)) {
     return lines.map((l) =>
-      l.item.code === item.code ? { ...l, quantity: String((parseAmount(l.quantity) || 0) + 1) } : l,
+      lineKey(l) === key ? { ...l, quantity: String((parseAmount(l.quantity) || 0) + 1) } : l,
     );
   }
-  const price = item.lastPrice === null ? "" : item.lastPrice.toFixed(2);
-  return [...lines, { item, quantity: "1", price, taxCode: item.lastTaxCode ?? "" }];
+  return [...lines, newLine(item, pack, "1")];
 }
 
-/** exact: the code itself. Only this may be sold on a scan: part of another item's name is not that item. */
-export function findItems(items: TillItem[], search: string): { matches: TillItem[]; exact?: TillItem } {
+/** The line sold as another pack, or in units; joined with the line that was so already. */
+export function repack(lines: BasketLine[], line: BasketLine, pack: string | null): BasketLine[] {
+  const other = lines.find((l) => lineKey(l) === lineKey({ item: line.item, pack }));
+  if (!other) return lines.map((l) => (l === line ? newLine(line.item, pack, line.quantity) : l));
+  const quantity = String((parseAmount(other.quantity) || 0) + (parseAmount(line.quantity) || 0));
+  return lines.filter((l) => l !== line).map((l) => (l === other ? { ...l, quantity } : l));
+}
+
+/** exact: the code itself, or a barcode. Only this may be sold on a scan: part of another item's name is not that item. */
+export function findItems(
+  items: TillItem[],
+  search: string,
+): { matches: TillItem[]; exact?: { item: TillItem; pack: string | null } } {
   const text = search.trim().toLowerCase();
   if (!text) return { matches: items };
-  const matches = items.filter((i) => `${i.code} ${i.name}`.toLowerCase().includes(text));
-  const exact = matches.find((i) => i.code.toLowerCase() === text);
+  const is = (code: string) => code.toLowerCase() === text;
+  const matches: TillItem[] = [];
+  let exact: { item: TillItem; pack: string | null } | undefined;
+  for (const item of items) {
+    const pack = item.packs.find((p) => p.barcodes.some(is));
+    if (pack) exact = { item, pack: pack.name };
+    if (is(item.code) || item.barcodes.some(is)) exact = { item, pack: null };
+    if (exact?.item === item || `${item.code} ${item.name}`.toLowerCase().includes(text)) matches.push(item);
+  }
   return { matches, exact };
 }
 

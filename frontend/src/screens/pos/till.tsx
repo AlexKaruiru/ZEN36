@@ -29,10 +29,15 @@ import {
   type BasketLine,
   basketTotal,
   findItems,
+  fixedPrice,
   isScan,
+  lineKey,
+  lineName,
   lineTotal,
   newReference,
+  repack,
   type TillItem,
+  unitsInBasket,
 } from "./basket";
 import { OpenShift } from "./open-shift";
 import { type Paid, PayDialog } from "./pay-dialog";
@@ -139,7 +144,12 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
   const reference = useRef(newReference());
   const searchForm = useRef<HTMLFormElement>(null);
   const total = basketTotal(lines);
-  const { matches, exact } = findItems(catalog.items, search);
+  const [group, setGroup] = useState("");
+  const groups = [...new Set(catalog.items.flatMap((i) => i.group ?? []))].sort();
+  const found = findItems(catalog.items, search);
+  const { exact } = found;
+  // A search looks everywhere: what was typed or scanned may be in another group.
+  const matches = group && !search.trim() ? found.matches.filter((i) => i.group === group) : found.matches;
 
   useEffect(() => setUnsaved(lines.length > 0), [setUnsaved, lines.length]);
   const type = (text: string) => {
@@ -151,10 +161,10 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
     const text = search.trim();
     if (!text) return;
     const scanned = isScan(text, performance.now() - typingSince.current);
-    const item = exact ?? (!scanned && matches.length === 1 ? matches[0] : undefined);
+    const item = exact?.item ?? (!scanned && matches.length === 1 ? matches[0] : undefined);
     if (!item && !scanned && matches.length > 0) return; // still choosing
     if (item) {
-      setLines(addItem(lines, item));
+      setLines(addItem(lines, item, exact?.pack));
       setUnknown("");
     } else {
       setUnknown(text);
@@ -169,8 +179,8 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
   };
   useEffect(focusSearch, []);
 
-  const change = (code: string, part: Partial<BasketLine>) =>
-    setLines(lines.map((l) => (l.item.code === code ? { ...l, ...part } : l)));
+  const change = (line: BasketLine, part: Partial<BasketLine>) =>
+    setLines(lines.map((l) => (l === line ? { ...l, ...part } : l)));
   const sell = (paid: Paid) =>
     posApi.sell({
       shiftId: shift.id,
@@ -179,7 +189,8 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
       ...paid,
       lines: lines.map((l) => ({
         itemCode: l.item.code,
-        description: l.item.name,
+        pack: l.pack,
+        description: lineName(l).slice(0, 200),
         quantity: parseAmount(l.quantity),
         unitPrice: parseAmount(l.price),
         taxCode: l.taxCode || null,
@@ -215,6 +226,23 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
             {msg("till.unknownHint")}
           </Alert>
         )}
+        {groups.length > 0 && (
+          // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot scroll sideways in every browser
+          <div role="group" aria-label={msg("till.groups")} className="flex gap-2 overflow-x-auto p-0.5">
+            {["", ...groups].map((g) => (
+              <Button
+                key={g}
+                size="sm"
+                variant={g === group ? "primary" : "secondary"}
+                aria-pressed={g === group}
+                className="shrink-0"
+                onClick={() => setGroup(g)}
+              >
+                {g || msg("till.everything")}
+              </Button>
+            ))}
+          </div>
+        )}
         {matches.length === 0 && <EmptyState title={msg("till.noItems")} />}
         <ul className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto p-0.5 sm:grid-cols-3 lg:max-h-none xl:grid-cols-4">
           {matches.slice(0, shown).map((item) => (
@@ -238,11 +266,13 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
             <ul className="divide-y divide-line lg:max-h-[55dvh] lg:overflow-y-auto">
               {lines.map((line, i) => (
                 <BasketRow
-                  key={line.item.code}
+                  key={lineKey(line)}
                   line={line}
                   position={i + 1}
+                  units={unitsInBasket(lines, line.item)}
                   taxCodes={catalog.taxCodes}
-                  onChange={(part) => change(line.item.code, part)}
+                  onChange={(part) => change(line, part)}
+                  onPack={(pack) => setLines(repack(lines, line, pack))}
                   onRemove={() => setLines(lines.filter((l) => l !== line))}
                 />
               ))}
@@ -313,7 +343,7 @@ function ItemTile({ item, onClick }: { item: TillItem; onClick: () => void }) {
       </span>
       <span className="flex flex-wrap items-center justify-between gap-1">
         <span className="font-semibold text-sm tabular-nums">
-          {item.lastPrice === null ? "" : formatMoney(item.lastPrice)}
+          {(item.price ?? item.lastPrice) === null ? "" : formatMoney(item.price ?? item.lastPrice ?? 0)}
         </span>
         <Badge tone={item.quantity > 0 ? "neutral" : "warning"}>
           {item.quantity > 0
@@ -328,24 +358,32 @@ function ItemTile({ item, onClick }: { item: TillItem; onClick: () => void }) {
 function BasketRow({
   line,
   position,
+  units,
   taxCodes,
   onChange,
+  onPack,
   onRemove,
 }: {
   line: BasketLine;
   position: number;
+  /** Of its item in the whole basket, in packs or not. */
+  units: number;
   taxCodes: TillCatalog["taxCodes"];
   onChange: (part: Partial<BasketLine>) => void;
+  onPack: (pack: string | null) => void;
   onRemove: () => void;
 }) {
   const { item } = line;
   const total = lineTotal(line);
+  const name = lineName(line);
+  const mayChange = useCan("pos.prices.change");
+  const locked = fixedPrice(line) !== null && !mayChange;
   return (
     <li className="space-y-2 p-4">
       <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 pt-1">
-          <span className="block font-medium text-sm">{item.name}</span>
-          {parseAmount(line.quantity) > item.quantity && (
+          <span className="block font-medium text-sm">{name}</span>
+          {units > item.quantity && (
             <span className="text-warning text-xs">
               {item.quantity > 0
                 ? msg("till.onlyLeft", { quantity: formatNumber(item.quantity) })
@@ -359,22 +397,40 @@ function BasketRow({
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <QuantityInput
-          label={item.name}
-          value={line.quantity}
-          onChange={(quantity) => onChange({ quantity })}
-        />
-        <AmountInput
-          aria-label={msg("till.priceOf", { name: item.name })}
-          placeholder={msg("till.price")}
-          className="w-auto grow basis-24"
-          value={line.price}
-          onChange={(e) => onChange({ price: e.target.value })}
-        />
-        {taxCodes.length > 0 && (
+        <QuantityInput label={name} value={line.quantity} onChange={(quantity) => onChange({ quantity })} />
+        {item.packs.length > 0 && (
           <div className="min-w-0 grow basis-28">
             <Select
-              aria-label={msg("till.taxOf", { name: item.name })}
+              aria-label={msg("till.packOf", { name: item.name })}
+              value={line.pack ?? ""}
+              onChange={(e) => onPack(e.target.value || null)}
+            >
+              <option value="">{item.unit}</option>
+              {item.packs.map((p) => (
+                <option key={p.name} value={p.name}>
+                  {msg("selling.packOf", { name: p.name, quantity: formatNumber(p.quantity) })}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+        {locked ? (
+          <span className="grow text-right text-muted text-sm tabular-nums">
+            × {formatMoney(parseAmount(line.price))}
+          </span>
+        ) : (
+          <AmountInput
+            aria-label={msg("till.priceOf", { name })}
+            placeholder={msg("till.price")}
+            className="w-auto grow basis-24"
+            value={line.price}
+            onChange={(e) => onChange({ price: e.target.value })}
+          />
+        )}
+        {!locked && taxCodes.length > 0 && (
+          <div className="min-w-0 grow basis-28">
+            <Select
+              aria-label={msg("till.taxOf", { name })}
               value={line.taxCode}
               onChange={(e) => onChange({ taxCode: e.target.value })}
             >

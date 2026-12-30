@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
 import {
   useBalances,
+  useItemGroups,
   useItems,
   useStockAccounts,
   useWarehouseNames,
@@ -31,6 +32,7 @@ import { type Item, type StockBalance, type StockMove, stockApi } from "@/lib/ap
 import { addDays, formatDate, formatMoney, formatNumber, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { ItemDialog } from "./item-dialog";
+import { SellingDialog } from "./selling-dialog";
 import { paths } from "./shared";
 
 export default function ItemScreen() {
@@ -56,7 +58,7 @@ function ItemPage({ item }: { item: Item }) {
   const { setTitle } = useScreenTab();
   useEffect(() => setTitle(name), [setTitle, name]);
   const canEdit = useCan("inv.setup.edit");
-  const [dialog, setDialog] = useState<"edit" | "active" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "active" | "selling" | null>(null);
   const { data: balances } = useBalances({ itemCode: code });
   const { data: accounts = [] } = useStockAccounts();
   const names = useWarehouseNames();
@@ -132,6 +134,7 @@ function ItemPage({ item }: { item: Item }) {
             />
           </CardBody>
         </Card>
+        <Selling item={item} onEdit={canEdit ? () => setDialog("selling") : undefined} />
         {balances && balances.length > 1 && (
           <Section title={msg("menu.inv.warehouses")}>
             <DataTable
@@ -146,6 +149,7 @@ function ItemPage({ item }: { item: Item }) {
         <StockCard item={item} />
       </div>
       {dialog === "edit" && <ItemDialog item={item} hasStock={quantity !== 0} onClose={close} />}
+      {dialog === "selling" && <SellingDialog item={item} onClose={close} />}
       {dialog === "active" && (
         <ActionDialog
           open
@@ -159,6 +163,53 @@ function ItemPage({ item }: { item: Item }) {
         />
       )}
     </>
+  );
+}
+
+function Selling({ item, onEdit }: { item: Item; onEdit?: () => void }) {
+  const { data: groups = [] } = useItemGroups();
+  return (
+    <Section
+      title={msg("selling.title")}
+      actions={
+        onEdit && (
+          <Button variant="secondary" size="sm" onClick={onEdit}>
+            {msg("selling.edit")}
+          </Button>
+        )
+      }
+    >
+      <Card>
+        <CardBody>
+          <Facts
+            items={[
+              {
+                label: msg("selling.price"),
+                value: item.price === null ? msg("selling.none") : formatMoney(item.price),
+              },
+              { label: msg("selling.tax"), value: item.taxCode },
+              {
+                label: msg("selling.group"),
+                value:
+                  item.groupCode && (groups.find((g) => g.code === item.groupCode)?.name ?? item.groupCode),
+              },
+              { label: msg("selling.barcodes"), value: item.barcodes.join(", ") },
+              ...item.packs.map((p) => ({
+                label: msg("selling.packOf", { name: p.name, quantity: formatNumber(p.quantity) }),
+                value: [
+                  p.price != null
+                    ? formatMoney(p.price)
+                    : item.price !== null && formatMoney(item.price * p.quantity),
+                  ...(p.barcodes ?? []),
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              })),
+            ]}
+          />
+        </CardBody>
+      </Card>
+    </Section>
   );
 }
 

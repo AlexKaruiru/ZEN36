@@ -31,6 +31,8 @@ public sealed record CreateItemRequest(
 public sealed record ItemSellingRequest(
     string? GroupCode, decimal? Price, string? TaxCode, IReadOnlyList<string>? Barcodes, IReadOnlyList<ItemPackDto>? Packs);
 
+public sealed record ItemTaxCodeDto(string Code, string Name, decimal Rate);
+
 public sealed record ItemGroupDto(Guid Id, string Code, string Name, bool IsActive);
 
 public sealed record CreateItemGroupRequest(string Code, string Name);

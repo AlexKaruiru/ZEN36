@@ -39,6 +39,7 @@ class ItemSellingApiTests extends ApiTest {
         refused(409, "inv.group_exists", "maker", "POST", "inv/item-groups", "{'code':'DRINKS','name':'Again'}");
         refused(404, "inv.group_not_found", "maker", "POST", "inv/items", item("SODA", ",'groupCode':'FOOD'"));
         refused(422, "inv.tax_code_unusable", "maker", "POST", "inv/items", item("SODA", ",'taxCode':'V8'"));
+        assertEquals("V16", get("inv/tax-codes").body().get(0).path("code").asText());
         var soda = created("inv/items", item("SODA", ",'groupCode':'drinks','price':58,'taxCode':'v16','barcode':'6161100'"));
         assertEquals("DRINKS V16", soda.text("groupCode") + " " + soda.text("taxCode"));
 

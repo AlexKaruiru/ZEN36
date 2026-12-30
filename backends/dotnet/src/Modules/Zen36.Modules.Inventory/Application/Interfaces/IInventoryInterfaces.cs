@@ -89,6 +89,8 @@ public interface IInvUnitOfWork : IRowImportUnit
 public interface IInventorySetupService
 {
     /// <summary>Active GL accounts to choose from: storekeepers may not see the ledger itself.</summary>
+    Task<IReadOnlyList<ItemTaxCodeDto>> ListTaxCodesAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<StockAccountDto>> ListAccountsAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<WarehouseDto>> ListWarehousesAsync(CancellationToken cancellationToken);

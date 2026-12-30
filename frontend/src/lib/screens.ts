@@ -940,6 +940,16 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/inventory/item")),
   },
   {
+    path: "/inv/item-groups",
+    title: "menu.inv.itemGroups",
+    icon: Tags,
+    module: "inv",
+    menu: true,
+    find: "find.inv.itemGroups",
+    needs: ["inv.stock.view"],
+    component: lazy(() => import("@/screens/inventory/item-groups")),
+  },
+  {
     path: "/inv/warehouses",
     title: "menu.inv.warehouses",
     icon: Warehouse,

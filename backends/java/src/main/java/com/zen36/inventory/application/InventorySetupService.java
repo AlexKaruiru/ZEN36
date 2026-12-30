@@ -42,6 +42,9 @@ public class InventorySetupService {
     public List<StockAccountDto> accounts() { return chart.activeAccounts().stream().map(a -> new StockAccountDto(a.code(), a.name(), a.type())).toList(); }
 
     @Transactional(readOnly = true)
+    public List<ItemTaxCodeDto> taxCodes() { return taxes.usable().stream().filter(t -> t.forSales()).map(t -> new ItemTaxCodeDto(t.code(), t.name(), t.rate())).toList(); }
+
+    @Transactional(readOnly = true)
     public List<WarehouseDto> warehouses() { return store.list(Warehouse.class, "select w from Warehouse w order by w.code").stream().map(WarehouseDto::of).toList(); }
 
     @Transactional(readOnly = true)

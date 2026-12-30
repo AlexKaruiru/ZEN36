@@ -80,6 +80,9 @@ const sale: Sale = {
       net: 100,
       tax: 16,
       taxCode: "V16",
+      pack: null,
+      packSize: 1,
+      listPrice: null,
     },
   ],
   payments: [{ methodCode: "CASH", kind: "Cash", amount: 200, reference: null }],
@@ -93,7 +96,9 @@ const till = {
   isActive: true,
   openShiftId: null as string | null,
 };
+const unpriced = { group: null, price: null, taxCode: null, barcodes: [], packs: [] };
 const soda = {
+  ...unpriced,
   code: "SODA",
   name: "Soda 500ml",
   unit: "btl",
@@ -101,7 +106,15 @@ const soda = {
   lastPrice: 58,
   lastTaxCode: "V16",
 };
-const bread = { code: "BREAD", name: "Bread", unit: "loaf", quantity: 0, lastPrice: null, lastTaxCode: null };
+const bread = {
+  ...unpriced,
+  code: "BREAD",
+  name: "Bread",
+  unit: "loaf",
+  quantity: 0,
+  lastPrice: null,
+  lastTaxCode: null,
+};
 const methods = [
   { code: "CASH", name: "Cash", kind: "Cash", accountCode: null, isActive: true },
   { code: "MPESA", name: "M-Pesa", kind: "Mobile", accountCode: "1030", isActive: true },
@@ -131,6 +144,7 @@ beforeEach(() => {
 it("works out a basket as the backend does", () => {
   const line = (quantity: string, price: string): BasketLine => ({
     item: soda,
+    pack: null,
     quantity,
     price,
     taxCode: "",
@@ -149,13 +163,13 @@ it("works out a basket as the backend does", () => {
   expect(basketTotal([line("1", "0.10"), line("1", "0.20")])).toBe(0.3);
   expect(basketTotal([line("1", "5"), line("1", "")])).toBeNaN();
   const twice = addItem(addItem([], soda), soda);
-  expect(twice).toEqual([{ item: soda, quantity: "2", price: "58.00", taxCode: "V16" }]);
+  expect(twice).toEqual([{ item: soda, pack: null, quantity: "2", price: "58.00", taxCode: "V16" }]);
 });
 
 it("finds an item by code, by part of its name, or not at all", () => {
   const cola = { ...soda, code: "SODA-L", name: "Soda 2 litre" };
   const items = [bread, soda, cola];
-  expect(findItems(items, "soda").exact).toBe(soda); // the code itself, though two match
+  expect(findItems(items, "soda").exact).toEqual({ item: soda, pack: null }); // the code itself, though two match
   expect(findItems(items, "litre")).toEqual({ matches: [cola], exact: undefined }); // one match, but not its code
   expect(findItems(items, "so")).toEqual({ matches: [soda, cola], exact: undefined });
   expect(findItems(items, "")).toEqual({ matches: items });
@@ -254,8 +268,8 @@ it("sells: scan, price, payment, change; and sends a lost sale again under the s
     soldAt: null,
     customerName: null,
     lines: [
-      { itemCode: "SODA", description: "Soda 500ml", quantity: 2, unitPrice: 58, taxCode: "V16" },
-      { itemCode: "BREAD", description: "Bread", quantity: 1, unitPrice: 60, taxCode: null },
+      { itemCode: "SODA", pack: null, description: "Soda 500ml", quantity: 2, unitPrice: 58, taxCode: "V16" },
+      { itemCode: "BREAD", pack: null, description: "Bread", quantity: 1, unitPrice: 60, taxCode: null },
     ],
     payments: [{ methodCode: "CASH", amount: 200, reference: null }],
   });
@@ -273,6 +287,94 @@ it("sells: scan, price, payment, change; and sends a lost sale again under the s
   await user.click(await screen.findByRole("button", { name: "Finish sale" }));
   await screen.findByText("RCPT-000001 is sold.");
   expect(sent(sellPath).clientReference).not.toBe(first.clientReference);
+});
+
+it("sells by pack: a scanned crate, the price kept, units counted against the stock", async () => {
+  const user = userEvent.setup();
+  const beer = {
+    ...unpriced,
+    code: "BEER",
+    name: "Beer 500ml",
+    unit: "btl",
+    quantity: 30,
+    lastPrice: 200,
+    lastTaxCode: "V16",
+    group: "Drinks",
+    price: 250,
+    taxCode: "V16",
+    barcodes: ["616001"],
+    packs: [
+      { name: "Six", quantity: 6, price: 1500, barcodes: [] },
+      { name: "Crate", quantity: 25, price: 5500, barcodes: ["616025"] },
+    ],
+  };
+  answers({
+    ...setup,
+    "GET /api/v1/pos/tills/T1/catalog": { items: [bread, beer], taxCodes: [] },
+    [shiftsPath]: [shift],
+    [sellPath]: sale,
+  });
+  show(<TillScreen />);
+  const search = await screen.findByRole("searchbox");
+  const basket = screen.getByRole("region", { name: "Basket" });
+  await user.type(search, "616025{Enter}");
+  expect(basket).toHaveTextContent("Beer 500ml, Crate of 25");
+  expect(basket).toHaveTextContent("Total5,500.00");
+  expect(screen.queryByLabelText(/^Price of Beer/)).toBeNull(); // the price is fixed, and this cashier may not change it
+  await user.type(search, "616001{Enter}616001{Enter}");
+  expect(basket).toHaveTextContent("Total6,000.00");
+  expect(basket).not.toHaveTextContent("Only 30");
+  const oneMore = screen.getByRole("button", { name: "One more: Beer 500ml" });
+  for (let i = 0; i < 4; i++) await user.click(oneMore);
+  expect(basket).toHaveTextContent("Only 30"); // a crate and six bottles are 31
+  const oneLess = screen.getByRole("button", { name: "One less: Beer 500ml" });
+  for (let i = 0; i < 4; i++) await user.click(oneLess);
+
+  // Two bottles become two sixes; then the crate becomes one more six.
+  const what = () => screen.getAllByRole("combobox", { name: "What is sold of Beer 500ml" });
+  await user.selectOptions(what()[1] as HTMLElement, "Six");
+  expect(basket).toHaveTextContent("Total8,500.00");
+  await user.selectOptions(what()[0] as HTMLElement, "Six");
+  expect(what()).toHaveLength(1);
+  expect(basket).toHaveTextContent("Total4,500.00");
+  await user.selectOptions(what()[0] as HTMLElement, "Crate");
+  expect(basket).toHaveTextContent("Only 30"); // three crates are 75 bottles
+
+  await user.click(screen.getByRole("button", { name: "Take payment" }));
+  await user.click(await screen.findByRole("button", { name: "Finish sale" }));
+  await waitFor(() =>
+    expect(sent(sellPath).lines).toEqual([
+      {
+        itemCode: "BEER",
+        pack: "Crate",
+        description: "Beer 500ml, Crate of 25",
+        quantity: 3,
+        unitPrice: 5500,
+        taxCode: "V16",
+      },
+    ]),
+  );
+});
+
+it("shows one group at a time, and lets some people change a fixed price", async () => {
+  const user = userEvent.setup();
+  permissions.push("pos.prices.change");
+  answers({
+    ...setup,
+    "GET /api/v1/pos/tills/T1/catalog": {
+      items: [bread, { ...soda, group: "Drinks", price: 60, taxCode: "V16" }],
+      taxCodes: [],
+    },
+    [shiftsPath]: [shift],
+  });
+  show(<TillScreen />);
+  await user.click(await screen.findByRole("button", { name: "Drinks" }));
+  expect(screen.queryByRole("button", { name: /^Bread/ })).toBeNull();
+  await user.type(screen.getByRole("searchbox"), "bread"); // a search still looks everywhere
+  expect(screen.getByRole("button", { name: /^Bread/ })).toBeVisible();
+  await user.clear(screen.getByRole("searchbox"));
+  await user.click(screen.getByRole("button", { name: /^Soda/ }));
+  expect(screen.getByLabelText("Price of Soda 500ml, with tax")).toHaveValue("60.00");
 });
 
 it("splits a payment, and refuses change without cash", async () => {

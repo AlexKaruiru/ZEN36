@@ -278,8 +278,10 @@ What is in which store, what it cost and when to order again.
 ## Set up once, in this order
 
 1. **Warehouses**, for example Main, Shop, Pharmacy.
-2. **Items**: code, unit, accounts and the level to order again at.
-3. Opening stock: a stock document of the kind Receive.
+2. **Item groups**, for example Drinks or Baby clothes. The till shows a button for each.
+3. **Items**: code, unit, accounts and the level to order again at. Many at once: Import.
+4. On the item, **Change price and packs**: group, selling price, tax, barcodes, and packs such as a crate of 24 with its own price and barcode.
+5. Opening stock: a stock document of the kind Receive.
 
 ## Daily work
 
@@ -301,6 +303,8 @@ What is in which store, what it cost and when to order again.
 
 - Stock never goes below zero.
 - Value follows the average cost; the ledger moves with the stock.
+- A barcode belongs to one item or one pack only, and is never the code of another item.
+- Stock is always counted in the unit of the item, also when a crate is sold.
 - Whoever enters something cannot approve it. A correction makes the corrector the maker.
 - A refused posting is kept with its reason and can be posted again.
 
@@ -311,7 +315,7 @@ What is in which store, what it cost and when to order again.
 
 ## Not there yet
 
-- Batches and expiry dates, several units per item, item groups.
+- Batches and expiry dates; buying and counting in packs; accounts that come from the group.
 
 # 5. Procurement
 
@@ -442,7 +446,7 @@ A till for a shop, canteen or pharmacy counter.
 ### A day at the till
 
 1. Sell: open a shift with the cash that is in the drawer.
-2. Tap, search or scan items; choose how it is paid; several ways together are possible.
+2. Tap, search or scan items. A scanned crate is sold as a crate; on the line you can switch between single and pack. Choose how it is paid; several ways together are possible.
 3. Give the change shown, print the receipt.
 4. At the end: close the shift and count the cash. Only then does the system show the difference.
 
@@ -451,6 +455,7 @@ A till for a shop, canteen or pharmacy counter.
 - A cashier sees and closes only their own shift.
 - A cashier sees no totals of the shift before the drawer is counted; only someone who may see every shift does.
 - A scan sells only the item with exactly that code. An unknown code sounds a tone and adds nothing.
+- An item with a fixed price is sold at that price. Only people with the right "Point of sale, Prices, Change" can sell at another, and the receipt line keeps the fixed price beside it.
 - Every receipt of a closed shift goes into the VAT return and the eTIMS queue, on the day it was sold.
 - Stock and ledger are posted when the shift is closed.
 
@@ -461,7 +466,7 @@ A till for a shop, canteen or pharmacy counter.
 
 ## Not there yet
 
-- Selling without a connection, prices from price lists, refunds after the shift is closed.
+- Selling without a connection, price lists and promotions, refunds after the shift is closed.
 - M-Pesa is noted as a way of paying; it is not checked with Safaricom.
 
 # 8. HR and payroll

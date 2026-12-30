@@ -8,6 +8,7 @@ import StockDocumentScreen from "./document";
 import { CorrectStockScreen, CountStock, IssueStock, MoveStock, ReceiveStock } from "./document-new";
 import StockDocumentsScreen from "./documents";
 import ItemScreen from "./item";
+import ItemGroupsScreen from "./item-groups";
 import ItemsScreen from "./items";
 
 const open = vi.fn();
@@ -29,6 +30,11 @@ const paper = {
   inventoryAccountCode: "1200",
   adjustmentAccountCode: "5900",
   reorderLevel: 10,
+  groupCode: null as string | null,
+  price: null as number | null,
+  taxCode: null as string | null,
+  barcodes: [] as string[],
+  packs: [],
   isActive: true,
 };
 const ink = { ...paper, id: "i2", code: "INK", name: "Ink", unit: "pc" };
@@ -75,6 +81,7 @@ const document = {
 };
 const lists = {
   "GET /api/v1/inv/items": [paper, ink, { ...paper, id: "i3", code: "OLD", name: "Old", isActive: false }],
+  "GET /api/v1/inv/item-groups": [],
   "GET /api/v1/inv/warehouses": [
     { id: "w1", code: "MAIN", name: "Main store", isActive: true },
     { id: "w2", code: "SHOP", name: "Shop floor", isActive: true },
@@ -266,6 +273,58 @@ it("adds an item; its page shows the stock card, and its accounts stay while the
   expect(await screen.findByText("40 ream")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Edit" }));
   expect(await screen.findByText(/accounts cannot change while/)).toBeVisible();
+});
+
+it("sets how an item is sold, and adds a group", async () => {
+  const user = userEvent.setup();
+  permissions = ["inv.setup.edit"];
+  params = { code: "PAPER" };
+  const office = { id: "g1", code: "OFFICE", name: "Office", isActive: true };
+  answers({
+    ...lists,
+    "GET /api/v1/inv/items/PAPER/moves": [],
+    "GET /api/v1/inv/item-groups": [
+      office,
+      { ...office, id: "g2", code: "GONE", name: "Gone", isActive: false },
+    ],
+    "GET /api/v1/inv/tax-codes": [{ code: "V16", name: "VAT 16%", rate: 16 }],
+    "PUT /api/v1/inv/items/PAPER/selling": paper,
+    "POST /api/v1/inv/item-groups": office,
+  });
+  const page = show(<ItemScreen />);
+  expect(await screen.findByText("No fixed price: the cashier types it.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Change price and packs" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await dialog.findByRole("option", { name: "VAT 16%" });
+  expect(dialog.queryByRole("option", { name: "Gone" })).toBeNull();
+  await user.selectOptions(dialog.getByLabelText("Group"), "OFFICE");
+  await user.type(dialog.getByLabelText(/^Price of one ream/), "650");
+  await user.selectOptions(dialog.getByLabelText("Tax"), "V16");
+  await user.type(dialog.getByLabelText("Barcodes"), "616001{Enter}616002{Enter}");
+  await user.click(dialog.getByRole("button", { name: "Add a pack" }));
+  await user.type(dialog.getByLabelText(/^Name/), "Box");
+  await user.type(dialog.getByLabelText(/^Holds/), "5");
+  await user.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(sent("PUT /api/v1/inv/items/PAPER/selling")).toEqual({
+      groupCode: "OFFICE",
+      price: 650,
+      taxCode: "V16",
+      barcodes: ["616001", "616002"],
+      packs: [{ name: "Box", quantity: 5, price: null, barcodes: [] }],
+    }),
+  );
+  page.unmount();
+
+  show(<ItemGroupsScreen />);
+  await user.click(await screen.findByRole("button", { name: "New item group" }));
+  const add = within(await screen.findByRole("dialog"));
+  await user.type(add.getByLabelText(/^Name/), "Office");
+  await user.type(add.getByLabelText(/^Code/), "office");
+  await user.click(add.getByRole("button", { name: "Save group" }));
+  await waitFor(() =>
+    expect(sent("POST /api/v1/inv/item-groups")).toEqual({ code: "OFFICE", name: "Office" }),
+  );
 });
 
 it("corrects a count that waits, with the permission for counts", async () => {

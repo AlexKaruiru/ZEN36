@@ -3390,6 +3390,17 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/StockAccountDto" } }
+  /api/v1/inv/tax-codes:
+    get:
+      tags: [inventory]
+      operationId: listItemTaxCodes
+      summary: Tax codes an item can be sold with, for users who may not see the ledger.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ItemTaxCodeDto" } }
   /api/v1/inv/balances:
     get:
       tags: [inventory]
@@ -13562,6 +13573,13 @@ components:
         taxCode: { type: [string, "null"], maxLength: 20 }
         barcodes: { type: array, maxItems: 20, items: { type: string, maxLength: 50 } }
         packs: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/ItemPack" } }
+    ItemTaxCodeDto:
+      type: object
+      required: [code, name, rate]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        rate: { type: number }
     ItemGroupDto:
       type: object
       required: [id, code, name, isActive]

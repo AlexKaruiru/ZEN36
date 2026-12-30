@@ -64,6 +64,11 @@ public sealed class StockReportsController(IStockService stock, IInventorySetupS
     public async Task<ActionResult<IReadOnlyList<StockAccountDto>>> Accounts(CancellationToken cancellationToken) =>
         Ok(await setup.ListAccountsAsync(cancellationToken));
 
+    [RequirePermission("inv.stock.view")]
+    [HttpGet("tax-codes")]
+    public async Task<ActionResult<IReadOnlyList<ItemTaxCodeDto>>> TaxCodes(CancellationToken cancellationToken) =>
+        Ok(await setup.ListTaxCodesAsync(cancellationToken));
+
     /// <summary>On hand, value and average cost per item per warehouse (stock valuation).</summary>
     [RequirePermission("inv.stock.view")]
     [HttpGet("balances")]
