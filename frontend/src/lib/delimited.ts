@@ -1,17 +1,25 @@
+/** A row of a file, with the number a spreadsheet shows beside it. */
+export interface FileRow {
+  number: number;
+  cells: string[];
+}
+
 /**
  * Rows and cells of a CSV file, or of cells copied from a spreadsheet (tabs). Works out the separator by itself and keeps
- * separators and line breaks inside quotes. Blank rows are left out.
+ * separators and line breaks inside quotes. Blank rows are left out, but counted.
  */
-export function parseDelimited(text: string): string[][] {
+export function delimitedRows(text: string): FileRow[] {
   const source = text.replace(/^\uFEFF/, "");
   const separator = separatorOf(source);
-  const rows: string[][] = [];
+  const rows: FileRow[] = [];
+  let number = 0;
   let row: string[] = [];
   let cell = "";
   let quoted = false;
   const endRow = () => {
     row.push(cell.trim());
-    if (row.some((c) => c !== "")) rows.push(row);
+    number++;
+    if (row.some((c) => c !== "")) rows.push({ number, cells: row });
     row = [];
     cell = "";
   };
@@ -28,6 +36,7 @@ export function parseDelimited(text: string): string[][] {
       row.push(cell.trim());
       cell = "";
     } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && source[i + 1] === "\n") i++; // one line break, not two
       endRow();
     } else {
       cell += c;
@@ -35,6 +44,18 @@ export function parseDelimited(text: string): string[][] {
   }
   endRow();
   return rows;
+}
+
+export const parseDelimited = (text: string): string[][] => delimitedRows(text).map((r) => r.cells);
+
+/** The text of a file: UTF-8, or what Excel on Windows writes when asked for plain "CSV". */
+export async function readText(file: File): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
 }
 
 /** The one that occurs most in the first lines; tabs win, because people do not type them. */
@@ -76,4 +97,26 @@ export function readSigned(text: string): number {
   if (!/\d/.test(digits)) return text.trim() === "-" ? 0 : Number.NaN;
   const minus = match?.[1] || match?.[3] === "-" || match?.[6]?.toUpperCase() === "DR";
   return minus ? -Number(digits) : Number(digits);
+}
+
+const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** "2026-12-03", "03/12/2026", "3-Dec-26", with or without a time -> "2026-12-03". The day comes before the month. */
+export function readDay(text: string): string | null {
+  const day = text.trim().replace(/[T ]+\d{1,2}:\d{2}.*$/, "");
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(day);
+  if (iso) return asDay(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const local = /^(\d{1,2})[-/. ]+(\d{1,2}|[a-z]{3,9})[-/., ]+(\d{2}|\d{4})$/i.exec(day);
+  if (!local) return null;
+  const month = Number(local[2]) || months.indexOf(String(local[2]).slice(0, 3).toLowerCase()) + 1;
+  const year = Number(local[3]);
+  return asDay(year < 100 ? 2000 + year : year, month, Number(local[1]));
+}
+
+/** null for a day that does not exist, such as 31 February. */
+function asDay(year: number, month: number, day: number): string | null {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? date.toISOString().slice(0, 10)
+    : null;
 }

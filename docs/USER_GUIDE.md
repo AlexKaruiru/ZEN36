@@ -87,6 +87,18 @@ Who may sign in, what each person may see and do, and how the system behaves for
 
 If something looks wrong, choose Switch off: all its keys stop at once. Its work is recorded as `app:` and its code.
 
+### Bring in a list from Excel
+
+For accounts, customers, suppliers, items, staff and students, for example when you start with ZEN36.
+
+1. Open the list and choose Import. Download the template, or use your own file: common headings such as "Customer No." or "KRA PIN" are understood. Excel (.xlsx) and CSV work, up to 2,000 rows at a time.
+2. Choose the file. The screen shows what was read and which columns are not used.
+3. Under "The same for everyone", type what your file does not have, such as the currency or the receivable account.
+4. Choose Check. Every row goes through the same rules as the form. What is wrong is listed with its row in your file. Correct the file and choose it again.
+5. Choose Import. All rows are saved, or none.
+
+Bring in the accounts first, then what uses them. The school needs its grades and classes before the students.
+
 ### Somebody forgot the password
 
 1. Open the user, Reset password.

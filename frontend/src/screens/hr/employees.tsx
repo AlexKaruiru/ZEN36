@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { ImportButton } from "@/components/import-button";
 import { QueryState } from "@/components/query-state";
 import { Badge, Button, type Column, DataTable, EmptyState, PageHeader, Select } from "@/components/ui";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
@@ -56,10 +57,13 @@ export default function EmployeesScreen() {
         description={msg("hr.employees.intro")}
         actions={
           canEdit && (
-            <Button onClick={() => setAdding(true)}>
-              <Plus aria-hidden />
-              {msg("hr.employee.new")}
-            </Button>
+            <>
+              <ImportButton list={paths.employees} />
+              <Button onClick={() => setAdding(true)}>
+                <Plus aria-hidden />
+                {msg("hr.employee.new")}
+              </Button>
+            </>
           )
         }
       />

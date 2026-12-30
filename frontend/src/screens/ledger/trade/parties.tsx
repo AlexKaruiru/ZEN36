@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ImportButton } from "@/components/import-button";
 import { type Side, useParties } from "@/components/ledger/trade";
 import { QueryState } from "@/components/query-state";
 import { Badge, Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
@@ -52,7 +53,14 @@ export function PartiesScreen({ side }: { side: Side }) {
       <PageHeader
         title={msg(side.titles.parties)}
         description={msg(`${side.key}.parties.intro`)}
-        actions={canAdd && <Button onClick={() => setAdding(true)}>{msg(`${side.key}.newParty`)}</Button>}
+        actions={
+          canAdd && (
+            <>
+              <ImportButton list={side.paths.parties} />
+              <Button onClick={() => setAdding(true)}>{msg(`${side.key}.newParty`)}</Button>
+            </>
+          )
+        }
       />
       <QueryState query={parties}>
         {(rows) => (

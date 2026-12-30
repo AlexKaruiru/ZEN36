@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ImportButton } from "@/components/import-button";
 import { useBalances, useItems } from "@/components/inventory/pickers";
 import { QueryState } from "@/components/query-state";
 import { Badge, Button, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
@@ -55,7 +56,14 @@ export default function ItemsScreen() {
       <PageHeader
         title={msg("menu.inv.items")}
         description={msg("item.intro")}
-        actions={canEdit && <Button onClick={() => setAdding(true)}>{msg("item.new")}</Button>}
+        actions={
+          canEdit && (
+            <>
+              <ImportButton list={paths.items} />
+              <Button onClick={() => setAdding(true)}>{msg("item.new")}</Button>
+            </>
+          )
+        }
       />
       <QueryState query={items}>
         {(rows) => (

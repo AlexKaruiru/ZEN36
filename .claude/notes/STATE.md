@@ -3,8 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-29):** 1. the import screen (DM-01): one shared screen for the six lists, template to download, the browser reads Excel with `exceljs`
-  (already there) or CSV with `lib/delimited.ts`, then check, then import; an Import button on each list. 2. Imports by webhook (DM-09).
+- **Next (from 2026-12-30):** imports by webhook (MG-09); the import screen is done (MG-01). Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -575,8 +574,6 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | DM-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
-| DM-01 | Import of accounts, customers, suppliers, items, staff, students from Excel or CSV: check first, then all or nothing (`POST .../import`, `RowImport`, at most 2,000 rows) | done 2026-12-29 | open: next | done 2026-12-29 |
-| DM-09 | Imports by webhook: another system sends its records in with its app key, through the same import step (asked by the user 2026-12-29, after DM-01) | open | open | open |
 | DM-02 | Log downloads (who read what) | open | open | open |
 | DM-03 | OCR and full-text search (pgvector / AI extraction later per plan §11) | open | open | open |
 | DM-04 | E-signature hooks | open | open | open |
@@ -852,14 +849,16 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
-| DM-01 | Import of accounts, customers, suppliers, items, staff, students from Excel or CSV: check first, then all or nothing | open | open | open |
-| DM-02 | The number in the old system kept on each record, so that an import can be repeated | open | open | open |
-| DM-03 | Opening balances: trial balance, open invoices and bills, stock, bank, assets, against one account that ends at zero | open | open | open |
-| DM-04 | Staff: leave days, pay and tax of the year so far | open | open | open |
-| DM-05 | Comparison of old and new, to print and sign | open | open | open |
-| DM-06 | Separate area for copied tables, with matching lists | open | open | open |
-| DM-07 | Readers for SQL Server, MySQL and Oracle | open | – | open |
-| DM-08 | Archive of old history, search and print only | open | open | open |
+| MG-01 | Import of accounts, customers, suppliers, items, staff, students from Excel or CSV: check first, then all or nothing (`POST .../import`, `RowImport`, at most 2,000 rows; `src/screens/import`) | done 2026-12-29 | done 2026-12-30 | done 2026-12-29 |
+| MG-02 | The number in the old system kept on each record, so that an import can be repeated | open | open | open |
+| MG-03 | Opening balances: trial balance, open invoices and bills, stock, bank, assets, against one account that ends at zero | open | open | open |
+| MG-04 | Staff: leave days, pay and tax of the year so far | open | open | open |
+| MG-05 | Comparison of old and new, to print and sign | open | open | open |
+| MG-06 | Separate area for copied tables, with matching lists | open | open | open |
+| MG-07 | Readers for SQL Server, MySQL and Oracle | open | – | open |
+| MG-08 | Archive of old history, search and print only | open | open | open |
+| MG-09 | Imports by webhook: another system sends its records in with its app key, through the same import step (asked by the user 2026-12-29, after MG-01) | open | open | open |
+| MG-10 | Java lists that are not paged show at most 1,000 records: after a big import the rest cannot be found in the list | - | open | open |
 
 **Days, time and calendars**
 

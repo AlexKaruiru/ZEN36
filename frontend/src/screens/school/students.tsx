@@ -3,6 +3,7 @@
 import { ArrowUpFromLine, Plus } from "lucide-react";
 import { useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
+import { ImportButton } from "@/components/import-button";
 import { QueryState } from "@/components/query-state";
 import {
   Alert,
@@ -63,6 +64,7 @@ export default function StudentsScreen() {
         actions={
           canManage && (
             <>
+              <ImportButton list={paths.students} />
               <Button variant="secondary" onClick={() => setDialog("promote")}>
                 <ArrowUpFromLine aria-hidden />
                 {msg("school.promote")}

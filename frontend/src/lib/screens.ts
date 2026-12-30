@@ -36,6 +36,7 @@ import {
   FileSignature,
   Files,
   FileText,
+  FileUp,
   Fingerprint,
   FlaskConical,
   Gavel,
@@ -161,6 +162,14 @@ const built: Screen[] = [
     find: "find.fin.accounts",
     needs: ["fin.accounts.view"],
     component: lazy(() => import("@/screens/ledger/general/accounts")),
+  },
+  {
+    path: "/ledger/accounts/import",
+    title: "import.accounts",
+    icon: FileUp,
+    module: "fin",
+    needs: ["fin.accounts.edit"],
+    component: lazy(() => import("@/screens/import").then((m) => ({ default: m.ImportAccounts }))),
   },
   {
     path: "/ledger/journals",
@@ -360,6 +369,14 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/ledger/receivables").then((m) => ({ default: m.Customers }))),
   },
   {
+    path: "/ledger/receivables/customers/import",
+    title: "import.customers",
+    icon: FileUp,
+    module: "fin",
+    needs: ["fin.ar.edit"],
+    component: lazy(() => import("@/screens/import").then((m) => ({ default: m.ImportCustomers }))),
+  },
+  {
     path: "/ledger/receivables/customers/:code",
     title: "ar.party",
     icon: ContactRound,
@@ -523,6 +540,14 @@ const built: Screen[] = [
     find: "find.fin.payables_suppliers",
     needs: ["fin.ap.view"],
     component: lazy(() => import("@/screens/ledger/payables").then((m) => ({ default: m.Suppliers }))),
+  },
+  {
+    path: "/ledger/payables/suppliers/import",
+    title: "import.suppliers",
+    icon: FileUp,
+    module: "fin",
+    needs: ["fin.ap.edit"],
+    component: lazy(() => import("@/screens/import").then((m) => ({ default: m.ImportSuppliers }))),
   },
   {
     path: "/ledger/payables/suppliers/:code",
@@ -897,6 +922,14 @@ const built: Screen[] = [
     find: "find.inv.items",
     needs: ["inv.stock.view"],
     component: lazy(() => import("@/screens/inventory/items")),
+  },
+  {
+    path: "/inv/items/import",
+    title: "import.items",
+    icon: FileUp,
+    module: "inv",
+    needs: ["inv.setup.edit"],
+    component: lazy(() => import("@/screens/import").then((m) => ({ default: m.ImportItems }))),
   },
   {
     path: "/inv/items/:code",
@@ -1361,6 +1394,14 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/hr/employees")),
   },
   {
+    path: "/hr/employees/import",
+    title: "import.employees",
+    icon: FileUp,
+    module: "hr",
+    needs: ["hr.employees.edit"],
+    component: lazy(() => import("@/screens/import").then((m) => ({ default: m.ImportEmployees }))),
+  },
+  {
     path: "/hr/employees/:code",
     title: "hr.employee.one",
     icon: UserRound,
@@ -1623,6 +1664,14 @@ const built: Screen[] = [
     find: "find.edu.students",
     needs: ["edu.students.view", "edu.students.manage"],
     component: lazy(() => import("@/screens/school/students")),
+  },
+  {
+    path: "/school/students/import",
+    title: "import.students",
+    icon: FileUp,
+    module: "edu",
+    needs: ["edu.students.manage"],
+    component: lazy(() => import("@/screens/import").then((m) => ({ default: m.ImportStudents }))),
   },
   {
     path: "/school/students/:no",

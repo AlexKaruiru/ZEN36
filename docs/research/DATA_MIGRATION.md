@@ -74,13 +74,13 @@ Moving deposits and loans asks for much more than an ERP: every account's balanc
 
 | No. | What | State |
 |---|---|---|
-| DM-01 | Templates and import from Excel or CSV for accounts, customers, suppliers, items, staff, students: check first, show what is wrong per row, then load everything or nothing | open, **first** |
-| DM-02 | The old number on every imported record, so a run can be repeated | open |
-| DM-03 | Opening balances: trial balance, open invoices and bills, stock, bank, assets, all against one "take-on" account that must end at zero | open |
-| DM-04 | Take-on for staff: leave days, pay and tax of the year so far | open |
-| DM-05 | The comparison old against new, printed and signed | open |
-| DM-06 | A separate area for copied tables, with matching lists that are kept | open |
-| DM-07 | Readers for SQL Server, MySQL and Oracle, read-only | open, with the first client who needs it |
-| DM-08 | Archive of old history: search and print only | open |
+| MG-01 | Templates and import from Excel or CSV for accounts, customers, suppliers, items, staff, students: check first, show what is wrong per row, then load everything or nothing | open, **first** |
+| MG-02 | The old number on every imported record, so a run can be repeated | open |
+| MG-03 | Opening balances: trial balance, open invoices and bills, stock, bank, assets, all against one "take-on" account that must end at zero | open |
+| MG-04 | Take-on for staff: leave days, pay and tax of the year so far | open |
+| MG-05 | The comparison old against new, printed and signed | open |
+| MG-06 | A separate area for copied tables, with matching lists that are kept | open |
+| MG-07 | Readers for SQL Server, MySQL and Oracle, read-only | open, with the first client who needs it |
+| MG-08 | Archive of old history: search and print only | open |
 
-DM-01 to DM-03 and DM-05 cover most small and middle-sized clients. They are part of the client's onboarding: after the company is set up, "bring your data" is the next step.
+MG-01 to MG-03 and MG-05 cover most small and middle-sized clients. They are part of the client's onboarding: after the company is set up, "bring your data" is the next step.

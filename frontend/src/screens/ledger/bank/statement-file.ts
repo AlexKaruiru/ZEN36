@@ -1,5 +1,5 @@
 import type { NewStatementLine, StatementLine } from "@/lib/api/ledger/bank";
-import { columnsOf, parseDelimited, readSigned } from "@/lib/delimited";
+import { columnsOf, delimitedRows, readDay, readSigned } from "@/lib/delimited";
 
 export interface StatementFile {
   lines: NewStatementLine[];
@@ -49,13 +49,13 @@ type Columns = Partial<Record<keyof typeof names, number>>;
 
 /** Reads a statement saved as CSV or copied from a spreadsheet: a date, a description, and one amount or money in and out. */
 export function readStatement(text: string): StatementFile {
-  const rows = parseDelimited(text);
+  const rows = delimitedRows(text);
   const file: StatementFile = { lines: [], problems: [], skipped: 0, noHeader: false };
-  const headerAt = rows.findIndex((row) => isUsable(columnsOf(row, names)));
+  const headerAt = rows.findIndex((row) => isUsable(columnsOf(row.cells, names)));
   if (headerAt < 0) return { ...file, noHeader: rows.length > 0 };
-  const columns = columnsOf(rows[headerAt] ?? [], names);
+  const columns = columnsOf(rows[headerAt]?.cells ?? [], names);
 
-  rows.slice(headerAt + 1).forEach((cells, i) => {
+  rows.slice(headerAt + 1).forEach(({ number, cells }) => {
     const cell = (name: keyof Columns) => cells[columns[name] ?? -1] ?? "";
     const amount = amountOf(cell("amount"), cell("moneyIn"), cell("moneyOut"));
     if (amount === 0) {
@@ -65,7 +65,7 @@ export function readStatement(text: string): StatementFile {
     const lineDate = readDay(cell("date"));
     const description = cell("description").replace(/\s+/g, " ").slice(0, 200);
     const reason = Number.isNaN(amount) ? "amount" : !lineDate ? "date" : !description ? "description" : null;
-    if (reason || !lineDate) file.problems.push({ row: headerAt + i + 2, reason: reason ?? "date" });
+    if (reason || !lineDate) file.problems.push({ row: number, reason: reason ?? "date" });
     else
       file.lines.push({ lineDate, description, reference: cell("reference").slice(0, 50) || null, amount });
   });
@@ -84,28 +84,6 @@ function amountOf(amount: string, moneyIn: string, moneyOut: string): number {
   const outgoing = moneyOut ? readSigned(moneyOut) : 0;
   if (income && outgoing) return Number.NaN; // which one is it?
   return income || (outgoing && -Math.abs(outgoing)); // some banks show money out with a minus
-}
-
-const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
-/** "2026-12-03", "03/12/2026", "3-Dec-26", with or without a time -> "2026-12-03". The day comes before the month. */
-export function readDay(text: string): string | null {
-  const day = text.trim().replace(/[T ]+\d{1,2}:\d{2}.*$/, "");
-  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(day);
-  if (iso) return asDay(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  const local = /^(\d{1,2})[-/. ]+(\d{1,2}|[a-z]{3,9})[-/., ]+(\d{2}|\d{4})$/i.exec(day);
-  if (!local) return null;
-  const month = Number(local[2]) || months.indexOf(String(local[2]).slice(0, 3).toLowerCase()) + 1;
-  const year = Number(local[3]);
-  return asDay(year < 100 ? 2000 + year : year, month, Number(local[1]));
-}
-
-/** null for a day that does not exist, such as 31 February. */
-function asDay(year: number, month: number, day: number): string | null {
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-    ? date.toISOString().slice(0, 10)
-    : null;
 }
 
 /**

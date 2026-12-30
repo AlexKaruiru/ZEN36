@@ -1,8 +1,10 @@
 "use client";
 
+import { ImportButton } from "@/components/import-button";
 import { useAccounts } from "@/components/ledger/pickers";
 import { QueryState } from "@/components/query-state";
 import { Badge, type Column, DataTable, EmptyState, PageHeader } from "@/components/ui";
+import { useCan } from "@/components/workspace/workspace";
 import type { Account } from "@/lib/api/types";
 import { msg } from "@/lib/i18n/msg";
 
@@ -29,9 +31,14 @@ const columns: Column<Account>[] = [
 
 export default function AccountsScreen() {
   const accounts = useAccounts();
+  const canEdit = useCan("fin.accounts.edit");
   return (
     <>
-      <PageHeader title={msg("menu.fin.accounts")} description={msg("ledger.accounts.intro")} />
+      <PageHeader
+        title={msg("menu.fin.accounts")}
+        description={msg("ledger.accounts.intro")}
+        actions={canEdit && <ImportButton list="/ledger/accounts" />}
+      />
       <QueryState query={accounts}>
         {(rows) => (
           <DataTable

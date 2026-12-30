@@ -76,7 +76,7 @@ General guides on ERP integration name the same systems again and again: CRM, on
 | IG-14 | **Till hardware** (receipt printer, drawer, scanner, scale, card terminal) | A till that feels like a till | Open (PS-01) | Devices |
 | IG-15 | **Core banking** | Staff access and ledger postings for banks | Prepared: simulator | A real core system |
 | IG-16 | **Excel and business intelligence** | Import and export of every list; read access for Power BI | Export built; import partly | - |
-| IG-18 | **Moving a client from an old system** | Import from Excel, opening balances, comparison old against new | Plan: `research/DATA_MIGRATION.md`; open (DM-01 to DM-08) | - |
+| IG-18 | **Moving a client from an old system** | Import from Excel, opening balances, comparison old against new | Plan: `research/DATA_MIGRATION.md`; open (MG-01 to MG-08) | - |
 | IG-17 | **AI assistant through a safe door** (for example an MCP server) | A client's own assistant can ask and draft, with that user's permissions | Researched: `research/AI_AND_INTEGRATIONS.md`; connected apps are its base | - |
 | IG-18 | **E-signature** | Contracts and offers signed on screen | Open | A provider accepted in Kenya |
 | IG-19 | **Cross-border payments** (PAPSS through Pesalink) | Pay suppliers in other African countries in shillings | Later | A bank that offers it [4] |

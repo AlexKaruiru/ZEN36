@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
 import { Alert, Checkbox, Facts, Field, Input, Textarea, toast } from "@/components/ui";
 import { bankApi } from "@/lib/api/ledger/bank";
+import { readText } from "@/lib/delimited";
 import { formatDate, formatMoney } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { importedBefore, readStatement } from "./statement-file";
@@ -53,7 +54,7 @@ export function ImportDialog({
           className="py-1.5"
           onChange={async (e) => {
             const chosen = e.target.files?.[0];
-            if (chosen) setText(await chosen.text());
+            if (chosen) setText(await readText(chosen));
           }}
         />
       </Field>
