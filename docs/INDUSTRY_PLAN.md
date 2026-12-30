@@ -152,13 +152,13 @@ Two different businesses, so two packs.
 |---|---|---|
 | 1 | FD-01, FD-02, FD-05 | A shop or wholesaler with expiry dates; hospitals improve |
 | 2 | FD-03, FD-06, WD-01, WD-02 | **Importer and distributor** |
-| 3 | Till gaps for a mini-market, PH-01 to PH-03 | **Mini-market, hardware shop, chemist** |
+| 3 | The till: waves 1 to 3 of the retail research, offline selling included; PH-01 to PH-03 | **Small shop, mini-market, hardware shop, chemist** (needs live eTIMS) |
 | 4 | FD-04, FD-07, FD-09, SV-01, SV-02 | **Consulting and IT firm**; better books for everyone |
 | 5 | FD-08, MF-01 to MF-03, MF-07 | **Small factory, bakery, packer** |
 | 6 | NG-01 to NG-05 | **NGO** |
 | 7 | CN-01 to CN-04, CN-06 | **Contractor** |
 | 8 | HO-01 to HO-06 | **Hotel, restaurant, lodge** |
-| 9 | Offline tills, WD-03, supermarket back office | **Supermarket with branches, van sales** |
+| 9 | WD-03, supermarket back office (wave 4 of the retail research) | **Supermarket with branches, van sales** |
 | 10 | AG-01 to AG-04, MF-04 to MF-06, the rest | **Farm, larger factory** |
 
 FD-10 grows with each stage: a sector becomes selectable at onboarding only when its stage is finished.
