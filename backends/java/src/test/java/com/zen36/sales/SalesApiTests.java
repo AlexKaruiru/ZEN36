@@ -13,6 +13,7 @@ import com.zen36.ledger.contracts.Receivables;
 import com.zen36.ledger.contracts.Receivables.CreateInvoiceCommand;
 import com.zen36.ledger.contracts.Receivables.Line;
 import com.zen36.sales.application.QuoteService;
+import com.zen36.sales.domain.CustomerStanding;
 import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,7 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
 
 /** The .NET stories for selling on the Java backend, same amounts: prices, quote, order, deliver, invoice, take back, and what is refused. */
-@TestPropertySource(properties = {"zen36.licensing.enabled-modules=fin,inv,sales", "zen36.sales.cost-of-sales-account-code=5100"})
+@TestPropertySource(properties = {"zen36.licensing.enabled-modules=fin,inv,sales", "zen36.sales.cost-of-sales-account-code=5100",
+    "zen36.sales.overdue-days-allowed=3650" /* the story has fixed dates */})
 class SalesApiTests extends ApiTest {
 
     private static final String LISTS = "sales/price-lists";
@@ -101,6 +103,7 @@ class SalesApiTests extends ApiTest {
         refusedByInventory();
         lostSave();
         twoAtOnce();
+        creditAndReservedStock();
         keptByTheDatabase();
     }
 
@@ -333,6 +336,42 @@ class SalesApiTests extends ApiTest {
             assertEquals(List.of(201, 422, 422, 422), answers.stream().sorted().toList());
         }
         assertEquals(1, get(INVOICES + "?orderId=" + id).body().size());
+    }
+
+    /** Who is approved first gets the stock; over the credit limit someone has to allow it, and what went out is billed all the same. */
+    private void creditAndReservedStock() throws Exception {
+        created("ledger/ar/customers", "{'code':'C9','name':'Late Payer','currencyCode':'KES','receivableAccountCode':'1100','paymentTermsDays':0,'creditLimit':3000}");
+        var owed = created("ledger/ar/invoices", "{'customerCode':'C9','invoiceDate':'2026-12-01','description':'Old debt','lines':[{'description':'Work','incomeAccountCode':'4000','quantity':1,'unitPrice':500}]}");
+        approve("checker", "ledger/ar/invoices/" + owed.text("id"));
+
+        assertEquals("30 worth 15000", paper());
+        var first = approvedOrder(order("C9", "21", "MAIN", paperLine("28", "1")));
+        var second = approvedOrder(order("C9", "21", "MAIN", paperLine("5", "1")));
+        var stock = get(ORDERS + "/" + second + "/checks").body().path("stock").get(0);
+        assertEquals(List.of("5", "30", "28", "2", "3"), List.of("needed", "onHand", "reserved", "free", "missing").stream().map(f -> stock.path(f).decimalValue().stripTrailingZeros().toPlainString()).toList());
+        assertEquals("33", get("inv/balances?itemCode=PAPER").body().get(0).path("reserved").decimalValue().stripTrailingZeros().toPlainString());
+        var waiting = DELIVERIES + "/" + created(DELIVERIES, delivery(second, "21", "1 5")).text("id");
+        assertEquals("PAPER: 30 in stock, but 28 is reserved for orders approved earlier.", approve("checker", waiting).text("postingError"));
+        expect(200, "maker", "POST", ORDERS + "/" + first + "/close", null);
+        assertNotNull(expect(200, "checker", "POST", waiting + "/post", null).text("postedAt"));
+
+        var big = created(ORDERS, order("C9", "22", null, serviceLine("4000", "1", "3000"))).text("id");
+        var credit = get(ORDERS + "/" + big + "/checks").body().path("credit");
+        assertEquals(List.of("3000", "500", "5", "3000", "3505", "500"), List.of("limit", "owes", "otherOrders", "thisOrder", "wouldOwe", "overdue").stream()
+            .map(f -> credit.path(f).decimalValue().stripTrailingZeros().toPlainString()).toList());
+        assertEquals(LocalDate.of(2026, 12, 1).until(today, java.time.temporal.ChronoUnit.DAYS), credit.path("daysLate").asLong());
+        assertTrue(credit.path("overLimit").asBoolean() && !credit.path("tooLate").asBoolean());
+        var approve = ORDERS + "/" + big + "/approve";
+        refused(422, "sales.credit_stopped", "checker", "POST", approve, null);
+        refused(400, "sales.credit_reason_required", "checker", "POST", approve, "{'allowOverCredit':true}");
+        assertEquals("Would owe 3,505.00, at most 3,000.00 is allowed.",
+            expect(200, "checker", "POST", approve, "{'allowOverCredit':true,'remarks':'Pays on Friday'}").text("creditException"));
+        assertTrue(sqlRefused("UPDATE sales.sales_orders SET credit_exception = NULL WHERE credit_exception IS NOT NULL"));
+        delivered(big, "22", "1 1");
+        created(INVOICES, invoice(big, "22", "1 1")); // over the limit, but it went out
+        var late = new CustomerStanding(null, BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ONE, BigDecimal.TEN, 31, 30);
+        assertEquals("The oldest unpaid invoice is 31 days late, 10.00 in all.", late.reason());
+        assertTrue(late.tooLate() && !late.overLimit() && !late.isGood());
     }
 
     private void keptByTheDatabase() throws Exception {

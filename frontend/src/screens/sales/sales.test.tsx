@@ -66,6 +66,7 @@ const order: SalesOrder = {
   changedBy: "ann",
   changedAt: "2026-12-01T08:00:00Z",
   lines: [line],
+  creditException: null,
 };
 const delivery = {
   id: "d1",
@@ -214,6 +215,55 @@ it("shows a refused return with why, and books it again", async () => {
   expect(screen.getAllByText("Cannot be sold again")).not.toHaveLength(0);
   await user.click(screen.getByRole("button", { name: /again/i }));
   await waitFor(() => expect(sent("POST /api/v1/sales/returns/r1/post")).toBeDefined());
+});
+
+it("stops an order over the credit limit until someone who may allow it gives a reason", async () => {
+  const user = userEvent.setup();
+  params = { id: "o1" };
+  permissions = ["sales.orders.approve"];
+  answers({
+    ...lists,
+    [`${ordersPath}/o1`]: { ...order, status: "Pending", createdBy: "bob", changedBy: "bob" },
+    [`${ordersPath}/o1/checks`]: {
+      credit: {
+        limit: 10000,
+        owes: 4000,
+        otherOrders: 0,
+        thisOrder: 9280,
+        wouldOwe: 13280,
+        overdue: 4000,
+        daysLate: 45,
+        daysAllowed: 30,
+        overLimit: true,
+        tooLate: true,
+        reason: "Would owe 13,280.00, at most 10,000.00 is allowed.",
+      },
+      stock: [{ itemCode: "SODA", needed: 100, onHand: 120, reserved: 50, free: 70, missing: 30 }],
+    },
+    "POST /api/v1/sales/sales-orders/o1/approve": order,
+  });
+  const { unmount } = show(<OrderScreen />);
+  expect(await screen.findByText(/owes 3,280.00 KES more than the limit/)).toBeVisible();
+  expect(screen.getByText(/45 days late; 30 are allowed/)).toBeVisible();
+  expect(
+    screen.getByText("Soda 500ml: 100 needed, 120 in stock, 50 of it reserved for orders approved earlier."),
+  ).toBeVisible();
+  expect(screen.getByText(/or the customer pays first/)).toBeVisible();
+  unmount();
+
+  permissions.push("sales.credit.override");
+  show(<OrderScreen />);
+  await screen.findByText(/You may approve it all the same/);
+  await user.click(screen.getByRole("button", { name: "Approve" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByRole("textbox", { name: /Reason/ }), "Pays on Friday");
+  await user.click(dialog.getByRole("button", { name: "Approve" }));
+  await waitFor(() =>
+    expect(sent("POST /api/v1/sales/sales-orders/o1/approve")).toMatchObject({
+      remarks: "Pays on Friday",
+      allowOverCredit: true,
+    }),
+  );
 });
 
 it("tells how far an order is, and what can still be done with it", () => {

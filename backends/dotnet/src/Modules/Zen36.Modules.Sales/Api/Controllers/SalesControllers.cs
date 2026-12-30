@@ -22,6 +22,12 @@ public sealed class SalesOrdersController(ISellingService purchasing) : ApiContr
     public async Task<ActionResult<SalesOrderDto>> Get(Guid id, CancellationToken cancellationToken) =>
         Respond(await purchasing.GetOrderAsync(id, cancellationToken));
 
+    /// <summary>The customer's credit and the stock for this order.</summary>
+    [RequirePermission("sales.orders.view")]
+    [HttpGet("{id:guid}/checks")]
+    public async Task<ActionResult<SalesOrderChecksDto>> Checks(Guid id, CancellationToken cancellationToken) =>
+        Respond(await purchasing.CheckOrderAsync(id, cancellationToken));
+
     [RequirePermission("sales.orders.edit")]
 
     [HttpPost]
@@ -40,7 +46,7 @@ public sealed class SalesOrdersController(ISellingService purchasing) : ApiContr
     [RequirePermission("sales.orders.approve")]
 
     [HttpPost("{id:guid}/approve")]
-    public async Task<ActionResult<SalesOrderDto>> Approve(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
+    public async Task<ActionResult<SalesOrderDto>> Approve(Guid id, ApproveSalesOrderRequest? request, CancellationToken cancellationToken) =>
         Respond(await purchasing.ApproveOrderAsync(id, request, cancellationToken));
 
     [RequirePermission("sales.orders.approve")]

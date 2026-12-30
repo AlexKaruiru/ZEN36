@@ -18,7 +18,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** The 41 sales routes of the contract, the same as the controllers of Zen36.Modules.Sales. */
+/** The 42 sales routes of the contract, the same as the controllers of Zen36.Modules.Sales. */
 public final class SalesControllers {
 
     private SalesControllers() { }
@@ -148,6 +148,11 @@ public final class SalesControllers {
         @RequirePermission("sales.orders.view")
         public SalesOrderDto get(@PathVariable UUID id) { return selling.getOrder(id); }
 
+        /** The customer's credit and the stock for this order. */
+        @GetMapping("/{id}/checks")
+        @RequirePermission("sales.orders.view")
+        public SalesOrderChecksDto checks(@PathVariable UUID id) { return selling.checkOrder(id); }
+
         @PostMapping
         @ResponseStatus(HttpStatus.CREATED)
         @RequirePermission("sales.orders.edit")
@@ -160,7 +165,7 @@ public final class SalesControllers {
 
         @PostMapping("/{id}/approve")
         @RequirePermission("sales.orders.approve")
-        public SalesOrderDto approve(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest request) { return selling.approveOrder(id, request); }
+        public SalesOrderDto approve(@PathVariable UUID id, @RequestBody(required = false) ApproveSalesOrderRequest request) { return selling.approveOrder(id, request); }
 
         @PostMapping("/{id}/reject")
         @RequirePermission("sales.orders.approve")

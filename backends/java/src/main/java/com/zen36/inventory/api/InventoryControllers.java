@@ -189,7 +189,7 @@ public final class InventoryControllers {
         @GetMapping("/balances")
         @RequirePermission("inv.stock.view")
         public List<StockBalanceDto> balances(@RequestParam(required = false) String itemCode, @RequestParam(required = false) String warehouseCode,
-                                              @RequestParam(defaultValue = "false") boolean includeZero) { return stock.balances(itemCode, warehouseCode, includeZero); }
+                                              @RequestParam(defaultValue = "false") boolean includeZero) { return stock.balancesAndReserved(itemCode, warehouseCode, includeZero); }
 
         /** Batches on hand per warehouse, those that expire first at the top. */
         @GetMapping("/batches")

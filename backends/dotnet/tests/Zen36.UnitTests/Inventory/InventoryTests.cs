@@ -31,7 +31,7 @@ public sealed class InventoryTests
     }
 
     private StockService Stock => new(
-        store, store, store, store, ledger, ledger, store, new User("checker"), new Clock(), policy, new Options(), new CreateStockDocumentRequestValidator());
+        store, store, [], store, store, ledger, ledger, store, new User("checker"), new Clock(), policy, new Options(), new CreateStockDocumentRequestValidator());
 
     private static CreateStockDocumentRequest Doc(StockDocumentKind kind, decimal quantity, decimal? unitCost = null, string? contra = null, string? to = null, int day = 0) =>
         new(kind, Day.AddDays(day), "MAIN", to, contra, null, null, [new StockDocumentLineRequest("paper", quantity, unitCost)]);

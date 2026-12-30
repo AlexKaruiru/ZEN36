@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Inventory.Contracts;
 using Zen36.Modules.Sales.Application.Interfaces;
 using Zen36.Modules.Sales.Application.Services;
 using Zen36.Modules.Sales.Domain;
@@ -24,7 +25,7 @@ public sealed class SalesModule : IModule
     public IReadOnlyList<string> Permissions =>
     [
         "sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit",
-        "sales.deliveries.approve", "sales.invoices.create", "sales.prices.edit",
+        "sales.deliveries.approve", "sales.invoices.create", "sales.prices.edit", "sales.credit.override",
     ];
 
     /// <inheritdoc />
@@ -32,6 +33,7 @@ public sealed class SalesModule : IModule
     [
         Setting.Approval(SalesQuote.RecordType), Setting.Approval(SalesOrder.RecordType), Setting.Approval(Delivery.RecordType), Setting.Approval(SalesReturn.RecordType),
         Setting.Account("Sales:CostOfSalesAccountCode", "Expense"),
+        Setting.Flag("Sales:CheckCredit", true), Setting.Number("Sales:OverdueDaysAllowed", 30, 0, 3650), Setting.Flag("Sales:ReserveStock", true),
     ];
 
     /// <inheritdoc />
@@ -53,6 +55,8 @@ public sealed class SalesModule : IModule
         services.AddScoped<IQuoteRepository, EfQuoteRepository>();
         services.AddScoped<IPriceRepository, EfPriceRepository>();
         services.AddScoped<SaleLineChecks>();
+        services.AddScoped<OrderChecks>();
+        services.AddScoped<IStockReservations, OrderReservations>();
         services.AddScoped<SalesChoicesService>();
         services.AddScoped<IPriceService, PriceService>();
         services.AddScoped<IQuoteService, QuoteService>();

@@ -102,6 +102,14 @@ public final class SalesErrors {
 
     public static Error invoiceNotFound(UUID id) { return Error.notFound("sales.invoice_not_found", "Sales invoice " + id + " was not found."); }
 
+    public static final Error CREDIT_NOT_ALLOWED = Error.forbidden("sales.credit_not_allowed", "You may not approve an order for a customer who owes too much or pays too late.");
+
+    public static final Error CREDIT_REASON_REQUIRED = Error.validation("sales.credit_reason_required", "Say in the remarks why this customer may order all the same.");
+
+    public static Error creditStopped(String customer, String reason) {
+        return Error.rule("sales.credit_stopped", customer + ": " + reason + " Someone with the right to allow it can approve the order anyway.");
+    }
+
     public static Error notPostable(String number) { return Error.conflict("sales.not_postable", number + " is not approved or is already posted."); }
 
     public static Error postingFailed(String number, String reason) { return Error.rule("sales.posting_failed", number + " is approved but inventory refused it (e.g. not enough stock): " + reason + " Fix the cause, then post again."); }

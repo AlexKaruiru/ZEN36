@@ -15,6 +15,7 @@ import { type SalesOrder, sellingApi } from "@/lib/api/sales/selling";
 import { markOf } from "@/lib/documents/approval";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { allowCredit, OrderChecksCard, useOrderChecks } from "./order-checks";
 import { orderPaper } from "./papers";
 import { CustomerName } from "./pickers";
 import {
@@ -87,6 +88,8 @@ function OrderPage({ order }: { order: SalesOrder }) {
   const mayEdit = useCan("sales.orders.edit");
   const mayDeliver = useCan("sales.deliveries.edit");
   const mayInvoice = useCan("sales.invoices.create");
+  const checks = useOrderChecks(order);
+  const overCredit = useCan(allowCredit) && !!checks?.credit?.reason;
 
   return (
     <>
@@ -116,9 +119,10 @@ function OrderPage({ order }: { order: SalesOrder }) {
               name={order.number}
               record={order}
               permission="sales.orders.approve"
-              effect={msg("so.approveEffect")}
-              approve={(remarks) => sellingApi.decideOrder(order, "approve", remarks)}
-              reject={(remarks) => sellingApi.decideOrder(order, "reject", remarks)}
+              effect={msg(overCredit ? "so.credit.approveEffect" : "so.approveEffect")}
+              reasonToApprove={overCredit}
+              approve={(remarks) => sellingApi.approveOrder(order, remarks, overCredit)}
+              reject={(remarks) => sellingApi.rejectOrder(order, remarks)}
               refresh={[["sales"]]}
             />
             {mayEdit && isOpen(order) && (
@@ -165,11 +169,13 @@ function OrderPage({ order }: { order: SalesOrder }) {
                   value: `${formatMoney(order.netTotal)} ${order.currencyCode}`,
                 },
                 ...approvalFacts(order),
+                { label: msg("so.credit.exception"), value: order.creditException, wide: true },
                 { label: msg("doc.notes"), value: order.notes, wide: true },
               ]}
             />
           </CardBody>
         </Card>
+        <OrderChecksCard order={order} checks={checks} />
         <DataTable
           label={msg("order.lines")}
           columns={columnsOf(order)}

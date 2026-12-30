@@ -100,7 +100,7 @@ public class ReceivablesService implements Receivables {
     public InvoiceDto correctInvoice(UUID id, CreateInvoiceRequest r) { return save(id, r); }
 
     private InvoiceDto save(UUID correctId, CreateInvoiceRequest r) {
-        return InvoiceDto.of(save(correctId, null, r.customerCode(), r.invoiceDate(), r.reference(), r.description(),
+        return InvoiceDto.of(save(correctId, null, false, r.customerCode(), r.invoiceDate(), r.reference(), r.description(),
             r.lines().stream().map(l -> new Input(l.description(), l.incomeAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList()));
     }
 
@@ -130,13 +130,12 @@ public class ReceivablesService implements Receivables {
             }).sorted(java.util.Comparator.comparing(AgingRowDto::customerCode)).toList();
     }
 
-    private ArInvoice save(UUID correctId, String sourceModule, String customerCode, LocalDate invoiceDate, String reference, String description, List<Input> input) {
+    private ArInvoice save(UUID correctId, String sourceModule, boolean creditChecked, String customerCode, LocalDate invoiceDate, String reference, String description, List<Input> input) {
         var customer = findCustomer(customerCode);
         var currency = SetupServices.currency(store, customer.getCurrencyCode());
         var lines = documents.price(input, currency, LedgerErrors::invoiceLineInvalid);
-        if (customer.getCreditLimit() != null) {
-            var open = store.list(ArInvoice.class, "select i from ArInvoice i where i.customerId = ?1 and i.status in ?2 and i.amountPaid < i.grossTotal", customer.getId(),
-                List.of(ApprovalStatus.Pending, ApprovalStatus.Approved)).stream().filter(i -> !i.getId().equals(correctId)).toList();
+        if (customer.getCreditLimit() != null && !creditChecked) {
+            var open = unpaid(customer).stream().filter(i -> !i.getId().equals(correctId)).toList();
             var wouldOwe = Rules.sum(open, ArInvoice::outstanding).add(Rules.sum(lines, l -> l.net().add(l.tax())));
             if (wouldOwe.compareTo(customer.getCreditLimit()) > 0) {
                 throw LedgerErrors.creditLimitExceeded(customer.getCode(), customer.getCreditLimit(), wouldOwe).toException();
@@ -292,9 +291,27 @@ public class ReceivablesService implements Receivables {
 
     @Override
     public InvoiceCreated createInvoice(CreateInvoiceCommand c) {
-        var invoice = save(null, c.sourceModule(), c.customerCode(), c.invoiceDate(), c.reference(), c.description(),
+        var invoice = save(null, c.sourceModule(), c.creditChecked(), c.customerCode(), c.invoiceDate(), c.reference(), c.description(),
             c.lines().stream().map(l -> new Input(l.description(), l.incomeAccountCode(), l.quantity(), l.unitPrice(), l.taxCode())).toList());
         return new InvoiceCreated(invoice.getId(), invoice.getNumber(), invoice.getGrossTotal(), invoice.isPosted());
+    }
+
+    /** Those waiting for approval included. */
+    private List<ArInvoice> unpaid(Customer customer) {
+        return store.list(ArInvoice.class, "select i from ArInvoice i where i.customerId = ?1 and i.status in ?2 and i.amountPaid < i.grossTotal", customer.getId(),
+            List.of(ApprovalStatus.Pending, ApprovalStatus.Approved));
+    }
+
+    @Override
+    public CustomerCredit credit(String customerCode) {
+        var customer = store.byCode(Customer.class, Rules.code(customerCode));
+        if (customer == null) {
+            return null;
+        }
+        var unpaid = unpaid(customer);
+        var late = unpaid.stream().filter(i -> i.isPosted() && i.getDueDate().isBefore(BusinessTime.today())).toList();
+        return new CustomerCredit(customer.getCreditLimit(), Rules.sum(unpaid, ArInvoice::outstanding), Rules.sum(late, ArInvoice::outstanding),
+            late.stream().map(ArInvoice::getDueDate).min(java.util.Comparator.naturalOrder()).orElse(null));
     }
 
     @Override

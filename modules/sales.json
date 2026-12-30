@@ -4,7 +4,7 @@
   "alwaysOn": false,
   "dependsOn": ["core", "fin", "inv"],
   "dbSchema": "sales",
-  "permissions": ["sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit", "sales.deliveries.approve", "sales.invoices.create", "sales.prices.edit"],
+  "permissions": ["sales.orders.view", "sales.orders.edit", "sales.orders.approve", "sales.deliveries.edit", "sales.deliveries.approve", "sales.invoices.create", "sales.prices.edit", "sales.credit.override"],
   "menus": [
     { "id": "sales.quotes", "label": "menu.sales.quotes", "route": "/sales/quotes" },
     { "id": "sales.orders", "label": "menu.sales.orders", "route": "/sales/sales-orders" },

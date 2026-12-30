@@ -24,6 +24,8 @@ interface ApprovalActionsProps {
   sendBack?: (remarks: string | null) => Promise<unknown>;
   /** What rejecting does; the default is for documents, which cannot be changed. */
   rejectEffect?: string;
+  /** Approving needs a reason too: something is wrong and the approver lets it pass. */
+  reasonToApprove?: boolean;
   /** False when the backend keeps no remarks with an approval. */
   remarksOnApprove?: boolean;
   /** "sm" inside a table. */
@@ -49,6 +51,7 @@ export function ApprovalActions({
   reject,
   sendBack,
   rejectEffect = msg("approval.rejectBody"),
+  reasonToApprove = false,
   remarksOnApprove = true,
   size,
   refresh,
@@ -64,6 +67,7 @@ export function ApprovalActions({
   }
   if (!allowed) return null;
   const approving = deciding === "approve";
+  const reasonNeeded = !approving || reasonToApprove;
   const { ask, act, done } = texts[deciding ?? "approve"];
   const effects = { approve: effect, reject: rejectEffect, return: msg("approval.returnBody") };
   const actions = { approve, reject, return: sendBack ?? reject };
@@ -108,7 +112,7 @@ export function ApprovalActions({
           onDone={() => toast.success(msg(done, { name }))}
         >
           {(!approving || remarksOnApprove) && (
-            <Field label={msg(approving ? "approval.remarks" : "approval.reason")} required={!approving}>
+            <Field label={msg(reasonNeeded ? "approval.reason" : "approval.remarks")} required={reasonNeeded}>
               <Textarea value={remarks} maxLength={500} onChange={(e) => setRemarks(e.target.value)} />
             </Field>
           )}

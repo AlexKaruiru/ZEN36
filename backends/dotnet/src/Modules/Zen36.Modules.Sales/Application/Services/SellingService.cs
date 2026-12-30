@@ -16,13 +16,13 @@ namespace Zen36.Modules.Sales.Application.Services;
 /// source key); invoices become AR invoices through <see cref="IReceivablesService"/> (found again by our SIV number as
 /// reference, if our own save was lost). No distributed transactions.
 /// </summary>
-// Not yet: credit-limit check on the order,
-// invoicing straight from an order without a delivery (services), drop-ship.
+// Not yet: invoicing straight from an order without a delivery (services), drop-ship.
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class SellingService(
     ISalesRepository store,
     IReceivablesService receivables,
     SaleLineChecks checks,
+    OrderChecks orderChecks,
     IPriceService prices,
     IQuoteRepository quotes,
     IStockIssuing issuing,
@@ -138,14 +138,59 @@ public sealed class SellingService(
                 await unitOfWork.SaveChangesAsync(ct); // before it can be approved by policy: lines change only while it waits
             }
 
-            order.ApplyApprovalPolicy(approvals, SalesOrder.RecordType, currentUser, clock.UtcNow);
+            // Where nobody has to approve, an order the customer has no credit for still waits for someone who may allow it.
+            await unitOfWork.LockAsync(CreditLock(order), ct);
+            if (await orderChecks.StandingAsync(order, ct) is null or { IsGood: true })
+            {
+                order.ApplyApprovalPolicy(approvals, SalesOrder.RecordType, currentUser, clock.UtcNow);
+            }
+
             await unitOfWork.SaveChangesAsync(ct);
             return order.ToDto();
         }, cancellationToken);
     }
 
-    public Task<Result<SalesOrderDto>> ApproveOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
-        WithOrderAsync(id, o => o.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt), cancellationToken);
+    public async Task<Result<SalesOrderChecksDto>> CheckOrderAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await store.GetOrderAsync(id, false, cancellationToken) is not { } order)
+        {
+            return SalesErrors.OrderNotFound(id);
+        }
+
+        var standing = await orderChecks.StandingAsync(order, cancellationToken);
+        return new SalesOrderChecksDto(standing?.ToDto(), (await orderChecks.StockAsync(order, cancellationToken)).Select(s => s.ToDto()).ToList());
+    }
+
+    /// <summary>Checks the customer's credit first: over it, only someone who may allow it approves, and says why.</summary>
+    public Task<Result<SalesOrderDto>> ApproveOrderAsync(Guid id, ApproveSalesOrderRequest? request, CancellationToken cancellationToken) =>
+        WithOrderAsync(id, async (order, ct) =>
+        {
+            await unitOfWork.LockAsync(CreditLock(order), ct); // two orders of one customer: the second sees the first
+            var standing = order.Status == ApprovalStatus.Pending ? await orderChecks.StandingAsync(order, ct) : null;
+            if (standing is { IsGood: false })
+            {
+                if (request is not { AllowOverCredit: true })
+                {
+                    return SalesErrors.CreditStopped(order.CustomerName, standing.Reason);
+                }
+
+                if (!currentUser.HasPermission("sales.credit.override"))
+                {
+                    return SalesErrors.CreditNotAllowed;
+                }
+
+                if (string.IsNullOrWhiteSpace(request.Remarks))
+                {
+                    return SalesErrors.CreditReasonRequired;
+                }
+
+                order.AllowCredit(standing);
+            }
+
+            return order.Approve(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt);
+        }, cancellationToken);
+
+    private static string CreditLock(SalesOrder order) => "sales.credit:" + order.CustomerCode;
 
     public Task<Result<SalesOrderDto>> RejectOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
         WithOrderAsync(id, o => o.Reject(currentUser, request?.Remarks, clock.UtcNow, request?.ChangedAt), cancellationToken);
@@ -268,7 +313,7 @@ public sealed class SellingService(
                     new CreateArInvoiceCommand(
                         order.CustomerCode, invoice.InvoiceDate, number, $"Sales order {order.Number}",
                         invoice.ArLines(order).Select(l => new ArInvoiceLineInput(l.Description, l.Account, l.Quantity, l.UnitPrice, l.TaxCode)).ToList(),
-                        SourceModule),
+                        SourceModule, CreditChecked: true), // on the order; what was delivered must be billed
                     ct);
                 if (booked.IsFailure)
                 {
@@ -312,6 +357,13 @@ public sealed class SellingService(
                 return costOfSales.Error;
             }
 
+            if (await orderChecks.PromisedToOthersAsync(order, delivery, ct) is { } promised)
+            {
+                delivery.MarkPostingFailed(promised);
+                await unitOfWork.SaveChangesAsync(ct);
+                return Result.Success();
+            }
+
             var delivered = await issuing.IssueAsync(
                 new IssueStockCommand(
                     delivery.SourceKey, SourceModule, delivery.VerifiedBy ?? currentUser.UserName ?? "system", delivery.Date, delivery.WarehouseCode!, costOfSales.Value,
@@ -340,6 +392,9 @@ public sealed class SellingService(
     }
 
     private Task<Result<SalesOrderDto>> WithOrderAsync(Guid id, Func<SalesOrder, Result> change, CancellationToken cancellationToken) =>
+        WithOrderAsync(id, (order, _) => Task.FromResult(change(order)), cancellationToken);
+
+    private Task<Result<SalesOrderDto>> WithOrderAsync(Guid id, Func<SalesOrder, CancellationToken, Task<Result>> change, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync<SalesOrderDto>(async ct =>
         {
             await unitOfWork.LockAsync<SalesOrder>([id], ct);
@@ -349,7 +404,7 @@ public sealed class SellingService(
                 return SalesErrors.OrderNotFound(id);
             }
 
-            var done = change(order);
+            var done = await change(order, ct);
             if (done.IsFailure)
             {
                 return done.Error;

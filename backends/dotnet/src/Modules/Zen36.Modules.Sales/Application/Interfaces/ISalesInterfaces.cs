@@ -10,6 +10,12 @@ public interface ISalesRepository
 
     Task<SalesOrder?> GetOrderAsync(Guid id, bool track, CancellationToken cancellationToken);
 
+    /// <summary>The customer's approved orders with something left to invoice.</summary>
+    Task<IReadOnlyList<SalesOrder>> ListUnbilledOrdersAsync(string customerCode, CancellationToken cancellationToken);
+
+    /// <summary>What approved, open orders still have to deliver from stock.</summary>
+    Task<IReadOnlyList<PromisedStock>> ListPromisedAsync(CancellationToken cancellationToken);
+
     void Add(SalesOrder order);
 
     Task<IReadOnlyList<Delivery>> ListDeliveriesAsync(Guid? orderId, CancellationToken cancellationToken);
@@ -62,6 +68,9 @@ public interface ISalesUnitOfWork
     /// <summary>Next gap-free number in a series. Call inside a transaction.</summary>
     Task<long> NextNumberAsync(string series, CancellationToken cancellationToken);
 
+    /// <summary>One at a time for everything that uses this name, until the transaction ends.</summary>
+    Task LockAsync(string name, CancellationToken cancellationToken);
+
     /// <summary>Row-locks (FOR UPDATE, in id order) until the transaction ends. Load the rows after locking.</summary>
     Task LockAsync<TEntity>(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
         where TEntity : class;
@@ -73,11 +82,14 @@ public interface ISellingService
 
     Task<Result<SalesOrderDto>> GetOrderAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>The customer's credit and the stock for an order, before someone approves or delivers it.</summary>
+    Task<Result<SalesOrderChecksDto>> CheckOrderAsync(Guid id, CancellationToken cancellationToken);
+
     Task<Result<SalesOrderDto>> CreateOrderAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken);
 
     Task<Result<SalesOrderDto>> CorrectOrderAsync(Guid id, CreateSalesOrderRequest request, CancellationToken cancellationToken);
 
-    Task<Result<SalesOrderDto>> ApproveOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
+    Task<Result<SalesOrderDto>> ApproveOrderAsync(Guid id, ApproveSalesOrderRequest? request, CancellationToken cancellationToken);
 
     Task<Result<SalesOrderDto>> RejectOrderAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 

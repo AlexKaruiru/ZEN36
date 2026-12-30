@@ -7,6 +7,7 @@ import static com.zen36.sharedkernel.Checks.orZero;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.inventory.application.InventoryDtos.*;
 import com.zen36.inventory.contracts.InventoryCatalog;
+import com.zen36.inventory.contracts.StockReservations;
 import com.zen36.inventory.domain.InvErrors;
 import com.zen36.inventory.domain.Item;
 import com.zen36.inventory.domain.ItemGroup;
@@ -25,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,8 +48,12 @@ public class StockQueries implements InventoryCatalog {
     public record HeldInAll(UUID itemId, BigDecimal quantity) { }
 
     private final Store store;
+    private final ObjectProvider<StockReservations> reservations;
 
-    StockQueries(Store store) { this.store = store; }
+    StockQueries(Store store, ObjectProvider<StockReservations> reservations) {
+        this.store = store;
+        this.reservations = reservations;
+    }
 
     public List<StockBalanceDto> balances(String itemCode, String warehouseCode, boolean includeZero) {
         var args = new ArrayList<Object>();
@@ -55,7 +61,14 @@ public class StockQueries implements InventoryCatalog {
         return store.list(Held.class, "select new com.zen36.inventory.application.StockQueries$Held(i.code, i.name, i.unit, w.code, b.quantity, b.value, b.lastMoveDate)"
             + " from StockBalance b join Item i on i.id = b.itemId join Warehouse w on w.id = b.warehouseId where 1 = 1" + where + (includeZero ? "" : " and b.quantity <> 0")
             + " order by i.code, w.code", args.toArray()).stream()
-            .map(h -> new StockBalanceDto(h.itemCode(), h.itemName(), h.unit(), h.warehouseCode(), h.quantity(), h.value(), average(h), h.lastMoveDate())).toList();
+            .map(h -> new StockBalanceDto(h.itemCode(), h.itemName(), h.unit(), h.warehouseCode(), h.quantity(), h.value(), average(h), h.lastMoveDate(), BigDecimal.ZERO)).toList();
+    }
+
+    /** The balances, with what is promised to orders. */
+    public List<StockBalanceDto> balancesAndReserved(String itemCode, String warehouseCode, boolean includeZero) {
+        var reserved = reservations.stream().flatMap(r -> r.reserved().stream()).collect(Collectors.toMap(r -> List.of(r.itemCode(), r.warehouseCode()), r -> r.quantity(), BigDecimal::add));
+        return balances(itemCode, warehouseCode, includeZero).stream().map(b -> new StockBalanceDto(b.itemCode(), b.itemName(), b.unit(), b.warehouseCode(), b.quantity(), b.value(),
+            b.averageCost(), b.lastMoveDate(), orZero(reserved.get(List.of(b.itemCode(), b.warehouseCode()))))).toList();
     }
 
     /** Stock card: every movement of the item, with the balance after each. */

@@ -319,6 +319,8 @@ public sealed class HealthcareTests
 
         public Task<CustomerInfo?> GetCustomerAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerInfo?>(null);
 
+        public Task<CustomerCredit?> GetCreditAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerCredit?>(null);
+
         public Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken) => Task.FromResult(Existing.GetValueOrDefault(reference));
 
         /// <summary>What finance did, by reference.</summary>

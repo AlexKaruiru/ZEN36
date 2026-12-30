@@ -4219,17 +4219,32 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/sales/sales-orders/{id}/checks:
+    get:
+      tags: [sales]
+      operationId: checkSalesOrder
+      summary: The customer's credit and the stock for this order, to look at before it is approved or delivered.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesOrderChecksDto" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/sales/sales-orders/{id}/approve:
     post:
       tags: [sales]
       operationId: approveSalesOrder
+      summary: Refused (422 sales.credit_stopped) when the customer would owe more than the credit limit or pays too late, unless allowOverCredit is sent by someone with sales.credit.override, with remarks. Off with the setting Sales:CheckCredit.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: false
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+            schema: { $ref: "#/components/schemas/ApproveSalesOrderRequest" }
       responses:
         "200":
           description: OK.
@@ -14022,7 +14037,7 @@ components:
         lines: { type: array, items: { $ref: "#/components/schemas/StockDocumentLineDto" } }
     StockBalanceDto:
       type: object
-      required: [itemCode, itemName, unit, warehouseCode, quantity, value, averageCost, lastMoveDate]
+      required: [itemCode, itemName, unit, warehouseCode, quantity, value, averageCost, lastMoveDate, reserved]
       properties:
         itemCode: { type: string }
         itemName: { type: string }
@@ -14032,6 +14047,7 @@ components:
         value: { type: number }
         averageCost: { type: number }
         lastMoveDate: { type: [string, "null"], format: date }
+        reserved: { type: number, description: "Promised to approved sales orders and not delivered yet." }
     StockMoveDto:
       type: object
       required: [date, documentId, documentNumber, kind, warehouseCode, quantity, value, quantityAfter, valueAfter]
@@ -14554,9 +14570,47 @@ components:
         delivered: { type: number }
         invoiced: { type: number }
         returned: { type: number, description: "Came back before it was invoiced; still to invoice = delivered - returned - invoiced." }
+    ApproveSalesOrderRequest:
+      type: object
+      properties:
+        remarks: { type: [string, "null"], maxLength: 500 }
+        changedAt: { type: [string, "null"], format: date-time, description: "Of the record as the checker saw it; refused (409) when it was corrected since." }
+        allowOverCredit: { type: boolean, default: false, description: "Approve although the customer owes too much or pays too late. Needs sales.credit.override and remarks." }
+    SalesOrderChecksDto:
+      type: object
+      required: [credit, stock]
+      properties:
+        credit: { oneOf: [{ $ref: "#/components/schemas/OrderCreditDto" }, { type: "null" }], description: "Null when the company does not check credit." }
+        stock: { type: array, items: { $ref: "#/components/schemas/OrderStockDto" }, description: "What still has to be delivered, by item." }
+    OrderCreditDto:
+      type: object
+      description: In the customer's currency, tax included.
+      required: [limit, owes, otherOrders, thisOrder, wouldOwe, overdue, daysLate, daysAllowed, overLimit, tooLate, reason]
+      properties:
+        limit: { type: [number, "null"], description: "Null: no limit." }
+        owes: { type: number, description: "Unpaid invoices, those waiting for approval included." }
+        otherOrders: { type: number, description: "Approved orders not invoiced yet." }
+        thisOrder: { type: number }
+        wouldOwe: { type: number }
+        overdue: { type: number }
+        daysLate: { type: integer, description: "Of the oldest unpaid invoice; 0 when nothing is late." }
+        daysAllowed: { type: integer }
+        overLimit: { type: boolean }
+        tooLate: { type: boolean }
+        reason: { type: [string, "null"], description: "Why it is stopped; null when it is not." }
+    OrderStockDto:
+      type: object
+      required: [itemCode, needed, onHand, reserved, free, missing]
+      properties:
+        itemCode: { type: string }
+        needed: { type: number }
+        onHand: { type: number, description: "In the order's warehouse; what has expired is not counted." }
+        reserved: { type: number, description: "For orders approved before this one." }
+        free: { type: number }
+        missing: { type: number }
     SalesOrderDto:
       type: object
-      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, quoteId, quoteNumber, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
+      required: [id, number, customerCode, customerName, currencyCode, orderDate, expectedDate, warehouseCode, reference, notes, quoteId, quoteNumber, state, netTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines, creditException]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [SO-000001] }
@@ -14580,6 +14634,7 @@ components:
         createdAt: { type: string, format: date-time }
         changedBy: { type: [string, "null"], description: "Who entered the last change; someone else must approve it. Null on records decided before this was kept." }
         changedAt: { type: string, format: date-time, description: "Send it back with a decision: which version was looked at." }
+        creditException: { type: [string, "null"], description: "What was wrong with the customer's credit when the order was approved all the same." }
         lines: { type: array, items: { $ref: "#/components/schemas/SalesOrderLineDto" } }
     DeliveryLineRequest:
       type: object

@@ -597,6 +597,8 @@ public sealed class EducationTests
 
         public Task<CustomerInfo?> GetCustomerAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerInfo?>(null);
 
+        public Task<CustomerCredit?> GetCreditAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerCredit?>(null);
+
         public Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken) =>
             Task.FromResult(Invoices.FirstOrDefault(i => i.CustomerCode == customerCode && i.Reference == reference) is { } i
                 ? new ExistingArInvoice(Guid.NewGuid(), "INV-OLD", i.Lines.Sum(l => l.Quantity * l.UnitPrice), false)

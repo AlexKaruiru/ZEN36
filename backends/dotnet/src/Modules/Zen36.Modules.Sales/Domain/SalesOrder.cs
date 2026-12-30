@@ -54,6 +54,9 @@ public sealed class SalesOrder : ApprovableEntity
 
     public OrderState State { get; private set; } = OrderState.Open;
 
+    /// <summary>What was wrong with the customer's credit when someone approved the order all the same; null: nothing, or not checked.</summary>
+    public string? CreditException { get; private set; }
+
     public decimal NetTotal { get; private set; }
 
     public IReadOnlyList<SalesOrderLine> Lines => _lines;
@@ -157,6 +160,22 @@ public sealed class SalesOrder : ApprovableEntity
         MarkEdited();
         return Result.Success();
     }
+
+    /// <summary>The approver saw that the customer owes too much or pays too late, and lets the order go on.</summary>
+    public void AllowCredit(CustomerStanding standing) => CreditException = standing.Reason;
+
+    /// <summary>What still has to be invoiced, tax included. A tax code that is no longer in use counts as no tax.</summary>
+    /// <param name="rates">Percent by tax code.</param>
+    public decimal Unbilled(IReadOnlyDictionary<string, decimal> rates, int decimals) => _lines.Sum(l =>
+    {
+        var quantity = State switch { OrderState.Open => l.Quantity - l.Returned - l.Invoiced, OrderState.Closed => l.ToInvoice, _ => 0 };
+        var rate = l.TaxCode is not null && rates.TryGetValue(l.TaxCode, out var r) ? r : 0;
+        return decimal.Round(quantity * l.UnitPrice * (1 + (rate / 100)), decimals, MidpointRounding.AwayFromZero);
+    });
+
+    /// <summary>Was it approved after that other order (or is it not approved yet)? Who is first gets the stock.</summary>
+    public bool ComesAfter(DateTimeOffset otherApprovedAt, string otherNumber) =>
+        Status != ApprovalStatus.Approved || VerifiedAt is not { } mine || mine > otherApprovedAt || (mine == otherApprovedAt && string.CompareOrdinal(Number, otherNumber) > 0);
 
     public Result<SalesOrderLine> Line(int lineNo) =>
         _lines.FirstOrDefault(l => l.LineNo == lineNo) is { } line ? line : SalesErrors.OrderLineNotFound(Number, lineNo);

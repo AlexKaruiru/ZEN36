@@ -1,5 +1,6 @@
 package com.zen36.sales.application;
 
+import static com.zen36.sharedkernel.Checks.clean;
 import static com.zen36.sharedkernel.Checks.code;
 
 import com.zen36.infrastructure.auditing.ApprovalDecisionRequest;
@@ -8,6 +9,7 @@ import com.zen36.infrastructure.auditing.ApprovalStatus;
 import com.zen36.infrastructure.persistence.DocumentNumbers;
 import com.zen36.infrastructure.persistence.OwnTransaction;
 import com.zen36.infrastructure.persistence.Store;
+import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
 import com.zen36.inventory.contracts.StockMovements.*;
 import com.zen36.inventory.contracts.StockMovements;
@@ -33,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Order, deliver, invoice. Deliveries take stock out once per delivery (its source key); invoices become invoices in receivables, found again by our
  * SIV number as reference if our own save was lost. Each of those commits on its own.
  */
-// Not yet: credit-limit check on the order, invoicing straight from an order without a delivery (services), drop-ship.
+// Not yet: invoicing straight from an order without a delivery (services), drop-ship.
 @Service
 @Transactional
 public class SellingService {
@@ -45,6 +47,7 @@ public class SellingService {
     private final DocumentNumbers numbers;
     private final Receivables receivables;
     private final SaleLineChecks checks;
+    private final OrderChecks orderChecks;
     private final PriceService prices;
     private final StockMovements stock;
     private final ChartOfAccounts chart;
@@ -52,12 +55,13 @@ public class SellingService {
     private final ApprovalPolicy approvals;
     private final Live<SalesOptions> options;
 
-    SellingService(Store store, DocumentNumbers numbers, Receivables receivables, SaleLineChecks checks, PriceService prices, StockMovements stock, ChartOfAccounts chart,
-                   OwnTransaction ownTransaction, ApprovalPolicy approvals, Live<SalesOptions> options) {
+    SellingService(Store store, DocumentNumbers numbers, Receivables receivables, SaleLineChecks checks, OrderChecks orderChecks, PriceService prices, StockMovements stock,
+                   ChartOfAccounts chart, OwnTransaction ownTransaction, ApprovalPolicy approvals, Live<SalesOptions> options) {
         this.store = store;
         this.numbers = numbers;
         this.receivables = receivables;
         this.checks = checks;
+        this.orderChecks = orderChecks;
         this.prices = prices;
         this.stock = stock;
         this.chart = chart;
@@ -98,7 +102,12 @@ public class SellingService {
         } else if (r.quoteId() != null) {
             order.madeFrom(QuoteService.found(store.lock(SalesQuote.class, r.quoteId()), r.quoteId()), BusinessTime.today());
         }
-        approvals.apply(order, SalesOrder.RECORD_TYPE);
+        // Where nobody has to approve, an order the customer has no credit for still waits for someone who may allow it.
+        lockCredit(order);
+        var standing = orderChecks.standing(order);
+        if (standing == null || standing.isGood()) {
+            approvals.apply(order, SalesOrder.RECORD_TYPE);
+        }
         if (existing == null) {
             store.add(order);
         }
@@ -118,7 +127,37 @@ public class SellingService {
         return customer;
     }
 
-    public SalesOrderDto approveOrder(UUID id, ApprovalDecisionRequest decision) { return change(id, o -> ApprovalDecisionRequest.approve(o, decision)); }
+    /** The customer's credit and the stock for an order, before someone approves or delivers it. */
+    @Transactional(readOnly = true)
+    public SalesOrderChecksDto checkOrder(UUID id) {
+        var order = found(store.find(SalesOrder.class, id), id);
+        return new SalesOrderChecksDto(OrderCreditDto.of(orderChecks.standing(order)), orderChecks.stock(order));
+    }
+
+    /** Checks the customer's credit first: over it, only someone who may allow it approves, and says why. */
+    public SalesOrderDto approveOrder(UUID id, ApproveSalesOrderRequest request) {
+        var r = request == null ? new ApproveSalesOrderRequest(null, null, null) : request;
+        return change(id, order -> {
+            lockCredit(order);
+            var standing = order.getStatus() == ApprovalStatus.Pending ? orderChecks.standing(order) : null;
+            if (standing != null && !standing.isGood()) {
+                if (!Boolean.TRUE.equals(r.allowOverCredit())) {
+                    throw SalesErrors.creditStopped(order.getCustomerName(), standing.reason()).toException();
+                }
+                if (!CurrentUser.get().has("sales.credit.override")) {
+                    throw SalesErrors.CREDIT_NOT_ALLOWED.toException();
+                }
+                if (clean(r.remarks()) == null) {
+                    throw SalesErrors.CREDIT_REASON_REQUIRED.toException();
+                }
+                order.allowCredit(standing);
+            }
+            ApprovalDecisionRequest.approve(order, new ApprovalDecisionRequest(r.remarks(), r.changedAt()));
+        });
+    }
+
+    /** Two orders of one customer at once: the second sees the first. */
+    private void lockCredit(SalesOrder order) { numbers.lock("sales.credit:" + order.getCustomerCode()); }
 
     public SalesOrderDto rejectOrder(UUID id, ApprovalDecisionRequest decision) { return change(id, o -> ApprovalDecisionRequest.reject(o, decision)); }
 
@@ -197,6 +236,12 @@ public class SellingService {
         String stockNumber = null;
         var lines = delivery.getLines().stream().filter(l -> l.getItemCode() != null).map(l -> new IssueLine(l.getItemCode(), l.getQuantity())).toList();
         if (!lines.isEmpty()) {
+            var promised = orderChecks.promisedToOthers(order, delivery);
+            if (promised != null) {
+                delivery.markPostingFailed(promised);
+                store.flush();
+                return;
+            }
             var command = new IssueStock(new Source(delivery.sourceKey(), SOURCE_MODULE, delivery.getVerifiedBy(), delivery.getNumber()), delivery.getDate(), delivery.getWarehouseCode(),
                 SalesAccounts.costOfSales(chart, options.get()), lines, order.getCustomerName());
             try {
@@ -256,7 +301,7 @@ public class SellingService {
             invoice.linkArInvoice(existing.invoiceId(), existing.number(), existing.grossTotal());
         } else {
             var command = new CreateInvoiceCommand(order.getCustomerCode(), invoice.getInvoiceDate(), number, "Sales order " + order.getNumber(),
-                invoice.getLines().stream().map(l -> invoiceLine(order, l.getOrderLineNo(), l.getQuantity(), l.getUnitPrice())).toList(), SOURCE_MODULE);
+                invoice.getLines().stream().map(l -> invoiceLine(order, l.getOrderLineNo(), l.getQuantity(), l.getUnitPrice())).toList(), SOURCE_MODULE, true); // credit was checked on the order; what was delivered must be billed
             var booked = ownTransaction.run(() -> receivables.createInvoice(command));
             invoice.linkArInvoice(booked.invoiceId(), booked.number(), booked.grossTotal());
         }

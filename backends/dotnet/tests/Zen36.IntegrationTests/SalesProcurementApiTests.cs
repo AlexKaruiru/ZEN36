@@ -329,6 +329,8 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
         Assert.True(await SqlRefused("DELETE FROM proc.purchase_returns"));
         Assert.True(await SqlRefused("UPDATE proc.purchase_order_lines SET returned = 0 WHERE returned > 0"));
 
+        await CreditAndReservedStock();
+
         // ---- The database keeps these as they are.
         Assert.True(await SqlRefused("UPDATE sales.sales_returns SET reason = 'x'"));
         Assert.True(await SqlRefused("UPDATE sales.sales_return_lines SET quantity = 1"));
@@ -342,6 +344,67 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
         Assert.True(await SqlRefused("UPDATE sales.sales_orders SET customer_code = 'C2'"));
         Assert.True(await SqlRefused("UPDATE sales.delivery_lines SET quantity = 1"));
         Assert.True(await SqlRefused("DELETE FROM sales.sales_invoices"));
+    }
+
+    /// <summary>Who is approved first gets the stock; over the credit limit someone has to allow it, and what went out is billed all the same.</summary>
+    private async Task CreditAndReservedStock()
+    {
+        await Expect(await Maker.PostAsJsonAsync("/api/v1/ledger/ar/customers", new
+        {
+            code = "C9", name = "Late Payer", currencyCode = "KES", receivableAccountCode = "1100", paymentTermsDays = 0, creditLimit = (decimal?)3000m, taxNumber = (string?)null,
+        }, Ct), HttpStatusCode.Created);
+        var owed = await Expect(await Maker.PostAsJsonAsync("/api/v1/ledger/ar/invoices", new
+        {
+            customerCode = "C9", invoiceDate = "2026-12-01", reference = (string?)null, description = "Old debt",
+            lines = new[] { new { description = "Work", incomeAccountCode = "4000", quantity = 1m, unitPrice = 500m, taxCode = (string?)null } },
+        }, Ct), HttpStatusCode.Created);
+        await Approve($"ledger/ar/invoices/{owed.GetProperty("id").GetGuid()}");
+
+        async Task<Guid> Order(string? item, decimal quantity, decimal price, bool approve = true)
+        {
+            var made = await Expect(await Maker.PostAsJsonAsync("/api/v1/sales/sales-orders", new
+            {
+                customerCode = "C9", orderDate = "2026-12-21", warehouseCode = item is null ? null : "MAIN",
+                lines = new[] { new { itemCode = item, incomeAccountCode = "4000", description = "Something", quantity, unitPrice = price, taxCode = (string?)null } },
+            }, Ct), HttpStatusCode.Created);
+            var id = made.GetProperty("id").GetGuid();
+            return approve ? (await Approve($"sales/sales-orders/{id}")).GetProperty("id").GetGuid() : id;
+        }
+
+        async Task<JsonElement> Checks(Guid id) => await Expect(await Maker.GetAsync($"/api/v1/sales/sales-orders/{id}/checks", Ct), HttpStatusCode.OK);
+        async Task<Guid> Deliver(Guid id, decimal quantity) => (await Expect(await Maker.PostAsJsonAsync("/api/v1/sales/deliveries",
+            new { orderId = id, date = "2026-12-21", lines = new[] { new { lineNo = 1, quantity } } }, Ct), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+        Assert.Equal(96m, (await Stock()).Qty);
+        var first = await Order("PAPER", 94m, 1m);
+        var second = await Order("PAPER", 5m, 1m);
+        var stock = (await Checks(second)).GetProperty("stock")[0];
+        Assert.Equal([5m, 96m, 94m, 2m, 3m], new[] { "needed", "onHand", "reserved", "free", "missing" }.Select(f => stock.GetProperty(f).GetDecimal()));
+        var balance = await Expect(await Maker.GetAsync("/api/v1/inv/balances?itemCode=PAPER", Ct), HttpStatusCode.OK);
+        Assert.Equal(99m, balance[0].GetProperty("reserved").GetDecimal());
+        var waiting = $"sales/deliveries/{await Deliver(second, 5m)}";
+        Assert.Equal("PAPER: 96 in stock, but 94 is reserved for orders approved earlier.", (await Approve(waiting)).GetProperty("postingError").GetString());
+        await Expect(await Maker.PostAsJsonAsync($"/api/v1/sales/sales-orders/{first}/close", new { }, Ct), HttpStatusCode.OK);
+        await Expect(await Checker.PostAsJsonAsync($"/api/v1/{waiting}/post", new { }, Ct), HttpStatusCode.OK);
+        Assert.Equal(91m, (await Stock()).Qty);
+
+        var big = await Order(null, 1m, 3000m, approve: false);
+        var credit = (await Checks(big)).GetProperty("credit");
+        Assert.Equal([3000m, 500m, 5m, 3000m, 3505m, 500m], new[] { "limit", "owes", "otherOrders", "thisOrder", "wouldOwe", "overdue" }.Select(f => credit.GetProperty(f).GetDecimal()));
+        Assert.Equal(BusinessTime.DayOf(DateTimeOffset.UtcNow).DayNumber - new DateOnly(2026, 12, 1).DayNumber, credit.GetProperty("daysLate").GetInt32());
+        async Task<string?> Refused(object body)
+        {
+            var r = await Checker.PostAsJsonAsync($"/api/v1/sales/sales-orders/{big}/approve", body, Ct);
+            return (await r.Content.ReadFromJsonAsync<JsonElement>(Json, Ct)).GetProperty("code").GetString();
+        }
+
+        Assert.Equal("sales.credit_stopped", await Refused(new { remarks = "ok" }));
+        Assert.Equal("sales.credit_reason_required", await Refused(new { allowOverCredit = true }));
+        var allowed = await Expect(await Checker.PostAsJsonAsync($"/api/v1/sales/sales-orders/{big}/approve", new { allowOverCredit = true, remarks = "Pays on Friday" }, Ct), HttpStatusCode.OK);
+        Assert.Equal("Would owe 3,505.00, at most 3,000.00 is allowed.", allowed.GetProperty("creditException").GetString());
+        Assert.True(await SqlRefused("UPDATE sales.sales_orders SET credit_exception = NULL WHERE credit_exception IS NOT NULL"));
+        await Approve($"sales/deliveries/{await Deliver(big, 1m)}");
+        await Expect(await Maker.PostAsJsonAsync("/api/v1/sales/sales-invoices", new { orderId = big, invoiceDate = "2026-12-22", lines = new[] { new { lineNo = 1, quantity = 1m } } }, Ct), HttpStatusCode.Created);
     }
 
     [Fact]

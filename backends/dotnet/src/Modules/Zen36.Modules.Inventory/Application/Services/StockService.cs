@@ -17,11 +17,12 @@ namespace Zen36.Modules.Inventory.Application.Services;
 /// A ledger refusal is stored on the document and committed; stock does not move; POST /post retries.
 /// If stock is short when approving, the approval is refused (and rolled back) with the reason.
 /// </summary>
-// Not yet: FIFO valuation, serial numbers, reservations, landed cost, receipts from purchase orders.
+// Not yet: FIFO valuation, serial numbers, landed cost, receipts from purchase orders.
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class StockService(
     IStockRepository stock,
     IStockQueries queries,
+    IEnumerable<IStockReservations> reservations,
     IItemRepository items,
     IWarehouseRepository warehouses,
     IChartOfAccounts chart,
@@ -407,8 +408,20 @@ public sealed class StockService(
         return result is { IsSuccess: true, Value.PostingError: { } reason } ? InvErrors.PostingFailed(result.Value.Number, reason) : result;
     }
 
-    public Task<IReadOnlyList<StockBalanceDto>> BalancesAsync(string? itemCode, string? warehouseCode, bool includeZero, CancellationToken cancellationToken) =>
-        queries.BalancesAsync(itemCode is null ? null : Normalize(itemCode), warehouseCode is null ? null : Normalize(warehouseCode), includeZero, cancellationToken);
+    public async Task<IReadOnlyList<StockBalanceDto>> BalancesAsync(string? itemCode, string? warehouseCode, bool includeZero, CancellationToken cancellationToken)
+    {
+        var rows = await queries.BalancesAsync(itemCode is null ? null : Normalize(itemCode), warehouseCode is null ? null : Normalize(warehouseCode), includeZero, cancellationToken);
+        var reserved = new Dictionary<(string, string), decimal>();
+        foreach (var source in reservations)
+        {
+            foreach (var r in await source.ListAsync(cancellationToken))
+            {
+                reserved[(r.ItemCode, r.WarehouseCode)] = reserved.GetValueOrDefault((r.ItemCode, r.WarehouseCode)) + r.Quantity;
+            }
+        }
+
+        return rows.Select(b => b with { Reserved = reserved.GetValueOrDefault((b.ItemCode, b.WarehouseCode)) }).ToList();
+    }
 
     public async Task<Result<IReadOnlyList<StockMoveDto>>> MovesAsync(string itemCode, string? warehouseCode, DateOnly? start, DateOnly? end, CancellationToken cancellationToken)
     {

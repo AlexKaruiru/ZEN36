@@ -32,7 +32,8 @@ class SalesParts implements ModuleParts {
     @Override
     public List<SettingDefinition> settings() {
         return List.of(SettingDefinition.approval(SalesQuote.RECORD_TYPE), SettingDefinition.approval(SalesOrder.RECORD_TYPE), SettingDefinition.approval(Delivery.RECORD_TYPE),
-            SettingDefinition.approval(SalesReturn.RECORD_TYPE), SettingDefinition.account("Sales:CostOfSalesAccountCode", "Expense"));
+            SettingDefinition.approval(SalesReturn.RECORD_TYPE), SettingDefinition.account("Sales:CostOfSalesAccountCode", "Expense"),
+            SettingDefinition.flag("Sales:CheckCredit", true), SettingDefinition.number("Sales:OverdueDaysAllowed", 30, 0, 3650), SettingDefinition.flag("Sales:ReserveStock", true));
     }
 
     @Override

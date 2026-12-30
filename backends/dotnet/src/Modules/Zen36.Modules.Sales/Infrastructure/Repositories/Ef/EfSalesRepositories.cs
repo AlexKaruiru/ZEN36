@@ -20,6 +20,20 @@ internal sealed class EfSalesRepository(SalesDbContext db) : ISalesRepository
         return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<SalesOrder>> ListUnbilledOrdersAsync(string customerCode, CancellationToken cancellationToken) =>
+        await db.Orders.AsNoTracking().Include(o => o.Lines)
+            .Where(o => o.CustomerCode == customerCode && o.Status == ApprovalStatus.Approved
+                && (o.State == OrderState.Open || (o.State == OrderState.Closed && o.Lines.Any(l => l.Delivered > l.Returned + l.Invoiced))))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PromisedStock>> ListPromisedAsync(CancellationToken cancellationToken) =>
+        (await (
+            from o in db.Orders.AsNoTracking()
+            from l in o.Lines
+            where o.Status == ApprovalStatus.Approved && o.State == OrderState.Open && l.ItemCode != null && l.Quantity > l.Delivered
+            select new { o.Id, o.Number, At = o.VerifiedAt ?? o.CreatedAt, l.ItemCode, o.WarehouseCode, Left = l.Quantity - l.Delivered }).ToListAsync(cancellationToken))
+        .Select(r => new PromisedStock(r.Id, r.Number, r.At, r.ItemCode!, r.WarehouseCode!, r.Left)).ToList();
+
     public void Add(SalesOrder order) => db.Orders.Add(order);
 
     public async Task<IReadOnlyList<Delivery>> ListDeliveriesAsync(Guid? orderId, CancellationToken cancellationToken) =>
@@ -97,6 +111,9 @@ internal sealed class EfSalesUnitOfWork(SalesDbContext db) : ISalesUnitOfWork
             """).ToListAsync(cancellationToken);
         return numbers.Single();
     }
+
+    public Task LockAsync(string name, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({name}))", cancellationToken);
 
     public async Task LockAsync<TEntity>(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
         where TEntity : class

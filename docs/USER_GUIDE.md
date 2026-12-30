@@ -194,7 +194,7 @@ The books of the company: accounts, journals, customers, suppliers, bank, budget
 - Whoever enters something cannot approve it. A correction makes the corrector the maker.
 - The same supplier invoice number cannot be entered twice.
 - A receipt cannot settle more than what is open.
-- A customer's credit limit is checked on invoices.
+- A customer's credit limit is checked on invoices entered here, and on sales orders when they are approved.
 
 ## Papers, lists and reports
 
@@ -407,7 +407,7 @@ From a quote to an order, a delivery and an invoice.
 
 1. Quotes, New: customer and items; the price comes from the list.
 2. Accepted? Make the order from the quote.
-3. Another person approves the order.
+3. Another person approves the order. The order shows what the customer owes and which goods are not free yet.
 4. Deliveries, New: all or a part; stock goes down.
 5. Sales invoices: made from the deliveries; it goes to receivables.
 
@@ -421,6 +421,9 @@ From a quote to an order, a delivery and an invoice.
 - Only delivered goods are invoiced, each once.
 - Whoever enters something cannot approve it. A correction makes the corrector the maker.
 - The order keeps the price of the day it was made.
+- An order over the customer's credit limit, or for a customer who pays too late, cannot be approved. Someone with the right "Customer credit: Allow over the limit" can approve it with a reason, which stays on the order.
+- Stock is kept for approved orders: approved first, served first.
+- All three rules are in System settings: check credit, days an invoice may be late, keep stock.
 
 ## Papers, lists and reports
 
@@ -429,7 +432,8 @@ From a quote to an order, a delivery and an invoice.
 
 ## Not there yet
 
-- Credit limit checked when the order is made, reserved stock, deposits and pro-forma invoices.
+- Deposits and pro-forma invoices.
+- A till sale, a manual issue or a transfer can still take stock that is reserved for an order.
 
 # 7. Point of sale
 

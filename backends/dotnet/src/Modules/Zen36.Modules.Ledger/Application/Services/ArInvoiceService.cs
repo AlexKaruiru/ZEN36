@@ -63,6 +63,18 @@ public sealed class ArInvoiceService(
         return new CustomerInfo(customer.Code, customer.Name, customer.CurrencyCode, currency?.IsBase == true, customer.IsActive);
     }
 
+    public async Task<CustomerCredit?> GetCreditAsync(string customerCode, CancellationToken cancellationToken)
+    {
+        if (await customers.GetAsync((customerCode ?? string.Empty).Trim().ToUpperInvariant(), false, cancellationToken) is not { } customer)
+        {
+            return null;
+        }
+
+        var late = (await invoices.ListAsync(customer.Code, openOnly: true, cancellationToken)).Where(i => i.DueDate < clock.Today).ToList();
+        return new CustomerCredit(
+            customer.CreditLimit, await invoices.ExposureAsync(customer.Id, null, cancellationToken), late.Sum(i => i.Outstanding), late.Count == 0 ? null : late.Min(i => i.DueDate));
+    }
+
     public async Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken)
     {
         var customer = await customers.GetAsync((customerCode ?? string.Empty).Trim().ToUpperInvariant(), false, cancellationToken);
@@ -72,7 +84,7 @@ public sealed class ArInvoiceService(
 
     public async Task<Result<ArInvoiceCreated>> CreateInvoiceAsync(CreateArInvoiceCommand command, CancellationToken cancellationToken)
     {
-        var created = await CreateCoreAsync(command.CustomerCode, command.InvoiceDate, command.Reference, command.Description, command.Lines, command.SourceModule, null, cancellationToken);
+        var created = await CreateCoreAsync(command.CustomerCode, command.InvoiceDate, command.Reference, command.Description, command.Lines, command.SourceModule, null, cancellationToken, command.CreditChecked);
         return created.IsFailure
             ? created.Error
             : new ArInvoiceCreated(created.Value.Id, created.Value.Number, created.Value.GrossTotal, created.Value.IsPosted);
@@ -149,7 +161,7 @@ public sealed class ArInvoiceService(
 
     private async Task<Result<ArInvoice>> CreateCoreAsync(
         string customerCode, DateOnly invoiceDate, string? reference, string description, IReadOnlyList<ArInvoiceLineInput> input,
-        string? sourceModule, Guid? correctId, CancellationToken cancellationToken)
+        string? sourceModule, Guid? correctId, CancellationToken cancellationToken, bool creditChecked = false)
     {
         var code = (customerCode ?? string.Empty).Trim().ToUpperInvariant();
         var customer = await customers.GetAsync(code, false, cancellationToken);
@@ -203,7 +215,7 @@ public sealed class ArInvoiceService(
             return LedgerErrors.AccountNotFound(unknown);
         }
 
-        if (customer.CreditLimit is { } limit)
+        if (!creditChecked && customer.CreditLimit is { } limit)
         {
             var wouldOwe = await invoices.ExposureAsync(customer.Id, correctId, cancellationToken) + specs.Sum(s => s.Net + s.Tax);
             if (wouldOwe > limit)

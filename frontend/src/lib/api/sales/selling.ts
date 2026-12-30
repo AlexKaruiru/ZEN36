@@ -5,6 +5,8 @@ import type { Seen } from "../types";
 type Schemas = components["schemas"];
 
 export type SalesOrder = Schemas["SalesOrderDto"];
+/** The customer's credit and the stock for an order. */
+export type OrderChecks = Schemas["SalesOrderChecksDto"];
 export type Delivery = Schemas["DeliveryDto"];
 export type SalesInvoice = Schemas["SalesInvoiceDto"];
 /** Names only, for users who may see neither the ledger nor the inventory. */
@@ -26,8 +28,12 @@ export const sellingApi = {
   /** While it waits for approval. */
   correctOrder: (id: string, request: Schemas["CreateSalesOrderRequest"]) =>
     send<SalesOrder>("PUT", `${orders}/${id}`, request),
-  decideOrder: ({ id, changedAt }: Seen, decision: Decision, remarks: string | null) =>
-    send<SalesOrder>("POST", `${orders}/${id}/${decision}`, { remarks, changedAt }),
+  checks: (id: string) => get<OrderChecks>(`${orders}/${id}/checks`),
+  /** allowOverCredit: the customer owes too much or pays too late, and the approver lets it go on. */
+  approveOrder: ({ id, changedAt }: Seen, remarks: string | null, allowOverCredit: boolean) =>
+    send<SalesOrder>("POST", `${orders}/${id}/approve`, { remarks, changedAt, allowOverCredit }),
+  rejectOrder: ({ id, changedAt }: Seen, remarks: string | null) =>
+    send<SalesOrder>("POST", `${orders}/${id}/reject`, { remarks, changedAt }),
   /** close: no more is delivered. cancel: only while nothing has gone out. */
   endOrder: (id: string, how: "close" | "cancel") => send<SalesOrder>("POST", `${orders}/${id}/${how}`, {}),
 

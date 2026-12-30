@@ -25,6 +25,7 @@ public sealed partial class SellingTests
     private readonly FakeInventory inventory = new();
     private readonly Policy policy = new() { Required = false };
     private readonly Options options = new();
+    private readonly User user = new("checker");
 
     private readonly Quotes quotes = new();
     private readonly Prices prices = new();
@@ -33,8 +34,10 @@ public sealed partial class SellingTests
 
     private SaleLineChecks Checks => new(inventory, ledger, ledger);
 
+    private OrderChecks Orders => new(store, ledger, ledger, inventory, new Clock(), options);
+
     private SellingService Service => new(
-        store, ledger, Checks, Pricing, quotes, inventory, ledger, store, new User("checker"), new Clock(), policy, options,
+        store, ledger, Checks, Orders, Pricing, quotes, inventory, ledger, store, user, new Clock(), policy, options,
         new CreateSalesOrderRequestValidator(), new CreateDeliveryRequestValidator(), new CreateSalesInvoiceRequestValidator());
 
     private static CreateSalesOrderRequest Order(string customer = "SHOP", string? warehouse = "MAIN", params OrderLineRequest[] lines) =>
@@ -197,8 +200,71 @@ public sealed partial class SellingTests
         Assert.Null(serviceOnly.StockDocumentNumber);
     }
 
-    private sealed class FakeLedger : IReceivablesService, IChartOfAccounts, ITaxService
+    [Fact]
+    public async Task An_order_over_the_limit_or_for_a_late_payer_needs_someone_who_may_allow_it_and_a_reason()
     {
+        // The order is 10 x 80 + 300 = 1,100, with 16% VAT 1,276.
+        ledger.Credit = new CustomerCredit(3000m, 500m, 0, null);
+        var first = await ApprovedOrderAsync(); // 500 + 1,276: fits
+        Assert.Equal(ApprovalStatus.Approved, first.Status);
+        var second = (await Service.CreateOrderAsync(Order(), CancellationToken.None)).Value; // no approval needed, but 3,052 is too much
+        Assert.Equal(ApprovalStatus.Pending, second.Status);
+
+        var credit = (await Service.CheckOrderAsync(second.Id, CancellationToken.None)).Value.Credit!;
+        Assert.Equal((500m, 1276m, 1276m, 3052m, true, false), (credit.Owes, credit.OtherOrders, credit.ThisOrder, credit.WouldOwe, credit.OverLimit, credit.TooLate));
+
+        async Task<string> Refused(ApproveSalesOrderRequest? request) => (await Service.ApproveOrderAsync(second.Id, request, CancellationToken.None)).Error.Code;
+        Assert.Equal("sales.credit_stopped", await Refused(null));
+        Assert.Equal("sales.credit_reason_required", await Refused(new ApproveSalesOrderRequest(" ", null, true)));
+        user.MayOverride = false;
+        Assert.Equal("sales.credit_not_allowed", await Refused(new ApproveSalesOrderRequest("Pays on Friday", null, true)));
+        user.MayOverride = true;
+        var allowed = (await Service.ApproveOrderAsync(second.Id, new ApproveSalesOrderRequest("Pays on Friday", null, true), CancellationToken.None)).Value;
+        Assert.Equal((ApprovalStatus.Approved, "Would owe 3,052.00, at most 3,000.00 is allowed."), (allowed.Status, allowed.CreditException));
+
+        // Late: 30 days are allowed, 31 are not. Today is 10 May.
+        ledger.Credit = new CustomerCredit(null, 500m, 500m, new DateOnly(2027, 4, 10));
+        Assert.Equal(ApprovalStatus.Approved, (await ApprovedOrderAsync()).Status);
+        ledger.Credit = ledger.Credit with { OldestDueDate = new DateOnly(2027, 4, 9) };
+        var late = (await Service.CreateOrderAsync(Order(), CancellationToken.None)).Value;
+        Assert.Equal(ApprovalStatus.Pending, late.Status);
+        Assert.Equal("The oldest unpaid invoice is 31 days late, 500.00 in all.", (await Service.CheckOrderAsync(late.Id, CancellationToken.None)).Value.Credit!.Reason);
+
+        options.CurrentValue.CheckCredit = false;
+        Assert.Null((await Service.CheckOrderAsync(late.Id, CancellationToken.None)).Value.Credit);
+        Assert.True((await Service.ApproveOrderAsync(late.Id, null, CancellationToken.None)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Stock_is_kept_for_the_order_approved_first()
+    {
+        inventory.OnHand = 12m;
+        var first = await ApprovedOrderAsync(); // 10 of PAPER
+        var second = await ApprovedOrderAsync();
+        var stock = Assert.Single((await Service.CheckOrderAsync(second.Id, CancellationToken.None)).Value.Stock);
+        Assert.Equal((10m, 12m, 10m, 2m, 8m), (stock.Needed, stock.OnHand, stock.Reserved, stock.Free, stock.Missing));
+        Assert.Equal(0m, Assert.Single((await Service.CheckOrderAsync(first.Id, CancellationToken.None)).Value.Stock).Missing);
+
+        var waits = await DeliverAsync(second.Id, new DeliveryLineRequest(1, 5m));
+        Assert.Equal("PAPER: 12 in stock, but 10 is reserved for orders approved earlier.", waits.PostingError);
+        Assert.Empty(inventory.Calls);
+
+        await DeliverAsync(first.Id, new DeliveryLineRequest(1, 10m)); // the first one is served; its reservation goes with it
+        Assert.NotNull((await Service.PostDeliveryAsync(waits.Id, CancellationToken.None)).Value.PostedAt);
+        Assert.Equal([5m], (await new OrderReservations(store, options).ListAsync(CancellationToken.None)).Select(r => r.Quantity));
+
+        options.CurrentValue.ReserveStock = false;
+        Assert.Empty(await new OrderReservations(store, options).ListAsync(CancellationToken.None));
+    }
+
+    private sealed class FakeLedger : IReceivablesService, IChartOfAccounts, ITaxService, ITaxCodeList
+    {
+        public CustomerCredit Credit { get; set; } = new(null, 0, 0, null);
+
+        public Task<CustomerCredit?> GetCreditAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerCredit?>(Credit);
+
+        public Task<IReadOnlyList<TaxCodeInfo>> ListUsableAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TaxCodeInfo>>([new TaxCodeInfo("VAT16", "VAT", 16m)]);
+
         public List<CreateArInvoiceCommand> Invoices { get; } = [];
 
         public ExistingArInvoice? Existing { get; set; }
@@ -233,8 +299,13 @@ public sealed partial class SellingTests
                 : Error.NotFound("ledger.tax_code_not_found", "no"));
     }
 
-    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing
+    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing, IStockOnHand
     {
+        public decimal OnHand { get; set; } = 100m;
+
+        public Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StockOnHandInfo>>([new StockOnHandInfo("PAPER", "A4 paper", "ream", OnHand)]);
+
         private readonly Dictionary<string, string> numbers = [];
 
         public string? Refuse { get; set; }
@@ -274,6 +345,15 @@ public sealed partial class SellingTests
         public Task<SalesOrder?> GetOrderAsync(Guid id, bool track, CancellationToken cancellationToken) => Task.FromResult(Orders.SingleOrDefault(o => o.Id == id));
 
         public void Add(SalesOrder order) => Orders.Add(order);
+
+        public Task<IReadOnlyList<SalesOrder>> ListUnbilledOrdersAsync(string customerCode, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SalesOrder>>(Orders.Where(o => o.CustomerCode == customerCode && o.IsOpen).ToList());
+
+        public Task<IReadOnlyList<PromisedStock>> ListPromisedAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PromisedStock>>(Orders.Where(o => o.IsOpen).SelectMany(o => o.Lines.Where(l => l.IsStock && l.ToDeliver > 0)
+                .Select(l => new PromisedStock(o.Id, o.Number, o.VerifiedAt!.Value, l.ItemCode!, o.WarehouseCode!, l.ToDeliver))).ToList());
+
+        public Task LockAsync(string name, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<IReadOnlyList<Delivery>> ListDeliveriesAsync(Guid? orderId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Delivery>>(Deliveries);
 
@@ -330,9 +410,11 @@ public sealed partial class SellingTests
 
     private sealed class User(string name) : ICurrentUser
     {
+        public bool MayOverride { get; set; } = true;
+
         public string? UserName => name;
 
-        public bool HasPermission(string permission) => true;
+        public bool HasPermission(string permission) => MayOverride || permission != "sales.credit.override";
     }
 
     private sealed class Clock : IClock

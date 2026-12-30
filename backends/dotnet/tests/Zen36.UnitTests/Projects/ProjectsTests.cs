@@ -233,6 +233,8 @@ public sealed class ProjectsTests
         public Task<CustomerInfo?> GetCustomerAsync(string customerCode, CancellationToken cancellationToken) =>
             Task.FromResult(customerCode == "ACME" ? new CustomerInfo("ACME", "Acme Ltd", "KES", true, true) : null);
 
+        public Task<CustomerCredit?> GetCreditAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerCredit?>(null);
+
         public Task<ExistingArInvoice?> FindInvoiceAsync(string customerCode, string reference, CancellationToken cancellationToken) => Task.FromResult(Existing);
     }
 

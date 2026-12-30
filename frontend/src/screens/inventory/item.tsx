@@ -89,6 +89,12 @@ function ItemPage({ item }: { item: Item }) {
       cell: ({ row }) => formatNumber(row.original.quantity),
     },
     {
+      accessorKey: "reserved",
+      header: msg("stock.reserved"),
+      meta: { numeric: true },
+      cell: ({ row }) => row.original.reserved > 0 && formatNumber(row.original.reserved),
+    },
+    {
       accessorKey: "averageCost",
       header: msg("stock.averageCost"),
       meta: { numeric: true },

@@ -109,6 +109,13 @@ public static class SalesErrors
     public static Error InvoiceNotFound(Guid id) => Error.NotFound("sales.invoice_not_found", $"Sales invoice {id} was not found.");
 
 
+    public static Error CreditStopped(string customer, string reason) =>
+        Error.Rule("sales.credit_stopped", $"{customer}: {reason} Someone with the right to allow it can approve the order anyway.");
+
+    public static readonly Error CreditNotAllowed = Error.Forbidden("sales.credit_not_allowed", "You may not approve an order for a customer who owes too much or pays too late.");
+
+    public static readonly Error CreditReasonRequired = Error.Validation("sales.credit_reason_required", "Say in the remarks why this customer may order all the same.");
+
     public static Error NotPostable(string number) => Error.Conflict("sales.not_postable", $"{number} is not approved or is already posted.");
 
     public static Error PostingFailed(string number, string reason) =>

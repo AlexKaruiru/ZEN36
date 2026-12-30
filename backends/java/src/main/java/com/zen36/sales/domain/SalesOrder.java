@@ -8,9 +8,11 @@ import com.zen36.infrastructure.auditing.ApprovableEntity;
 import com.zen36.ledger.contracts.Receivables.CustomerInfo;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.hibernate.annotations.SQLRestriction;
 
@@ -69,6 +71,10 @@ public class SalesOrder extends ApprovableEntity {
 
     @Column(name = "net_total", nullable = false, precision = 19, scale = 4)
     private BigDecimal netTotal = BigDecimal.ZERO;
+
+    /** What was wrong with the customer's credit when someone approved the order all the same; null: nothing, or not checked. */
+    @Column(name = "credit_exception", length = 300)
+    private String creditException;
 
     @OneToMany(mappedBy = "parent", cascade = CascadeType.PERSIST, orphanRemoval = true)
     @OrderBy("lineNo")
@@ -134,6 +140,34 @@ public class SalesOrder extends ApprovableEntity {
         netTotal = copy.netTotal;
         copy.lines.forEach(l -> lines.add(l.of(this)));
         markEdited();
+    }
+
+    /** The approver saw that the customer owes too much or pays too late, and lets the order go on. */
+    public void allowCredit(CustomerStanding standing) { creditException = standing.reason(); }
+
+    /** What still has to be invoiced, tax included. A tax code that is no longer in use counts as no tax. rates: percent by tax code. */
+    public BigDecimal unbilled(Map<String, BigDecimal> rates, int decimals) {
+        return lines.stream().map(l -> {
+            var quantity = switch (state) {
+                case Open -> l.getQuantity().subtract(l.getReturned()).subtract(l.getInvoiced());
+                case Closed -> l.toInvoice();
+                case Cancelled -> BigDecimal.ZERO;
+            };
+            var rate = l.getTaxCode() == null ? BigDecimal.ZERO : rates.getOrDefault(l.getTaxCode(), BigDecimal.ZERO);
+            return quantity.multiply(l.getUnitPrice()).multiply(BigDecimal.ONE.add(rate.movePointLeft(2))).setScale(decimals, RoundingMode.HALF_UP);
+        }).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Was it approved after that other, approved order (or is it not approved yet)? Who is first gets the stock. */
+    public boolean comesAfter(SalesOrder other) {
+        if (other.getId().equals(getId())) {
+            return false;
+        }
+        if (!isApproved() || getVerifiedAt() == null) {
+            return true;
+        }
+        var order = getVerifiedAt().toInstant().compareTo(other.getVerifiedAt().toInstant());
+        return order > 0 || order == 0 && number.compareTo(other.number) > 0;
     }
 
     public boolean isOpen() { return isApproved() && state == OrderState.Open; }
@@ -235,6 +269,8 @@ public class SalesOrder extends ApprovableEntity {
     public String getQuoteNumber() { return quoteNumber; }
 
     public OrderState getState() { return state; }
+
+    public String getCreditException() { return creditException; }
 
     public BigDecimal getNetTotal() { return netTotal; }
 }

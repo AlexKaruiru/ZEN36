@@ -42,6 +42,12 @@ export default function BalancesScreen() {
       cell: ({ row: { original: b } }) => `${formatNumber(b.quantity)} ${b.unit}`,
     },
     {
+      accessorKey: "reserved",
+      header: msg("stock.reserved"),
+      meta: { numeric: true },
+      cell: ({ row }) => row.original.reserved > 0 && formatNumber(row.original.reserved),
+    },
+    {
       accessorKey: "averageCost",
       header: msg("stock.averageCost"),
       meta: { numeric: true },

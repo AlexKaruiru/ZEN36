@@ -95,6 +95,29 @@ public final class SalesDtos {
     public record OrderLineRequest(String itemCode, String incomeAccountCode, String description, @NotNull BigDecimal quantity, @NotNull BigDecimal unitPrice, String taxCode,
                            BigDecimal discountPercent) { }
 
+    /** allowOverCredit: approve although the customer owes too much or pays too late; needs sales.credit.override and remarks. */
+    public record ApproveSalesOrderRequest(String remarks, OffsetDateTime changedAt, Boolean allowOverCredit) { }
+
+    /** credit: null when the company does not check it; stock: what still has to be delivered, by item. */
+    public record SalesOrderChecksDto(OrderCreditDto credit, List<OrderStockDto> stock) { }
+
+    /** In the customer's currency, tax included. reason: why it is stopped; null when it is not. */
+    public record OrderCreditDto(BigDecimal limit, BigDecimal owes, BigDecimal otherOrders, BigDecimal thisOrder, BigDecimal wouldOwe, BigDecimal overdue, int daysLate, int daysAllowed,
+                           boolean overLimit, boolean tooLate, String reason) {
+        static OrderCreditDto of(CustomerStanding s) {
+            return s == null ? null : new OrderCreditDto(s.limit(), s.owes(), s.otherOrders(), s.thisOrder(), s.wouldOwe(), s.overdue(), s.daysLate(), s.daysAllowed(), s.overLimit(), s.tooLate(),
+                s.isGood() ? null : s.reason());
+        }
+    }
+
+    /** reserved: for orders approved before this one. */
+    public record OrderStockDto(String itemCode, BigDecimal needed, BigDecimal onHand, BigDecimal reserved, BigDecimal free, BigDecimal missing) {
+        static OrderStockDto of(String itemCode, BigDecimal needed, BigDecimal onHand, BigDecimal reserved) {
+            var free = onHand.subtract(reserved).max(BigDecimal.ZERO);
+            return new OrderStockDto(itemCode, needed, onHand, reserved, free, needed.subtract(free).max(BigDecimal.ZERO));
+        }
+    }
+
     /** quoteId: Made from this quote, which is then accepted. Kept when the order is corrected. */
     public record CreateSalesOrderRequest(@NotBlank @Size(max = 20) String customerCode, @NotNull LocalDate orderDate, LocalDate expectedDate,
                            @Size(max = 30) String warehouseCode, @Size(max = 50) String reference, @Size(max = 500) String notes,
@@ -113,12 +136,12 @@ public final class SalesDtos {
     public record SalesOrderDto(UUID id, String number, String customerCode, String customerName, String currencyCode, LocalDate orderDate, LocalDate expectedDate,
                            String warehouseCode, String reference, String notes, UUID quoteId, String quoteNumber, OrderState state, BigDecimal netTotal,
                            ApprovalStatus status, String verifiedBy, OffsetDateTime verifiedAt, String verifierRemarks, String createdBy, OffsetDateTime createdAt,
-                           String changedBy, OffsetDateTime changedAt, List<SalesOrderLineDto> lines) {
+                           String changedBy, OffsetDateTime changedAt, List<SalesOrderLineDto> lines, String creditException) {
         static SalesOrderDto of(SalesOrder o) {
             return new SalesOrderDto(o.getId(), o.getNumber(), o.getCustomerCode(), o.getCustomerName(), o.getCurrencyCode(), o.getOrderDate(), o.getExpectedDate(),
                 o.getWarehouseCode(), o.getReference(), o.getNotes(), o.getQuoteId(), o.getQuoteNumber(), o.getState(), o.getNetTotal(), o.getStatus(), o.getVerifiedBy(),
                 o.getVerifiedAt(), o.getVerifierRemarks(), o.getCreatedBy(), o.getCreatedAt(), o.getMaker(), o.changedAt(),
-                o.getLines().stream().map(SalesOrderLineDto::of).toList());
+                o.getLines().stream().map(SalesOrderLineDto::of).toList(), o.getCreditException());
         }
     }
 

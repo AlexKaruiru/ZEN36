@@ -70,6 +70,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
             b.UseSetting("Ledger:RetainedEarningsAccountCode", "3100");
             b.UseSetting("Ledger:RealizedFxAccountCode", "7000");
             b.UseSetting("Sales:CostOfSalesAccountCode", "5100");
+            b.UseSetting("Sales:OverdueDaysAllowed", "3650"); // the stories have fixed dates
             b.UseSetting("Hr:SalariesExpenseAccountCode", "6000");
             b.UseSetting("Hr:NetPayAccountCode", "2300");
             b.UseSetting("Iam:BootstrapToken", "integration-setup-token");

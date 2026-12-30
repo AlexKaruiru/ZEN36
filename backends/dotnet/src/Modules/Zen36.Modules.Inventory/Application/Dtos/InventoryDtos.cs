@@ -64,8 +64,9 @@ public sealed record StockDocumentDto(
     string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
     string CreatedBy, DateTimeOffset CreatedAt, string? ChangedBy, DateTimeOffset ChangedAt, IReadOnlyList<StockDocumentLineDto> Lines, string? Party);
 
+/// <param name="Reserved">Promised to approved sales orders and not delivered yet.</param>
 public sealed record StockBalanceDto(
-    string ItemCode, string ItemName, string Unit, string WarehouseCode, decimal Quantity, decimal Value, decimal AverageCost, DateOnly? LastMoveDate);
+    string ItemCode, string ItemName, string Unit, string WarehouseCode, decimal Quantity, decimal Value, decimal AverageCost, DateOnly? LastMoveDate, decimal Reserved = 0);
 
 public sealed record StockMoveDto(
     DateOnly Date, Guid DocumentId, string DocumentNumber, StockDocumentKind Kind, string WarehouseCode, decimal Quantity, decimal Value, decimal QuantityAfter, decimal ValueAfter);

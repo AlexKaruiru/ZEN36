@@ -50,6 +50,7 @@ const balance = {
   value: 18000,
   averageCost: 450,
   lastMoveDate: "2026-12-01",
+  reserved: 0,
 };
 const document = {
   id: "d1",

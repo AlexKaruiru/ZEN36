@@ -21,6 +21,7 @@ internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOr
         b.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.QuoteNumber).HasMaxLength(20);
         b.Property(x => x.NetTotal).HasPrecision(19, 4);
+        b.Property(x => x.CreditException).HasMaxLength(300);
         b.Ignore(x => x.IsOpen);
         b.HasIndex(x => x.Number).IsUnique();
         b.HasIndex(x => new { x.CustomerCode, x.OrderDate });

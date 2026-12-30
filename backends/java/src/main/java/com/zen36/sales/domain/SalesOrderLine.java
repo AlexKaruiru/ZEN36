@@ -49,6 +49,8 @@ public class SalesOrderLine extends PricedLine {
 
     void addReturned(BigDecimal more) { returned = returned.add(more); }
 
+    public SalesOrder getParent() { return parent; }
+
     public BigDecimal getDelivered() { return delivered; }
 
     public BigDecimal getInvoiced() { return invoiced; }

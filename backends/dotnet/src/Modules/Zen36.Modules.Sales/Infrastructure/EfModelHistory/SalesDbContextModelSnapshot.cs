@@ -16,7 +16,7 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229082508_AddQuotesAndPrices";
+    public override string LastMigrationId => "20261230090945_AddCreditException";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -526,6 +526,11 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("created_by");
+
+                b.Property<string>("CreditException")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("credit_exception");
 
                 b.Property<string>("CurrencyCode")
                     .IsRequired()

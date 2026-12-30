@@ -98,7 +98,9 @@ public final class InventoryDtos {
         }
     }
 
-    public record StockBalanceDto(String itemCode, String itemName, String unit, String warehouseCode, BigDecimal quantity, BigDecimal value, BigDecimal averageCost, LocalDate lastMoveDate) { }
+    /** reserved: promised to approved sales orders and not delivered yet. */
+    public record StockBalanceDto(String itemCode, String itemName, String unit, String warehouseCode, BigDecimal quantity, BigDecimal value, BigDecimal averageCost, LocalDate lastMoveDate,
+                                  BigDecimal reserved) { }
 
     /** quantity and value are signed: positive in, negative out. */
     public record StockMoveDto(LocalDate date, UUID documentId, String documentNumber, StockDocumentKind kind, String warehouseCode, BigDecimal quantity, BigDecimal value,

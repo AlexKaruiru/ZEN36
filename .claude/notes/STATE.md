@@ -3,7 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), next FD-05 (credit control, reserved stock); staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; next stage 2: FD-03 landed cost, FD-06 price rules, WD-01, WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -258,7 +258,7 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Fixed assets | 75% | part-month depreciation, partial disposal, maintenance |
 | Inventory | 78% | basics missing: buying in packs, serial numbers |
 | Procurement | 72% | no requisitions or quotations from suppliers; no price tolerance |
-| Sales | 74% | no credit-limit check, no reserved stock, no deposits or pro-forma |
+| Sales | 74% | no deposits or pro-forma, no price rules |
 | Point of sale | 69% | one oversold item holds back the shift's stock (RT-03), no refund after cash-up, no promotions, no offline tills |
 | HR, leave, attendance, payroll | 77% | no bank file, loans or KRA upload files; an accountant has not checked a month |
 | Tax | 64% | live eTIMS and iTax files (outside: KRA) |
@@ -439,17 +439,17 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PR-12 | An e-mail to a supplier or customer has no address filled in for someone who may not see them | open | open | open |
 | PR-13 | Orders: search beyond the newest 500 | open | open | open |
 
-**Sales (sales)** · Java: 41 of 41 routes
+**Sales (sales)** · Java: 42 of 42 routes
 
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | SA-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
 | SA-01 | Prices: a discount on the whole order, prices for services (only stock items have one), promotions with an end date, prices with tax included, approval of a price change | open | open | open |
 | SA-02 | Quotes: copy or new version of one, customer accepts on-line, quote from a CRM opportunity, making the customer from a quote | open | open | open |
-| SA-03 | Credit-limit / overdue check when the order is approved (AR has ExposureAsync; not called from sales yet) | open | open | open |
+| SA-03 | Credit limit and overdue check when an order is approved; over it needs `sales.credit.override` and a reason, kept on the order | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | SA-04 | Invoice service lines without a delivery | open | open | open |
 | SA-05 | Invoice before delivery (pro-forma / deposits) | open | open | open |
-| SA-06 | Reserve stock on approved orders (v1: stock is only checked on delivery) | open | open | open |
+| SA-06 | Stock reserved for approved orders, first approved first served; free and reserved on the stock screens | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | SA-07 | Returns: one invoice per return | open | open | open |
 | SA-08 | Returns: a waiting return is rejected, not corrected | open | open | open |
 | SA-09 | Returns: a replacement is a new order | open | open | open |
@@ -457,6 +457,8 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | SA-11 | Returns: when finance rejects the credit note the return stays booked (enter a credit note by hand) | open | – | open |
 | SA-12 | Decide: one person may not approve both the return and its credit or debit note, so a client with a single approver needs a second one (or approval switched off for one of the two) | open | open | open |
 | SA-13 | An own income account per stock line (the form uses one for all; the API can), search beyond the newest 500 | open | open | open |
+| SA-14 | Reserved stock is respected by deliveries only: a till sale, a manual issue or a transfer can still take it (the delivery then waits, with the reason) | open | – | open |
+| SA-15 | Credit is checked when the order is approved, not again at delivery; a receipt not yet matched to an invoice is not counted as paid | open | – | open |
 
 **Point of sale (pos)** · Java: 16 of 16 routes
 
@@ -947,7 +949,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | FD-02 | Batches, expiry and serial numbers. First expired goes out first; recall: where did this batch go? Serial numbers are IN-13 | part: batches done 2026-12-30 | part: batches done 2026-12-30 | part: batches done 2026-12-30 |
 | FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity | open | open | open |
 | FD-04 | Analysis codes on ledger lines. Department, project, fund or branch on every line, filled by the modules, in every report and budget | open | open | open |
-| FD-05 | Credit control and reserved stock. Limit and overdue check on orders, with an approved exception | open | open | open |
+| FD-05 | Credit control and reserved stock. Limit and overdue check on orders, with an approved exception | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | FD-06 | Price rules. Promotions with dates, buy-X-get-Y, prices with tax included, one engine for Sales and the till | open | open | open |
 | FD-07 | Withholding and retention. Tax kept from supplier payments; part of a bill held back and released later | open | open | open |
 | FD-08 | Recipes and production (new shared module `mfg`): bill of materials, production order, output, wastage, cost | open | open | open |
