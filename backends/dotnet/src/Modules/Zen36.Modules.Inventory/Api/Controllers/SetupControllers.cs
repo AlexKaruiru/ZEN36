@@ -74,6 +74,12 @@ public sealed class ItemsController(IInventorySetupService setup, IStockService 
     public async Task<ActionResult<ItemDto>> Update(string code, UpdateItemRequest request, CancellationToken cancellationToken) =>
         Respond(await setup.UpdateItemAsync(code, request, cancellationToken));
 
+    /// <summary>Group, price, tax, barcodes and packs; replaces what was there.</summary>
+    [RequirePermission("inv.setup.edit")]
+    [HttpPut("{code}/selling")]
+    public async Task<ActionResult<ItemDto>> SetSelling(string code, ItemSellingRequest request, CancellationToken cancellationToken) =>
+        Respond(await setup.SetSellingAsync(code, request, cancellationToken));
+
     /// <summary>Stock card: every movement of the item, with the balance after each.</summary>
     [RequirePermission("inv.stock.view")]
     [HttpGet("{code}/moves")]
@@ -82,4 +88,25 @@ public sealed class ItemsController(IInventorySetupService setup, IStockService 
         Respond(await stock.MovesAsync(code, warehouseCode, start, end, cancellationToken));
 
     private ActionResult<T> Respond<T>(SharedKernel.Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+}
+
+[Route("inv/item-groups")]
+public sealed class ItemGroupsController(IInventorySetupService setup) : ApiControllerBase
+{
+    [RequirePermission("inv.stock.view")]
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<ItemGroupDto>>> List(CancellationToken cancellationToken) => Ok(await setup.ListGroupsAsync(cancellationToken));
+
+    [RequirePermission("inv.setup.edit")]
+    [HttpPost]
+    public async Task<ActionResult<ItemGroupDto>> Create(CreateItemGroupRequest request, CancellationToken cancellationToken)
+    {
+        var result = await setup.CreateGroupAsync(request, cancellationToken);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
+    }
+
+    [RequirePermission("inv.setup.edit")]
+    [HttpPut("{code}")]
+    public async Task<ActionResult<ItemGroupDto>> Update(string code, UpdateItemGroupRequest request, CancellationToken cancellationToken) =>
+        OkOrProblem(await setup.UpdateGroupAsync(code, request, cancellationToken));
 }

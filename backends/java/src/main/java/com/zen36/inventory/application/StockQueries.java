@@ -9,6 +9,8 @@ import com.zen36.inventory.application.InventoryDtos.*;
 import com.zen36.inventory.contracts.InventoryCatalog;
 import com.zen36.inventory.domain.InvErrors;
 import com.zen36.inventory.domain.Item;
+import com.zen36.inventory.domain.ItemGroup;
+import com.zen36.inventory.domain.ItemPack;
 import com.zen36.inventory.domain.Warehouse;
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -94,6 +96,15 @@ public class StockQueries implements InventoryCatalog {
     public List<OnHandInfo> onHand(String warehouseCode) {
         var held = balances(null, code(warehouseCode), false).stream().collect(Collectors.toMap(StockBalanceDto::itemCode, StockBalanceDto::quantity));
         return allItems().stream().filter(ItemInfo::isActive).map(i -> new OnHandInfo(i.code(), i.name(), i.unit(), orZero(held.get(i.code())))).toList();
+    }
+
+    @Override
+    public List<SellingInfo> selling(Collection<String> codes) {
+        var found = codes == null ? store.list(Item.class, "select i from Item i where i.isActive = true") : store.list(Item.class, "select i from Item i where i.isActive = true and i.code in ?1", codes);
+        var groups = store.list(ItemGroup.class, "select g from ItemGroup g").stream().collect(Collectors.toMap(ItemGroup::getCode, ItemGroup::getName));
+        return found.stream().map(i -> new SellingInfo(i.getCode(), i.getGroupCode() == null ? null : groups.get(i.getGroupCode()), i.getPrice(), i.getTaxCode(), i.barcodesOf(null),
+            i.getPacks().stream().sorted(Comparator.comparing(ItemPack::getQuantity))
+                .map(p -> new PackInfo(p.getName(), p.getQuantity(), p.priceWith(i.getPrice()), i.barcodesOf(p.getName()))).toList())).toList();
     }
 
     private static ItemInfo info(Item i) { return new ItemInfo(i.getCode(), i.getName(), i.getUnit(), i.isActive()); }

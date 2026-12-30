@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** The 19 inv routes of the contract, the same as the controllers of Zen36.Modules.Inventory. */
+/** The 23 inv routes of the contract, the same as the controllers of Zen36.Modules.Inventory. */
 public final class InventoryControllers {
 
     private InventoryControllers() { }
@@ -45,6 +45,28 @@ public final class InventoryControllers {
         @PutMapping("/{code}")
         @RequirePermission("inv.setup.edit")
         public WarehouseDto update(@PathVariable String code, @Valid @RequestBody UpdateWarehouseRequest request) { return setup.updateWarehouse(code, request); }
+    }
+
+    @RestController
+    @RequestMapping("/api/v1/inv/item-groups")
+    public static class ItemGroups {
+
+        private final InventorySetupService setup;
+
+        public ItemGroups(InventorySetupService setup) { this.setup = setup; }
+
+        @GetMapping
+        @RequirePermission("inv.stock.view")
+        public List<ItemGroupDto> list() { return setup.groups(); }
+
+        @PostMapping
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("inv.setup.edit")
+        public ItemGroupDto create(@Valid @RequestBody CreateItemGroupRequest request) { return setup.createGroup(request); }
+
+        @PutMapping("/{code}")
+        @RequirePermission("inv.setup.edit")
+        public ItemGroupDto update(@PathVariable String code, @Valid @RequestBody UpdateItemGroupRequest request) { return setup.updateGroup(code, request); }
     }
 
     @RestController
@@ -81,6 +103,11 @@ public final class InventoryControllers {
         @PutMapping("/{code}")
         @RequirePermission("inv.setup.edit")
         public ItemDto update(@PathVariable String code, @Valid @RequestBody UpdateItemRequest request) { return setup.updateItem(code, request); }
+
+        /** Group, price, tax, barcodes and packs; replaces what was there. */
+        @PutMapping("/{code}/selling")
+        @RequirePermission("inv.setup.edit")
+        public ItemDto setSelling(@PathVariable String code, @Valid @RequestBody ItemSellingRequest request) { return setup.setSelling(code, request); }
 
         /** Stock card: every movement of the item, with the balance after each. */
         @GetMapping("/{code}/moves")

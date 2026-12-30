@@ -25,6 +25,15 @@ public interface InventoryCatalog {
     /** Every active item, those without stock included (quantity 0), by code. */
     List<OnHandInfo> onHand(String warehouseCode);
 
+    /** How items are sold: all active ones, or only those among the codes. codes: null for all (IItemSelling in .NET). */
+    List<SellingInfo> selling(Collection<String> codes);
+
+    /** price: of one unit, tax included, in the base currency; null: no fixed price. barcodes: of one unit. */
+    record SellingInfo(String itemCode, String groupName, BigDecimal price, String taxCode, List<String> barcodes, List<PackInfo> packs) { }
+
+    /** quantity: units in one pack. price: of the whole pack, tax included; worked out from the unit price when it has none of its own. */
+    record PackInfo(String name, BigDecimal quantity, BigDecimal price, List<String> barcodes) { }
+
     record ItemInfo(String code, String name, String unit, boolean isActive) { }
 
     record WarehouseInfo(String code, String name, boolean isActive) { }

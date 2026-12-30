@@ -23,7 +23,7 @@ public sealed class PosTests
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    private PosService Service => new(store, store, ledger, ledger, ledger, inventory, inventory, user, clock, options);
+    private PosService Service => new(store, store, ledger, ledger, ledger, inventory, inventory, inventory, user, clock, options);
 
     private static T Ok<T>(Result<T> result)
     {
@@ -183,7 +183,7 @@ public sealed class PosTests
     public async Task Till_catalog_has_the_stock_left_and_the_last_price()
     {
         var shift = await OpenTillAsync();
-        var catalog = new TillCatalogService(store, inventory, ledger, clock);
+        var catalog = new TillCatalogService(store, inventory, inventory, ledger, clock);
         var before = Ok(await catalog.GetAsync("t1", Ct));
         Assert.Equal([("BREAD", 5m, null), ("SODA", 10m, null)], before.Items.Select(i => (i.Code, i.Quantity, i.LastPrice)).ToList());
 
@@ -194,6 +194,29 @@ public sealed class PosTests
         ledger.TaxCodes.Clear(); // switched off since: the till must not offer it again
         Assert.Null(Ok(await catalog.GetAsync("T1", Ct)).Items.Single(i => i.Code == "SODA").LastTaxCode);
         Assert.Equal("pos.till_not_found", (await catalog.GetAsync("T9", Ct)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_fixed_price_is_kept_unless_the_seller_may_change_it_and_a_pack_takes_its_units_from_stock()
+    {
+        var shift = await OpenTillAsync();
+        inventory.Soda = new("SODA", "Drinks", 58m, "VAT16", ["6161100"], [new("Crate", 6m, 330m, ["6161106"])]);
+        user.UserName = "cashier1"; // no permission to change prices
+        Assert.Equal("pos.price_fixed", (await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2 with { UnitPrice = 50m }], new("CASH", 200m, null)), Ct)).Error.Code);
+        Assert.Equal("pos.price_fixed", (await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2 with { TaxCode = null }], new("CASH", 200m, null)), Ct)).Error.Code);
+        Assert.Equal("pos.pack_not_found", (await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2 with { Pack = "Box" }], new("CASH", 200m, null)), Ct)).Error.Code);
+
+        var crate = Ok(await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2 with { Quantity = 1m, UnitPrice = 330m, Pack = "crate" }, Bread], new("CASH", 400m, null)), Ct)).Sale;
+        var line = crate.Lines[0];
+        Assert.Equal(("Crate", 6m, 330m, null), (line.Pack, line.PackSize, line.Gross, line.ListPrice));
+        var soda = Ok(await new TillCatalogService(store, inventory, inventory, ledger, clock).GetAsync("T1", Ct)).Items.Single(i => i.Code == "SODA");
+        Assert.Equal((4m, "Drinks", 58m, "VAT16", 330m), (soda.Quantity, soda.Group, soda.Price!.Value, soda.TaxCode, soda.Packs.Single().Price!.Value));
+
+        user.UserName = "supervisor1";
+        var cheaper = Ok(await Service.CreateSaleAsync(Sale(shift.Id, "b", [Soda2 with { Quantity = 1m, UnitPrice = 50m }], new("CASH", 50m, null)), Ct)).Sale;
+        Assert.Equal(58m, cheaper.Lines[0].ListPrice);
+        Ok(await Service.CloseShiftAsync(shift.Id, new(1440m, null), Ct));
+        Assert.Equal([("BREAD", 1m), ("SODA", 7m)], inventory.Issues.Single().Lines.Select(l => (l.ItemCode, l.Quantity)).ToList());
     }
 
     private sealed class Store : IPosRepository, IPosUnitOfWork
@@ -241,7 +264,7 @@ public sealed class PosTests
         public void Add(PosSale sale) => Sales.Add(sale);
 
         public Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyDictionary<string, decimal>>(Sales.Where(s => s.Status == SaleStatus.Completed).SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity)));
+            Task.FromResult<IReadOnlyDictionary<string, decimal>>(Sales.Where(s => s.Status == SaleStatus.Completed).SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).ToDictionary(g => g.Key, g => g.Sum(l => l.Units)));
 
         public Task<IReadOnlyList<LastPrice>> LastPricesAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<LastPrice>>(Sales.SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).Select(g => new LastPrice(g.Key, g.Last().UnitPrice, g.Last().TaxCode)).ToList());
@@ -313,8 +336,13 @@ public sealed class PosTests
         }
     }
 
-    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing, IStockOnHand
+    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing, IStockOnHand, IItemSelling
     {
+        public ItemSellingInfo Soda { get; set; } = new("SODA", null, null, null, [], []);
+
+        public Task<IReadOnlyList<ItemSellingInfo>> ListAsync(IReadOnlyCollection<string>? codes, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ItemSellingInfo>>([Soda, new("BREAD", null, null, null, [], [])]);
+
         public Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<StockOnHandInfo>>([new("BREAD", "Bread", "loaf", 5m), new("SODA", "Soda", "btl", 10m)]);
 

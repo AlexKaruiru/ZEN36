@@ -8,12 +8,13 @@ using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Inventory.Application.Services;
 
-// Not yet: item groups with default accounts, units conversion, barcodes, variants, serial/batch tracking.
+// Not yet: default accounts per item group, packs on purchase and stock papers, variants, serial/batch tracking.
 public sealed class InventorySetupService(
     IWarehouseRepository warehouses,
     IItemRepository items,
     IChartOfAccounts chart,
     IAccountList accountList,
+    ITaxCodeList taxCodes,
     IInvUnitOfWork unitOfWork,
     IValidator<CreateWarehouseRequest> warehouseValidator,
     IValidator<CreateItemRequest> itemValidator) : IInventorySetupService
@@ -109,8 +110,96 @@ public sealed class InventorySetupService(
             return InvErrors.ItemExists(item.Code);
         }
 
+        var selling = await ApplySellingAsync(
+            item, new ItemSellingRequest(request.GroupCode, request.Price, request.TaxCode, string.IsNullOrWhiteSpace(request.Barcode) ? [] : [request.Barcode], []), cancellationToken);
+        if (selling.IsFailure)
+        {
+            return selling.Error;
+        }
+
         items.Add(item);
         return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? item.ToDto() : InvErrors.ItemExists(item.Code);
+    }
+
+    public async Task<Result<ItemDto>> SetSellingAsync(string code, ItemSellingRequest request, CancellationToken cancellationToken)
+    {
+        if (await items.GetAsync(Normalize(code), true, cancellationToken) is not { } item)
+        {
+            return InvErrors.ItemNotFound(code);
+        }
+
+        var set = await ApplySellingAsync(item, request, cancellationToken);
+        if (set.IsFailure)
+        {
+            return set.Error;
+        }
+
+        // Somebody gave another item the same barcode in this very moment.
+        if (await unitOfWork.TrySaveChangesAsync(cancellationToken))
+        {
+            return item.ToDto();
+        }
+
+        var taken = await items.FindTakenAsync(item.Id, item.Barcodes.Select(b => b.Code).ToList(), cancellationToken);
+        return taken is null ? InvErrors.BarcodeInvalid : InvErrors.BarcodeTaken(taken.Code, taken.ItemCode);
+    }
+
+    private async Task<Result> ApplySellingAsync(Item item, ItemSellingRequest r, CancellationToken cancellationToken)
+    {
+        var (groupBefore, taxBefore) = (item.GroupCode, item.TaxCode);
+        var set = item.SetSelling(
+            r.GroupCode, r.Price, r.TaxCode, r.Barcodes ?? [], (r.Packs ?? []).Select(p => new PackSpec(p.Name, p.Quantity, p.Price, p.Barcodes ?? [])).ToList());
+        if (set.IsFailure)
+        {
+            return set;
+        }
+
+        // What it had already may stay, also when it is no longer in use.
+        if (item.GroupCode is { } group && group != groupBefore && await items.GetGroupAsync(group, false, cancellationToken) is not { IsActive: true })
+        {
+            return InvErrors.GroupNotFound(group);
+        }
+
+        if (item.TaxCode is { } tax && tax != taxBefore && !(await taxCodes.ListUsableAsync(cancellationToken)).Any(t => t.Code == tax && t.ForSales))
+        {
+            return InvErrors.TaxCodeUnusable(tax);
+        }
+
+        return await items.FindTakenAsync(item.Id, [item.Code, .. item.Barcodes.Select(b => b.Code)], cancellationToken) is { } taken
+            ? InvErrors.BarcodeTaken(taken.Code, taken.ItemCode)
+            : Result.Success();
+    }
+
+    public async Task<IReadOnlyList<ItemGroupDto>> ListGroupsAsync(CancellationToken cancellationToken) =>
+        (await items.ListGroupsAsync(cancellationToken)).Select(g => g.ToDto()).ToList();
+
+    public async Task<Result<ItemGroupDto>> CreateGroupAsync(CreateItemGroupRequest request, CancellationToken cancellationToken)
+    {
+        var created = ItemGroup.Create(request.Code, request.Name);
+        if (created.IsFailure)
+        {
+            return created.Error;
+        }
+
+        items.Add(created.Value);
+        return await unitOfWork.TrySaveChangesAsync(cancellationToken) ? created.Value.ToDto() : InvErrors.GroupExists(created.Value.Code);
+    }
+
+    public async Task<Result<ItemGroupDto>> UpdateGroupAsync(string code, UpdateItemGroupRequest request, CancellationToken cancellationToken)
+    {
+        if (await items.GetGroupAsync(Normalize(code), true, cancellationToken) is not { } group)
+        {
+            return InvErrors.GroupNotFound(code);
+        }
+
+        var updated = group.Update(request.Name, request.IsActive);
+        if (updated.IsFailure)
+        {
+            return updated.Error;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return group.ToDto();
     }
 
     public Task<Result<ItemDto>> UpdateItemAsync(string code, UpdateItemRequest request, CancellationToken cancellationToken) =>

@@ -27,7 +27,7 @@ public sealed record ShiftDto(
     int SalesCount, int VoidedCount, decimal? GrossSales, decimal? TaxTotal, decimal? CashTaken, IReadOnlyList<PaymentTotalDto> Payments,
     decimal? ExpectedCash, decimal? CountedCash, decimal? Variance, string? CloseNote, bool Posted, long? JournalNumber, string? StockIssueNumber, string? PostingError);
 
-public sealed record SaleLineRequest(string ItemCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
+public sealed record SaleLineRequest(string ItemCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, string? Pack = null);
 
 public sealed record SalePaymentRequest(string MethodCode, decimal Amount, string? Reference);
 
@@ -38,7 +38,8 @@ public sealed record CreateSaleRequest(
 
 public sealed record VoidSaleRequest(string Reason);
 
-public sealed record SaleLineDto(int LineNo, string ItemCode, string Description, decimal Quantity, decimal UnitPrice, decimal Gross, decimal Net, decimal Tax, string? TaxCode);
+public sealed record SaleLineDto(int LineNo, string ItemCode, string Description, decimal Quantity, decimal UnitPrice, decimal Gross, decimal Net, decimal Tax, string? TaxCode,
+    string? Pack, decimal PackSize, decimal? ListPrice);
 
 public sealed record SalePaymentDto(string MethodCode, PaymentKind Kind, decimal Amount, string? Reference);
 
@@ -47,8 +48,13 @@ public sealed record SaleDto(
     string? VoidReason, string CreatedBy, IReadOnlyList<SaleLineDto> Lines, IReadOnlyList<SalePaymentDto> Payments);
 
 /// <param name="Quantity">On hand in the till's warehouse, less what tills sold and have not issued yet.</param>
+/// <param name="Price">Fixed price of one unit, tax included; TaxCode goes with it.</param>
 /// <param name="LastPrice">Tax-inclusive price of the latest sale; null when not sold recently.</param>
-public sealed record TillItemDto(string Code, string Name, string Unit, decimal Quantity, decimal? LastPrice, string? LastTaxCode);
+public sealed record TillItemDto(string Code, string Name, string Unit, decimal Quantity, decimal? LastPrice, string? LastTaxCode,
+    string? Group, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<TillPackDto> Packs);
+
+/// <param name="Quantity">Units in one pack.</param>
+public sealed record TillPackDto(string Name, decimal Quantity, decimal? Price, IReadOnlyList<string> Barcodes);
 
 public sealed record TillTaxCodeDto(string Code, string Name, decimal Rate);
 
@@ -62,7 +68,7 @@ internal static class PosMappings
 
     public static SaleDto ToDto(this PosSale s) => new(
         s.Id, s.Number, s.ShiftId, s.ClientReference, s.SoldAt, s.CustomerName, s.Total, s.Change, s.Status, s.VoidReason, s.CreatedBy,
-        s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineDto(l.LineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.Gross, l.Net, l.Tax, l.TaxCode)).ToList(),
+        s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineDto(l.LineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.Gross, l.Net, l.Tax, l.TaxCode, l.Pack, l.PackSize, l.ListPrice)).ToList(),
         s.Payments.Select(p => new SalePaymentDto(p.MethodCode, p.Kind, p.Amount, p.Reference)).ToList());
 
     /// <param name="blind">The caller has yet to count the drawer and is not told what should be in it.</param>

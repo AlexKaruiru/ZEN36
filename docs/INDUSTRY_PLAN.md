@@ -161,6 +161,8 @@ Two different businesses, so two packs.
 | 9 | WD-03, supermarket back office (wave 4 of the retail research) | **Supermarket with branches, van sales** |
 | 10 | AG-01 to AG-04, MF-04 to MF-06, the rest | **Farm, larger factory** |
 
+**A single shop** (baby shop, wines and spirits, hardware) is the same product with its own settings, never its own code: its name, logo and colour (BR-01, BR-02, right after FD-01), only the menus it needs, and a starter set (BR-03). What such a shop needs beyond that is a normal feature every client can have: sizes and colours (RT-20), age check and bottle deposits (RT-21).
+
 FD-10 grows with each stage: a sector becomes selectable at onboarding only when its stage is finished.
 
 A real client changes this order. Whoever signs first decides which sector moves up, but stages 1 and 4 stay in front of what needs them.

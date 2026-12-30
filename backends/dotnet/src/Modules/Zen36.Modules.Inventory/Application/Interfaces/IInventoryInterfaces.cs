@@ -28,7 +28,18 @@ public interface IItemRepository
     Task<bool> HasStockAsync(Guid itemId, CancellationToken cancellationToken);
 
     void Add(Item item);
+
+    /// <summary>The first of these codes that is a barcode or the code of another item.</summary>
+    Task<TakenCode?> FindTakenAsync(Guid itemId, IReadOnlyCollection<string> codes, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ItemGroup>> ListGroupsAsync(CancellationToken cancellationToken);
+
+    Task<ItemGroup?> GetGroupAsync(string code, bool track, CancellationToken cancellationToken);
+
+    void Add(ItemGroup group);
 }
+
+public sealed record TakenCode(string Code, string ItemCode);
 
 public interface IStockRepository
 {
@@ -95,6 +106,14 @@ public interface IInventorySetupService
     Task<Result<ItemDto>> CreateItemAsync(CreateItemRequest request, CancellationToken cancellationToken);
 
     Task<Result<ImportResult>> ImportItemsAsync(ImportRequest<CreateItemRequest> request, CancellationToken cancellationToken);
+
+    Task<Result<ItemDto>> SetSellingAsync(string code, ItemSellingRequest request, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ItemGroupDto>> ListGroupsAsync(CancellationToken cancellationToken);
+
+    Task<Result<ItemGroupDto>> CreateGroupAsync(CreateItemGroupRequest request, CancellationToken cancellationToken);
+
+    Task<Result<ItemGroupDto>> UpdateGroupAsync(string code, UpdateItemGroupRequest request, CancellationToken cancellationToken);
 
     Task<Result<ItemDto>> UpdateItemAsync(string code, UpdateItemRequest request, CancellationToken cancellationToken);
 }

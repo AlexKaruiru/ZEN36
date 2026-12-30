@@ -27,6 +27,21 @@ public interface IStockOnHand
     Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken);
 }
 
+/// <summary>How items are sold: price, tax, barcodes and packs, for modules that sell to users who may not see Inventory itself.</summary>
+public interface IItemSelling
+{
+    /// <summary>All active items, or only those among <paramref name="codes"/>.</summary>
+    Task<IReadOnlyList<ItemSellingInfo>> ListAsync(IReadOnlyCollection<string>? codes, CancellationToken cancellationToken);
+}
+
+/// <param name="Price">Of one unit, tax included, in the base currency; null: no fixed price.</param>
+/// <param name="Barcodes">Of one unit.</param>
+public sealed record ItemSellingInfo(string ItemCode, string? GroupName, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<ItemPackInfo> Packs);
+
+/// <param name="Quantity">Units in one pack.</param>
+/// <param name="Price">Of the whole pack, tax included; worked out from the unit price when it has none of its own.</param>
+public sealed record ItemPackInfo(string Name, decimal Quantity, decimal? Price, IReadOnlyList<string> Barcodes);
+
 public sealed record StockOnHandInfo(string ItemCode, string ItemName, string Unit, decimal Quantity);
 
 public sealed record InventoryItemInfo(string Code, string Name, string Unit, bool IsActive);

@@ -47,6 +47,10 @@ public static class PosErrors
 
     public static Error ItemsNotFound(IEnumerable<string> codes) => Error.NotFound("pos.items_not_found", $"Items not found or inactive: {string.Join(", ", codes)}.");
 
+    public static Error PackNotFound(string item, string pack) => Error.NotFound("pos.pack_not_found", $"Item {item} has no pack '{pack}'.");
+
+    public static Error PriceFixed(string item, decimal price) => Error.Rule("pos.price_fixed", $"Item {item} sells at {price:0.00} with its own tax; you may not change that.");
+
     public static Error AccountInvalid(string code) => Error.Rule("pos.account_invalid", $"GL account {code} must exist, be active and be an Asset account.");
 
     internal static bool CodeOk(string? code) =>
@@ -384,15 +388,28 @@ public sealed class PosSaleLine : Entity
 
     public string? OutputTaxAccountCode { get; private set; }
 
+    /// <summary>What was sold, such as Carton; null: units.</summary>
+    public string? Pack { get; private set; }
+
+    /// <summary>Units in one of what was sold.</summary>
+    public decimal PackSize { get; private set; } = 1m;
+
+    /// <summary>The item's fixed price, when it was sold at another one.</summary>
+    public decimal? ListPrice { get; private set; }
+
+    /// <summary>What leaves the stock.</summary>
+    public decimal Units => Quantity * PackSize;
+
     /// <summary>Gross = quantity x tax-inclusive unit price, rounded to cents; the caller splits net and tax with the tax code.</summary>
-    public static Result<PosSaleLine> Create(int lineNo, string itemCode, string description, decimal quantity, decimal unitPrice)
+    public static Result<PosSaleLine> Create(
+        int lineNo, string itemCode, string description, decimal quantity, decimal unitPrice, string? pack = null, decimal packSize = 1m, decimal? listPrice = null)
     {
-        if (!PosErrors.CodeOk(itemCode) || !PosErrors.Required(description, 200))
+        if (!PosErrors.Required(itemCode, 30) || !PosErrors.Required(description, 200))
         {
             return PosErrors.TextInvalid;
         }
 
-        if (quantity <= 0 || decimal.Round(quantity, 4) != quantity || !PosErrors.Money(unitPrice))
+        if (quantity <= 0 || decimal.Round(quantity, 4) != quantity || decimal.Round(quantity * packSize, 4) != quantity * packSize || !PosErrors.Money(unitPrice))
         {
             return PosErrors.AmountInvalid;
         }
@@ -401,6 +418,7 @@ public sealed class PosSaleLine : Entity
         return new PosSaleLine
         {
             LineNo = lineNo, ItemCode = itemCode.Trim().ToUpperInvariant(), Description = description.Trim(), Quantity = quantity, UnitPrice = unitPrice, Gross = gross, Net = gross,
+            Pack = pack, PackSize = packSize, ListPrice = listPrice,
         };
     }
 

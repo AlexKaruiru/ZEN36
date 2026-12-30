@@ -27,16 +27,16 @@ internal sealed class EfWarehouseRepository(InventoryDbContext db) : IWarehouseR
 internal sealed class EfItemRepository(InventoryDbContext db) : IItemRepository
 {
     public async Task<IReadOnlyList<Item>> ListAsync(bool includeInactive, CancellationToken cancellationToken) =>
-        await db.Items.AsNoTracking().Where(i => includeInactive || i.IsActive).OrderBy(i => i.Code).ToListAsync(cancellationToken);
+        await Full.AsNoTracking().Where(i => includeInactive || i.IsActive).OrderBy(i => i.Code).ToListAsync(cancellationToken);
 
     public Task<Item?> GetAsync(string code, bool track, CancellationToken cancellationToken)
     {
-        var query = db.Items.Where(i => i.Code == code);
+        var query = Full.Where(i => i.Code == code);
         return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Item>> GetByCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-        await db.Items.AsNoTracking().Where(i => codes.Contains(i.Code)).ToListAsync(cancellationToken);
+        await Full.AsNoTracking().Where(i => codes.Contains(i.Code)).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Item>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         await db.Items.AsNoTracking().Where(i => ids.Contains(i.Id)).ToListAsync(cancellationToken);
@@ -45,6 +45,24 @@ internal sealed class EfItemRepository(InventoryDbContext db) : IItemRepository
         db.Balances.AnyAsync(b => b.ItemId == itemId && b.Quantity != 0, cancellationToken);
 
     public void Add(Item item) => db.Items.Add(item);
+
+    public async Task<TakenCode?> FindTakenAsync(Guid itemId, IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
+        await db.Items.Where(i => i.Id != itemId && codes.Contains(i.Code)).Select(i => new TakenCode(i.Code, i.Code)).FirstOrDefaultAsync(cancellationToken)
+        ?? await db.Items.Where(i => i.Id != itemId).SelectMany(i => i.Barcodes.Where(b => codes.Contains(b.Code)).Select(b => new TakenCode(b.Code, i.Code)))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ItemGroup>> ListGroupsAsync(CancellationToken cancellationToken) =>
+        await db.ItemGroups.AsNoTracking().OrderBy(g => g.Code).ToListAsync(cancellationToken);
+
+    public Task<ItemGroup?> GetGroupAsync(string code, bool track, CancellationToken cancellationToken)
+    {
+        var query = db.ItemGroups.Where(g => g.Code == code);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public void Add(ItemGroup group) => db.ItemGroups.Add(group);
+
+    private IQueryable<Item> Full => db.Items.Include(i => i.Packs).Include(i => i.Barcodes).AsSplitQuery();
 }
 
 internal sealed class EfStockRepository(InventoryDbContext db) : IStockRepository

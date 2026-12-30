@@ -90,10 +90,10 @@ internal sealed class PosSaleLineConfiguration : IEntityTypeConfiguration<PosSal
 {
     public void Configure(EntityTypeBuilder<PosSaleLine> b)
     {
-        b.ToTable("sale_lines", t => t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net + tax = gross"));
+        b.ToTable("sale_lines", t => t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND pack_size > 0 AND unit_price >= 0 AND net + tax = gross"));
         b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
-        b.Property(x => x.ItemCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.ItemCode).HasMaxLength(30).IsRequired();
         b.Property(x => x.Description).HasMaxLength(200).IsRequired();
         b.Property(x => x.Quantity).HasPrecision(19, 4);
         b.Property(x => x.UnitPrice).HasPrecision(19, 4);
@@ -102,6 +102,10 @@ internal sealed class PosSaleLineConfiguration : IEntityTypeConfiguration<PosSal
         b.Property(x => x.Tax).HasPrecision(19, 4);
         b.Property(x => x.TaxCode).HasMaxLength(20);
         b.Property(x => x.OutputTaxAccountCode).HasMaxLength(20);
+        b.Property(x => x.Pack).HasMaxLength(20);
+        b.Property(x => x.PackSize).HasPrecision(19, 4).HasDefaultValue(1m);
+        b.Property(x => x.ListPrice).HasPrecision(19, 4);
+        b.Ignore(x => x.Units);
         b.HasIndex(x => new { x.SaleId, x.LineNo }).IsUnique();
     }
 }

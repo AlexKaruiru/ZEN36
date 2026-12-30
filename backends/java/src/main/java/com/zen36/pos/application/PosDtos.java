@@ -63,7 +63,7 @@ public final class PosDtos {
 
     static BigDecimal sum(Stream<BigDecimal> amounts) { return amounts.reduce(BigDecimal.ZERO, BigDecimal::add); }
 
-    public record SaleLineRequest(String itemCode, String description, @NotNull BigDecimal quantity, @NotNull BigDecimal unitPrice, String taxCode) { }
+    public record SaleLineRequest(String itemCode, String description, @NotNull BigDecimal quantity, @NotNull BigDecimal unitPrice, String taxCode, String pack) { }
 
     public record SalePaymentRequest(String methodCode, @NotNull BigDecimal amount, String reference) { }
 
@@ -74,9 +74,10 @@ public final class PosDtos {
     public record VoidSaleRequest(String reason) { }
 
     public record SaleLineDto(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice, BigDecimal gross, BigDecimal net, BigDecimal tax,
-                           String taxCode) {
+                           String taxCode, String pack, BigDecimal packSize, BigDecimal listPrice) {
         static SaleLineDto of(PosSaleLine l) {
-            return new SaleLineDto(l.getLineNo(), l.getItemCode(), l.getDescription(), l.getQuantity(), l.getUnitPrice(), l.getGross(), l.getNet(), l.getTax(), l.getTaxCode());
+            return new SaleLineDto(l.getLineNo(), l.getItemCode(), l.getDescription(), l.getQuantity(), l.getUnitPrice(), l.getGross(), l.getNet(), l.getTax(), l.getTaxCode(),
+                l.getPack(), l.getPackSize(), l.getListPrice());
         }
     }
 
@@ -95,8 +96,12 @@ public final class PosDtos {
         }
     }
 
-    /** quantity: On hand in the till's warehouse, less what tills sold and have not issued yet; lastPrice: Tax-inclusive price of the latest sale; null when not sold recently. */
-    public record TillItemDto(String code, String name, String unit, BigDecimal quantity, BigDecimal lastPrice, String lastTaxCode) { }
+    /** price: fixed price of one unit, tax included; taxCode goes with it. quantity: On hand in the till's warehouse, less what tills sold and have not issued yet; lastPrice: Tax-inclusive price of the latest sale; null when not sold recently. */
+    public record TillItemDto(String code, String name, String unit, BigDecimal quantity, BigDecimal lastPrice, String lastTaxCode, String group, BigDecimal price,
+                              String taxCode, List<String> barcodes, List<TillPackDto> packs) { }
+
+    /** quantity: units in one pack; price: of the whole pack, tax included. */
+    public record TillPackDto(String name, BigDecimal quantity, BigDecimal price, List<String> barcodes) { }
 
     public record TillTaxCodeDto(String code, String name, BigDecimal rate) { }
 

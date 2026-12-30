@@ -16,7 +16,7 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221073148_InitialPos";
+    public override string LastMigrationId => "20261230062847_AddPacksAndListPrice";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -97,7 +97,6 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Pos.Domain.PosPayment", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -239,7 +238,6 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Pos.Domain.PosSaleLine", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
@@ -256,13 +254,18 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("ItemCode")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
                     .HasColumnName("item_code");
 
                 b.Property<int>("LineNo")
                     .HasColumnType("integer")
                     .HasColumnName("line_no");
+
+                b.Property<decimal?>("ListPrice")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("list_price");
 
                 b.Property<decimal>("Net")
                     .HasPrecision(19, 4)
@@ -273,6 +276,18 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("output_tax_account_code");
+
+                b.Property<string>("Pack")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("pack");
+
+                b.Property<decimal>("PackSize")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasDefaultValue(1m)
+                    .HasColumnName("pack_size");
 
                 b.Property<decimal>("Quantity")
                     .HasPrecision(19, 4)
@@ -307,7 +322,7 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("sale_lines", "pos", t =>
                     {
-                        t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND unit_price >= 0 AND net + tax = gross");
+                        t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND pack_size > 0 AND unit_price >= 0 AND net + tax = gross");
                     });
             });
 

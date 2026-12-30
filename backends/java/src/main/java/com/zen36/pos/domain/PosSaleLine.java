@@ -27,7 +27,7 @@ public class PosSaleLine {
     @Column(name = "line_no", nullable = false)
     private int lineNo;
 
-    @Column(name = "item_code", nullable = false, length = 20)
+    @Column(name = "item_code", nullable = false, length = 30)
     private String itemCode;
 
     @Column(name = "description", nullable = false, length = 200)
@@ -54,14 +54,26 @@ public class PosSaleLine {
     @Column(name = "output_tax_account_code", length = 20)
     private String outputTaxAccountCode;
 
+    /** What was sold, such as Carton; null: units. */
+    @Column(name = "pack", length = 20)
+    private String pack;
+
+    /** Units in one of what was sold. */
+    @Column(name = "pack_size", nullable = false, precision = 19, scale = 4)
+    private BigDecimal packSize = BigDecimal.ONE;
+
+    /** The item's fixed price, when it was sold at another one. */
+    @Column(name = "list_price", precision = 19, scale = 4)
+    private BigDecimal listPrice;
+
     protected PosSaleLine() { }
 
     /** Gross = quantity x tax-inclusive unit price, rounded to cents; all of it net until a tax code splits it. */
-    public PosSaleLine(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice) {
-        if (!PosErrors.codeFits(itemCode) || unfit(description, 200)) {
+    public PosSaleLine(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice, String pack, BigDecimal packSize, BigDecimal listPrice) {
+        if (unfit(itemCode, 30) || unfit(description, 200)) {
             throw PosErrors.TEXT_INVALID.toException();
         }
-        if (quantity.signum() <= 0 || !fits(quantity, 4) || !PosErrors.isMoney(unitPrice)) {
+        if (quantity.signum() <= 0 || !fits(quantity, 4) || !fits(quantity.multiply(packSize), 4) || !PosErrors.isMoney(unitPrice)) {
             throw PosErrors.AMOUNT_INVALID.toException();
         }
         this.lineNo = lineNo;
@@ -69,6 +81,9 @@ public class PosSaleLine {
         this.description = description.trim();
         this.quantity = quantity;
         this.unitPrice = unitPrice;
+        this.pack = pack;
+        this.packSize = packSize;
+        this.listPrice = listPrice;
         gross = quantity.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
         net = gross;
     }
@@ -94,6 +109,15 @@ public class PosSaleLine {
     public String getDescription() { return description; }
 
     public BigDecimal getQuantity() { return quantity; }
+
+    /** What leaves the stock. */
+    public BigDecimal units() { return quantity.multiply(packSize); }
+
+    public String getPack() { return pack; }
+
+    public BigDecimal getPackSize() { return packSize; }
+
+    public BigDecimal getListPrice() { return listPrice; }
 
     public BigDecimal getUnitPrice() { return unitPrice; }
 

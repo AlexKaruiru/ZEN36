@@ -58,6 +58,86 @@ public sealed class Warehouse : AuditableEntity
     }
 }
 
+/// <summary>What belongs together on a shelf or in a report, such as Drinks.</summary>
+public sealed class ItemGroup : AuditableEntity
+{
+    private ItemGroup() { } // EF Core
+
+    public string Code { get; private set; } = string.Empty;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public bool IsActive { get; private set; } = true;
+
+    public static Result<ItemGroup> Create(string code, string name)
+    {
+        var normalized = Codes.Normalize(code);
+        if (normalized.IsFailure)
+        {
+            return normalized.Error;
+        }
+
+        var group = new ItemGroup { Code = normalized.Value };
+        var set = group.Update(name, true);
+        return set.IsFailure ? set.Error : group;
+    }
+
+    public Result Update(string name, bool isActive)
+    {
+        if (!Codes.NameOk(name))
+        {
+            return InvErrors.NameRequired;
+        }
+
+        Name = name.Trim();
+        IsActive = isActive;
+        return Result.Success();
+    }
+}
+
+/// <summary>Several units sold as one, such as a carton of 24.</summary>
+public sealed class ItemPack : Entity
+{
+    private ItemPack() { } // EF Core
+
+    internal ItemPack(string name, decimal quantity, decimal? price)
+    {
+        Name = name;
+        Set(quantity, price);
+    }
+
+    public Guid ItemId { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    /// <summary>Units in one pack.</summary>
+    public decimal Quantity { get; private set; }
+
+    /// <summary>Of the whole pack, tax included; null: the unit price times the quantity.</summary>
+    public decimal? Price { get; private set; }
+
+    internal void Set(decimal quantity, decimal? price) => (Quantity, Price) = (quantity, price);
+
+    public decimal? PriceWith(decimal? unitPrice) => Price ?? (unitPrice is { } p ? decimal.Round(p * Quantity, 2, MidpointRounding.AwayFromZero) : null);
+}
+
+/// <summary>A barcode names one item, and either one unit of it or one of its packs.</summary>
+public sealed class ItemBarcode : Entity
+{
+    private ItemBarcode() { } // EF Core
+
+    internal ItemBarcode(string code, string? pack) => (Code, Pack) = (code, pack);
+
+    public Guid ItemId { get; private set; }
+
+    public string Code { get; private set; } = string.Empty;
+
+    /// <summary>Name of the pack; null for one unit.</summary>
+    public string? Pack { get; internal set; }
+}
+
+public sealed record PackSpec(string Name, decimal Quantity, decimal? Price, IReadOnlyList<string> Barcodes);
+
 /// <summary>
 /// A stocked item. Valued at weighted average cost per warehouse. The inventory account (Asset) carries its value;
 /// count differences go to the adjustment account (Expense or Income). Accounts can change only while it has no stock.
@@ -80,6 +160,90 @@ public sealed class Item : AuditableEntity
     public decimal? ReorderLevel { get; private set; }
 
     public bool IsActive { get; private set; } = true;
+
+    public const int MaxBarcodes = 20;
+
+    public const int MaxPacks = 10;
+
+    private readonly List<ItemPack> _packs = [];
+
+    private readonly List<ItemBarcode> _barcodes = [];
+
+    public string? GroupCode { get; private set; }
+
+    /// <summary>Selling price of one unit, tax included, in the base currency; null: no fixed price.</summary>
+    public decimal? Price { get; private set; }
+
+    /// <summary>Tax on sales; null: none.</summary>
+    public string? TaxCode { get; private set; }
+
+    public IReadOnlyList<ItemPack> Packs => _packs;
+
+    /// <summary>Of the unit and of the packs.</summary>
+    public IReadOnlyList<ItemBarcode> Barcodes => _barcodes;
+
+    /// <summary>Replaces group, price, tax, barcodes and packs. The service checks that group and tax code exist and that no other item has a barcode.</summary>
+    public Result SetSelling(string? groupCode, decimal? price, string? taxCode, IReadOnlyList<string> barcodes, IReadOnlyList<PackSpec> packs)
+    {
+        if (!PriceOk(price) || packs.Any(p => !PriceOk(p.Price)))
+        {
+            return InvErrors.PriceInvalid;
+        }
+
+        var names = packs.Select(p => (p.Name ?? string.Empty).Trim()).ToList();
+        if (packs.Count > MaxPacks || names.Any(n => n.Length is 0 or > 20 || n.Equals(Unit, StringComparison.OrdinalIgnoreCase))
+            || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count
+            || packs.Any(p => p.Quantity is <= 0 or > 1_000_000m || decimal.Round(p.Quantity, 3) != p.Quantity))
+        {
+            return InvErrors.PackInvalid;
+        }
+
+        var codes = barcodes.Select(b => (Code: Barcode(b), Pack: (string?)null))
+            .Concat(packs.SelectMany((p, i) => (p.Barcodes ?? []).Select(b => (Code: Barcode(b), Pack: (string?)names[i])))).ToList();
+        if (codes.Count > MaxBarcodes || codes.Any(c => c.Code is null) || codes.Select(c => c.Code).Distinct().Count() != codes.Count)
+        {
+            return InvErrors.BarcodeInvalid;
+        }
+
+        GroupCode = string.IsNullOrWhiteSpace(groupCode) ? null : groupCode.Trim().ToUpperInvariant();
+        Price = price;
+        TaxCode = string.IsNullOrWhiteSpace(taxCode) ? null : taxCode.Trim().ToUpperInvariant();
+        _packs.RemoveAll(p => !names.Contains(p.Name));
+        foreach (var (pack, name) in packs.Zip(names))
+        {
+            if (_packs.Find(p => p.Name == name) is { } kept)
+            {
+                kept.Set(pack.Quantity, pack.Price);
+            }
+            else
+            {
+                _packs.Add(new ItemPack(name, pack.Quantity, pack.Price));
+            }
+        }
+
+        _barcodes.RemoveAll(b => codes.TrueForAll(c => c.Code != b.Code));
+        foreach (var (code, pack) in codes)
+        {
+            if (_barcodes.Find(b => b.Code == code) is { } kept)
+            {
+                kept.Pack = pack;
+            }
+            else
+            {
+                _barcodes.Add(new ItemBarcode(code!, pack));
+            }
+        }
+
+        return Result.Success();
+    }
+
+    private static bool PriceOk(decimal? price) => price is null || (price > 0 && price < 1_000_000_000m && decimal.Round(price.Value, 2) == price);
+
+    private static string? Barcode(string? typed)
+    {
+        var code = (typed ?? string.Empty).Trim().ToUpperInvariant();
+        return code.Length is > 0 and <= 50 && code.All(c => c is > ' ' and <= '~') ? code : null;
+    }
 
     public static Result<Item> Create(string code, string name, string unit, string inventoryAccount, string adjustmentAccount, decimal? reorderLevel)
     {

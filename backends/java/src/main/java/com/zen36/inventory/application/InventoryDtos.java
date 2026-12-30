@@ -8,6 +8,7 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,14 +31,32 @@ public final class InventoryDtos {
 
     public record UpdateWarehouseRequest(String name, boolean isActive) { }
 
-    public record ItemDto(UUID id, String code, String name, String unit, String inventoryAccountCode, String adjustmentAccountCode, BigDecimal reorderLevel, boolean isActive) {
+    public record ItemDto(UUID id, String code, String name, String unit, String inventoryAccountCode, String adjustmentAccountCode, BigDecimal reorderLevel, boolean isActive,
+                          String groupCode, BigDecimal price, String taxCode, List<String> barcodes, List<ItemPackDto> packs) {
         static ItemDto of(Item i) {
-            return new ItemDto(i.getId(), i.getCode(), i.getName(), i.getUnit(), i.getInventoryAccountCode(), i.getAdjustmentAccountCode(), i.getReorderLevel(), i.isActive());
+            return new ItemDto(i.getId(), i.getCode(), i.getName(), i.getUnit(), i.getInventoryAccountCode(), i.getAdjustmentAccountCode(), i.getReorderLevel(), i.isActive(),
+                i.getGroupCode(), i.getPrice(), i.getTaxCode(), i.barcodesOf(null),
+                i.getPacks().stream().sorted(Comparator.comparing(ItemPack::getQuantity)).map(p -> new ItemPackDto(p.getName(), p.getQuantity(), p.getPrice(), i.barcodesOf(p.getName()))).toList());
         }
     }
 
     public record CreateItemRequest(@NotBlank @Size(max = 30) String code, @NotBlank @Size(max = 200) String name, @NotBlank @Size(max = 20) String unit,
-                                    @NotBlank @Size(max = 20) String inventoryAccountCode, @NotBlank @Size(max = 20) String adjustmentAccountCode, @PositiveOrZero BigDecimal reorderLevel) { }
+                                    @NotBlank @Size(max = 20) String inventoryAccountCode, @NotBlank @Size(max = 20) String adjustmentAccountCode, @PositiveOrZero BigDecimal reorderLevel, String groupCode, BigDecimal price, String taxCode,
+                                    String barcode) { }
+
+    /** price: of the whole pack, tax included; null: the unit price times the quantity. */
+    public record ItemPackDto(String name, BigDecimal quantity, BigDecimal price, List<String> barcodes) { }
+
+    /** Replaces all of it. price: of one unit, tax included. */
+    public record ItemSellingRequest(String groupCode, BigDecimal price, String taxCode, List<String> barcodes, List<@NotNull ItemPackDto> packs) { }
+
+    public record ItemGroupDto(UUID id, String code, String name, boolean isActive) {
+        static ItemGroupDto of(ItemGroup g) { return new ItemGroupDto(g.getId(), g.getCode(), g.getName(), g.isActive()); }
+    }
+
+    public record CreateItemGroupRequest(@NotBlank @Size(max = 30) String code, @NotBlank @Size(max = 200) String name) { }
+
+    public record UpdateItemGroupRequest(String name, boolean isActive) { }
 
     /** Accounts can change only while the item has no stock. */
     public record UpdateItemRequest(String name, String unit, BigDecimal reorderLevel, boolean isActive, String inventoryAccountCode, String adjustmentAccountCode) { }

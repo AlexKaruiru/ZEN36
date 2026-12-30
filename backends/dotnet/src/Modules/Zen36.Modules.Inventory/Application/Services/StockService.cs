@@ -31,7 +31,7 @@ public sealed class StockService(
     IClock clock,
     IApprovalPolicy approvals,
     IOptionsMonitor<InventoryOptions> options,
-    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IInventoryCatalog, IInventoryList, IStockOnHand
+    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IInventoryCatalog, IInventoryList, IStockOnHand, IItemSelling
 {
     public const string SourceModule = "inv";
 
@@ -170,6 +170,15 @@ public sealed class StockService(
         var held = (await queries.BalancesAsync(null, Normalize(warehouseCode), false, cancellationToken)).ToDictionary(b => b.ItemCode, b => b.Quantity);
         return (await items.ListAsync(false, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal)
             .Select(i => new StockOnHandInfo(i.Code, i.Name, i.Unit, held.GetValueOrDefault(i.Code))).ToList();
+    }
+
+    async Task<IReadOnlyList<ItemSellingInfo>> IItemSelling.ListAsync(IReadOnlyCollection<string>? codes, CancellationToken cancellationToken)
+    {
+        var found = codes is null ? await items.ListAsync(false, cancellationToken) : (await items.GetByCodesAsync(codes, cancellationToken)).Where(i => i.IsActive).ToList();
+        var groups = (await items.ListGroupsAsync(cancellationToken)).ToDictionary(g => g.Code, g => g.Name);
+        return found.Select(i => new ItemSellingInfo(
+            i.Code, i.GroupCode is { } g ? groups[g] : null, i.Price, i.TaxCode, i.BarcodesOf(null),
+            i.Packs.OrderBy(p => p.Quantity).Select(p => new ItemPackInfo(p.Name, p.Quantity, p.PriceWith(i.Price), i.BarcodesOf(p.Name))).ToList())).ToList();
     }
 
     public async Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken) =>

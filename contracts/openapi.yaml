@@ -3174,6 +3174,73 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/item-groups:
+    get:
+      tags: [inventory]
+      operationId: listItemGroups
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ItemGroupDto" } }
+    post:
+      tags: [inventory]
+      operationId: createItemGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateItemGroupRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItemGroupDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/item-groups/{code}:
+    put:
+      tags: [inventory]
+      operationId: updateItemGroup
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateItemGroupRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItemGroupDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/items/{code}/selling:
+    put:
+      tags: [inventory]
+      operationId: setItemSelling
+      summary: "Group, price, tax, barcodes and packs of an item; replaces what was there. A barcode belongs to one item only, and is never another item's code."
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ItemSellingRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItemDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/inv/items/{code}/moves:
     get:
       tags: [inventory]
@@ -13450,7 +13517,7 @@ components:
         isActive: { type: boolean }
     ItemDto:
       type: object
-      required: [id, code, name, unit, inventoryAccountCode, adjustmentAccountCode, reorderLevel, isActive]
+      required: [id, code, name, unit, inventoryAccountCode, adjustmentAccountCode, reorderLevel, isActive, groupCode, price, taxCode, barcodes, packs]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -13460,6 +13527,11 @@ components:
         adjustmentAccountCode: { type: string }
         reorderLevel: { type: [number, "null"] }
         isActive: { type: boolean }
+        groupCode: { type: [string, "null"] }
+        price: { type: [number, "null"], description: "Selling price of one unit, tax included, in the base currency. Null: no fixed price." }
+        taxCode: { type: [string, "null"], description: "Tax on sales. Null: none." }
+        barcodes: { type: array, items: { type: string }, description: "Of one unit; those of a pack are with the pack." }
+        packs: { type: array, items: { $ref: "#/components/schemas/ItemPack" } }
     CreateItemRequest:
       type: object
       required: [code, name, unit, inventoryAccountCode, adjustmentAccountCode]
@@ -13470,6 +13542,46 @@ components:
         inventoryAccountCode: { type: string, maxLength: 20 }
         adjustmentAccountCode: { type: string, maxLength: 20 }
         reorderLevel: { type: [number, "null"], minimum: 0 }
+        groupCode: { type: [string, "null"], maxLength: 30 }
+        price: { type: [number, "null"], description: "Selling price of one unit, tax included; more than 0, at most 2 decimals." }
+        taxCode: { type: [string, "null"], maxLength: 20 }
+        barcode: { type: [string, "null"], maxLength: 50 }
+    ItemPack:
+      type: object
+      required: [name, quantity]
+      properties:
+        name: { type: string, maxLength: 20, description: "Such as Carton. Another name than the unit's." }
+        quantity: { type: number, exclusiveMinimum: 0, description: "Units in one pack, at most 3 decimals." }
+        price: { type: [number, "null"], description: "Of the whole pack, tax included. Null: the unit price times the quantity." }
+        barcodes: { type: array, items: { type: string, maxLength: 50 } }
+    ItemSellingRequest:
+      type: object
+      properties:
+        groupCode: { type: [string, "null"], maxLength: 30 }
+        price: { type: [number, "null"], description: "Selling price of one unit, tax included; more than 0, at most 2 decimals. With a price, a till asks no other unless the cashier may change prices." }
+        taxCode: { type: [string, "null"], maxLength: 20 }
+        barcodes: { type: array, maxItems: 20, items: { type: string, maxLength: 50 } }
+        packs: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/ItemPack" } }
+    ItemGroupDto:
+      type: object
+      required: [id, code, name, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+    CreateItemGroupRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, maxLength: 30 }
+        name: { type: string, maxLength: 200 }
+    UpdateItemGroupRequest:
+      type: object
+      required: [name, isActive]
+      properties:
+        name: { type: string, maxLength: 200 }
+        isActive: { type: boolean }
     UpdateItemRequest:
       type: object
       required: [name, unit, isActive, inventoryAccountCode, adjustmentAccountCode]
@@ -15703,7 +15815,7 @@ components:
         openShiftId: { type: [string, "null"], format: uuid }
     TillItemDto:
       type: object
-      required: [code, name, unit, quantity, lastPrice, lastTaxCode]
+      required: [code, name, unit, quantity, lastPrice, lastTaxCode, group, price, taxCode, barcodes, packs]
       properties:
         code: { type: string }
         name: { type: string }
@@ -15711,6 +15823,19 @@ components:
         quantity: { type: number }
         lastPrice: { type: [number, "null"], description: "Tax-inclusive; null when not sold in the last 90 days" }
         lastTaxCode: { type: [string, "null"] }
+        group: { type: [string, "null"], description: "Name of its item group." }
+        price: { type: [number, "null"], description: "Fixed price of one unit, tax included; another price or tax needs pos.prices.change." }
+        taxCode: { type: [string, "null"], description: "Goes with the fixed price." }
+        barcodes: { type: array, items: { type: string } }
+        packs: { type: array, items: { $ref: "#/components/schemas/TillPackDto" } }
+    TillPackDto:
+      type: object
+      required: [name, quantity, price, barcodes]
+      properties:
+        name: { type: string }
+        quantity: { type: number, description: "Units in one pack." }
+        price: { type: [number, "null"], description: "Of the whole pack, tax included." }
+        barcodes: { type: array, items: { type: string } }
     TillTaxCodeDto:
       type: object
       required: [code, name, rate]
@@ -15775,11 +15900,12 @@ components:
       type: object
       required: [itemCode, description, quantity, unitPrice]
       properties:
-        itemCode: { type: string, maxLength: 20 }
+        itemCode: { type: string, maxLength: 30 }
         description: { type: string, maxLength: 200 }
-        quantity: { type: number, exclusiveMinimum: 0 }
-        unitPrice: { type: number, minimum: 0, description: "Tax-inclusive." }
+        quantity: { type: number, exclusiveMinimum: 0, description: "Units, or packs when pack is given." }
+        unitPrice: { type: number, minimum: 0, description: "Tax-inclusive, of one unit or one pack. An item with a fixed price is refused at another one (422 pos.price_fixed) without pos.prices.change." }
         taxCode: { type: [string, "null"] }
+        pack: { type: [string, "null"], maxLength: 20, description: "Name of the pack sold; null for units." }
     SalePaymentRequest:
       type: object
       required: [methodCode, amount]
@@ -15804,7 +15930,7 @@ components:
         reason: { type: string, maxLength: 500 }
     SaleLineDto:
       type: object
-      required: [lineNo, itemCode, description, quantity, unitPrice, gross, net, tax]
+      required: [lineNo, itemCode, description, quantity, unitPrice, gross, net, tax, packSize]
       properties:
         lineNo: { type: integer }
         itemCode: { type: string }
@@ -15815,6 +15941,9 @@ components:
         net: { type: number }
         tax: { type: number }
         taxCode: { type: [string, "null"] }
+        pack: { type: [string, "null"] }
+        packSize: { type: number, description: "Units in one of what was sold; 1 without a pack." }
+        listPrice: { type: [number, "null"], description: "The fixed price, when the cashier sold at another one." }
     SalePaymentDto:
       type: object
       required: [methodCode, kind, amount]

@@ -54,6 +54,12 @@ public final class PosErrors {
 
     public static Error itemsNotFound(List<String> codes) { return Error.notFound("pos.items_not_found", "Items not found or inactive: " + String.join(", ", codes) + "."); }
 
+    public static Error packNotFound(String item, String pack) { return Error.notFound("pos.pack_not_found", "Item " + item + " has no pack '" + pack + "'."); }
+
+    public static Error priceFixed(String item, BigDecimal price) {
+        return Error.rule("pos.price_fixed", "Item " + item + " sells at " + money(price) + " with its own tax; you may not change that.");
+    }
+
     public static Error warehouseNotFound(String code) { return Error.notFound("pos.warehouse_not_found", "Warehouse " + code + " was not found or is inactive."); }
 
     public static Error accountInvalid(String code) { return Error.rule("pos.account_invalid", "GL account " + code + " must exist, be active and be an Asset account."); }

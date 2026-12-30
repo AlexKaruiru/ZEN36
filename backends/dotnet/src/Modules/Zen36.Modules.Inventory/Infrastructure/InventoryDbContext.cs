@@ -12,6 +12,8 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<Item> Items => Set<Item>();
 
+    public DbSet<ItemGroup> ItemGroups => Set<ItemGroup>();
+
     public DbSet<StockDocument> Documents => Set<StockDocument>();
 
     public DbSet<StockBalance> Balances => Set<StockBalance>();

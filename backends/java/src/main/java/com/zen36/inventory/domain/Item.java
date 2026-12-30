@@ -1,11 +1,21 @@
 package com.zen36.inventory.domain;
 
 
+import static com.zen36.sharedkernel.Checks.clean;
+import static com.zen36.sharedkernel.Checks.code;
+import static com.zen36.sharedkernel.Checks.fits;
 import static com.zen36.sharedkernel.Checks.unfit;
 
 import com.zen36.infrastructure.auditing.AuditableEntity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Objects;
+import java.util.TreeSet;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * A stocked item, valued at weighted average cost per warehouse. The inventory account (Asset) carries its value; count differences go to the
@@ -37,7 +47,93 @@ public class Item extends AuditableEntity {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    private static final int MAX_BARCODES = 20;
+    private static final int MAX_PACKS = 10;
+    private static final BigDecimal PRICE_LIMIT = new BigDecimal("1000000000");
+    private static final BigDecimal PACK_LIMIT = new BigDecimal("1000000");
+
+    @Column(name = "group_code", length = 30)
+    private String groupCode;
+
+    /** Selling price of one unit, tax included, in the base currency; null: no fixed price. */
+    @Column(name = "price", precision = 19, scale = 4)
+    private BigDecimal price;
+
+    /** Tax on sales; null: none. */
+    @Column(name = "tax_code", length = 20)
+    private String taxCode;
+
+    @BatchSize(size = 500)
+    @OneToMany(mappedBy = "item", cascade = CascadeType.PERSIST, orphanRemoval = true)
+    @OrderBy("quantity")
+    private List<ItemPack> packs = new ArrayList<>();
+
+    /** Of the unit and of the packs. */
+    @BatchSize(size = 500)
+    @OneToMany(mappedBy = "item", cascade = CascadeType.PERSIST, orphanRemoval = true)
+    @OrderBy("code")
+    private List<ItemBarcode> barcodes = new ArrayList<>();
+
     protected Item() { }
+
+    /** Replaces group, price, tax, barcodes and packs. The service checks that group and tax code exist and that no other item has a barcode. */
+    public void setSelling(String groupCode, BigDecimal price, String taxCode, List<String> unitBarcodes, List<ItemPack.Spec> specs) {
+        if (!priceFits(price) || specs.stream().anyMatch(s -> !priceFits(s.price()))) {
+            throw InvErrors.PRICE_INVALID.toException();
+        }
+        var names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        names.add(unit);
+        if (specs.size() > MAX_PACKS || specs.stream().anyMatch(s -> unfit(s.name(), 20) || !names.add(s.name().trim()) || s.quantity() == null
+            || s.quantity().signum() <= 0 || s.quantity().compareTo(PACK_LIMIT) > 0 || !fits(s.quantity(), 3))) {
+            throw InvErrors.PACK_INVALID.toException();
+        }
+        var codes = new LinkedHashMap<String, String>();
+        unitBarcodes.forEach(b -> addBarcode(codes, b, null));
+        specs.forEach(s -> s.barcodes().forEach(b -> addBarcode(codes, b, s.name().trim())));
+        if (codes.size() > MAX_BARCODES) {
+            throw InvErrors.BARCODE_INVALID.toException();
+        }
+
+        this.groupCode = clean(groupCode) == null ? null : code(groupCode);
+        this.price = price;
+        this.taxCode = clean(taxCode) == null ? null : code(taxCode);
+        packs.removeIf(p -> specs.stream().noneMatch(s -> s.name().trim().equals(p.getName())));
+        for (var spec : specs) {
+            var pack = packs.stream().filter(p -> p.getName().equals(spec.name().trim())).findFirst().orElseGet(() -> {
+                packs.add(new ItemPack(this, spec.name().trim()));
+                return packs.getLast();
+            });
+            pack.set(spec.quantity(), spec.price());
+        }
+        barcodes.removeIf(b -> !codes.containsKey(b.getCode()));
+        codes.forEach((barcode, pack) -> barcodes.stream().filter(b -> b.getCode().equals(barcode)).findFirst().orElseGet(() -> {
+            barcodes.add(new ItemBarcode(this, barcode));
+            return barcodes.getLast();
+        }).setPack(pack));
+    }
+
+    private static boolean priceFits(BigDecimal price) { return price == null || price.signum() > 0 && price.compareTo(PRICE_LIMIT) < 0 && fits(price, 2); }
+
+    private static void addBarcode(LinkedHashMap<String, String> codes, String typed, String pack) {
+        var barcode = code(typed);
+        if (barcode.isEmpty() || barcode.length() > 50 || !barcode.chars().allMatch(c -> c > ' ' && c <= '~') || codes.containsKey(barcode)) {
+            throw InvErrors.BARCODE_INVALID.toException();
+        }
+        codes.put(barcode, pack);
+    }
+
+    /** pack: null for those of one unit. */
+    public List<String> barcodesOf(String pack) { return barcodes.stream().filter(b -> Objects.equals(b.getPack(), pack)).map(ItemBarcode::getCode).sorted().toList(); }
+
+    public List<String> allBarcodes() { return barcodes.stream().map(ItemBarcode::getCode).toList(); }
+
+    public List<ItemPack> getPacks() { return Collections.unmodifiableList(packs); }
+
+    public String getGroupCode() { return groupCode; }
+
+    public BigDecimal getPrice() { return price; }
+
+    public String getTaxCode() { return taxCode; }
 
     public static Item create(String code, String name, String unit, String inventoryAccount, String adjustmentAccount, BigDecimal reorderLevel) {
         var item = new Item();

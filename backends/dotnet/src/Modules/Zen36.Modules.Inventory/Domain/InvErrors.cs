@@ -14,6 +14,21 @@ public static class InvErrors
 
     public static readonly Error ReorderLevelInvalid = Error.Validation("inv.reorder_level_invalid", "Reorder level must be 0 or more.");
 
+    public static readonly Error PriceInvalid = Error.Validation("inv.price_invalid", "Price: more than 0, at most 2 decimals.");
+
+    public static readonly Error PackInvalid = Error.Validation(
+        "inv.pack_invalid", "Packs: at most 10, each with its own name (max 20, not the unit's) and a quantity above 0 with at most 3 decimals.");
+
+    public static readonly Error BarcodeInvalid = Error.Validation("inv.barcode_invalid", "Barcodes: at most 20 per item, each once, 1 to 50 characters without spaces.");
+
+    public static Error BarcodeTaken(string code, string item) => Error.Conflict("inv.barcode_taken", $"'{code}' already belongs to item {item}.");
+
+    public static Error GroupNotFound(string code) => Error.NotFound("inv.group_not_found", $"Item group {code} was not found or is not in use.");
+
+    public static Error GroupExists(string code) => Error.Conflict("inv.group_exists", $"Item group {code} already exists.");
+
+    public static Error TaxCodeUnusable(string code) => Error.Rule("inv.tax_code_unusable", $"Tax code {code} does not exist, is not approved or has no account for sales.");
+
     public static readonly Error LinesRequired = Error.Validation("inv.lines_required", "A stock document needs at least one line, at most 500, each item at most once.");
 
     public static readonly Error QuantityInvalid = Error.Validation(

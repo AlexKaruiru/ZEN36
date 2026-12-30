@@ -23,6 +23,7 @@ public sealed class PosService(
     IChartOfAccounts chart,
     ITaxService taxes,
     IInventoryCatalog catalog,
+    IItemSelling selling,
     IStockIssuing issuing,
     ICurrentUser currentUser,
     IClock clock,
@@ -32,6 +33,9 @@ public sealed class PosService(
 
     /// <summary>With it a user sees, sells on and closes every shift; without it only the shifts opened in their own name.</summary>
     public const string AllShifts = "pos.shifts.view_all";
+
+    /// <summary>With it a user may sell an item that has a fixed price at another price or tax.</summary>
+    public const string ChangePrices = "pos.prices.change";
 
     private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
 
@@ -326,10 +330,28 @@ public sealed class PosService(
             return PosErrors.ItemsNotFound(missing);
         }
 
+        var how = (await selling.ListAsync(codes, ct)).ToDictionary(s => s.ItemCode);
         var lines = new List<PosSaleLine>(requests.Count);
         foreach (var (request, index) in requests.Select((l, i) => (l, i)))
         {
-            var line = PosSaleLine.Create(index + 1, request.ItemCode!, request.Description, request.Quantity, request.UnitPrice);
+            var item = how[request.ItemCode!.Trim().ToUpperInvariant()];
+            var packName = string.IsNullOrWhiteSpace(request.Pack) ? null : request.Pack.Trim();
+            var pack = packName is null ? null : item.Packs.FirstOrDefault(p => p.Name.Equals(packName, StringComparison.OrdinalIgnoreCase));
+            if (packName is not null && pack is null)
+            {
+                return PosErrors.PackNotFound(item.ItemCode, packName);
+            }
+
+            var price = pack is null ? item.Price : pack.Price;
+            var taxCode = string.IsNullOrWhiteSpace(request.TaxCode) ? null : request.TaxCode.Trim();
+            var changed = price is not null && (price != request.UnitPrice || !string.Equals(taxCode, item.TaxCode, StringComparison.OrdinalIgnoreCase));
+            if (changed && !currentUser.HasPermission(ChangePrices))
+            {
+                return PosErrors.PriceFixed(item.ItemCode, price!.Value);
+            }
+
+            var line = PosSaleLine.Create(
+                index + 1, request.ItemCode!, request.Description, request.Quantity, request.UnitPrice, pack?.Name, pack?.Quantity ?? 1m, changed ? price : null);
             if (line.IsFailure)
             {
                 return line.Error;
@@ -441,7 +463,7 @@ public sealed class PosService(
 
             var stockDone = shift.StockIssueNumber is not null;
             string? issueNumber = null;
-            var items = done.SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).Select(g => new IssueStockLine(g.Key, g.Sum(l => l.Quantity))).OrderBy(l => l.ItemCode).ToList();
+            var items = done.SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).Select(g => new IssueStockLine(g.Key, g.Sum(l => l.Units))).OrderBy(l => l.ItemCode).ToList();
             if (!stockDone && items.Count == 0)
             {
                 stockDone = true;

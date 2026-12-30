@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223182311_AddMaker";
+    public override string LastMigrationId => "20261230062835_AddItemSelling";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -57,6 +57,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("created_by");
 
+                b.Property<string>("GroupCode")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("group_code");
+
                 b.Property<string>("InventoryAccountCode")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -82,10 +87,20 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<decimal?>("Price")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("price");
+
                 b.Property<decimal?>("ReorderLevel")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("reorder_level");
+
+                b.Property<string>("TaxCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("tax_code");
 
                 b.Property<string>("Unit")
                     .IsRequired()
@@ -100,9 +115,138 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_items_code");
 
+                b.HasIndex("GroupCode")
+                    .HasDatabaseName("ix_items_group_code");
+
                 b.ToTable("items", "inv", t =>
                     {
+                        t.HasCheckConstraint("ck_items_price", "price IS NULL OR price > 0");
+
                         t.HasCheckConstraint("ck_items_reorder_level", "reorder_level IS NULL OR reorder_level >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.ItemBarcode", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("code");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("item_id");
+
+                b.Property<string>("Pack")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("pack");
+
+                b.HasKey("Id")
+                    .HasName("pk_item_barcodes");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_item_barcodes_code");
+
+                b.HasIndex("ItemId")
+                    .HasDatabaseName("ix_item_barcodes_item_id");
+
+                b.ToTable("item_barcodes", "inv");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.ItemGroup", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_item_groups");
+
+                b.HasAlternateKey("Code")
+                    .HasName("ak_item_groups_code");
+
+                b.ToTable("item_groups", "inv");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.ItemPack", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("item_id");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("name");
+
+                b.Property<decimal?>("Price")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("price");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.HasKey("Id")
+                    .HasName("pk_item_packs");
+
+                b.HasIndex("ItemId", "Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_item_packs_item_id_name");
+
+                b.ToTable("item_packs", "inv", t =>
+                    {
+                        t.HasCheckConstraint("ck_item_packs_amounts", "quantity > 0 AND (price IS NULL OR price > 0)");
                     });
             });
 
@@ -575,6 +719,36 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "inv");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.Item", b =>
+            {
+                b.HasOne("Zen36.Modules.Inventory.Domain.ItemGroup", null)
+                    .WithMany()
+                    .HasForeignKey("GroupCode")
+                    .HasPrincipalKey("Code")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_items_item_groups_group_code");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.ItemBarcode", b =>
+            {
+                b.HasOne("Zen36.Modules.Inventory.Domain.Item", null)
+                    .WithMany("Barcodes")
+                    .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_item_barcodes_items_item_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.ItemPack", b =>
+            {
+                b.HasOne("Zen36.Modules.Inventory.Domain.Item", null)
+                    .WithMany("Packs")
+                    .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_item_packs_items_item_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockBalance", b =>
             {
                 b.HasOne("Zen36.Modules.Inventory.Domain.Item", null)
@@ -647,6 +821,13 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_stock_moves_warehouses_warehouse_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.Item", b =>
+            {
+                b.Navigation("Barcodes");
+
+                b.Navigation("Packs");
             });
 
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocument", b =>

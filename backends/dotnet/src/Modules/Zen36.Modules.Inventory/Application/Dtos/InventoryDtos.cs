@@ -16,9 +16,26 @@ public sealed record CreateWarehouseRequest(string Code, string Name);
 public sealed record UpdateWarehouseRequest(string Name, bool IsActive);
 
 public sealed record ItemDto(
-    Guid Id, string Code, string Name, string Unit, string InventoryAccountCode, string AdjustmentAccountCode, decimal? ReorderLevel, bool IsActive);
+    Guid Id, string Code, string Name, string Unit, string InventoryAccountCode, string AdjustmentAccountCode, decimal? ReorderLevel, bool IsActive,
+    string? GroupCode, decimal? Price, string? TaxCode, IReadOnlyList<string> Barcodes, IReadOnlyList<ItemPackDto> Packs);
 
-public sealed record CreateItemRequest(string Code, string Name, string Unit, string InventoryAccountCode, string AdjustmentAccountCode, decimal? ReorderLevel);
+/// <param name="Price">Of the whole pack, tax included; null: the unit price times the quantity.</param>
+public sealed record ItemPackDto(string Name, decimal Quantity, decimal? Price, IReadOnlyList<string>? Barcodes);
+
+/// <param name="Price">Selling price of one unit, tax included.</param>
+public sealed record CreateItemRequest(
+    string Code, string Name, string Unit, string InventoryAccountCode, string AdjustmentAccountCode, decimal? ReorderLevel,
+    string? GroupCode = null, decimal? Price = null, string? TaxCode = null, string? Barcode = null);
+
+/// <summary>Replaces all of it.</summary>
+public sealed record ItemSellingRequest(
+    string? GroupCode, decimal? Price, string? TaxCode, IReadOnlyList<string>? Barcodes, IReadOnlyList<ItemPackDto>? Packs);
+
+public sealed record ItemGroupDto(Guid Id, string Code, string Name, bool IsActive);
+
+public sealed record CreateItemGroupRequest(string Code, string Name);
+
+public sealed record UpdateItemGroupRequest(string Name, bool IsActive);
 
 /// <summary>Accounts can change only while the item has no stock.</summary>
 public sealed record UpdateItemRequest(string Name, string Unit, decimal? ReorderLevel, bool IsActive, string InventoryAccountCode, string AdjustmentAccountCode);
@@ -52,7 +69,14 @@ internal static class InvMappings
     public static WarehouseDto ToDto(this Warehouse w) => new(w.Id, w.Code, w.Name, w.IsActive);
 
     public static ItemDto ToDto(this Item i) =>
-        new(i.Id, i.Code, i.Name, i.Unit, i.InventoryAccountCode, i.AdjustmentAccountCode, i.ReorderLevel, i.IsActive);
+        new(i.Id, i.Code, i.Name, i.Unit, i.InventoryAccountCode, i.AdjustmentAccountCode, i.ReorderLevel, i.IsActive,
+            i.GroupCode, i.Price, i.TaxCode, i.BarcodesOf(null),
+            i.Packs.OrderBy(p => p.Quantity).Select(p => new ItemPackDto(p.Name, p.Quantity, p.Price, i.BarcodesOf(p.Name))).ToList());
+
+    public static IReadOnlyList<string> BarcodesOf(this Item i, string? pack) =>
+        i.Barcodes.Where(b => b.Pack == pack).Select(b => b.Code).Order(StringComparer.Ordinal).ToList();
+
+    public static ItemGroupDto ToDto(this ItemGroup g) => new(g.Id, g.Code, g.Name, g.IsActive);
 
     public static StockDocumentDto ToDto(this StockDocument d) => new(
         d.Id, d.Number, d.Kind, d.Date, d.WarehouseCode, d.ToWarehouseCode, d.ContraAccountCode, d.Reference, d.Notes, d.TotalValue,

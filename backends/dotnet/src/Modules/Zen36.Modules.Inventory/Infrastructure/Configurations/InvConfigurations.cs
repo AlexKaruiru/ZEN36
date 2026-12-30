@@ -21,7 +21,11 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
 {
     public void Configure(EntityTypeBuilder<Item> b)
     {
-        b.ToTable("items", t => t.HasCheckConstraint("ck_items_reorder_level", "reorder_level IS NULL OR reorder_level >= 0"));
+        b.ToTable("items", t => 
+        {
+            t.HasCheckConstraint("ck_items_reorder_level", "reorder_level IS NULL OR reorder_level >= 0");
+            t.HasCheckConstraint("ck_items_price", "price IS NULL OR price > 0");
+        });
         b.HasKey(x => x.Id);
         b.Property(x => x.Code).HasMaxLength(30).IsRequired();
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
@@ -29,6 +33,52 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         b.Property(x => x.InventoryAccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.AdjustmentAccountCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.ReorderLevel).HasPrecision(19, 4);
+        b.HasIndex(x => x.Code).IsUnique();
+        b.Property(x => x.GroupCode).HasMaxLength(30);
+        b.Property(x => x.Price).HasPrecision(19, 4);
+        b.Property(x => x.TaxCode).HasMaxLength(20);
+        b.HasOne<ItemGroup>().WithMany().HasForeignKey(x => x.GroupCode).HasPrincipalKey(g => g.Code).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Packs).WithOne().HasForeignKey(p => p.ItemId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Packs).UsePropertyAccessMode(PropertyAccessMode.Field);
+        b.HasMany(x => x.Barcodes).WithOne().HasForeignKey(p => p.ItemId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Barcodes).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class ItemGroupConfiguration : IEntityTypeConfiguration<ItemGroup>
+{
+    public void Configure(EntityTypeBuilder<ItemGroup> b)
+    {
+        b.ToTable("item_groups");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+    }
+}
+
+internal sealed class ItemPackConfiguration : IEntityTypeConfiguration<ItemPack>
+{
+    public void Configure(EntityTypeBuilder<ItemPack> b)
+    {
+        b.ToTable("item_packs", t => t.HasCheckConstraint("ck_item_packs_amounts", "quantity > 0 AND (price IS NULL OR price > 0)"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: packs added to a saved item are inserts
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Name).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.Property(x => x.Price).HasPrecision(19, 4);
+        b.HasIndex(x => new { x.ItemId, x.Name }).IsUnique();
+    }
+}
+
+internal sealed class ItemBarcodeConfiguration : IEntityTypeConfiguration<ItemBarcode>
+{
+    public void Configure(EntityTypeBuilder<ItemBarcode> b)
+    {
+        b.ToTable("item_barcodes");
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(50).IsRequired();
+        b.Property(x => x.Pack).HasMaxLength(20);
         b.HasIndex(x => x.Code).IsUnique();
     }
 }

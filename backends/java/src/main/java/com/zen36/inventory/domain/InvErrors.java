@@ -20,6 +20,23 @@ public final class InvErrors {
 
     public static final Error REORDER_LEVEL_INVALID = Error.validation("inv.reorder_level_invalid", "Reorder level must be 0 or more.");
 
+    public static final Error PRICE_INVALID = Error.validation("inv.price_invalid", "Price: more than 0, at most 2 decimals.");
+
+    public static final Error PACK_INVALID = Error.validation("inv.pack_invalid",
+        "Packs: at most 10, each with its own name (max 20, not the unit's) and a quantity above 0 with at most 3 decimals.");
+
+    public static final Error BARCODE_INVALID = Error.validation("inv.barcode_invalid", "Barcodes: at most 20 per item, each once, 1 to 50 characters without spaces.");
+
+    public static Error barcodeTaken(String code, String item) { return Error.conflict("inv.barcode_taken", "'" + code + "' already belongs to item " + item + "."); }
+
+    public static Error groupNotFound(String code) { return Error.notFound("inv.group_not_found", "Item group " + code + " was not found or is not in use."); }
+
+    public static Error groupExists(String code) { return Error.conflict("inv.group_exists", "Item group " + code + " already exists."); }
+
+    public static Error taxCodeUnusable(String code) {
+        return Error.rule("inv.tax_code_unusable", "Tax code " + code + " does not exist, is not approved or has no account for sales.");
+    }
+
     public static final Error LINES_REQUIRED = Error.validation("inv.lines_required", "A stock document needs at least one line, at most 500, each item at most once.");
 
     public static final Error QUANTITY_INVALID = Error.validation("inv.quantity_invalid", "Quantity must be above 0 (a count may be 0), with at most 4 decimals.");

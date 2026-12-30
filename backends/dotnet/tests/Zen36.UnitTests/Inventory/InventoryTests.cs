@@ -271,6 +271,14 @@ public sealed class InventoryTests
 
     private sealed class Store : IWarehouseRepository, IItemRepository, IStockRepository, IStockQueries, IInvUnitOfWork
     {
+        public Task<TakenCode?> FindTakenAsync(Guid itemId, IReadOnlyCollection<string> codes, CancellationToken cancellationToken) => Task.FromResult<TakenCode?>(null);
+
+        public Task<IReadOnlyList<ItemGroup>> ListGroupsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ItemGroup>>([]);
+
+        public Task<ItemGroup?> GetGroupAsync(string code, bool track, CancellationToken cancellationToken) => Task.FromResult<ItemGroup?>(null);
+
+        public void Add(ItemGroup group) => throw new NotSupportedException();
+
         private readonly Dictionary<string, long> counters = [];
 
         public List<Warehouse> Warehouses { get; } = [];

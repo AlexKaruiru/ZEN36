@@ -40,7 +40,11 @@
       {"name": "unit", "type": "text", "required": true},
       {"name": "inventoryAccountCode", "type": "text", "required": true},
       {"name": "adjustmentAccountCode", "type": "text", "required": true},
-      {"name": "reorderLevel", "type": "number", "required": false}
+      {"name": "reorderLevel", "type": "number", "required": false},
+      {"name": "groupCode", "type": "text", "required": false},
+      {"name": "price", "type": "number", "required": false},
+      {"name": "taxCode", "type": "text", "required": false},
+      {"name": "barcode", "type": "text", "required": false}
     ]
   },
   {

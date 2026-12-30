@@ -10,6 +10,8 @@ import com.zen36.infrastructure.persistence.Store;
 import com.zen36.infrastructure.security.CurrentUser;
 import com.zen36.infrastructure.settings.Live;
 import com.zen36.inventory.contracts.InventoryCatalog.ItemInfo;
+import com.zen36.inventory.contracts.InventoryCatalog.PackInfo;
+import com.zen36.inventory.contracts.InventoryCatalog.SellingInfo;
 import com.zen36.inventory.contracts.InventoryCatalog;
 import com.zen36.inventory.contracts.StockMovements.*;
 import com.zen36.inventory.contracts.StockMovements;
@@ -52,6 +54,8 @@ public class ShiftService {
     private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
     /** With it a user sees, sells on and closes every shift; without it only the shifts opened in their own name. */
     private static final String ALL_SHIFTS = "pos.shifts.view_all";
+    /** With it a user may sell an item that has a fixed price at another price or tax. */
+    private static final String CHANGE_PRICES = "pos.prices.change";
 
     private final Store store;
     private final DocumentNumbers numbers;
@@ -159,7 +163,7 @@ public class ShiftService {
 
     private void issueStock(Shift shift, Till till, List<PosSale> sales, LocalDate date, List<String> errors) {
         var items = new TreeMap<String, BigDecimal>();
-        sales.stream().flatMap(s -> s.getLines().stream()).forEach(l -> items.merge(l.getItemCode(), l.getQuantity(), BigDecimal::add));
+        sales.stream().flatMap(s -> s.getLines().stream()).forEach(l -> items.merge(l.getItemCode(), l.units(), BigDecimal::add));
         if (items.isEmpty()) {
             return;
         }
@@ -252,14 +256,31 @@ public class ShiftService {
             throw PosErrors.itemsNotFound(missing).toException();
         }
         var lines = new ArrayList<PosSaleLine>();
+        var selling = catalog.selling(codes).stream().collect(Collectors.toMap(SellingInfo::itemCode, s -> s));
         for (var r : requests) {
-            var line = new PosSaleLine(lines.size() + 1, r.itemCode(), r.description(), r.quantity(), r.unitPrice());
+            var item = selling.get(code(r.itemCode()));
+            var pack = pack(item, clean(r.pack()));
+            var price = pack == null ? item.price() : pack.price();
+            var changed = price != null && (price.compareTo(r.unitPrice()) != 0 || !code(r.taxCode()).equals(code(item.taxCode())));
+            if (changed && !CurrentUser.get().has(CHANGE_PRICES)) {
+                throw PosErrors.priceFixed(item.itemCode(), price).toException();
+            }
+            var line = new PosSaleLine(lines.size() + 1, r.itemCode(), r.description(), r.quantity(), r.unitPrice(), pack == null ? null : pack.name(),
+                pack == null ? BigDecimal.ONE : pack.quantity(), changed ? price : null);
             if (clean(r.taxCode()) != null && line.getGross().signum() > 0) {
                 line.applyTax(taxes.calculate(r.taxCode().trim(), line.getGross(), true));
             }
             lines.add(line);
         }
         return lines;
+    }
+
+    /** Null for units. */
+    private static PackInfo pack(SellingInfo item, String name) {
+        if (name == null) {
+            return null;
+        }
+        return item.packs().stream().filter(p -> p.name().equalsIgnoreCase(name)).findFirst().orElseThrow(() -> PosErrors.packNotFound(item.itemCode(), name).toException());
     }
 
     private PosPayment payment(SalePaymentRequest r) {
