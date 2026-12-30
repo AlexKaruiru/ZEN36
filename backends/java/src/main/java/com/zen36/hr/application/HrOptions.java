@@ -1,5 +1,7 @@
 package com.zen36.hr.application;
 
+import static com.zen36.sharedkernel.Checks.clean;
+
 import com.zen36.hr.domain.ClockMethod;
 import com.zen36.sharedkernel.BusinessTime;
 import java.time.Duration;
@@ -27,12 +29,13 @@ import java.util.Map;
  * @param closeSignInAfterLeaving from the day after the last day of work their user cannot sign in (true)
  * @param remindDays so many days before a contract or a probation ends, HR is told (30)
  * @param mostProbationMonths the longest probation: six months, and six more if agreed (Kenya, Employment Act 2007 s. 42(2)) (12)
+ * @param storagePath settings file only: folder for contract templates and signed copies (outside the web root; back it up with the database). Uploads are refused while empty
  * @param clockWith the ways of clocking in and out this client uses
  */
 // Not yet: countries with summer time, clients in more than one time zone.
 public record HrOptions(Integer amountDecimals, String salariesExpenseAccountCode, String netPayAccountCode, Duration utcOffset, Integer lateAfterMinutes, Boolean payOnlyDaysEmployed,
                         Boolean deductUnpaidLeave, Boolean deductAbsence, Boolean holdPayOnNotice, String notReturnedAccountCode, Boolean limitDeductions,
-                        Boolean closeSignInAfterLeaving, Integer remindDays, Integer mostProbationMonths, ClockWith clockWith) {
+                        Boolean closeSignInAfterLeaving, Integer remindDays, Integer mostProbationMonths, String storagePath, ClockWith clockWith) {
 
     public HrOptions {
         amountDecimals = amountDecimals == null ? 2 : amountDecimals;
@@ -46,6 +49,7 @@ public record HrOptions(Integer amountDecimals, String salariesExpenseAccountCod
         closeSignInAfterLeaving = closeSignInAfterLeaving == null || closeSignInAfterLeaving;
         remindDays = remindDays == null ? 30 : remindDays;
         mostProbationMonths = mostProbationMonths == null ? 12 : mostProbationMonths;
+        storagePath = clean(storagePath);
         clockWith = clockWith == null ? new ClockWith(null, null, null, null, null, null, null, null) : clockWith;
     }
 

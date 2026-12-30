@@ -1,10 +1,11 @@
-import { get, query, send } from "../client";
+import { download, get, getFile, query, send, upload } from "../client";
 import type { components } from "../schema";
 import type { Employee } from "./payroll";
 
 type Schemas = components["schemas"];
 
 export type StaffContract = Schemas["StaffContractDto"];
+export type ContractFile = Schemas["ContractFileDto"];
 export type StaffContracts = Schemas["StaffContractsDto"];
 export type StaffContractKind = Schemas["StaffContractKind"];
 export type StaffContractState = Schemas["StaffContractState"];
@@ -14,6 +15,8 @@ export type SuspensionState = Schemas["SuspensionState"];
 export type SuspensionOutcome = Schemas["SuspensionOutcome"];
 
 const contracts = "/v1/hr/contracts";
+const templates = "/v1/hr/contract-templates";
+const files = "/v1/hr/contract-files";
 const suspensions = "/v1/hr/suspensions";
 
 export const contractsApi = {
@@ -28,6 +31,14 @@ export const contractsApi = {
     send<StaffContract>("POST", `${contracts}/${id}/confirm`, { confirmedOn }),
   cancel: (id: string, reason: string) =>
     send<StaffContract>("POST", `${contracts}/${id}/cancel`, { reason }),
+
+  templates: () => get<ContractFile[]>(templates),
+  addTemplate: (name: string, file: File) => upload<ContractFile>(templates, { name, file }),
+  addSigned: (id: string, file: File) => upload<ContractFile>(`${contracts}/${id}/files`, { file }),
+  /** Of a template or a signed copy. */
+  file: (f: ContractFile) => getFile(`${files}/${f.id}`),
+  downloadFile: (f: ContractFile) => download(`${files}/${f.id}`, f.fileName),
+  removeFile: (f: ContractFile) => send<void>("DELETE", `${files}/${f.id}`, {}),
 
   /** Somebody who left comes back, with a new staff number. */
   rehire: (code: string, request: Schemas["RehireRequest"]) =>

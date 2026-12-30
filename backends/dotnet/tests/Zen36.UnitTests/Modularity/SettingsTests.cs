@@ -71,6 +71,7 @@ public sealed class SettingsTests
     [InlineData("Iam:PasswordHashIterations")]
     [InlineData("ConnectionStrings:Zen36")]
     [InlineData("Edms:StoragePath")]
+    [InlineData("Hr:StoragePath")]
     [InlineData("Tax:Etims:Mode")]
     [InlineData("Banking:Gateway:Mode")]
     [InlineData("Education:CustomerPrefix")] // existing students' accounts carry it

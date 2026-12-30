@@ -17,14 +17,11 @@ import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Tickets between staff. Whoever made one, has or had it, or stands behind its category sees it; the others need desk.tickets.manage_all.
@@ -167,12 +164,7 @@ public class TicketService {
             throw DeskErrors.invalid("The file is empty.").toException();
         }
         var fileId = Ids.newId();
-        after(committed -> {
-            if (!committed) {
-                files.delete(fileId);
-            }
-        });
-        files.save(fileId, upload.content()); // before the ticket is locked: it can take a while
+        files.saveWithTransaction(fileId, upload.content()); // before the ticket is locked: it can take a while
         var ticket = lock(id).ticket();
         var file = ticket.addFile(fileId, upload.fileName(), upload.contentType(), upload.size(), commentId, me(), now());
         store.flush();
@@ -198,22 +190,10 @@ public class TicketService {
         }
         ticket.removeFile(file, me(), now());
         store.flush();
-        after(committed -> {
-            if (committed) {
-                files.delete(fileId);
-            }
-        });
+        files.deleteWithTransaction(fileId);
     }
 
     private static DomainException noFile() { return DeskErrors.notFound("The file").toException(); }
-
-    /** The folder is not part of the transaction: it follows what became of it. */
-    private static void after(Consumer<Boolean> step) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) { step.accept(status == STATUS_COMMITTED); }
-        });
-    }
 
     private static DomainException notTheirs() { return DeskErrors.notAllowed("This step is for other people on the ticket.").toException(); }
 

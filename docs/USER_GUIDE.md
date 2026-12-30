@@ -521,6 +521,8 @@ People, leave, attendance and pay, with the Kenyan deductions.
 2. On the page of the person: **Probation passed**, **Change contract**, or **Renew or new terms**. A renewal takes over from its first day; the older contracts stay as history.
 3. HR is reminded 30 days before a contract or a probation ends (setting).
 4. A contract that ended does not stop the pay by itself. The list "Ended, still working" shows who works on without one: renew it, or **Enter leaving**.
+5. **Templates** (a tab on the Contracts screen): upload the company's contract form once, with its letterhead, stamp or watermark. Download it for each new contract.
+6. When it is signed, scan it: on the page of the person, **Add signed copy**, and choose the contract. The list "Without a signed copy" shows what is missing. Only who may see staff records sees these papers.
 
 ### Suspend somebody
 

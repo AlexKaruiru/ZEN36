@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
-import { FileActions } from "@/components/documents/stored-file";
+import { FileList } from "@/components/documents/file-list";
 import { FilesInput } from "@/components/files-input";
 import { ProblemMessage } from "@/components/problem-message";
 import { QueryState } from "@/components/query-state";
@@ -30,7 +30,7 @@ import {
   type TicketFile,
   type TicketMove,
 } from "@/lib/api/desk/desk";
-import { formatDateTime, formatSize } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { same } from "@/lib/text";
 import { addFiles, refresh, SeverityBadge, TicketState, ticketsPath } from "./shared";
@@ -194,7 +194,7 @@ function TicketFiles({ ticket }: { ticket: StaffTicket }) {
       {own.length > 0 ? (
         <Card>
           <CardBody>
-            <FileList ticket={ticket} files={own} />
+            <TicketFileList ticket={ticket} files={own} />
           </CardBody>
         </Card>
       ) : (
@@ -222,53 +222,17 @@ function AddFilesDialog({ ticket, onClose }: { ticket: StaffTicket; onClose: () 
   );
 }
 
-function FileList({ ticket, files }: { ticket: StaffTicket; files: TicketFile[] }) {
-  const [removing, setRemoving] = useState<TicketFile | null>(null);
-  return (
-    <>
-      <ul className="space-y-1">
-        {files.map((f) => (
-          <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="min-w-0 break-words font-medium">{f.fileName}</span>
-            <span className="text-muted">
-              {formatSize(f.sizeBytes)}, {f.addedBy}
-            </span>
-            <span className="ml-auto flex flex-wrap">
-              <FileActions
-                name={f.fileName}
-                fileKey={[f.id]}
-                load={() => deskApi.file(ticket.id, f.id)}
-                download={() => deskApi.downloadFile(ticket.id, f)}
-              />
-              {f.canRemove && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={msg("desk.file.removeOne", { name: f.fileName })}
-                  onClick={() => setRemoving(f)}
-                >
-                  {msg("desk.file.remove")}
-                </Button>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {removing && (
-        <ActionDialog
-          open
-          onClose={() => setRemoving(null)}
-          title={msg("desk.file.removeOne", { name: removing.fileName })}
-          description={msg("desk.file.removeBody")}
-          submitLabel={msg("desk.file.remove")}
-          danger
-          action={() => deskApi.removeFile(ticket.id, removing.id)}
-          refresh={refresh}
-        />
-      )}
-    </>
-  );
-}
+const TicketFileList = ({ ticket, files }: { ticket: StaffTicket; files: TicketFile[] }) => (
+  <FileList
+    files={files}
+    load={(f) => deskApi.file(ticket.id, f.id)}
+    download={(f) => deskApi.downloadFile(ticket.id, f)}
+    canRemove={(f) => f.canRemove}
+    remove={(f) => deskApi.removeFile(ticket.id, f.id)}
+    removeBody={msg("desk.file.removeBody")}
+    refresh={refresh}
+  />
+);
 
 function Comments({ ticket }: { ticket: StaffTicket }) {
   return (
@@ -288,7 +252,7 @@ function Comments({ ticket }: { ticket: StaffTicket }) {
                   <Lines text={c.body} />
                   {files.length > 0 && (
                     <div className="mt-3 border-line border-t pt-2">
-                      <FileList ticket={ticket} files={files} />
+                      <TicketFileList ticket={ticket} files={files} />
                     </div>
                   )}
                 </CardBody>

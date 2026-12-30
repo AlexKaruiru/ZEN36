@@ -53,6 +53,9 @@ public interface IHrRecords
     Task<DateOnly?> FirstDayKeptAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>Contract templates and signed copies.</summary>
+public interface IContractFileStore : IFileStore;
+
 public interface IHrUnitOfWork : IRowImportUnit
 {
     Task SaveChangesAsync(CancellationToken cancellationToken);

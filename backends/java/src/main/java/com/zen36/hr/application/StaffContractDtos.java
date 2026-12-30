@@ -16,7 +16,10 @@ public final class StaffContractDtos {
     /** lastDay: when it really ends. stillHere: it ended and the person still works here. */
     public record StaffContractDto(UUID id, String number, String employeeCode, String employeeName, StaffContractKind kind, LocalDate startsOn, LocalDate endsOn, LocalDate lastDay,
                                    LocalDate probationEndsOn, LocalDate confirmedOn, String confirmedBy, String note, StaffContractState state, boolean isLatest, boolean stillHere,
-                                   String createdBy, OffsetDateTime cancelledAt, String cancelledBy, String cancelReason) { }
+                                   String createdBy, OffsetDateTime cancelledAt, String cancelledBy, String cancelReason, List<ContractFileDto> files) { }
+
+    /** name: of a template; null: a signed copy. */
+    public record ContractFileDto(UUID id, String name, String fileName, long sizeBytes, String addedBy, OffsetDateTime addedAt) { }
 
     public record StaffWithoutContractDto(String employeeCode, String employeeName, LocalDate hireDate) { }
 

@@ -5747,6 +5747,79 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/contracts/{id}/files:
+    post:
+      tags: [hr]
+      operationId: addSignedContract
+      summary: "The signed or stamped copy: PDF, picture or Word document, at most 25 MB. Also on contracts that are history."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/SignedContractForm" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractFileDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/contract-templates:
+    get:
+      tags: [hr]
+      operationId: listContractTemplates
+      summary: "The company's contract forms, with letterhead, stamp or watermark."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ContractFileDto" } }
+    post:
+      tags: [hr]
+      operationId: addContractTemplate
+      summary: "PDF, picture or Word document, at most 25 MB."
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/ContractTemplateForm" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractFileDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/hr/contract-files/{id}:
+    get:
+      tags: [hr]
+      operationId: getContractFile
+      summary: "A template or a signed copy, as a download."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [hr]
+      operationId: removeContractFile
+      summary: "Uploaded by mistake, or a template no longer used. The audit log keeps that it was there."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Done.
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/hr/suspensions:
     get:
       tags: [hr]
@@ -15309,7 +15382,7 @@ components:
       enum: [Coming, Running, Ended, Replaced, Cancelled]
     StaffContractDto:
       type: object
-      required: [id, number, employeeCode, employeeName, kind, startsOn, endsOn, lastDay, probationEndsOn, confirmedOn, confirmedBy, note, state, isLatest, stillHere, createdBy, cancelledAt, cancelledBy, cancelReason]
+      required: [id, number, employeeCode, employeeName, kind, startsOn, endsOn, lastDay, probationEndsOn, confirmedOn, confirmedBy, note, state, isLatest, stillHere, createdBy, cancelledAt, cancelledBy, cancelReason, files]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, description: "As CON-000001." }
@@ -15330,6 +15403,28 @@ components:
         cancelledAt: { type: [string, "null"], format: date-time }
         cancelledBy: { type: [string, "null"] }
         cancelReason: { type: [string, "null"] }
+        files: { type: array, items: { $ref: "#/components/schemas/ContractFileDto" }, description: "Signed copies." }
+    ContractFileDto:
+      type: object
+      required: [id, name, fileName, sizeBytes, addedBy, addedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: [string, "null"], description: "Of a template; null: a signed copy." }
+        fileName: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        addedBy: { type: string }
+        addedAt: { type: string, format: date-time }
+    ContractTemplateForm:
+      type: object
+      required: [name, file]
+      properties:
+        name: { type: string, maxLength: 200 }
+        file: { type: string, format: binary }
+    SignedContractForm:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
     StaffWithoutContractDto:
       type: object
       required: [employeeCode, employeeName, hireDate]

@@ -9,15 +9,17 @@ import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { contractsApi, type StaffContract, type StaffContracts } from "@/lib/api/hr/contracts";
 import { addDays, formatDate, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { ContractTemplates, templatesQuery } from "./contract-files";
 import { ContractDialog, contractColumns, onProbation } from "./contract-parts";
 import { paths } from "./shared";
 
-const views = ["current", "ending", "over", "probation", "all"] as const;
+const views = ["current", "ending", "over", "probation", "unsigned", "all"] as const;
 type View = (typeof views)[number];
 
 function shows(view: View, c: StaffContract, remindDays: number): boolean {
   if (view === "all") return true;
   if (view === "over") return c.stillHere;
+  if (view === "unsigned") return c.files.length === 0 && (c.state === "Running" || c.state === "Coming");
   if (view === "probation") return onProbation(c) && c.state === "Running";
   if (c.state !== "Running" && (view === "ending" || c.state !== "Coming")) return false;
   return view === "current" || (c.isLatest && c.endsOn !== null && c.endsOn <= addDays(today(), remindDays));
@@ -42,6 +44,7 @@ export default function StaffContractsScreen() {
   const [view, setView] = useState<View>("current");
   const [adding, setAdding] = useState(false);
   const contracts = useQuery({ queryKey: ["hr", "contracts"], queryFn: contractsApi.list });
+  const templates = useQuery(templatesQuery);
   const openPerson = (c: { employeeCode: string }) =>
     open(`${paths.employees}/${encodeURIComponent(c.employeeCode)}`);
   return (
@@ -90,6 +93,11 @@ export default function StaffContractsScreen() {
                     empty={<EmptyState title={msg("hr.contracts.everybody")} />}
                   />
                 ),
+              },
+              {
+                id: "templates",
+                label: msg("hr.templates", { count: templates.data?.length ?? 0 }),
+                content: <ContractTemplates />,
               },
             ]}
           />

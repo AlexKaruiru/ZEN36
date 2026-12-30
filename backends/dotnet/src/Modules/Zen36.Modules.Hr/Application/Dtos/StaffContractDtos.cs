@@ -7,7 +7,10 @@ namespace Zen36.Modules.Hr.Application.Dtos;
 public sealed record StaffContractDto(
     Guid Id, string Number, string EmployeeCode, string EmployeeName, StaffContractKind Kind, DateOnly StartsOn, DateOnly? EndsOn, DateOnly? LastDay, DateOnly? ProbationEndsOn,
     DateOnly? ConfirmedOn, string? ConfirmedBy, string? Note, StaffContractState State, bool IsLatest, bool StillHere, string CreatedBy,
-    DateTimeOffset? CancelledAt, string? CancelledBy, string? CancelReason);
+    DateTimeOffset? CancelledAt, string? CancelledBy, string? CancelReason, IReadOnlyList<ContractFileDto> Files);
+
+/// <param name="Name">Of a template; null: a signed copy.</param>
+public sealed record ContractFileDto(Guid Id, string? Name, string FileName, long SizeBytes, string AddedBy, DateTimeOffset AddedAt);
 
 public sealed record StaffWithoutContractDto(string EmployeeCode, string EmployeeName, DateOnly HireDate);
 

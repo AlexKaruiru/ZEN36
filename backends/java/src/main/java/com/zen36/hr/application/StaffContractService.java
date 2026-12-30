@@ -45,7 +45,8 @@ public class StaffContractService {
         var only = clean(employeeCode) == null ? null : code(employeeCode);
         var staff = HrSetupService.employees(store).stream().filter(e -> only == null || e.getCode().equals(only)).toList();
         var byPerson = store.list(StaffContract.class, "select c from StaffContract c").stream().collect(Collectors.groupingBy(StaffContract::getEmployeeId));
-        var rows = staff.stream().flatMap(e -> byPerson.getOrDefault(e.getId(), List.of()).stream().map(c -> dto(c, e, byPerson.get(e.getId()))))
+        var files = store.list(ContractFile.class, "select f from ContractFile f where f.contractId is not null order by f.createdAt").stream().collect(Collectors.groupingBy(ContractFile::getContractId));
+        var rows = staff.stream().flatMap(e -> byPerson.getOrDefault(e.getId(), List.of()).stream().map(c -> dto(c, e, byPerson.get(e.getId()), files.getOrDefault(c.getId(), List.of()))))
             .sorted(Comparator.comparing(StaffContractDto::startsOn).thenComparing(StaffContractDto::number).reversed()).toList();
         var without = staff.stream().filter(e -> isHere(e) && latest(byPerson.getOrDefault(e.getId(), List.of())) == null)
             .map(e -> new StaffWithoutContractDto(e.getCode(), e.getName(), e.getHireDate())).toList();
@@ -60,7 +61,7 @@ public class StaffContractService {
         store.add(made);
         store.flush();
         all.add(made);
-        return dto(made, employee, all);
+        return dto(made, employee, all, List.of());
     }
 
     public StaffContractDto change(UUID id, ChangeStaffContractRequest r) {
@@ -90,7 +91,7 @@ public class StaffContractService {
         }
         work.on(contract, employee, latest(all.stream().filter(c -> !c.getId().equals(id)).toList()));
         store.flush();
-        return dto(contract, employee, all);
+        return dto(contract, employee, all, store.list(ContractFile.class, "select f from ContractFile f where f.contractId = ?1 order by f.createdAt", id));
     }
 
     /** One at a time per person, and not for oneself. */
@@ -105,13 +106,13 @@ public class StaffContractService {
 
     private static StaffContract latest(List<StaffContract> all) { return all.stream().filter(StaffContract::counts).max(BY_START).orElse(null); }
 
-    private StaffContractDto dto(StaffContract c, Employee e, List<StaffContract> all) {
+    private StaffContractDto dto(StaffContract c, Employee e, List<StaffContract> all, List<ContractFile> files) {
         var next = c.counts() ? all.stream().filter(n -> n.counts() && n.getStartsOn().isAfter(c.getStartsOn())).min(BY_START).orElse(null) : null;
         var state = c.state(next, e.getExitDate(), today());
         var isLatest = c == latest(all);
         return new StaffContractDto(c.getId(), c.getNumber(), c.getEmployeeCode(), e.getName(), c.getKind(), c.getStartsOn(), c.getEndsOn(), c.lastDay(next, e.getExitDate()), c.getProbationEndsOn(),
             c.getConfirmedOn(), c.getConfirmedBy(), c.getNote(), state, isLatest, isLatest && state == StaffContractState.Ended && isHere(e), c.getCreatedBy(), c.getCancelledAt(),
-            c.getCancelledBy(), c.getCancelReason());
+            c.getCancelledBy(), c.getCancelReason(), files.stream().map(ContractFileService::dto).toList());
     }
 
     /** Has not left. */

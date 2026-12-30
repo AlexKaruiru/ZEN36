@@ -47,3 +47,15 @@ internal sealed class SuspensionConfiguration : IEntityTypeConfiguration<Suspens
         b.HasIndex(x => x.EmployeeId).IsUnique().HasFilter("ended_on IS NULL AND cancelled_at IS NULL");
     }
 }
+
+internal sealed class ContractFileConfiguration : IEntityTypeConfiguration<ContractFile>
+{
+    public void Configure(EntityTypeBuilder<ContractFile> b)
+    {
+        b.ToTable("contract_files", t => t.HasCheckConstraint("ck_contract_files_template_named", "(contract_id IS NULL) = (name IS NOT NULL) AND size_bytes > 0"));
+        b.Property(x => x.Name).HasMaxLength(ContractFile.MaxName);
+        b.Property(x => x.FileName).HasMaxLength(ContractFile.MaxName).IsRequired();
+        b.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
+        b.HasOne<StaffContract>().WithMany().HasForeignKey(x => x.ContractId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

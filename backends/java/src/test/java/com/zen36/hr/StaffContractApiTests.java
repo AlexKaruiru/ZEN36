@@ -5,10 +5,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zen36.ApiTest;
 import com.zen36.infrastructure.notifications.Reminders;
+import com.zen36.infrastructure.security.SecurityWeb;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The .NET story on the Java backend: contracts, renewal and probation; suspension on part of the pay; sign-in closed meanwhile and after leaving; coming back. */
 @TestPropertySource(properties = {"zen36.licensing.enabled-modules=fin,hr", "zen36.hr.salaries-expense-account-code=6000", "zen36.hr.net-pay-account-code=2300"})
@@ -17,6 +29,12 @@ class StaffContractApiTests extends ApiTest {
     private static final String CONTRACTS = "hr/contracts";
     private static final String SUSPENSIONS = "hr/suspensions";
     private static final String BAD = "hr.invalid";
+
+    @TempDir
+    static Path folder;
+
+    @DynamicPropertySource
+    static void store(DynamicPropertyRegistry registry) { registry.add("zen36.hr.storage-path", folder::toString); }
 
     private static String contract(String kind, String from, String to, String probation) {
         return "{'employeeCode':'E1','kind':'%s','startsOn':'%s','endsOn':%s,'probationEndsOn':%s}".formatted(kind, from, quoted(to), quoted(probation));
@@ -45,10 +63,11 @@ class StaffContractApiTests extends ApiTest {
             created("hr/employees", "{'code':'%s','name':'Person %s','hireDate':'2025-01-01','basicSalary':21000}".formatted(code, code));
         }
         contracts();
+        papers();
         suspension();
         signIn();
         for (var sql : List.of("UPDATE hr.staff_contracts SET note = 'x' WHERE cancelled_at IS NOT NULL", "DELETE FROM hr.staff_contracts", "UPDATE hr.suspensions SET pay_percent = 100",
-            "DELETE FROM hr.suspensions", "UPDATE hr.employees SET previous_code = NULL")) {
+            "DELETE FROM hr.suspensions", "UPDATE hr.employees SET previous_code = NULL", "UPDATE hr.contract_files SET file_name = 'other.pdf'")) {
             assertTrue(sqlRefused(sql), sql);
         }
     }
@@ -86,6 +105,41 @@ class StaffContractApiTests extends ApiTest {
         assertEquals(List.of("Ended", "true"), List.of(ended.text("state"), ended.text("stillHere")));
     }
 
+    private MockHttpServletResponse paper(String who, String path, String fileName, String name, String content) throws Exception {
+        var request = MockMvcRequestBuilders.multipart("/api/v1/" + path).file(new MockMultipartFile("file", fileName, "application/pdf", content.getBytes(StandardCharsets.UTF_8)));
+        if (name != null) {
+            request.param("name", name);
+        }
+        var mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(context.getBean(SecurityWeb.SignInFilter.class)).build();
+        return mvc.perform(request.header(who.startsWith("Bearer ") ? "Authorization" : "X-Dev-User", who)).andReturn().getResponse();
+    }
+
+    private String kept(String path, String fileName, String name) throws Exception {
+        var reply = paper("maker", path, fileName, name, "stamped");
+        assertEquals(201, reply.getStatus(), reply.getContentAsString());
+        return JsonMapper.shared().readTree(reply.getContentAsString()).path("id").asString();
+    }
+
+    /** The company's form is uploaded once; the signed copy is kept with its contract. */
+    private void papers() throws Exception {
+        var templates = "hr/contract-templates";
+        var signed = CONTRACTS + "/" + get(CONTRACTS + "?employee=E1").body().path("contracts").get(1).path("id").asString() + "/files";
+        assertEquals(400, paper("maker", templates, "form.docx", null, "x").getStatus()); // no name
+        assertEquals(400, paper("maker", templates, "form.html", "Form", "x").getStatus());
+        assertEquals(400, paper("maker", signed, "empty.pdf", null, "").getStatus());
+        assertEquals(404, paper("maker", CONTRACTS + "/" + UUID.randomUUID() + "/files", "signed.pdf", null, "x").getStatus());
+        var form = kept(templates, "form.docx", "Fixed term");
+        var copy = kept(signed, "signed.pdf", null);
+        assertEquals("Fixed term", get(templates).body().get(0).path("name").asString());
+        assertEquals("signed.pdf", get(CONTRACTS + "?employee=E1").body().path("contracts").get(1).path("files").get(0).path("fileName").asString());
+        var mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(context.getBean(SecurityWeb.SignInFilter.class)).build();
+        var file = mvc.perform(MockMvcRequestBuilders.get("/api/v1/hr/contract-files/" + copy).header("X-Dev-User", "maker")).andReturn().getResponse();
+        assertEquals("stamped", file.getContentAsString());
+        assertTrue(file.getHeader("Content-Disposition").startsWith("attachment"));
+        expect(204, "maker", "DELETE", "hr/contract-files/" + form, null);
+        expect(404, "maker", "GET", "hr/contract-files/" + form, null);
+    }
+
     /** Half pay. November 2026 has 21 working days, 11 of them from the 16th on. */
     private void suspension() throws Exception {
         refused(400, BAD, "maker", "POST", SUSPENSIONS, suspend("E2", "2026-11-16", 101, false, "Cash missing"));
@@ -119,6 +173,8 @@ class StaffContractApiTests extends ApiTest {
         var tokens = login(200);
         var boss = "Bearer " + tokens.text("accessToken");
         refused(422, "hr.own_record", boss, "POST", CONTRACTS, "{'employeeCode':'E3','kind':'Permanent','startsOn':'2025-01-01'}");
+        var own = created(CONTRACTS, "{'employeeCode':'E3','kind':'Permanent','startsOn':'2025-01-01'}").text("id");
+        assertEquals(422, paper(boss, CONTRACTS + "/" + own + "/files", "mine.pdf", null, "x").getStatus());
         refused(422, "hr.own_record", boss, "POST", SUSPENSIONS, suspend("E3", "2026-12-01", 100, false, "Mine"));
         var out = created(SUSPENSIONS, suspend("E3", "2026-12-01", 100, true, "Cash missing"));
         assertEquals("iam.account_closed", login(401).code());

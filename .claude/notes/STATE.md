@@ -3,7 +3,7 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), next FD-05 (credit control, reserved stock); staff contracts, suspension and coming back are done (HR-53 to HR-55). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), next FD-05 (credit control, reserved stock); staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -566,7 +566,9 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | HR-53 | Employment contracts: kind, first and last day, probation, renewals with their history, reminders. The signed paper and the template: HR-56 | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | HR-54 | Suspension on full, part or no pay: payroll, clock, attendance and sign-in go by it; the outcome leads to the leaving | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | HR-55 | Somebody comes back: new staff number that points to the earlier record | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
-| HR-56 | Contract papers (asked by the user 2026-12-30): the company's template with stamp or watermark, and the signed copy of each contract, kept in HR and seen only with HR rights | open | open | open |
+| HR-56 | Contract papers: the company's templates with stamp or watermark, and signed copies per contract, kept in HR and seen only with HR rights (folder `Hr:StoragePath`) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
+| HR-62 | Filling a contract template in with the person's details (name, dates, pay); today by hand | open | open | open |
+| HR-63 | Contract papers are not scanned for viruses (as DK-11); staff cannot see their own signed contract | open | open | open |
 | HR-57 | Pay kept back in a suspension is not paid back by itself when nothing is found (a fixed pay item for one month does it) | open | open | – |
 | HR-58 | Import of contracts from Excel; many contracts at once | open | open | open |
 | HR-59 | What a contract said before a change is only in the audit log, not on the screen; salary is not part of the contract | open | open | open |

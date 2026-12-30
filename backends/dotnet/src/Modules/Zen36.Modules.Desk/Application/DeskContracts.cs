@@ -36,17 +36,7 @@ public interface IDeskStore
     Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 }
 
-public interface ITicketFileStore
-{
-    bool IsReady { get; }
-
-    /// <summary>The size; null when it is larger than allowed (nothing is kept).</summary>
-    Task<long?> SaveAsync(Guid id, Stream content, long maxBytes, CancellationToken cancellationToken);
-
-    Stream? Open(Guid id);
-
-    void Delete(Guid id);
-}
+public interface ITicketFileStore : IFileStore;
 
 public sealed record DeskPersonDto(string Code, string Name);
 

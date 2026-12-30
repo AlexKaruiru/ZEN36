@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Zen36.Infrastructure.Common.Persistence;
 using Zen36.Infrastructure.Common.Security;
 using Zen36.Modules.Desk.Application;
 using Zen36.Modules.Desk.Domain;
@@ -77,47 +78,7 @@ internal sealed class EfDeskStore(DeskDbContext db) : IDeskStore
     }
 }
 
-/// <summary>Files under Desk:StoragePath as &lt;first two characters&gt;/&lt;id&gt;, without their own name: nothing there can be run or guessed.</summary>
-internal sealed class TicketFileStore(IOptionsMonitor<DeskOptions> options) : ITicketFileStore
-{
-    public bool IsReady => !string.IsNullOrWhiteSpace(options.CurrentValue.StoragePath);
-
-    public async Task<long?> SaveAsync(Guid id, Stream content, long maxBytes, CancellationToken cancellationToken)
-    {
-        var path = PathOf(id);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        try
-        {
-            await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            var buffer = new byte[81920];
-            long size = 0;
-            int read;
-            while ((read = await content.ReadAsync(buffer, cancellationToken)) > 0)
-            {
-                if ((size += read) > maxBytes)
-                {
-                    return null;
-                }
-
-                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            }
-
-            return size;
-        }
-        catch
-        {
-            Delete(id);
-            throw;
-        }
-    }
-
-    public Stream? Open(Guid id) => IsReady && File.Exists(PathOf(id)) ? new FileStream(PathOf(id), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, useAsync: true) : null;
-
-    public void Delete(Guid id) => File.Delete(PathOf(id));
-
-    // Ids are time ordered: the last characters spread them, the first would not.
-    private string PathOf(Guid id) => Path.Combine(Path.GetFullPath(options.CurrentValue.StoragePath), id.ToString("N")[^2..], id.ToString("N"));
-}
+internal sealed class TicketFileStore(IOptionsMonitor<DeskOptions> options) : FileFolder(() => options.CurrentValue.StoragePath), ITicketFileStore;
 
 internal sealed partial class DeskWorker(IServiceScopeFactory scopes, ILogger<DeskWorker> logger) : BackgroundService
 {

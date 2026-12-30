@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -57,6 +57,15 @@ const contract: StaffContract = {
   cancelledAt: null,
   cancelledBy: null,
   cancelReason: null,
+  files: [],
+};
+const paper = {
+  id: "f1",
+  name: "Fixed term, shop staff",
+  fileName: "shop.docx",
+  sizeBytes: 2048,
+  addedBy: "ann",
+  addedAt: "2026-12-30T08:00:00Z",
 };
 const list = { contracts: [contract], without: [], remindDays: 30, mostProbationMonths: 12 };
 const suspension: Suspension = {
@@ -85,6 +94,7 @@ const staff = (e: Employee, ...others: Employee[]) => ({
   [`GET ${hr}/employees`]: [e, ...others],
   [`GET ${hr}/employees/E1`]: e,
   [`GET ${hr}/contracts`]: list,
+  [`GET ${hr}/contract-templates`]: [],
   [`GET ${hr}/leaving/setup`]: { holdPay: false, checks: [] },
 });
 
@@ -264,4 +274,65 @@ it("leads from a dismissal to the leaving", async () => {
   expect(within(dialog).getByDisplayValue("Dismissed")).toBeInTheDocument();
   expect(within(dialog).getByLabelText(/Last day/)).toHaveValue("2026-12-04");
   expect(screen.queryByRole("button", { name: "End suspension" })).toBeNull();
+});
+
+it("keeps the templates of the company", async () => {
+  answers({
+    ...staff(person),
+    [`GET ${hr}/contract-templates`]: [paper],
+    [`POST ${hr}/contract-templates`]: paper,
+    [`DELETE ${hr}/contract-files/f1`]: null,
+  });
+  const user = userEvent.setup();
+  show(<StaffContractsScreen />);
+  await user.click(await screen.findByRole("tab", { name: "Templates (1)" }));
+  expect(await screen.findByText("Fixed term, shop staff")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Add template" }));
+  const dialog = await screen.findByRole("dialog");
+  const add = within(dialog).getByRole("button", { name: "Add template" });
+  await user.type(within(dialog).getByRole("textbox", { name: /Name/ }), "Casual");
+  expect(add).toBeDisabled(); // no file yet
+  const file = new File(["%PDF"], "casual.pdf", { type: "application/pdf" });
+  await user.upload(dialog.querySelector("input[type=file]") as HTMLInputElement, file);
+  await user.click(add);
+  await waitFor(() => expect(sent(`POST ${hr}/contract-templates`)).toMatchObject({ name: "Casual" }));
+  await user.click(await screen.findByRole("button", { name: "Remove shop.docx" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(sent(`DELETE ${hr}/contract-files/f1`)).toEqual({}));
+});
+
+it("keeps the signed copy with its contract, and shows which have none", async () => {
+  const signed = { ...contract, files: [{ ...paper, name: null, fileName: "signed.pdf" }] };
+  answers({
+    ...staff(person),
+    [`GET ${hr}/contracts`]: { ...list, contracts: [signed] },
+    [`POST ${hr}/contracts/c1/files`]: paper,
+  });
+  const user = userEvent.setup();
+  show(<EmployeeScreen />);
+  expect(await screen.findByText("CON-000001: signed.pdf")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Add signed copy" }));
+  const dialog = await screen.findByRole("dialog");
+  const file = new File(["%PDF"], "stamped.pdf", { type: "application/pdf" });
+  await user.upload(dialog.querySelector("input[type=file]") as HTMLInputElement, file);
+  await user.click(within(dialog).getByRole("button", { name: "Add signed copy" }));
+  await waitFor(() => expect(sent(`POST ${hr}/contracts/c1/files`).file).toBeInstanceOf(File));
+
+  permissions = ["hr.employees.view"];
+  const running = { ...contract, state: "Running", stillHere: false } as const;
+  answers({
+    ...staff(person),
+    [`GET ${hr}/contracts`]: {
+      ...list,
+      contracts: [
+        { ...running, id: "c2", employeeName: "Brian Mwangi" },
+        { ...running, files: signed.files },
+      ],
+    },
+  });
+  cleanup();
+  show(<StaffContractsScreen />);
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Show" }), "unsigned");
+  expect(screen.getAllByText("Brian Mwangi").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Achieng Otieno")).toBeNull();
 });

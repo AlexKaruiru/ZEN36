@@ -16,7 +16,7 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230081915_AddContractsAndSuspensions";
+    public override string LastMigrationId => "20261230085210_AddContractFiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -439,6 +439,69 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_clock_pins_employee_id");
 
                 b.ToTable("clock_pins", "hr");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ContractFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("content_type");
+
+                b.Property<Guid?>("ContractId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("contract_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("file_name");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("SizeBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size_bytes");
+
+                b.HasKey("Id")
+                    .HasName("pk_contract_files");
+
+                b.HasIndex("ContractId")
+                    .HasDatabaseName("ix_contract_files_contract_id");
+
+                b.ToTable("contract_files", "hr", t =>
+                    {
+                        t.HasCheckConstraint("ck_contract_files_template_named", "(contract_id IS NULL) = (name IS NOT NULL) AND size_bytes > 0");
+                    });
             });
 
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.Departure", b =>
@@ -2064,6 +2127,15 @@ partial class HrDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_clock_pins_employees_employee_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Hr.Domain.ContractFile", b =>
+            {
+                b.HasOne("Zen36.Modules.Hr.Domain.StaffContract", null)
+                    .WithMany()
+                    .HasForeignKey("ContractId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_contract_files_staff_contract_contract_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Hr.Domain.Departure", b =>

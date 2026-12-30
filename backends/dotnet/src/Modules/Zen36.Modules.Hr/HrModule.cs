@@ -67,6 +67,8 @@ public sealed class HrModule : IModule
         services.AddScoped<IImportTarget>(sp => new ImportTarget<CreateEmployeeRequest>("employees", sp.GetRequiredService<IHrSetupService>().ImportEmployeesAsync));
         services.AddScoped<LeavingService>();
         services.AddScoped<StaffContractService>();
+        services.AddScoped<ContractFileService>();
+        services.AddSingleton<IContractFileStore, ContractFileStore>();
         services.AddScoped<SuspensionService>();
         services.AddScoped<ISignInGate, StaffSignInGate>();
         services.AddScoped<IReminderSource, HrReminders>();

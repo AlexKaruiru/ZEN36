@@ -51,7 +51,7 @@ Only the service account may read that file. If it is lost, everybody signs in a
 | `Auth__SigningKeyPath` | `zen36.auth.signing-key-path` | The key above |
 | `Iam__BootstrapToken` | `zen36.iam.bootstrap-token` | One random text for the first administrator; remove it afterwards |
 | `Licensing__EnabledModules__0`, `__1` ... | `zen36.licensing.enabled-modules` | What the client bought |
-| `Edms__StoragePath`, `Desk__StoragePath` | `zen36.edms.storage-path`, `zen36.desk.storage-path` | Folders for files, outside the program |
+| `Edms__StoragePath`, `Desk__StoragePath`, `Hr__StoragePath` | `zen36.edms.storage-path`, `zen36.desk.storage-path`, `zen36.hr.storage-path` | Folders for files, outside the program |
 | `Mail__Host`, `Mail__From`, `Mail__User`, `Mail__Password` | - (**Java writes mail to a folder only**: `zen36.mail.pickup-folder`) | Mail, port 587 |
 | `ASPNETCORE_ENVIRONMENT=Production` | `zen36.auth.dev-mode` absent or false | **Never Development on a client's server** |
 
@@ -94,7 +94,7 @@ Before the client starts: accounts, periods, taxes and opening balances, as the 
 # 6. Backup and restore
 
 ```powershell
-.\tools\backup.ps1 -Database zen36 -User zen36 -To D:\zen36-backups -Files C:\zen36\files\documents, C:\zen36\files\tickets -Keep 30
+.\tools\backup.ps1 -Database zen36 -User zen36 -To D:\zen36-backups -Files C:\zen36\files\documents, C:\zen36\files\tickets, C:\zen36\files\staff -Keep 30
 ```
 
 - Every night with Task Scheduler, and a copy to **another place** every day. A backup on the same disk is not a backup.

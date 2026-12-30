@@ -53,6 +53,9 @@ public sealed class HrOptions
     /// <summary>The longest probation: six months, and six more if agreed (Kenya, Employment Act 2007 s. 42(2)).</summary>
     public int MostProbationMonths { get; set; } = 12;
 
+    /// <summary>Settings file only: folder for contract templates and signed copies (outside the web root; back it up with the database). Uploads are refused while empty.</summary>
+    public string StoragePath { get; set; } = string.Empty;
+
     public ClockWithOptions ClockWith { get; set; } = new();
 }
 

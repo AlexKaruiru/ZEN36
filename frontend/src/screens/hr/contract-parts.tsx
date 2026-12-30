@@ -29,6 +29,7 @@ import type { Employee } from "@/lib/api/hr/payroll";
 import { addDays, formatDate, today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { orNull } from "@/lib/text";
+import { SignedCopies } from "./contract-files";
 import { EmployeeSelect } from "./leave-parts";
 import { NoticeDialog } from "./leaving-parts";
 import { CancelDialog } from "./reason-dialog";
@@ -277,6 +278,7 @@ export function ContractsTab({ employee }: { employee: Employee }) {
               }
               empty={<EmptyState title={msg("hr.contract.none")} />}
             />
+            {rows.length > 0 && <SignedCopies contracts={rows} />}
             {doing === "add" && <ContractDialog employee={employee} after={last} onClose={close} />}
             {doing === "change" && <ContractDialog employee={employee} contract={last} onClose={close} />}
             {doing === "confirm" && last && <ConfirmDialog contract={last} onClose={close} />}

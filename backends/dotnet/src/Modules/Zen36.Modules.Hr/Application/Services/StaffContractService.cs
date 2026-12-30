@@ -19,7 +19,8 @@ public sealed class StaffContractService(
         var code = employeeCode?.Trim().ToUpperInvariant();
         var staff = (await store.ListEmployeesAsync(ct)).Where(e => string.IsNullOrEmpty(code) || e.Code == code).ToList();
         var byPerson = (await records.ListAsync<StaffContract>(c => string.IsNullOrEmpty(code) || c.EmployeeCode == code, ct)).ToLookup(c => c.EmployeeId);
-        var rows = staff.SelectMany(e => Rows(e, [.. byPerson[e.Id]])).OrderByDescending(c => c.StartsOn).ThenByDescending(c => c.Number, StringComparer.Ordinal);
+        var files = (await records.ListAsync<ContractFile>(f => f.ContractId != null, ct)).ToLookup(f => f.ContractId!.Value);
+        var rows = staff.SelectMany(e => Rows(e, [.. byPerson[e.Id]], files)).OrderByDescending(c => c.StartsOn).ThenByDescending(c => c.Number, StringComparer.Ordinal);
         var without = staff.Where(e => (e.ExitDate is null || e.ExitDate >= Today) && !byPerson[e.Id].Any(c => c.Counts)).Select(e => new StaffWithoutContractDto(e.Code, e.Name, e.HireDate));
         return new([.. rows], [.. without], options.CurrentValue.RemindDays, options.CurrentValue.MostProbationMonths);
     }
@@ -69,7 +70,7 @@ public sealed class StaffContractService(
 
     private static StaffContract? Latest(IEnumerable<StaffContract> all) => all.Where(c => c.Counts).MaxBy(c => c.StartsOn);
 
-    private IEnumerable<StaffContractDto> Rows(Employee e, IReadOnlyList<StaffContract> all)
+    private IEnumerable<StaffContractDto> Rows(Employee e, IReadOnlyList<StaffContract> all, ILookup<Guid, ContractFile> files)
     {
         var today = Today;
         var latest = Latest(all);
@@ -79,7 +80,8 @@ public sealed class StaffContractService(
             var state = c.State(next, e.ExitDate, today);
             yield return new(
                 c.Id, c.Number, c.EmployeeCode, e.Name, c.Kind, c.StartsOn, c.EndsOn, c.LastDay(next, e.ExitDate), c.ProbationEndsOn, c.ConfirmedOn, c.ConfirmedBy, c.Note, state, c == latest,
-                c == latest && state == StaffContractState.Ended && (e.ExitDate is null || e.ExitDate >= today), c.CreatedBy, c.CancelledAt, c.CancelledBy, c.CancelReason);
+                c == latest && state == StaffContractState.Ended && (e.ExitDate is null || e.ExitDate >= today), c.CreatedBy, c.CancelledAt, c.CancelledBy, c.CancelReason,
+                [.. files[c.Id].OrderBy(f => f.CreatedAt).Select(ContractFileService.Dto)]);
         }
     }
 
@@ -122,6 +124,7 @@ public sealed class StaffContractService(
             }
 
             await unitOfWork.SaveChangesAsync(inner);
-            return Rows(employee, all.Contains(done.Value) ? all : [.. all, done.Value]).Single(c => c.Id == done.Value.Id);
+            var files = (await records.ListAsync<ContractFile>(f => f.ContractId == done.Value.Id, inner)).ToLookup(f => f.ContractId!.Value);
+            return Rows(employee, all.Contains(done.Value) ? all : [.. all, done.Value], files).Single(c => c.Id == done.Value.Id);
         }, ct);
 }

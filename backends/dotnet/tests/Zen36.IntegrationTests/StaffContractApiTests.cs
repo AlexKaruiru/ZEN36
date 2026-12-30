@@ -100,6 +100,34 @@ public sealed class StaffContractApiTests(PostgresApiFixture fixture) : IClassFi
         var ended = await Expect(await Put($"hr/contracts/{firstId}", Contract("FixedTerm", "2025-01-01", "2025-12-31", "2025-06-30")));
         Assert.Equal(("Ended", true), (ended.GetProperty("state").GetString(), ended.GetProperty("stillHere").GetBoolean()));
 
+        // The company's form is uploaded once; the signed copy is kept with its contract, also when that is history.
+        MultipartFormDataContent Paper(string fileName, string? name = null, string content = "stamped")
+        {
+            var form = new MultipartFormDataContent { { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(content)), "file", fileName } };
+            if (name is not null)
+            {
+                form.Add(new StringContent(name), "name");
+            }
+
+            return form;
+        }
+
+        const string Templates = "/api/v1/hr/contract-templates";
+        var signedUrl = $"/api/v1/hr/contracts/{firstId}/files";
+        await Expect(await maker.PostAsync(Templates, Paper("form.docx"), Ct), HttpStatusCode.BadRequest, "hr.invalid"); // no name
+        await Expect(await maker.PostAsync(Templates, Paper("form.html", "Form"), Ct), HttpStatusCode.BadRequest, "hr.invalid");
+        await Expect(await maker.PostAsync(signedUrl, Paper("empty.pdf", content: ""), Ct), HttpStatusCode.BadRequest, "hr.invalid");
+        await Expect(await maker.PostAsync($"/api/v1/hr/contracts/{Guid.NewGuid()}/files", Paper("signed.pdf"), Ct), HttpStatusCode.NotFound);
+        var form = await Expect(await maker.PostAsync(Templates, Paper("form.docx", "Fixed term"), Ct), HttpStatusCode.Created);
+        var signed = await Expect(await maker.PostAsync(signedUrl, Paper("signed.pdf"), Ct), HttpStatusCode.Created);
+        Assert.Equal(["Fixed term"], (await Get("hr/contract-templates")).EnumerateArray().Select(f => f.GetProperty("name").GetString()));
+        Assert.Equal(["signed.pdf"], (await Get("hr/contracts?employee=E1")).GetProperty("contracts").EnumerateArray().SelectMany(c => c.GetProperty("files").EnumerateArray()).Select(f => f.GetProperty("fileName").GetString()));
+        var signedFile = await maker.GetAsync($"/api/v1/hr/contract-files/{signed.GetProperty("id").GetGuid()}", Ct);
+        Assert.Equal(("stamped", "attachment"), (await signedFile.Content.ReadAsStringAsync(Ct), signedFile.Content.Headers.ContentDisposition?.DispositionType));
+        var formUrl = $"/api/v1/hr/contract-files/{form.GetProperty("id").GetGuid()}";
+        Assert.Equal(HttpStatusCode.NoContent, (await maker.DeleteAsync(formUrl, Ct)).StatusCode);
+        await Expect(await maker.GetAsync(formUrl, Ct), HttpStatusCode.NotFound);
+
         // E2 is suspended on half pay. November 2026 has 21 working days, 11 of them from the 16th on.
         object Suspend(string fromDate, int payPercent, bool closeSignIn = false, string employeeCode = "E2", string? reason = "Cash missing") =>
             new { employeeCode, fromDate, expectedUntil = "2026-12-04", payPercent, closeSignIn, reason };
@@ -136,6 +164,8 @@ public sealed class StaffContractApiTests(PostgresApiFixture fixture) : IClassFi
         var boss = app.CreateClient();
         boss.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.GetProperty("accessToken").GetString());
         await Expect(await boss.PostAsJsonAsync("/api/v1/hr/contracts", new { employeeCode = "E3", kind = "Permanent", startsOn = "2025-01-01" }, Ct), HttpStatusCode.UnprocessableEntity, "hr.own_record");
+        var own = await Expect(await Post("hr/contracts", new { employeeCode = "E3", kind = "Permanent", startsOn = "2025-01-01" }), HttpStatusCode.Created);
+        await Expect(await boss.PostAsync($"/api/v1/hr/contracts/{own.GetProperty("id").GetGuid()}/files", Paper("mine.pdf"), Ct), HttpStatusCode.UnprocessableEntity, "hr.own_record");
         await Expect(await boss.PostAsJsonAsync("/api/v1/hr/suspensions", Suspend("2026-12-01", 100, employeeCode: "E3"), Ct), HttpStatusCode.UnprocessableEntity, "hr.own_record");
         var out1 = await Expect(await Post("hr/suspensions", Suspend("2026-12-01", 100, true, "E3")), HttpStatusCode.Created);
         await Expect(await Login(), HttpStatusCode.Unauthorized, "iam.account_closed");
@@ -159,7 +189,7 @@ public sealed class StaffContractApiTests(PostgresApiFixture fixture) : IClassFi
         foreach (var sql in new[]
         {
             "UPDATE hr.staff_contracts SET note = 'x' WHERE cancelled_at IS NOT NULL", "DELETE FROM hr.staff_contracts", "UPDATE hr.suspensions SET pay_percent = 100",
-            "DELETE FROM hr.suspensions", "UPDATE hr.employees SET previous_code = NULL",
+            "DELETE FROM hr.suspensions", "UPDATE hr.employees SET previous_code = NULL", "UPDATE hr.contract_files SET file_name = 'other.pdf'",
         })
         {
             await using var scope = app.Services.CreateAsyncScope();
