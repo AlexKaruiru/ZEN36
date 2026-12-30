@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zen36.ApiTest;
 import com.zen36.infrastructure.security.CurrentUser;
+import com.zen36.ledger.contracts.TaxRegister;
 import com.zen36.pos.application.PosDtos.OpenShiftRequest;
 import com.zen36.pos.application.ShiftService;
 import com.zen36.sharedkernel.BusinessTime;
@@ -110,6 +111,13 @@ class PosApiTests extends ApiTest {
         var catalog = get(TILLS + "/T1/catalog").body();
         assertEquals("7 at 116 V16", soda(catalog)); // 10 less 3 sold; the voided one is not counted
         assertEquals("V16", catalog.path("taxCodes").get(0).path("code").stringValue());
+        // The cashier is not told what should be in the drawer; someone who sees every shift is.
+        as("cashier.one", () -> {
+            var own = context.getBean(ShiftService.class).get(UUID.fromString(id));
+            assertTrue(own.grossSales() == null && own.cashTaken() == null && own.taxTotal() == null && own.payments().isEmpty() && own.salesCount() == 2);
+            assertTrue(context.getBean(ShiftService.class).list("T1", true).getFirst().cashTaken() == null);
+        });
+        assertEquals(0, get(SHIFTS + "/" + id).number("cashTaken").compareTo(d("232")));
         refused(422, "pos.shift_not_closed", "maker", "POST", SHIFTS + "/" + id + "/post", null);
 
         var closed = expect(200, "maker", "POST", SHIFTS + "/" + id + "/close", count("1230"));
@@ -119,6 +127,11 @@ class PosApiTests extends ApiTest {
             var p = expected.split(" ");
             assertEquals(0, closed.number(p[0]).compareTo(d(p[1])), expected);
         }
+        // Both receipts, not the voided one, are in the tax register that the VAT return and eTIMS read.
+        var receipts = context.getBean(TaxRegister.class).taxDocuments(BusinessTime.today().minusDays(1), BusinessTime.today()).stream().filter(t -> t.number().startsWith("RCPT-")).toList();
+        assertEquals(2, receipts.size());
+        assertEquals(0, d("48").compareTo(receipts.stream().flatMap(t -> t.lines().stream()).map(TaxRegister.TaxLine::tax).reduce(BigDecimal.ZERO, BigDecimal::add)));
+        assertEquals("KES 16", receipts.getFirst().currencyCode() + " " + receipts.getFirst().lines().getFirst().taxRate().stripTrailingZeros().toPlainString());
         balances("4500 -300", "2200 -48", "1030 116", "1010 230", "5800 2", "1200 420", "5100 180");
         assertEquals("7 at 116 V16", soda(get(TILLS + "/T1/catalog").body())); // issued now, not counted twice
         assertEquals(1, Integer.parseInt(scalar("SELECT COUNT(*) FROM ledger.journal_entries WHERE reference = '" + closed.text("number") + "'")));

@@ -36,14 +36,18 @@ export function addItem(lines: BasketLine[], item: TillItem): BasketLine[] {
   return [...lines, { item, quantity: "1", price, taxCode: item.lastTaxCode ?? "" }];
 }
 
-/** The item a scanner or a typed code means: the exact code, else the only one that matches. */
+/** exact: the code itself. Only this may be sold on a scan: part of another item's name is not that item. */
 export function findItems(items: TillItem[], search: string): { matches: TillItem[]; exact?: TillItem } {
   const text = search.trim().toLowerCase();
   if (!text) return { matches: items };
   const matches = items.filter((i) => `${i.code} ${i.name}`.toLowerCase().includes(text));
   const exact = matches.find((i) => i.code.toLowerCase() === text);
-  return { matches, exact: exact ?? (matches.length === 1 ? matches[0] : undefined) };
+  return { matches, exact };
 }
+
+/** A scanner types faster than any person. milliseconds: from the first character to Enter. */
+export const isScan = (text: string, milliseconds: number) =>
+  text.length >= 4 && milliseconds / text.length < 50;
 
 export interface Payment {
   methodCode: string;

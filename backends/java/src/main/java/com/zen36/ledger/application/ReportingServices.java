@@ -9,6 +9,7 @@ import com.zen36.ledger.contracts.BudgetChecks;
 import com.zen36.ledger.contracts.PostingService;
 import com.zen36.ledger.contracts.PostingService.PostJournalCommand;
 import com.zen36.ledger.contracts.PostingService.PostingLine;
+import com.zen36.ledger.contracts.TaxDocumentSource;
 import com.zen36.ledger.contracts.TaxRegister;
 import com.zen36.ledger.domain.*;
 import com.zen36.ledger.domain.FinancialStatements.AccountBalance;
@@ -262,7 +263,12 @@ public final class ReportingServices {
 
         private final Store store;
 
-        public TaxDocuments(Store store) { this.store = store; }
+        private final List<TaxDocumentSource> others;
+
+        public TaxDocuments(Store store, List<TaxDocumentSource> others) {
+            this.store = store;
+            this.others = others;
+        }
 
         @Override
         public List<TaxDocument> taxDocuments(LocalDate from, LocalDate to) {
@@ -290,6 +296,9 @@ public final class ReportingServices {
                     n.getLines().stream().map(l -> new TaxLine(l.getDescription(), l.getTaxCode(), rate.apply(l.getTaxCode()),
                         base(l.getNet(), n.getExchangeRate()).negate(), base(l.getTax(), n.getExchangeRate()).negate())).toList(), true));
             }
+            others.stream().flatMap(o -> o.taxDocuments(from, to).stream()).map(d -> new TaxDocument(d.kind(), d.number(), d.partyInvoiceNumber(), d.date(), d.partyCode(),
+                d.partyName(), d.partyPin(), d.currencyCode(), d.description(),
+                d.lines().stream().map(l -> new TaxLine(l.description(), l.taxCode(), rate.apply(l.taxCode()), l.net(), l.tax())).toList(), d.isNote())).forEach(found::add);
             found.sort(Comparator.comparing(TaxDocument::date).thenComparing(TaxDocument::kind).thenComparing(TaxDocument::number));
             return found;
         }

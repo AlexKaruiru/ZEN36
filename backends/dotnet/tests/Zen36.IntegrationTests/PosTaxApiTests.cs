@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zen36.Infrastructure.Common.Security;
+using Zen36.Modules.Ledger.Contracts;
 using Zen36.Modules.Ledger.Infrastructure;
+using Zen36.SharedKernel;
 
 namespace Zen36.IntegrationTests;
 
@@ -162,6 +164,16 @@ public sealed class PosTaxApiTests(PostgresApiFixture fixture) : IClassFixture<P
         Assert.Equal((7m, 420m), (balance.GetProperty("quantity").GetDecimal(), balance.GetProperty("value").GetDecimal())); // 3 sold, the voided one back
 
         Assert.False((await m.PostAsJsonAsync("/api/v1/pos/sales", Sale(shiftId, "T1-0004", 1m, "CASH", 116m), Ct)).IsSuccessStatusCode); // shift closed
+
+        // Both receipts of the shift, not the voided one, are in the tax register that the VAT return and eTIMS read.
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var today = BusinessTime.DayOf(DateTimeOffset.UtcNow);
+            var receipts = (await scope.ServiceProvider.GetRequiredService<ITaxRegister>().ListAsync(today.AddDays(-1), today, Ct)).Where(d => d.Number.StartsWith("RCPT-")).ToList();
+            Assert.Equal((2, 300m, 48m), (receipts.Count, receipts.Sum(d => d.Net), receipts.Sum(d => d.Tax)));
+            Assert.All(receipts, d => Assert.Equal(("KES", 16m, TaxDocumentKind.Sale), (d.CurrencyCode, d.Lines[0].TaxRate, d.Kind)));
+        }
+
         Assert.True(await SqlRefused($"UPDATE pos.shifts SET counted_cash = 1232 WHERE id = '{shiftId}'"));
         Assert.True(await SqlRefused("UPDATE pos.sales SET status = 'Completed' WHERE client_reference = 'T1-0002'"));
         Assert.True(await SqlRefused("UPDATE pos.sale_lines SET quantity = 1"));

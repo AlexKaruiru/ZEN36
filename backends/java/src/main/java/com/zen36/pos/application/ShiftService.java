@@ -83,13 +83,13 @@ public class ShiftService {
             + " order by s.number desc", code(tillCode), openOnly, ShiftStatus.Open, seesAll(), CurrentUser.userName().toLowerCase(Locale.ROOT));
         var sales = store.list(PosSale.class, "select s from PosSale s where s.shiftId in ?1", shifts.stream().map(Shift::getId).toList()).stream()
             .collect(Collectors.groupingBy(PosSale::getShiftId));
-        return shifts.stream().map(s -> ShiftDto.of(s, sales.getOrDefault(s.getId(), List.of()))).toList();
+        return shifts.stream().map(s -> ShiftDto.of(s, sales.getOrDefault(s.getId(), List.of()), countsBlind(s))).toList();
     }
 
     @Transactional(readOnly = true)
     public ShiftDto get(UUID id) {
         var shift = usable(store.find(Shift.class, id), id);
-        return ShiftDto.of(shift, salesOf(shift));
+        return ShiftDto.of(shift, salesOf(shift), countsBlind(shift));
     }
 
     public ShiftDto open(OpenShiftRequest r) {
@@ -289,6 +289,8 @@ public class ShiftService {
         }
         return sale;
     }
+
+    private static boolean countsBlind(Shift shift) { return shift.isOpen() && !seesAll(); }
 
     private static boolean seesAll() { return CurrentUser.get().has(ALL_SHIFTS); }
 

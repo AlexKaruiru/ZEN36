@@ -126,7 +126,7 @@ public sealed class PosService(
         var result = new List<ShiftDto>(shifts.Count);
         foreach (var shift in shifts)
         {
-            result.Add(shift.ToDto(await store.ListSalesAsync(shift.Id, cancellationToken)));
+            result.Add(shift.ToDto(await store.ListSalesAsync(shift.Id, cancellationToken), CountsBlind(shift)));
         }
 
         return result;
@@ -139,7 +139,7 @@ public sealed class PosService(
             return PosErrors.ShiftNotFound(id);
         }
 
-        return MayUse(shift) ? shift.ToDto(await store.ListSalesAsync(id, cancellationToken)) : PosErrors.ShiftNotYours(shift.Number);
+        return MayUse(shift) ? shift.ToDto(await store.ListSalesAsync(id, cancellationToken), CountsBlind(shift)) : PosErrors.ShiftNotYours(shift.Number);
     }
 
     public Task<Result<ShiftDto>> OpenShiftAsync(OpenShiftRequest r, CancellationToken cancellationToken) =>
@@ -512,6 +512,8 @@ public sealed class PosService(
     }
 
     private bool MayUse(Shift shift) => shift.IsOf(currentUser.UserName) || currentUser.HasPermission(AllShifts);
+
+    private bool CountsBlind(Shift shift) => shift.Status == ShiftStatus.Open && !currentUser.HasPermission(AllShifts);
 
     private async Task<bool> IsAssetAccountAsync(string code, CancellationToken ct) =>
         (await chart.GetAsync([code], ct)).SingleOrDefault(a => a.Code == code) is { IsActive: true, Type: "Asset" };

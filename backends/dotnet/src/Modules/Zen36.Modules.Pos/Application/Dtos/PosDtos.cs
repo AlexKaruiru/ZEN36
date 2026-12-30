@@ -18,10 +18,13 @@ public sealed record CloseShiftRequest(decimal CountedCash, string? Note);
 
 public sealed record PaymentTotalDto(string MethodCode, PaymentKind Kind, decimal Amount);
 
-/// <summary>Running (X) totals while open; the final (Z) figures once closed. Voided sales are counted apart.</summary>
+/// <summary>
+/// Running (X) totals while open; the final (Z) figures once closed. Voided sales are counted apart. GrossSales, TaxTotal and
+/// CashTaken are null, and Payments empty, while the shift is open for a caller who may not see every shift: the drawer is counted blind.
+/// </summary>
 public sealed record ShiftDto(
     Guid Id, string Number, string TillCode, string Cashier, ShiftStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, decimal OpeningFloat,
-    int SalesCount, int VoidedCount, decimal GrossSales, decimal TaxTotal, decimal CashTaken, IReadOnlyList<PaymentTotalDto> Payments,
+    int SalesCount, int VoidedCount, decimal? GrossSales, decimal? TaxTotal, decimal? CashTaken, IReadOnlyList<PaymentTotalDto> Payments,
     decimal? ExpectedCash, decimal? CountedCash, decimal? Variance, string? CloseNote, bool Posted, long? JournalNumber, string? StockIssueNumber, string? PostingError);
 
 public sealed record SaleLineRequest(string ItemCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode);
@@ -62,14 +65,16 @@ internal static class PosMappings
         s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineDto(l.LineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.Gross, l.Net, l.Tax, l.TaxCode)).ToList(),
         s.Payments.Select(p => new SalePaymentDto(p.MethodCode, p.Kind, p.Amount, p.Reference)).ToList());
 
-    public static ShiftDto ToDto(this Shift s, IReadOnlyList<PosSale> sales)
+    /// <param name="blind">The caller has yet to count the drawer and is not told what should be in it.</param>
+    public static ShiftDto ToDto(this Shift s, IReadOnlyList<PosSale> sales, bool blind = false)
     {
         var done = sales.Where(x => x.Status == SaleStatus.Completed).ToList();
         var payments = done.SelectMany(x => x.Payments).GroupBy(p => (p.MethodCode, p.Kind))
             .Select(g => new PaymentTotalDto(g.Key.MethodCode, g.Key.Kind, g.Sum(p => p.Amount))).OrderBy(p => p.MethodCode).ToList();
         return new ShiftDto(
-            s.Id, s.Number, s.TillCode, s.Cashier, s.Status, s.OpenedAt, s.ClosedAt, s.OpeningFloat, done.Count, sales.Count - done.Count, done.Sum(x => x.Total),
-            done.SelectMany(x => x.Lines).Sum(l => l.Tax), done.Sum(x => x.CashTaken), payments, s.ExpectedCash, s.CountedCash, s.Variance, s.CloseNote, s.Posted,
+            s.Id, s.Number, s.TillCode, s.Cashier, s.Status, s.OpenedAt, s.ClosedAt, s.OpeningFloat, done.Count, sales.Count - done.Count,
+            blind ? null : done.Sum(x => x.Total), blind ? null : done.SelectMany(x => x.Lines).Sum(l => l.Tax), blind ? null : done.Sum(x => x.CashTaken),
+            blind ? [] : payments, s.ExpectedCash, s.CountedCash, s.Variance, s.CloseNote, s.Posted,
             s.JournalNumber, s.StockIssueNumber, s.PostingError);
     }
 }

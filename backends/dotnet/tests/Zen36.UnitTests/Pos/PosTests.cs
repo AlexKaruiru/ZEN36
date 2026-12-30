@@ -82,6 +82,11 @@ public sealed class PosTests
     {
         var shift = await OpenTillAsync();
         await SellAsync(shift.Id);
+        user.UserName = "cashier1"; // the cashier counts the drawer without being told what should be in it
+        var blind = Ok(await Service.GetShiftAsync(shift.Id, Ct));
+        Assert.Equal((null, null, null, 0, 2), (blind.GrossSales, blind.TaxTotal, blind.CashTaken, blind.Payments.Count, blind.SalesCount));
+        Assert.Null(Assert.Single(await Service.ListShiftsAsync(null, true, Ct)).CashTaken);
+        user.UserName = "supervisor1";
         var x = Ok(await Service.GetShiftAsync(shift.Id, Ct));
         Assert.Equal((2, 1, 234m, 24m, 176m), (x.SalesCount, x.VoidedCount, x.GrossSales, x.TaxTotal, x.CashTaken));
 

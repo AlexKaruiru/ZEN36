@@ -449,7 +449,9 @@ A till for a shop, canteen or pharmacy counter.
 ## What the system makes sure of
 
 - A cashier sees and closes only their own shift.
-- The expected cash is not shown before the count.
+- A cashier sees no totals of the shift before the drawer is counted; only someone who may see every shift does.
+- A scan sells only the item with exactly that code. An unknown code sounds a tone and adds nothing.
+- Every receipt of a closed shift goes into the VAT return and the eTIMS queue, on the day it was sold.
 - Stock and ledger are posted when the shift is closed.
 
 ## Papers, lists and reports

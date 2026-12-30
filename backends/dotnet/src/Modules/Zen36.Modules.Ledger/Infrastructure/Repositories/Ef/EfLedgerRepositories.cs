@@ -629,7 +629,7 @@ internal sealed class EfAccountBalanceQuery(LedgerDbContext db) : IAccountBalanc
     }
 }
 
-internal sealed class EfTaxRegister(LedgerDbContext db) : Contracts.ITaxRegister
+internal sealed class EfTaxRegister(LedgerDbContext db, IEnumerable<Contracts.ITaxDocumentSource> others) : Contracts.ITaxRegister
 {
     public async Task<IReadOnlyList<Contracts.TaxDocument>> ListAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
@@ -661,6 +661,13 @@ internal sealed class EfTaxRegister(LedgerDbContext db) : Contracts.ITaxRegister
                 [.. n.Lines.OrderBy(l => l.LineNo).Select(l => new Contracts.TaxDocumentLine(l.Description, l.TaxCode, Rate(l.TaxCode), -Base(l.Net, n.ExchangeRate), -Base(l.Tax, n.ExchangeRate)))],
                 IsNote: true);
         });
-        return [.. sales.Concat(purchases).Concat(credits).OrderBy(d => d.Date).ThenBy(d => d.Kind).ThenBy(d => d.Number)];
+        var added = new List<Contracts.TaxDocument>();
+        foreach (var source in others)
+        {
+            added.AddRange((await source.ListAsync(from, to, cancellationToken))
+                .Select(d => d with { Lines = [.. d.Lines.Select(l => l with { TaxRate = Rate(l.TaxCode) })] }));
+        }
+
+        return [.. sales.Concat(purchases).Concat(credits).Concat(added).OrderBy(d => d.Date).ThenBy(d => d.Kind).ThenBy(d => d.Number)];
     }
 }

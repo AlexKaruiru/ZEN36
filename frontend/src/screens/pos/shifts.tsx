@@ -6,9 +6,9 @@ import { QueryState } from "@/components/query-state";
 import { type Column, DataTable, EmptyState, PageHeader, Select } from "@/components/ui";
 import { useCan, useWorkspace } from "@/components/workspace/workspace";
 import { posApi, type Shift } from "@/lib/api/pos/pos";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
-import { Difference, paths, ShiftBadge } from "./shared";
+import { Difference, moneyOrNot, paths, ShiftBadge } from "./shared";
 
 const views = {
   all: () => true,
@@ -32,7 +32,7 @@ const columns: Column<Shift>[] = [
     accessorKey: "grossSales",
     header: msg("shift.gross"),
     meta: { numeric: true },
-    cell: ({ row }) => formatMoney(row.original.grossSales),
+    cell: ({ row }) => moneyOrNot(row.original.grossSales),
   },
   {
     accessorKey: "variance",

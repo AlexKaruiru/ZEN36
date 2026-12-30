@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Zen36.Infrastructure.Common.Modularity;
 using Zen36.Infrastructure.Common.Persistence;
+using Zen36.Modules.Ledger.Contracts;
 using Zen36.Modules.Pos.Application.Interfaces;
 using Zen36.Modules.Pos.Application.Services;
 using Zen36.Modules.Pos.Infrastructure;
@@ -42,6 +43,7 @@ public sealed class PosModule : IModule
         services.AddScoped<IPosUnitOfWork, EfPosUnitOfWork>();
         services.AddScoped<IPosService, PosService>();
         services.AddScoped<ITillCatalogService, TillCatalogService>();
+        services.AddScoped<ITaxDocumentSource, TillTaxDocuments>();
 
         services.AddValidatorsFromAssemblyContaining<PosModule>(includeInternalTypes: true);
     }

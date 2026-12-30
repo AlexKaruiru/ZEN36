@@ -29,6 +29,10 @@ export function ShiftBadge({ shift }: { shift: Shift }) {
   return <PostingBadge record={asPosted(shift)} done={msg("shift.closed")} />;
 }
 
+/** A cashier is not told the sums of a shift before the drawer is counted. */
+export const moneyOrNot = (amount: number | null | undefined) =>
+  typeof amount === "number" && formatMoney(amount);
+
 /** Counted against expected: exact, short or over. */
 export function Difference({ variance }: { variance: number | null | undefined }) {
   if (variance === null || variance === undefined) return null;

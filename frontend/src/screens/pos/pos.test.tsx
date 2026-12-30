@@ -5,7 +5,16 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Sale, Shift } from "@/lib/api/pos/pos";
 import { fakeBackend, pick, show } from "@/test/harness";
-import { addItem, type BasketLine, basketTotal, findItems, likelyNotes, lineTotal, settle } from "./basket";
+import {
+  addItem,
+  type BasketLine,
+  basketTotal,
+  findItems,
+  isScan,
+  likelyNotes,
+  lineTotal,
+  settle,
+} from "./basket";
 import PaymentMethodsScreen from "./payment-methods";
 import ShiftScreen from "./shift";
 import ShiftsScreen from "./shifts";
@@ -147,10 +156,16 @@ it("finds an item by code, by part of its name, or not at all", () => {
   const cola = { ...soda, code: "SODA-L", name: "Soda 2 litre" };
   const items = [bread, soda, cola];
   expect(findItems(items, "soda").exact).toBe(soda); // the code itself, though two match
-  expect(findItems(items, "litre").exact).toBe(cola);
+  expect(findItems(items, "litre")).toEqual({ matches: [cola], exact: undefined }); // one match, but not its code
   expect(findItems(items, "so")).toEqual({ matches: [soda, cola], exact: undefined });
   expect(findItems(items, "")).toEqual({ matches: items });
   expect(findItems(items, "milk").matches).toEqual([]);
+});
+
+it("tells a scanner from a person", () => {
+  expect(isScan("6161100000012", 150)).toBe(true);
+  expect(isScan("soda", 600)).toBe(false);
+  expect(isScan("so", 10)).toBe(false);
 });
 
 it("gives change from cash only", () => {
@@ -211,6 +226,12 @@ it("sells: scan, price, payment, change; and sends a lost sale again under the s
   expect(search).toHaveFocus();
   await user.type(search, "soda{Enter}");
   expect(search).toHaveValue("");
+  await user.type(search, "Bread 400g{Enter}"); // scanned, and no item has it: nothing is added, and the next scan starts afresh
+  expect(screen.getByRole("alert")).toHaveTextContent("Bread 400g is not known");
+  await user.type(search, "Brea{Enter}"); // a scan that is only part of one item's code
+  expect(screen.getByRole("alert")).toHaveTextContent("Brea is not known");
+  expect(search).toHaveValue("");
+  expect(screen.queryByLabelText("Price of Bread, with tax")).toBeNull();
   await user.click(screen.getByRole("button", { name: "One more: Soda 500ml" }));
   await user.click(screen.getByRole("button", { name: /^Bread/ }));
   expect(setUnsaved).toHaveBeenLastCalledWith(true);
@@ -427,4 +448,19 @@ it("asks for an account for every payment method but cash", async () => {
       accountCode: null,
     }),
   );
+});
+
+it("shows a cashier no sums before the drawer is counted", async () => {
+  answers({
+    "GET /api/v1/pos/shifts/s1": {
+      ...shift,
+      grossSales: null,
+      taxTotal: null,
+      cashTaken: null,
+      payments: [],
+    },
+    "GET /api/v1/pos/shifts/s1/sales": [],
+  });
+  show(<ShiftScreen />);
+  expect(await screen.findByText("What was sold is shown when the drawer has been counted.")).toBeVisible();
 });

@@ -28,7 +28,7 @@ import { posApi, type Sale, type Shift } from "@/lib/api/pos/pos";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { shiftPaper } from "./papers";
-import { asPosted, CloseShiftDialog, Difference, Receipt, ShiftBadge } from "./shared";
+import { asPosted, CloseShiftDialog, Difference, moneyOrNot, Receipt, ShiftBadge } from "./shared";
 
 const columns: Column<Sale>[] = [
   { accessorKey: "number", header: msg("sale.receipt"), meta: { primary: true } },
@@ -122,16 +122,17 @@ function ShiftPage({ shift }: { shift: Shift }) {
                 { label: msg("shift.cashier"), value: shift.cashier },
                 { label: msg("shift.openedAt"), value: formatDateTime(shift.openedAt) },
                 { label: msg("shift.closedAt"), value: shift.closedAt && formatDateTime(shift.closedAt) },
-                { label: msg("shift.gross"), value: formatMoney(shift.grossSales) },
-                { label: msg("sale.taxIncluded"), value: formatMoney(shift.taxTotal) },
+                { label: msg("shift.gross"), value: moneyOrNot(shift.grossSales) },
+                { label: msg("sale.taxIncluded"), value: moneyOrNot(shift.taxTotal) },
                 { label: msg("shift.count"), value: formatNumber(shift.salesCount) },
                 { label: msg("shift.voidedCount"), value: formatNumber(shift.voidedCount) },
-                { label: msg("shift.cashTaken"), value: formatMoney(shift.cashTaken) },
+                { label: msg("shift.cashTaken"), value: moneyOrNot(shift.cashTaken) },
                 ...shift.payments
                   .filter((p) => p.kind !== "Cash") // cash is there already, less the change
                   .map((p) => ({ label: p.methodCode, value: formatMoney(p.amount) })),
               ]}
             />
+            {shift.grossSales === null && <p className="mt-4 text-muted text-sm">{msg("shift.blind")}</p>}
           </CardBody>
         </Card>
         <Section title={msg("shift.drawer")}>

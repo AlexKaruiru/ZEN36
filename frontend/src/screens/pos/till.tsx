@@ -23,11 +23,13 @@ import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/works
 import { posApi, type Sale, type Shift, type TillCatalog } from "@/lib/api/pos/pos";
 import { formatMoney, formatNumber, parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { soundRefused } from "@/lib/sound";
 import {
   addItem,
   type BasketLine,
   basketTotal,
   findItems,
+  isScan,
   lineTotal,
   newReference,
   type TillItem,
@@ -127,6 +129,9 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
   const queries = useQueryClient();
   const methods = useMethods();
   const [search, setSearch] = useState("");
+  const typingSince = useRef(0);
+  /** What was scanned or typed last, when no item has it. */
+  const [unknown, setUnknown] = useState("");
   const [lines, setLines] = useState<BasketLine[]>([]);
   const [paying, setPaying] = useState(false);
   const [sold, setSold] = useState<{ sale: Sale; expected: number } | null>(null);
@@ -137,6 +142,26 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
   const { matches, exact } = findItems(catalog.items, search);
 
   useEffect(() => setUnsaved(lines.length > 0), [setUnsaved, lines.length]);
+  const type = (text: string) => {
+    if (!search) typingSince.current = performance.now();
+    if (text) setUnknown("");
+    setSearch(text);
+  };
+  const enter = () => {
+    const text = search.trim();
+    if (!text) return;
+    const scanned = isScan(text, performance.now() - typingSince.current);
+    const item = exact ?? (!scanned && matches.length === 1 ? matches[0] : undefined);
+    if (!item && !scanned && matches.length > 0) return; // still choosing
+    if (item) {
+      setLines(addItem(lines, item));
+      setUnknown("");
+    } else {
+      setUnknown(text);
+      soundRefused();
+    }
+    setSearch(""); // the next scan starts from nothing, whatever this one was
+  };
   /** Ready for the next scan; not on touch screens, where the keyboard would cover the items. */
   const focusSearch = () => {
     if (!window.matchMedia?.("(pointer: coarse)").matches)
@@ -174,19 +199,22 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
           data-unsaved-ignore
           onSubmit={(e) => {
             e.preventDefault();
-            if (!exact) return;
-            setLines(addItem(lines, exact));
-            setSearch("");
+            enter();
           }}
         >
           <SearchInput
             label={msg("till.items")}
             placeholder={msg("till.search")}
             value={search}
-            onChange={setSearch}
+            onChange={type}
             className="sm:w-full"
           />
         </form>
+        {unknown && (
+          <Alert tone="danger" title={msg("till.unknown", { code: unknown })}>
+            {msg("till.unknownHint")}
+          </Alert>
+        )}
         {matches.length === 0 && <EmptyState title={msg("till.noItems")} />}
         <ul className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto p-0.5 sm:grid-cols-3 lg:max-h-none xl:grid-cols-4">
           {matches.slice(0, shown).map((item) => (

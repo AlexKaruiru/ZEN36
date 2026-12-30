@@ -6,7 +6,7 @@ namespace Zen36.Modules.Ledger.Contracts;
 /// </summary>
 public interface ITaxRegister
 {
-    /// <summary>Posted AR invoices (sales) and AP bills (purchases) dated from..to, oldest first, with credit and debit notes as amounts below 0.</summary>
+    /// <summary>Posted AR invoices (sales) and AP bills (purchases) dated from..to, oldest first, with credit and debit notes as amounts below 0, and what each <see cref="ITaxDocumentSource"/> adds.</summary>
     Task<IReadOnlyList<TaxDocument>> ListAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
 }
 

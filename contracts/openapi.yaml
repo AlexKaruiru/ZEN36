@@ -15746,7 +15746,8 @@ components:
         amount: { type: number }
     ShiftDto:
       type: object
-      required: [id, number, tillCode, cashier, status, openedAt, openingFloat, salesCount, voidedCount, grossSales, taxTotal, cashTaken, payments, posted]
+      description: While the shift is open, grossSales, taxTotal and cashTaken are null and payments is empty for a caller without pos.shifts.view_all, so that the drawer is counted blind.
+      required: [id, number, tillCode, cashier, status, openedAt, openingFloat, salesCount, voidedCount, payments, posted]
       properties:
         id: { type: string, format: uuid }
         number: { type: string }
@@ -15758,9 +15759,9 @@ components:
         openingFloat: { type: number }
         salesCount: { type: integer }
         voidedCount: { type: integer }
-        grossSales: { type: number }
-        taxTotal: { type: number }
-        cashTaken: { type: number }
+        grossSales: { type: [number, "null"] }
+        taxTotal: { type: [number, "null"] }
+        cashTaken: { type: [number, "null"] }
         payments: { type: array, items: { $ref: "#/components/schemas/PaymentTotalDto" } }
         expectedCash: { type: [number, "null"] }
         countedCash: { type: [number, "null"] }
