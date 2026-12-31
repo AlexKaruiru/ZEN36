@@ -57,6 +57,13 @@ public class GoodsReceipt extends PostableEntity {
     @Column(name = "rate_date")
     private LocalDate rateDate;
 
+    /** The file they came with ({@link Shipment}), for goods from abroad. */
+    @Column(name = "shipment_id")
+    private UUID shipmentId;
+
+    @Column(name = "shipment_number", length = 20)
+    private String shipmentNumber;
+
     protected GoodsReceipt() { }
 
     /** batches: by order line number, for items kept in batches; Inventory checks them. */
@@ -85,6 +92,12 @@ public class GoodsReceipt extends PostableEntity {
             receipt.lines.add(new GoodsReceiptLine(receipt, line, q.quantity(), its));
         }
         return receipt;
+    }
+
+    public void comesWith(Shipment shipment, PurchaseOrder order) {
+        shipment.checkReceive(order);
+        shipmentId = shipment.getId();
+        shipmentNumber = shipment.getNumber();
     }
 
     public boolean hasStock() { return lines.stream().anyMatch(l -> l.getItemCode() != null); }
@@ -131,4 +144,8 @@ public class GoodsReceipt extends PostableEntity {
     public BigDecimal getExchangeRate() { return exchangeRate; }
 
     public LocalDate getRateDate() { return rateDate; }
+
+    public UUID getShipmentId() { return shipmentId; }
+
+    public String getShipmentNumber() { return shipmentNumber; }
 }

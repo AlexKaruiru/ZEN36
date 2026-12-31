@@ -12,12 +12,13 @@ export function SuggestInput({
   );
   return (
     <>
-      <Input list={id} autoComplete="off" {...props} />
       <datalist id={id}>
         {distinct.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>
+      {/* Last: Field leaves room below everything but its last child. */}
+      <Input list={id} autoComplete="off" {...props} />
     </>
   );
 }

@@ -373,6 +373,18 @@ From an order to a supplier to a bill that matches what really came in.
 2. The goods come into stock at the approved exchange rate of the day of the receipt; the receipt shows the rate and the cost in stock. Without a rate the receipt is refused: enter one in Finance, Currencies.
 3. The bill follows its own day's rate. The difference is booked as an exchange gain or loss by itself.
 
+### Goods from abroad: the shipment
+
+1. Shipments, New (or **Start a shipment** on the purchase order): choose the orders that come together. Fill in what you know; the rest can come later.
+2. Keep it up to date: when the goods left, when they arrive, which papers are in. The list shows what is late and which papers are missing.
+3. Enter the day the **free days end**. The person who keeps the file is reminded three days before, on the day, and when it is late, until the goods are cleared.
+4. Enter the costs you expect: freight, duty, clearing.
+5. Receiving goods of such an order puts the shipment on the receipt by itself.
+6. When the bills are in, choose **Add freight or duty** on the shipment. It starts with its goods and the costs you expected; correct them to the real amounts.
+7. The shipment shows expected against real costs, and what one of each item really cost. Close it when everything is in; it can be opened again for a late bill.
+
+A shipment books nothing by itself.
+
 ### Add freight, duty and clearing
 
 1. Open the goods receipt and choose **Add freight or duty**, or open Landed costs, New. More receipts of the same shipment can be added.
@@ -391,6 +403,8 @@ To share by weight, give the item its weight in Inventory.
 ## What the system makes sure of
 
 - Nobody can receive more than was ordered, or bill more than was received.
+- The costs of one shipment go only to the goods that came with it.
+- Two people on one shipment do not undo each other: the second is asked to load it again.
 - The buyer needs no access to the ledger or the stock.
 - Whoever enters something cannot approve it. A correction makes the corrector the maker.
 

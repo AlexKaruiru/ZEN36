@@ -187,6 +187,9 @@ public class PurchasingService {
             throw ProcErrors.receiptOpen(order.getNumber()).toException();
         }
         var receipt = GoodsReceipt.create(numbers.next("proc", "GRN", "GRN"), order, r.date(), r.notes(), r.lines().stream().map(l -> new LineQuantity(l.lineNo(), l.quantity())).toList(), batches(r.lines()));
+        if (r.shipmentId() != null) {
+            receipt.comesWith(ShipmentService.found(store.lock(Shipment.class, r.shipmentId()), r.shipmentId()), order); // locked: it may be closed at this moment
+        }
         setRate(receipt, order); // now: the one who enters it can ask for the rate
         stock.checkReceive(receipt.getDate(), stockLines(receipt)); // now: once approved, nobody can correct a batch
         approvals.apply(receipt, GoodsReceipt.RECORD_TYPE);

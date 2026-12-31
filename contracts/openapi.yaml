@@ -4040,6 +4040,100 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/shipments:
+    get:
+      tags: [procurement]
+      operationId: listShipments
+      summary: The files of goods from abroad, newest first.
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ShipmentSummaryDto" } }
+    post:
+      tags: [procurement]
+      operationId: createShipment
+      summary: 'Number SHP-nnnnnn. The file of an import: its approved purchase orders, transport, papers, dates and what freight, duty and clearing should cost. It books nothing. Goods are received from it (shipmentId on a goods receipt) and their real costs added as landed costs.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveShipmentRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShipmentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/shipments/{id}:
+    get:
+      tags: [procurement]
+      operationId: getShipment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShipmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [procurement]
+      operationId: changeShipment
+      summary: The whole file again. An order of which goods were received from it stays on it. Refused when it is closed, or when somebody changed it since the revision sent.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveShipmentRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShipmentDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/shipments/{id}/close:
+    post:
+      tags: [procurement]
+      operationId: closeShipment
+      summary: Nothing more is received from it and nothing changes. Refused while a goods receipt or landed cost of it is not finished.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShipmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/proc/shipments/{id}/reopen:
+    post:
+      tags: [procurement]
+      operationId: reopenShipment
+      summary: For a late bill, or one closed by mistake.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShipmentDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/proc/supplier-invoices:
     get:
       tags: [procurement]
@@ -14475,6 +14569,7 @@ components:
         date: { type: string, format: date }
         notes: { type: [string, "null"], maxLength: 500 }
         lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/GoodsReceiptLineRequest" } }
+        shipmentId: { type: [string, "null"], format: uuid, description: "The file the goods came with; the order must be on it." }
     GoodsReceiptLineDto:
       type: object
       required: [orderLineNo, itemCode, description, quantity, unitPrice, unitCost, batches]
@@ -14488,7 +14583,7 @@ components:
         batches: { type: array, items: { $ref: "#/components/schemas/BatchQuantity" } }
     GoodsReceiptDto:
       type: object
-      required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, exchangeRate, rateDate, lines]
+      required: [id, number, orderId, orderNumber, date, warehouseCode, notes, stockDocumentNumber, postedAt, postingError, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, exchangeRate, rateDate, shipmentId, shipmentNumber, lines]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, examples: [GRN-000001] }
@@ -14508,6 +14603,8 @@ components:
         createdAt: { type: string, format: date-time }
         exchangeRate: { type: [number, "null"], description: "Base units per 1 unit of the order's currency on the day of the receipt; null for the base currency, or without stock." }
         rateDate: { type: [string, "null"], format: date }
+        shipmentId: { type: [string, "null"], format: uuid }
+        shipmentNumber: { type: [string, "null"] }
         lines: { type: array, items: { $ref: "#/components/schemas/GoodsReceiptLineDto" } }
     CreatePurchaseReturnRequest:
       type: object
@@ -14569,7 +14666,7 @@ components:
       type: object
       required: [receiptIds, date, costs]
       properties:
-        receiptIds: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Posted goods receipts into one warehouse." }
+        receiptIds: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Posted goods receipts into one warehouse, all of one shipment or none of any." }
         date: { type: string, format: date }
         reference: { type: [string, "null"], maxLength: 50, description: "Such as the bill of lading or customs entry." }
         notes: { type: [string, "null"], maxLength: 500 }
@@ -14617,6 +14714,130 @@ components:
         receipts: { type: array, items: { $ref: "#/components/schemas/LandedCostReceiptDto" } }
         costs: { type: array, items: { $ref: "#/components/schemas/LandedCostLine" } }
         items: { type: array, items: { $ref: "#/components/schemas/LandedCostItemDto" } }
+    TransportMode:
+      type: string
+      enum: [Sea, Air, Road]
+    ShipmentState:
+      type: string
+      description: By the dates that were filled in.
+      enum: [Preparing, OnTheWay, Arrived, Cleared, Closed]
+    ShipmentPaper:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, minLength: 1, maxLength: 100, examples: [Bill of lading] }
+        number: { type: [string, "null"], maxLength: 50 }
+        receivedOn: { type: [string, "null"], format: date, description: "Null: still to come." }
+    ShipmentCost:
+      type: object
+      required: [description, amount, basis]
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        amount: { type: number, exclusiveMinimum: 0, description: "Expected, in the base currency, without tax that is claimed back." }
+        basis: { $ref: "#/components/schemas/CostBasis" }
+    SaveShipmentRequest:
+      type: object
+      required: [orderIds, mode]
+      properties:
+        orderIds: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Approved, open purchase orders." }
+        mode: { $ref: "#/components/schemas/TransportMode" }
+        carrier: { type: [string, "null"], maxLength: 100, description: "Shipping line, airline or haulier, with the vessel or flight." }
+        transportNumber: { type: [string, "null"], maxLength: 50, description: "Bill of lading, air waybill or consignment note." }
+        containers: { type: [string, "null"], maxLength: 200 }
+        port: { type: [string, "null"], maxLength: 100, description: "Where it arrives." }
+        agent: { type: [string, "null"], maxLength: 100, description: "The clearing agent." }
+        declarationNumber: { type: [string, "null"], maxLength: 50, description: "Import declaration." }
+        entryNumber: { type: [string, "null"], maxLength: 50, description: "Customs entry." }
+        notes: { type: [string, "null"], maxLength: 500 }
+        departedOn: { type: [string, "null"], format: date }
+        expectedOn: { type: [string, "null"], format: date }
+        arrivedOn: { type: [string, "null"], format: date }
+        freeUntil: { type: [string, "null"], format: date, description: "The last day without a charge for storage or the container." }
+        clearedOn: { type: [string, "null"], format: date }
+        papers: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/ShipmentPaper" } }
+        costs: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/ShipmentCost" } }
+        revision: { type: [integer, "null"], description: "Of the file as the user saw it. Null: not checked." }
+    ShipmentOrderDto:
+      type: object
+      required: [orderId, orderNumber, supplierName]
+      properties:
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        supplierName: { type: string }
+    ShipmentReceiptDto:
+      type: object
+      required: [receiptId, receiptNumber, orderNumber, date, status, posted]
+      properties:
+        receiptId: { type: string, format: uuid }
+        receiptNumber: { type: string }
+        orderNumber: { type: string }
+        date: { type: string, format: date }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        posted: { type: boolean }
+    ShipmentLandedCostDto:
+      type: object
+      required: [landedCostId, number, date, total, status, posted]
+      properties:
+        landedCostId: { type: string, format: uuid }
+        number: { type: string }
+        date: { type: string, format: date }
+        total: { type: number }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        posted: { type: boolean }
+    ShipmentSummaryDto:
+      type: object
+      required: [id, number, state, late, mode, carrier, transportNumber, port, expectedOn, arrivedOn, freeUntil, papersMissing, orders]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [SHP-000001] }
+        state: { $ref: "#/components/schemas/ShipmentState" }
+        late: { type: boolean, description: "Should have arrived by now, or the free days ended and it is not cleared." }
+        mode: { $ref: "#/components/schemas/TransportMode" }
+        carrier: { type: [string, "null"] }
+        transportNumber: { type: [string, "null"] }
+        port: { type: [string, "null"] }
+        expectedOn: { type: [string, "null"], format: date }
+        arrivedOn: { type: [string, "null"], format: date }
+        freeUntil: { type: [string, "null"], format: date }
+        papersMissing: { type: integer }
+        orders: { type: array, items: { $ref: "#/components/schemas/ShipmentOrderDto" } }
+    ShipmentDto:
+      type: object
+      required: [id, number, state, late, mode, carrier, transportNumber, containers, port, agent, declarationNumber, entryNumber, notes, departedOn, expectedOn, arrivedOn, freeUntil, clearedOn, closedAt, closedBy, createdBy, createdAt, changedBy, changedAt, revision, expectedCosts, actualCosts, orders, papers, costs, receipts, landedCosts, items]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, examples: [SHP-000001] }
+        state: { $ref: "#/components/schemas/ShipmentState" }
+        late: { type: boolean }
+        mode: { $ref: "#/components/schemas/TransportMode" }
+        carrier: { type: [string, "null"], description: "Shipping line, airline or haulier, with the vessel or flight." }
+        transportNumber: { type: [string, "null"], description: "Bill of lading, air waybill or consignment note." }
+        containers: { type: [string, "null"] }
+        port: { type: [string, "null"], description: "Where it arrives." }
+        agent: { type: [string, "null"], description: "The clearing agent." }
+        declarationNumber: { type: [string, "null"], description: "Import declaration." }
+        entryNumber: { type: [string, "null"], description: "Customs entry." }
+        notes: { type: [string, "null"] }
+        departedOn: { type: [string, "null"], format: date }
+        expectedOn: { type: [string, "null"], format: date }
+        arrivedOn: { type: [string, "null"], format: date }
+        freeUntil: { type: [string, "null"], format: date, description: "The last day without a charge for storage or the container." }
+        clearedOn: { type: [string, "null"], format: date }
+        closedAt: { type: [string, "null"], format: date-time }
+        closedBy: { type: [string, "null"] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        changedBy: { type: string }
+        changedAt: { type: string, format: date-time }
+        revision: { type: integer, description: "Goes up with every change; send it back when changing the file." }
+        expectedCosts: { type: number, description: "Total of costs." }
+        actualCosts: { type: number, description: "Of the posted landed costs of its receipts." }
+        orders: { type: array, items: { $ref: "#/components/schemas/ShipmentOrderDto" } }
+        papers: { type: array, items: { $ref: "#/components/schemas/ShipmentPaper" } }
+        costs: { type: array, items: { $ref: "#/components/schemas/ShipmentCost" } }
+        receipts: { type: array, items: { $ref: "#/components/schemas/ShipmentReceiptDto" }, description: "Goods received from it, not the rejected ones." }
+        landedCosts: { type: array, items: { $ref: "#/components/schemas/ShipmentLandedCostDto" } }
+        items: { type: array, items: { $ref: "#/components/schemas/LandedCostItemDto" }, description: "What came in, less what went back, and what it really cost." }
     SupplierInvoiceLineRequest:
       type: object
       required: [lineNo, quantity, unitPrice]

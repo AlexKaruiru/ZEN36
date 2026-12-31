@@ -133,8 +133,22 @@ public sealed class LandedCost : ApprovableEntity
             return ProcErrors.LandedCostOneWarehouse;
         }
 
+        // The costs of one shipment stay on its own file.
+        if (receipts.Select(r => r.ShipmentId).Distinct().Count() > 1)
+        {
+            return ProcErrors.LandedCostOneShipment;
+        }
+
+        var goods = StockOf(receipts, returns, weights, decimals);
+        return goods.Count == 0 ? ProcErrors.NothingInStockOf(receipts[0].Number) : Result<IReadOnlyList<LandedGoods>>.Success(goods);
+    }
+
+    /// <summary>By item code, less what went back.</summary>
+    public static IReadOnlyList<LandedGoods> StockOf(
+        IReadOnlyList<GoodsReceipt> receipts, IReadOnlyList<PurchaseReturn> returns, IReadOnlyDictionary<string, decimal?> weights, int decimals)
+    {
         var back = returns.Where(r => r.IsPosted).SelectMany(r => r.Lines.Select(l => (r.ReceiptId, l.OrderLineNo, l.Quantity))).ToLookup(l => (l.ReceiptId, l.OrderLineNo), l => l.Quantity);
-        var goods = receipts
+        return receipts
             .SelectMany(r => r.Lines.Where(l => l.ItemCode is not null).Select(l => (Line: l, UnitCost: r.UnitCost(l), Quantity: l.Quantity - back[(r.Id, l.OrderLineNo)].Sum())))
             .Where(l => l.Quantity > 0)
             .GroupBy(l => l.Line.ItemCode!)
@@ -142,7 +156,6 @@ public sealed class LandedCost : ApprovableEntity
             .Select(g => new LandedGoods(
                 g.Key, g.First().Line.Description, g.Sum(l => l.Quantity), Round(g.Sum(l => l.Quantity * l.UnitCost), decimals), weights.GetValueOrDefault(g.Key)))
             .ToList();
-        return goods.Count == 0 ? ProcErrors.NothingInStockOf(receipts[0].Number) : goods;
     }
 
     /// <summary>What each of the goods bears of the costs, in the same order. Every cost is shared to the last cent.</summary>
@@ -157,8 +170,7 @@ public sealed class LandedCost : ApprovableEntity
         for (var c = 0; c < costs.Count; c++)
         {
             var cost = costs[c];
-            if (string.IsNullOrWhiteSpace(cost.Description) || cost.Description.Trim().Length > 200 || cost.Amount is <= 0 or > 1_000_000_000_000m
-                || decimal.Round(cost.Amount, decimals) != cost.Amount || !Enum.IsDefined(cost.Basis))
+            if (!IsCost(cost.Description, cost.Amount, cost.Basis, decimals))
             {
                 return ProcErrors.CostInvalid(c + 1);
             }
@@ -200,6 +212,10 @@ public sealed class LandedCost : ApprovableEntity
 
         return shares;
     }
+
+    internal static bool IsCost(string? description, decimal amount, CostBasis basis, int decimals) =>
+        !string.IsNullOrWhiteSpace(description) && description.Trim().Length <= 200 && amount is > 0 and <= 1_000_000_000_000m
+        && decimal.Round(amount, decimals) == amount && Enum.IsDefined(basis);
 
     public void MarkPosted(string stockDocumentNumber, decimal inStock, DateTimeOffset now)
     {

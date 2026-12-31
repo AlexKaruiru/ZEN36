@@ -15,6 +15,8 @@ import NewReceiptScreen from "./receipt-new";
 import ReturnScreen from "./return";
 import NewReturnScreen from "./return-new";
 import { canInvoice, canReceive, orderProgress } from "./shared";
+import ShipmentScreen from "./shipment";
+import NewShipmentScreen, { ChangeShipmentScreen } from "./shipment-form";
 
 const open = vi.fn();
 const close = vi.fn();
@@ -541,4 +543,160 @@ it("shows how much of a landed cost was for goods already gone", async () => {
     "/proc/goods-receipts/r1",
   );
   expect(screen.getByText("For goods already gone").parentElement).toHaveTextContent("1,000.00");
+});
+
+const shipment = {
+  id: "s1",
+  number: "SHP-000001",
+  state: "Arrived",
+  late: false,
+  mode: "Sea",
+  carrier: "Maersk Tema",
+  transportNumber: "BL-778",
+  containers: null,
+  port: "Mombasa",
+  agent: null,
+  declarationNumber: null,
+  entryNumber: null,
+  notes: null,
+  departedOn: "2026-11-02",
+  expectedOn: "2026-11-28",
+  arrivedOn: "2026-11-30",
+  freeUntil: "2026-12-06",
+  clearedOn: null,
+  closedAt: null,
+  closedBy: null,
+  createdBy: "ann",
+  createdAt: "2026-11-01T08:00:00Z",
+  changedBy: "bob",
+  changedAt: "2026-11-30T08:00:00Z",
+  revision: 3,
+  expectedCosts: 5000,
+  actualCosts: 0,
+  papersMissing: 1,
+  orders: [{ orderId: "o1", orderNumber: "PO-000001", supplierName: "Paper Mills" }],
+  papers: [{ kind: "Bill of lading", number: "BL-778", receivedOn: null }],
+  costs: [{ description: "Sea freight", amount: 5000, basis: "Weight" }],
+  receipts: [
+    {
+      receiptId: "r1",
+      receiptNumber: "GRN-000001",
+      orderNumber: "PO-000001",
+      date: "2026-12-04",
+      status: "Approved",
+      posted: true,
+    },
+  ],
+  landedCosts: [],
+  items: [],
+};
+
+it("starts the file of an import from its order", async () => {
+  const user = userEvent.setup();
+  params = { order: "o1" };
+  answers({
+    "GET /api/v1/proc/purchase-orders": [
+      { ...order, status: "Approved" },
+      { ...order, id: "o2", number: "PO-000002", status: "Approved" },
+      { ...order, id: "o3", number: "PO-000003", status: "Pending" },
+    ],
+    "POST /api/v1/proc/shipments": shipment,
+  });
+  show(<NewShipmentScreen />);
+  expect(await screen.findByText("PO-000001, Paper Mills")).toBeVisible();
+  // Two orders in one container; one that waits for approval is not on its way.
+  await user.click(screen.getByRole("combobox", { name: "Add a purchase order" }));
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toContain("PO-000002, Paper Mills");
+  expect(screen.queryByRole("option", { name: /PO-000003/ })).toBeNull();
+  await user.click(screen.getByRole("option", { name: /PO-000002/ }));
+  await user.type(screen.getByRole("textbox", { name: "Arrives at" }), "Mombasa");
+  await user.click(screen.getByRole("button", { name: "Save shipment" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/proc/shipments/s1"));
+  expect(sent("POST /api/v1/proc/shipments")).toMatchObject({
+    orderIds: ["o1", "o2"],
+    mode: "Sea",
+    port: "Mombasa",
+    agent: null,
+    papers: [
+      { kind: "Commercial invoice", receivedOn: null },
+      { kind: "Packing list" },
+      { kind: "Bill of lading" },
+      { kind: "Certificate of origin" },
+    ],
+    costs: [],
+    revision: null,
+  });
+});
+
+it("changes a shipment as it was seen, and keeps an order whose goods came in", async () => {
+  const user = userEvent.setup();
+  params = { id: "s1" };
+  answers({
+    "GET /api/v1/proc/shipments/s1": shipment,
+    "GET /api/v1/proc/purchase-orders": [],
+    "PUT /api/v1/proc/shipments/s1": shipment,
+  });
+  show(<ChangeShipmentScreen />);
+  expect(await screen.findByRole("button", { name: "Remove PO-000001" })).toBeDisabled();
+  await user.type(screen.getByLabelText("Cleared on"), "2026-12-05");
+  await user.click(screen.getByRole("button", { name: "Save shipment" }));
+  await waitFor(() =>
+    expect(sent("PUT /api/v1/proc/shipments/s1")).toMatchObject({
+      clearedOn: "2026-12-05",
+      revision: 3,
+      costs: [{ description: "Sea freight", amount: 5000, basis: "Weight" }],
+    }),
+  );
+});
+
+it("warns about storage and closes a shipment", async () => {
+  const user = userEvent.setup();
+  params = { id: "s1" };
+  permissions = ["proc.orders.edit", "proc.receipts.edit"];
+  answers({
+    "GET /api/v1/proc/shipments/s1": { ...shipment, late: true },
+    "POST /api/v1/proc/shipments/s1/close": { ...shipment, state: "Closed" },
+  });
+  show(<ShipmentScreen />);
+  expect(await screen.findByText(/free days have ended/)).toBeVisible();
+  expect(screen.getByRole("table", { name: "Papers" })).toHaveTextContent("Still to come");
+  await user.click(screen.getByRole("button", { name: "Add freight or duty" }));
+  expect(open).toHaveBeenCalledWith("/proc/shipments/s1/costs");
+  await user.click(screen.getByRole("button", { name: "Close shipment" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close shipment" }));
+  await waitFor(() => expect(sent("POST /api/v1/proc/shipments/s1/close")).toEqual({}));
+});
+
+it("starts the real costs with those that were expected", async () => {
+  params = { shipment: "s1" };
+  const came = { ...receipt, status: "Approved", postedAt: "2026-12-04T09:00:00Z", shipmentId: "s1" };
+  answers({
+    "GET /api/v1/proc/goods-receipts": [came, { ...came, id: "r2", number: "GRN-000002", shipmentId: null }],
+    "GET /api/v1/proc/shipments/s1": shipment,
+  });
+  show(<NewLandedCostScreen />);
+  expect(await screen.findByRole("button", { name: "Remove GRN-000001" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Remove GRN-000002" })).toBeNull();
+  expect(screen.getByRole("textbox", { name: /^Cost/ })).toHaveValue("Sea freight");
+  expect(screen.getByRole("button", { name: "Save landed cost" })).toBeEnabled();
+});
+
+it("receives goods with the shipment their order is on", async () => {
+  const user = userEvent.setup();
+  params = { id: "o1" };
+  answers({
+    "GET /api/v1/proc/purchase-orders": [{ ...order, status: "Approved" }],
+    "GET /api/v1/proc/choices": { suppliers: [], items: [], accounts: [], warehouses: [], taxCodes: [] },
+    "GET /api/v1/proc/shipments": [
+      shipment,
+      { ...shipment, id: "s2", number: "SHP-000002", state: "Closed" },
+    ],
+    "POST /api/v1/proc/goods-receipts": receipt,
+  });
+  show(<NewReceiptScreen />);
+  const came = await screen.findByRole("combobox", { name: "Came with shipment" });
+  expect(came).toHaveValue("s1");
+  expect(within(came).queryByRole("option", { name: /SHP-000002/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Save receipt" }));
+  await waitFor(() => expect(sent("POST /api/v1/proc/goods-receipts")).toMatchObject({ shipmentId: "s1" }));
 });

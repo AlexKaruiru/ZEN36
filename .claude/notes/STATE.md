@@ -3,9 +3,9 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Start here (2026-12-31):** offers (FD-06) are done at the till and on quotes and sales orders, on .NET, Java and the screens. Offers live in Inventory (`inv.offers`, `inv.offer_scopes`); `OfferEngine` is a pure function in C#, Java and TypeScript, and all three run `contracts/offer-cases.json`. On quotes and orders (`SaleOffers`, flag `withOffers`) what comes off lowers the net price of the line; an order from a quote keeps the quoted offer. Next: WD-01, then WD-02.
+- **Start here (2026-12-31):** offers (FD-06) and shipments (WD-01) are done on .NET, Java and the screens, and both were clicked through in the browser on `zen36_dev`. Offers live in Inventory; `OfferEngine` is a pure function in C#, Java and TypeScript, and all three run `contracts/offer-cases.json`. A shipment (`proc.shipments`) names its orders, papers, dates and expected costs; receipts and landed costs point to it, and it reminds before the free days end. Next: WD-02 (goods on the way): written on .NET and Java, not compiled yet. **From now on every new screen is clicked through on `zen36_dev` before its commit.**
   - Still to try in the browser: a foreign order on `zen36_dev`. It needs US dollar with an approved rate, a supplier in dollars and an account for exchange differences (`Ledger:RealizedFxAccountCode`); **ask the user before adding the account**.
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: FD-03 (landed cost, foreign orders into stock) is done; FD-06 (offers) is done; open: WD-01, WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: FD-03 (landed cost, foreign orders into stock) is done; FD-06 (offers) is done; WD-01 (shipments) is done; open: WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -964,12 +964,13 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | FD-08 | Recipes and production (new shared module `mfg`): bill of materials, production order, output, wastage, cost | open | open | open |
 | FD-09 | Costs flow into projects. Purchases, stock issues and pay reach the project by themselves | open | open | open |
 | FD-10 | Start by sector. Choosing a sector at onboarding switches on its modules, loads its accounts, roles and words | open | open | open |
-| WD-01 | Import file: order, shipment, documents, clearing costs, arrival, landed cost per item | open | open | open |
+| WD-01 | Import file: order, shipment, documents, clearing costs, arrival, landed cost per item. Left over: WD-07 | done 2026-12-31 | done 2026-12-31 | done 2026-12-31 |
 | WD-02 | Goods on the way: stock in transit between branches, received with differences | open | open | open |
 | WD-03 | Van sales: load a van, sell and collect on the route, return and settle at night. Works on a phone, without a signal | open | open | open |
 | WD-04 | Routes and customer visits, order taking by the sales person | open | open | open |
 | WD-05 | Margin per customer, item and sales person; commission | open | open | open |
 | WD-06 | Reorder proposal from sales speed and delivery time, turned into orders | open | open | open |
+| WD-07 | Shipments: scans of the papers on the file, dates per container, tracking by the carrier (duty from the tariff is PR-16) | open | open | open |
 | MF-01 | Bill of materials with versions, several levels, planned loss, by-products | open | open | open |
 | MF-02 | Production order: planned, released, materials issued, output received by batch, closed with differences | open | open | open |
 | MF-03 | Cost: material, labour and overhead into work in progress, then into finished goods | open | open | open |

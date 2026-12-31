@@ -78,6 +78,35 @@ internal sealed class EfLandedCostRepository(ProcurementDbContext db) : ILandedC
     private IQueryable<LandedCost> All => db.LandedCosts.Include(c => c.Receipts).Include(c => c.Costs).Include(c => c.Items).AsSplitQuery();
 }
 
+internal sealed class EfShipmentRepository(ProcurementDbContext db) : IShipmentRepository
+{
+    public async Task<IReadOnlyList<Shipment>> ListAsync(CancellationToken cancellationToken) =>
+        await All.AsNoTracking().OrderByDescending(s => s.Number).Take(500).ToListAsync(cancellationToken);
+
+    public Task<Shipment?> GetAsync(Guid id, bool track, CancellationToken cancellationToken)
+    {
+        var query = All.Where(s => s.Id == id);
+        return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<GoodsReceipt>> ListReceiptsAsync(Guid id, CancellationToken cancellationToken) =>
+        await db.Receipts.AsNoTracking().Include(r => r.Lines).Where(r => r.ShipmentId == id && r.Status != ApprovalStatus.Rejected)
+            .OrderBy(r => r.Number).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<LandedCost>> ListLandedCostsAsync(Guid id, CancellationToken cancellationToken) =>
+        await db.LandedCosts.AsNoTracking().Include(c => c.Items)
+            .Where(c => c.Status != ApprovalStatus.Rejected && c.Receipts.Any(x => db.Receipts.Any(r => r.Id == x.ReceiptId && r.ShipmentId == id)))
+            .OrderBy(c => c.Number).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Shipment>> ListDueAsync(DateOnly to, CancellationToken cancellationToken) =>
+        await db.Shipments.AsNoTracking().Where(s => s.ClosedAt == null && s.ClearedOn == null && s.FreeUntil <= to)
+            .OrderBy(s => s.FreeUntil).Take(500).ToListAsync(cancellationToken);
+
+    public void Add(Shipment shipment) => db.Shipments.Add(shipment);
+
+    private IQueryable<Shipment> All => db.Shipments.Include(s => s.Orders).Include(s => s.Papers).Include(s => s.Costs).AsSplitQuery();
+}
+
 internal sealed class EfProcUnitOfWork(ProcurementDbContext db) : IProcUnitOfWork
 {
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);

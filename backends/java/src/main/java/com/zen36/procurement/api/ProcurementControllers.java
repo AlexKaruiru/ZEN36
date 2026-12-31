@@ -7,6 +7,7 @@ import com.zen36.procurement.application.LandedCostService;
 import com.zen36.procurement.application.PurchaseChoicesService;
 import com.zen36.procurement.application.PurchaseReturnService;
 import com.zen36.procurement.application.PurchasingService;
+import com.zen36.procurement.application.ShipmentService;
 import com.zen36.procurement.domain.OrderState;
 import com.zen36.procurement.domain.ProcErrors;
 import jakarta.validation.Valid;
@@ -15,7 +16,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** The 31 proc routes of the contract, the same as the controllers of Zen36.Modules.Procurement. */
+/** The 37 proc routes of the contract, the same as the controllers of Zen36.Modules.Procurement. */
 public final class ProcurementControllers {
 
     private ProcurementControllers() { }
@@ -216,6 +217,41 @@ public final class ProcurementControllers {
             }
             return landed;
         }
+    }
+
+    /** The files of goods from abroad. They book nothing. */
+    @RestController
+    @RequestMapping("/api/v1/proc/shipments")
+    public static class Shipments {
+
+        private final ShipmentService shipments;
+
+        public Shipments(ShipmentService shipments) { this.shipments = shipments; }
+
+        @GetMapping
+        @RequirePermission("proc.orders.view")
+        public List<ShipmentSummaryDto> list() { return shipments.list(); }
+
+        @GetMapping("/{id}")
+        @RequirePermission("proc.orders.view")
+        public ShipmentDto get(@PathVariable UUID id) { return shipments.get(id); }
+
+        @PostMapping
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("proc.orders.edit")
+        public ShipmentDto create(@Valid @RequestBody SaveShipmentRequest request) { return shipments.create(request); }
+
+        @PutMapping("/{id}")
+        @RequirePermission("proc.orders.edit")
+        public ShipmentDto change(@PathVariable UUID id, @Valid @RequestBody SaveShipmentRequest request) { return shipments.change(id, request); }
+
+        @PostMapping("/{id}/close")
+        @RequirePermission("proc.orders.edit")
+        public ShipmentDto close(@PathVariable UUID id) { return shipments.close(id); }
+
+        @PostMapping("/{id}/reopen")
+        @RequirePermission("proc.orders.edit")
+        public ShipmentDto reopen(@PathVariable UUID id) { return shipments.reopen(id); }
     }
 
     @RestController

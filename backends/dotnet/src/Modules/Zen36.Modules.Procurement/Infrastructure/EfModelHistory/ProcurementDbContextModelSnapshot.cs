@@ -16,7 +16,7 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230124621_AddForeignStockOrders";
+    public override string LastMigrationId => "20261231052508_AddShipments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -115,6 +115,15 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("rate_date");
 
+                b.Property<Guid?>("ShipmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shipment_id");
+
+                b.Property<string>("ShipmentNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("shipment_number");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -154,6 +163,9 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("OrderId")
                     .HasDatabaseName("ix_goods_receipts_order_id");
+
+                b.HasIndex("ShipmentId")
+                    .HasDatabaseName("ix_goods_receipts_shipment_id");
 
                 b.ToTable("goods_receipts", "proc");
             });
@@ -944,6 +956,249 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.Shipment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Agent")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("agent");
+
+                b.Property<DateOnly?>("ArrivedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("arrived_on");
+
+                b.Property<string>("Carrier")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("carrier");
+
+                b.Property<DateOnly?>("ClearedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("cleared_on");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<string>("ClosedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("closed_by");
+
+                b.Property<string>("Containers")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("containers");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("DeclarationNumber")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("declaration_number");
+
+                b.Property<DateOnly?>("DepartedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("departed_on");
+
+                b.Property<string>("EntryNumber")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("entry_number");
+
+                b.Property<DateOnly?>("ExpectedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("expected_on");
+
+                b.Property<DateOnly?>("FreeUntil")
+                    .HasColumnType("date")
+                    .HasColumnName("free_until");
+
+                b.Property<string>("Mode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("mode");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("notes");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("number");
+
+                b.Property<string>("Port")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("port");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<string>("TransportNumber")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("transport_number");
+
+                b.HasKey("Id")
+                    .HasName("pk_shipments");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_shipments_number");
+
+                b.ToTable("shipments", "proc");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.ShipmentCost", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<string>("Basis")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("basis");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.Property<Guid>("ShipmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shipment_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_shipment_costs");
+
+                b.HasIndex("ShipmentId", "LineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_shipment_costs_shipment_id_line_no");
+
+                b.ToTable("shipment_costs", "proc", t =>
+                    {
+                        t.HasCheckConstraint("ck_shipment_costs_amount", "amount > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.ShipmentOrder", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.Property<string>("OrderNumber")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("order_number");
+
+                b.Property<Guid>("ShipmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shipment_id");
+
+                b.Property<string>("SupplierName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("supplier_name");
+
+                b.HasKey("Id")
+                    .HasName("pk_shipment_orders");
+
+                b.HasIndex("OrderId")
+                    .HasDatabaseName("ix_shipment_orders_order_id");
+
+                b.HasIndex("ShipmentId", "OrderId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_shipment_orders_shipment_id_order_id");
+
+                b.ToTable("shipment_orders", "proc");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.ShipmentPaper", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("kind");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.Property<string>("Number")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("number");
+
+                b.Property<DateOnly?>("ReceivedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("received_on");
+
+                b.Property<Guid>("ShipmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shipment_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_shipment_papers");
+
+                b.HasIndex("ShipmentId", "LineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_shipment_papers_shipment_id_line_no");
+
+                b.ToTable("shipment_papers", "proc");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.SupplierInvoice", b =>
             {
                 b.Property<Guid>("Id")
@@ -1158,6 +1413,12 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_goods_receipts_orders_order_id");
+
+                b.HasOne("Zen36.Modules.Procurement.Domain.Shipment", null)
+                    .WithMany()
+                    .HasForeignKey("ShipmentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_goods_receipts_shipments_shipment_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.GoodsReceiptBatch", b =>
@@ -1260,6 +1521,43 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_purchase_return_lines_purchase_returns_return_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.ShipmentCost", b =>
+            {
+                b.HasOne("Zen36.Modules.Procurement.Domain.Shipment", null)
+                    .WithMany("Costs")
+                    .HasForeignKey("ShipmentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_shipment_costs_shipments_shipment_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.ShipmentOrder", b =>
+            {
+                b.HasOne("Zen36.Modules.Procurement.Domain.PurchaseOrder", null)
+                    .WithMany()
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_shipment_orders_purchase_orders_order_id");
+
+                b.HasOne("Zen36.Modules.Procurement.Domain.Shipment", null)
+                    .WithMany("Orders")
+                    .HasForeignKey("ShipmentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_shipment_orders_shipments_shipment_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.ShipmentPaper", b =>
+            {
+                b.HasOne("Zen36.Modules.Procurement.Domain.Shipment", null)
+                    .WithMany("Papers")
+                    .HasForeignKey("ShipmentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_shipment_papers_shipments_shipment_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.SupplierInvoice", b =>
             {
                 b.HasOne("Zen36.Modules.Procurement.Domain.PurchaseOrder", null)
@@ -1307,6 +1605,15 @@ partial class ProcurementDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.PurchaseReturn", b =>
             {
                 b.Navigation("Lines");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Procurement.Domain.Shipment", b =>
+            {
+                b.Navigation("Costs");
+
+                b.Navigation("Orders");
+
+                b.Navigation("Papers");
             });
 
         modelBuilder.Entity("Zen36.Modules.Procurement.Domain.SupplierInvoice", b =>

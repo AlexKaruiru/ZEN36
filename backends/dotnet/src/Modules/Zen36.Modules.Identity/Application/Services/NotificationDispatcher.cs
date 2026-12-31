@@ -290,7 +290,7 @@ public static class NotificationText
     public static readonly IReadOnlyDictionary<string, string> Reminders = new Dictionary<string, string>
     {
         ["legal.contract"] = "Contract notice", ["legal.obligation"] = "Obligation", ["legal.case"] = "Next step of case", ["tax.return"] = "Tax return",
-        ["crm.activity"] = "Activity", ["crm.ticket"] = "Customer ticket", ["sales.quote"] = "Quote ends", ["prj.milestone"] = "Milestone of",
+        ["crm.activity"] = "Activity", ["crm.ticket"] = "Customer ticket", ["sales.quote"] = "Quote ends", ["proc.shipment"] = "Free days end for shipment", ["prj.milestone"] = "Milestone of",
     };
 
     public static readonly IReadOnlyDictionary<string, string> Tickets = new Dictionary<string, string>

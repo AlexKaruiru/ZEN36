@@ -12,12 +12,16 @@ export type LandedCost = Schemas["LandedCostDto"];
 export type LandedCostItem = Schemas["LandedCostItemDto"];
 export type LandedCostRequest = Schemas["CreateLandedCostRequest"];
 export type CostBasis = Schemas["CostBasis"];
+export type Shipment = Schemas["ShipmentDto"];
+export type ShipmentSummary = Schemas["ShipmentSummaryDto"];
+export type ShipmentRequest = Schemas["SaveShipmentRequest"];
 
 const orders = "/v1/proc/purchase-orders";
 const receipts = "/v1/proc/goods-receipts";
 const invoices = "/v1/proc/supplier-invoices";
 const returns = "/v1/proc/returns";
 const landedCosts = "/v1/proc/landed-costs";
+const shipments = "/v1/proc/shipments";
 type Decision = "approve" | "reject";
 
 /** Lists: the newest 500. */
@@ -70,4 +74,12 @@ export const purchasingApi = {
     send<LandedCost>("POST", `${landedCosts}/${id}/${decision}`, { remarks }),
   /** Once more to inventory, after it refused. */
   postLandedCost: (id: string) => send<LandedCost>("POST", `${landedCosts}/${id}/post`, {}),
+
+  shipments: () => get<ShipmentSummary[]>(shipments),
+  shipment: (id: string) => get<Shipment>(`${shipments}/${id}`),
+  createShipment: (request: ShipmentRequest) => send<Shipment>("POST", shipments, request),
+  changeShipment: (id: string, request: ShipmentRequest) =>
+    send<Shipment>("PUT", `${shipments}/${id}`, request),
+  endShipment: (id: string, how: "close" | "reopen") =>
+    send<Shipment>("POST", `${shipments}/${id}/${how}`, {}),
 };

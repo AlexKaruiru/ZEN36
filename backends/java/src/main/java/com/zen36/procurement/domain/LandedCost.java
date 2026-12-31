@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -123,6 +124,18 @@ public class LandedCost extends PostableEntity {
         if (receipts.stream().map(GoodsReceipt::getWarehouseCode).distinct().count() > 1) {
             throw ProcErrors.LANDED_COST_ONE_WAREHOUSE.toException();
         }
+        if (receipts.stream().map(r -> Optional.ofNullable(r.getShipmentId())).distinct().count() > 1) { // the costs of one shipment stay on its own file
+            throw ProcErrors.LANDED_COST_ONE_SHIPMENT.toException();
+        }
+        var goods = stockOf(receipts, returns, weights, decimals);
+        if (goods.isEmpty()) {
+            throw ProcErrors.nothingInStockOf(receipts.getFirst().getNumber()).toException();
+        }
+        return goods;
+    }
+
+    /** By item code, less what went back. */
+    public static List<LandedGoods> stockOf(List<GoodsReceipt> receipts, List<PurchaseReturn> returns, Map<String, BigDecimal> weights, int decimals) {
         var back = new HashMap<ReceiptLine, BigDecimal>();
         returns.stream().filter(PurchaseReturn::isPosted)
             .forEach(r -> r.getLines().forEach(l -> back.merge(new ReceiptLine(r.getReceiptId(), l.getOrderLineNo()), l.getQuantity(), BigDecimal::add)));
@@ -136,9 +149,6 @@ public class LandedCost extends PostableEntity {
                         (a, b) -> new LandedGoods(a.itemCode(), a.description(), a.quantity().add(b.quantity()), a.value().add(b.value()), a.unitWeight()));
                 }
             }
-        }
-        if (goods.isEmpty()) {
-            throw ProcErrors.nothingInStockOf(receipts.getFirst().getNumber()).toException();
         }
         return goods.values().stream().map(g -> new LandedGoods(g.itemCode(), g.description(), g.quantity(), round(g.value(), decimals), g.unitWeight())).toList();
     }
@@ -157,8 +167,7 @@ public class LandedCost extends PostableEntity {
     }
 
     private static void shareOne(List<LandedGoods> goods, CostInput cost, int lineNo, int decimals, BigDecimal[] shares) {
-        if (unfit(cost.description(), 200) || cost.basis() == null || cost.amount() == null || cost.amount().signum() <= 0 || cost.amount().compareTo(AMOUNT_LIMIT) > 0
-            || !fits(cost.amount(), decimals)) {
+        if (!isCost(cost.description(), cost.amount(), cost.basis(), decimals)) {
             throw ProcErrors.costInvalid(lineNo).toException();
         }
         var only = clean(cost.itemCode()) == null ? null : code(cost.itemCode());
@@ -189,6 +198,10 @@ public class LandedCost extends PostableEntity {
             shares[i] = shares[i].add(upTo.subtract(given));
             given = upTo;
         }
+    }
+
+    static boolean isCost(String description, BigDecimal amount, CostBasis basis, int decimals) {
+        return !unfit(description, 200) && basis != null && amount != null && amount.signum() > 0 && amount.compareTo(AMOUNT_LIMIT) <= 0 && fits(amount, decimals);
     }
 
     public void markPosted(String stockDocument, BigDecimal valueInStock) {

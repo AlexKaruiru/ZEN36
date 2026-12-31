@@ -16,6 +16,7 @@ public sealed class LandedCostService(
     ILandedCostRepository store,
     IProcRepository purchasing,
     IPurchaseReturnRepository returns,
+    IShipmentRepository shipments,
     IInventoryCatalog catalog,
     IStockCosting stock,
     IChartOfAccounts chart,
@@ -48,6 +49,15 @@ public sealed class LandedCostService(
             }
 
             var landed = made.Value;
+            if ((await purchasing.GetReceiptAsync(request.ReceiptIds[0], false, ct))?.ShipmentId is { } shipmentId)
+            {
+                await unitOfWork.LockAsync<Shipment>([shipmentId], ct); // it may be closed at this moment
+                if (await shipments.GetAsync(shipmentId, false, ct) is { IsClosed: true } closed)
+                {
+                    return ProcErrors.ShipmentClosed(closed.Number);
+                }
+            }
+
             landed.ApplyApprovalPolicy(approvals, LandedCost.RecordType, currentUser, clock.UtcNow);
             store.Add(landed);
             await unitOfWork.SaveChangesAsync(ct);

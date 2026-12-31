@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { BatchLines } from "@/components/inventory/batch-lines";
 import { OrderEntry } from "@/components/orders/order-entry";
-import { Field, Input, toast } from "@/components/ui";
+import { Field, Input, Select, toast } from "@/components/ui";
 import { useScreenTab } from "@/components/workspace/workspace";
-import { purchasingApi } from "@/lib/api/procurement/purchasing";
+import { type PurchaseOrder, purchasingApi } from "@/lib/api/procurement/purchasing";
 import { type BatchLine, emptyBatch, toBatches } from "@/lib/batches";
 import { today } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { useChoices } from "./pickers";
-import { canReceive, paths, toReceive, useOrders } from "./shared";
+import { canReceive, paths, toReceive, useOrders, useShipments } from "./shared";
 
 export default function NewReceiptScreen() {
   const [date, setDate] = useState(today);
@@ -18,6 +18,15 @@ export default function NewReceiptScreen() {
   const orders = useOrders(true);
   const { data: choices } = useChoices();
   const { setUnsaved } = useScreenTab();
+  const { data: shipments = [] } = useShipments();
+  const shipmentsOf = (order?: PurchaseOrder) =>
+    shipments.filter((s) => s.state !== "Closed" && s.orders.some((o) => o.orderId === order?.id));
+  /** Null: not chosen, so the first file the order is on, which is mostly the only one. */
+  const [shipmentId, setShipmentId] = useState<string | null>(null);
+  const cameWith = (order?: PurchaseOrder) => {
+    const possible = shipmentsOf(order);
+    return shipmentId === "" ? "" : (possible.find((s) => s.id === shipmentId) ?? possible[0])?.id || "";
+  };
   /** By order and line number. */
   const [batches, setBatches] = useState<Record<string, BatchLine[]>>({});
   const inBatches = new Set(choices?.items.filter((i) => i.tracksBatches).map((i) => i.code));
@@ -54,6 +63,7 @@ export default function NewReceiptScreen() {
           orderId: order.id,
           date,
           notes: notes || null,
+          shipmentId: cameWith(order) || null,
           lines: entered.map(({ line, quantity }) => ({
             lineNo: line.lineNo,
             quantity,
@@ -67,15 +77,32 @@ export default function NewReceiptScreen() {
         else if (saved.postedAt) toast.success(msg("grn.done", { number: saved.number }));
         setNotes("");
         setBatches({});
+        setShipmentId(null);
         return `${paths.receipts}/${saved.id}`;
       }}
     >
-      <Field label={msg("grn.date")} required>
-        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </Field>
-      <Field label={msg("doc.notes")} hint={msg("grn.notesHint")}>
-        <Input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
-      </Field>
+      {(order) => (
+        <>
+          <Field label={msg("grn.date")} required>
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field label={msg("doc.notes")} hint={msg("grn.notesHint")}>
+            <Input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+          {shipmentsOf(order).length > 0 && (
+            <Field label={msg("ship.cameWith")}>
+              <Select value={cameWith(order)} onChange={(e) => setShipmentId(e.target.value)}>
+                {shipmentsOf(order).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {[s.number, s.transportNumber].filter(Boolean).join(", ")}
+                  </option>
+                ))}
+                <option value="">{msg("ship.withoutShipment")}</option>
+              </Select>
+            </Field>
+          )}
+        </>
+      )}
     </OrderEntry>
   );
 }

@@ -9,6 +9,7 @@ import {
   type PurchaseOrder,
   type PurchaseReturn,
   purchasingApi,
+  type ShipmentSummary,
   type SupplierInvoice,
 } from "@/lib/api/procurement/purchasing";
 import { formatDate, formatMoney, today } from "@/lib/format";
@@ -20,6 +21,7 @@ export const paths = {
   invoices: "/proc/supplier-invoices",
   returns: "/proc/returns",
   landedCosts: "/proc/landed-costs",
+  shipments: "/proc/shipments",
 };
 
 /** Open orders only, or old ones would be missing: the backend sends the newest 500. */
@@ -28,6 +30,26 @@ export const useOrders = (openOnly = false) =>
     queryKey: ["proc", "orders", { openOnly }],
     queryFn: () => purchasingApi.orders(openOnly ? "Open" : undefined),
   });
+
+export const useShipments = () =>
+  useQuery({ queryKey: ["proc", "shipments"], queryFn: purchasingApi.shipments });
+
+const shipmentTones = {
+  Preparing: "neutral",
+  OnTheWay: "primary",
+  Arrived: "warning",
+  Cleared: "success",
+  Closed: "neutral",
+} satisfies Record<ShipmentSummary["state"], Tone>;
+
+export function ShipmentBadge({ shipment }: { shipment: Pick<ShipmentSummary, "state" | "late"> }) {
+  return (
+    <Badge tone={shipment.late ? "danger" : shipmentTones[shipment.state]}>
+      {msg(`ship.state.${shipment.state}`)}
+      {shipment.late && `, ${msg("ship.late")}`}
+    </Badge>
+  );
+}
 
 type Line = PurchaseOrder["lines"][number];
 const isApproved = (o: PurchaseOrder) => o.status === "Approved" && o.state !== "Cancelled";

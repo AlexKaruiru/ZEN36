@@ -21,13 +21,14 @@ public sealed class PurchasingTests
     private static readonly DateOnly Day = new(2027, 4, 1);
 
     private readonly Store store = new();
+    private readonly FakeShipments shipments = new();
     private readonly FakeLedger ledger = new();
     private readonly FakeInventory inventory = new();
     private readonly Policy policy = new() { Required = false };
     private readonly Options options = new();
 
     private PurchasingService Service => new(
-        store, ledger, inventory, inventory, ledger, ledger, ledger, store, new User("checker"), new Clock(), policy, options,
+        store, shipments, ledger, inventory, inventory, ledger, ledger, ledger, store, new User("checker"), new Clock(), policy, options,
         new CreatePurchaseOrderRequestValidator(), new CreateGoodsReceiptRequestValidator(), new CreateSupplierInvoiceRequestValidator());
 
     private static CreatePurchaseOrderRequest Order(string supplier = "ACME", string? warehouse = "MAIN", params OrderLineRequest[] lines) =>

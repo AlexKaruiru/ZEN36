@@ -32,6 +32,11 @@ public sealed class GoodsReceipt : ApprovableEntity
 
     public string? Notes { get; private set; }
 
+    /// <summary>The file they came with (<see cref="Shipment"/>), for goods from abroad.</summary>
+    public Guid? ShipmentId { get; private set; }
+
+    public string? ShipmentNumber { get; private set; }
+
     /// <summary>Inventory receipt number (SR-...), when the receipt had stock lines.</summary>
     public string? StockDocumentNumber { get; private set; }
 
@@ -106,6 +111,17 @@ public sealed class GoodsReceipt : ApprovableEntity
         }
 
         return receipt;
+    }
+
+    public Result ComesWith(Shipment shipment, PurchaseOrder order)
+    {
+        var fits = shipment.CanReceive(order);
+        if (fits.IsSuccess)
+        {
+            (ShipmentId, ShipmentNumber) = (shipment.Id, shipment.Number);
+        }
+
+        return fits;
     }
 
     public IReadOnlyList<(int LineNo, decimal Quantity)> Quantities() => _lines.Select(l => (l.OrderLineNo, l.Quantity)).ToList();

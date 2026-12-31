@@ -71,6 +71,8 @@ internal sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<Goods
         b.Property(x => x.StockDocumentNumber).HasMaxLength(20);
         b.Property(x => x.PostingError).HasMaxLength(GoodsReceipt.PostingErrorMaxLength);
         b.Property(x => x.ExchangeRate).HasPrecision(18, 8);
+        b.Property(x => x.ShipmentNumber).HasMaxLength(20);
+        b.HasOne<Shipment>().WithMany().HasForeignKey(x => x.ShipmentId).OnDelete(DeleteBehavior.Restrict);
         b.Ignore(x => x.IsPosted);
         b.Ignore(x => x.ReadyToPost);
         b.Ignore(x => x.IsOpen);
@@ -262,6 +264,76 @@ internal sealed class LandedCostItemConfiguration : IEntityTypeConfiguration<Lan
         b.Property(x => x.UnitWeight).HasPrecision(19, 6);
         b.Property(x => x.Share).HasPrecision(19, 4);
         b.HasIndex(x => new { x.LandedCostId, x.ItemCode }).IsUnique();
+    }
+}
+
+internal sealed class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
+{
+    public void Configure(EntityTypeBuilder<Shipment> b)
+    {
+        b.ToTable("shipments");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Mode).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Carrier).HasMaxLength(100);
+        b.Property(x => x.TransportNumber).HasMaxLength(50);
+        b.Property(x => x.Containers).HasMaxLength(200);
+        b.Property(x => x.Port).HasMaxLength(100);
+        b.Property(x => x.Agent).HasMaxLength(100);
+        b.Property(x => x.DeclarationNumber).HasMaxLength(50);
+        b.Property(x => x.EntryNumber).HasMaxLength(50);
+        b.Property(x => x.Notes).HasMaxLength(500);
+        b.Property(x => x.ClosedBy).HasMaxLength(100);
+        b.Ignore(x => x.IsClosed);
+        b.Ignore(x => x.State);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasMany(x => x.Orders).WithOne().HasForeignKey(l => l.ShipmentId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.Papers).WithOne().HasForeignKey(l => l.ShipmentId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.Costs).WithOne().HasForeignKey(l => l.ShipmentId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Orders).UsePropertyAccessMode(PropertyAccessMode.Field);
+        b.Navigation(x => x.Papers).UsePropertyAccessMode(PropertyAccessMode.Field);
+        b.Navigation(x => x.Costs).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class ShipmentOrderConfiguration : IEntityTypeConfiguration<ShipmentOrder>
+{
+    public void Configure(EntityTypeBuilder<ShipmentOrder> b)
+    {
+        b.ToTable("shipment_orders");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.OrderNumber).HasMaxLength(20).IsRequired();
+        b.Property(x => x.SupplierName).HasMaxLength(200).IsRequired();
+        b.HasIndex(x => new { x.ShipmentId, x.OrderId }).IsUnique();
+        b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ShipmentPaperConfiguration : IEntityTypeConfiguration<ShipmentPaper>
+{
+    public void Configure(EntityTypeBuilder<ShipmentPaper> b)
+    {
+        b.ToTable("shipment_papers");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Kind).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Number).HasMaxLength(50);
+        b.HasIndex(x => new { x.ShipmentId, x.LineNo }).IsUnique();
+    }
+}
+
+internal sealed class ShipmentCostConfiguration : IEntityTypeConfiguration<ShipmentCost>
+{
+    public void Configure(EntityTypeBuilder<ShipmentCost> b)
+    {
+        b.ToTable("shipment_costs", t => t.HasCheckConstraint("ck_shipment_costs_amount", "amount > 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Amount).HasPrecision(19, 4);
+        b.Property(x => x.Basis).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(x => new { x.ShipmentId, x.LineNo }).IsUnique();
     }
 }
 

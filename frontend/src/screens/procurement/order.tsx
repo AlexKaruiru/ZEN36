@@ -133,6 +133,11 @@ function OrderPage({ order }: { order: PurchaseOrder }) {
                 refresh={[["proc"]]}
               />
             )}
+            {mayEdit && canReceive(order) && (
+              <Button variant="secondary" onClick={() => open(`${paths.orders}/${order.id}/ship`)}>
+                {msg("ship.new")}
+              </Button>
+            )}
             {mayInvoice && canInvoice(order) && (
               <Button variant="secondary" onClick={() => open(`${paths.orders}/${order.id}/invoice`)}>
                 {msg("pi.new")}

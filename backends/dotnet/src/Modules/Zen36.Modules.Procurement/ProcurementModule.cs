@@ -57,6 +57,9 @@ public sealed class ProcurementModule : IModule
         services.AddScoped<IPurchaseReturnService, PurchaseReturnService>();
         services.AddScoped<ILandedCostRepository, EfLandedCostRepository>();
         services.AddScoped<ILandedCostService, LandedCostService>();
+        services.AddScoped<IShipmentRepository, EfShipmentRepository>();
+        services.AddScoped<IShipmentService, ShipmentService>();
+        services.AddScoped<IReminderSource, ShipmentReminders>();
         services.AddScoped<PurchaseChoicesService>();
 
         services.AddValidatorsFromAssemblyContaining<ProcurementModule>(includeInternalTypes: true);

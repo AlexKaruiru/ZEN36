@@ -39,8 +39,8 @@ interface OrderEntryProps<O extends Order> {
   /** More about a line of which something is entered, under it. */
   below?: (line: O["lines"][number], order: O, quantity: number) => ReactNode;
   submitLabel: string;
-  /** The other fields. */
-  children: ReactNode;
+  /** The other fields; those that depend on the order get it once it is chosen. */
+  children: ReactNode | ((order?: O) => ReactNode);
   footer?: (entered: Entered<O>, order: O) => ReactNode;
   /** Saves and gives the address of what was made. */
   save: (order: O, entered: Entered<O>) => Promise<string>;
@@ -108,7 +108,7 @@ function EntryForm<O extends Order>({
                 }}
               />
             </Field>
-            {children}
+            {typeof children === "function" ? children(order) : children}
           </div>
           {order && (
             <QuantityLines

@@ -29,7 +29,8 @@ public sealed record BatchQuantityDto(string Batch, DateOnly? ExpiryDate, decima
 /// <param name="Batches">For items kept in batches, together the quantity.</param>
 public sealed record GoodsReceiptLineRequest(int LineNo, decimal Quantity, IReadOnlyList<BatchQuantityDto>? Batches = null);
 
-public sealed record CreateGoodsReceiptRequest(Guid OrderId, DateOnly Date, string? Notes, IReadOnlyList<GoodsReceiptLineRequest> Lines);
+/// <param name="ShipmentId">The file they came with; the order must be on it.</param>
+public sealed record CreateGoodsReceiptRequest(Guid OrderId, DateOnly Date, string? Notes, IReadOnlyList<GoodsReceiptLineRequest> Lines, Guid? ShipmentId = null);
 
 /// <param name="UnitPrice">In the currency of the order.</param>
 /// <param name="UnitCost">What one unit costs in stock, in the base currency; null for a service, or not posted yet.</param>
@@ -38,7 +39,7 @@ public sealed record GoodsReceiptLineDto(int OrderLineNo, string? ItemCode, stri
 public sealed record GoodsReceiptDto(
     Guid Id, string Number, Guid OrderId, string OrderNumber, DateOnly Date, string? WarehouseCode, string? Notes, string? StockDocumentNumber,
     DateTimeOffset? PostedAt, string? PostingError, ApprovalStatus Status, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks,
-    string CreatedBy, DateTimeOffset CreatedAt, decimal? ExchangeRate, DateOnly? RateDate,
+    string CreatedBy, DateTimeOffset CreatedAt, decimal? ExchangeRate, DateOnly? RateDate, Guid? ShipmentId, string? ShipmentNumber,
     IReadOnlyList<GoodsReceiptLineDto> Lines);
 
 public sealed record InvoiceLineRequest(int LineNo, decimal Quantity, decimal UnitPrice);
@@ -92,7 +93,7 @@ internal static class ProcMappings
         c.Items.OrderBy(i => i.ItemCode, StringComparer.Ordinal).Select(i => new LandedCostItemDto(
             i.ItemCode, i.Description, i.Quantity, i.Value, i.Quantity * i.UnitWeight, i.Share, PerUnit(i.Value, i.Quantity), PerUnit(i.Value + i.Share, i.Quantity))).ToList());
 
-    private static decimal PerUnit(decimal amount, decimal quantity) => decimal.Round(amount / quantity, 4, MidpointRounding.AwayFromZero);
+    internal static decimal PerUnit(decimal amount, decimal quantity) => decimal.Round(amount / quantity, 4, MidpointRounding.AwayFromZero);
 
     public static PurchaseReturnDto ToDto(this PurchaseReturn r) => new(
         r.Id, r.Number, r.OrderId, r.OrderNumber, r.SupplierCode, r.ReceiptId, r.ReceiptNumber, r.InvoiceId, r.InvoiceNumber,
@@ -108,7 +109,7 @@ internal static class ProcMappings
 
     public static GoodsReceiptDto ToDto(this GoodsReceipt r) => new(
         r.Id, r.Number, r.OrderId, r.OrderNumber, r.Date, r.WarehouseCode, r.Notes, r.StockDocumentNumber, r.PostedAt, r.PostingError,
-        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt, r.ExchangeRate, r.RateDate,
+        r.Status, r.VerifiedBy, r.VerifiedAt, r.VerifierRemarks, r.CreatedBy, r.CreatedAt, r.ExchangeRate, r.RateDate, r.ShipmentId, r.ShipmentNumber,
         r.Lines.OrderBy(l => l.OrderLineNo).Select(l => new GoodsReceiptLineDto(
             l.OrderLineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, r.IsPosted && l.ItemCode is not null ? r.UnitCost(l) : null,
             l.Batches.OrderBy(b => b.ExpiryDate ?? DateOnly.MaxValue).ThenBy(b => b.Code, StringComparer.Ordinal).Select(b => new BatchQuantityDto(b.Code, b.ExpiryDate, b.Quantity)).ToList())).ToList());

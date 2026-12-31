@@ -6,8 +6,8 @@ import { ApprovalActions, approvalFacts } from "@/components/approval-actions";
 import { PreviewButton } from "@/components/documents/preview";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
-import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
-import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
+import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader, TextLink } from "@/components/ui";
+import { ScreenLink, useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { type GoodsReceipt, purchasingApi } from "@/lib/api/procurement/purchasing";
 import { batchText } from "@/lib/batches";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
@@ -118,6 +118,16 @@ function ReceiptPage({ receipt }: { receipt: GoodsReceipt }) {
                 },
                 { label: msg("grn.date"), value: formatDate(receipt.date) },
                 { label: msg("stock.warehouse"), value: receipt.warehouseCode },
+                {
+                  label: msg("ship.one"),
+                  value: receipt.shipmentId && (
+                    <TextLink asChild>
+                      <ScreenLink href={`${paths.shipments}/${receipt.shipmentId}`}>
+                        {receipt.shipmentNumber}
+                      </ScreenLink>
+                    </TextLink>
+                  ),
+                },
                 { label: msg("grn.stockDocument"), value: receipt.stockDocumentNumber },
                 {
                   label: msg("doc.rate"),

@@ -21,6 +21,7 @@ namespace Zen36.Modules.Procurement.Application.Services;
 // TODO(auth): approve/reject should also need a permission once roles exist.
 public sealed class PurchasingService(
     IProcRepository store,
+    IShipmentRepository shipments,
     IPayablesService payables,
     IInventoryCatalog catalog,
     IStockReceiving receiving,
@@ -171,6 +172,17 @@ public sealed class PurchasingService(
             }
 
             var receipt = created.Value;
+            if (request.ShipmentId is { } shipmentId)
+            {
+                await unitOfWork.LockAsync<Shipment>([shipmentId], ct); // it may be closed at this moment
+                var shipment = await shipments.GetAsync(shipmentId, false, ct);
+                var with = shipment is null ? ProcErrors.ShipmentNotFound(shipmentId) : receipt.ComesWith(shipment, order);
+                if (with.IsFailure)
+                {
+                    return with.Error;
+                }
+            }
+
             var rated = await SetRateAsync(receipt, order, ct); // now: the one who enters it can ask for the rate
             if (rated.IsFailure)
             {

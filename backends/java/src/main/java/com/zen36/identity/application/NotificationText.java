@@ -29,7 +29,7 @@ final class NotificationText {
     private static final Map<String, String> REMINDERS = Map.ofEntries(
         Map.entry("legal.contract", "Contract notice"), Map.entry("legal.obligation", "Obligation"), Map.entry("legal.case", "Next step of case"),
         Map.entry("tax.return", "Tax return"), Map.entry("crm.activity", "Activity"), Map.entry("crm.ticket", "Customer ticket"),
-        Map.entry("sales.quote", "Quote ends"), Map.entry("prj.milestone", "Milestone of"));
+        Map.entry("sales.quote", "Quote ends"), Map.entry("proc.shipment", "Free days end for shipment"), Map.entry("prj.milestone", "Milestone of"));
 
     private NotificationText() { }
 

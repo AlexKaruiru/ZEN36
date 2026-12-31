@@ -67,6 +67,10 @@ public class LandedCostService {
 
     public LandedCostDto create(CreateLandedCostRequest r) {
         var landed = make(numbers.next("proc", "LC", "LC"), r);
+        var shipmentId = store.find(GoodsReceipt.class, r.receiptIds().getFirst()).getShipmentId();
+        if (shipmentId != null) {
+            store.lock(Shipment.class, shipmentId).checkOpen(); // locked: it may be closed at this moment
+        }
         approvals.apply(landed, LandedCost.RECORD_TYPE);
         store.add(landed);
         store.flush();
