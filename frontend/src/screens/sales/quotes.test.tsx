@@ -73,7 +73,7 @@ const lists = {
   "GET /api/v1/sales/choices": {
     baseCurrencyCode: "KES",
     customers: [{ code: "C1", name: "Hill Hotel", currencyCode: "KES", isActive: true }],
-    items: [{ code: "SODA", name: "Soda 500ml", isActive: true }],
+    items: [{ code: "SODA", name: "Soda 500ml", isActive: true, taxCode: "V16" }],
     warehouses: [{ code: "SHOP", name: "Shop floor", isActive: true }],
     incomeAccounts: [
       { code: "4000", name: "Sales", isActive: true },
@@ -111,6 +111,7 @@ it("fills in the price for the quantity and the customer's discount, until the u
   await pick(user, screen.getByRole("combobox", { name: /Stock item or account/ }), "soda");
   await waitFor(() => expect(box(/Unit price/)).toHaveValue("100"));
   expect(box(/Discount/)).toHaveValue("5");
+  expect(screen.getByRole("combobox", { name: "Tax" })).toHaveValue("V16"); // what the item is sold with
 
   await user.clear(box(/Quantity/));
   await user.type(box(/Quantity/), "10");

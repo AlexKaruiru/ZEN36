@@ -54,13 +54,16 @@ public sealed record SalePricesDto(string? PriceListCode, string? PriceListName,
 
 public sealed record SalesChoiceDto(string Code, string Name, bool IsActive);
 
+/// <param name="TaxCode">The tax it is normally sold with; a form fills it in.</param>
+public sealed record SalesItemChoiceDto(string Code, string Name, bool IsActive, string? TaxCode);
+
 public sealed record SalesCustomerChoiceDto(string Code, string Name, string CurrencyCode, bool IsActive);
 
 public sealed record SalesTaxChoiceDto(string Code, string Name, decimal Rate);
 
 /// <summary>Items, warehouses and customers also when no longer in use: old records still name them.</summary>
 public sealed record SalesChoicesDto(
-    string? BaseCurrencyCode, IReadOnlyList<SalesCustomerChoiceDto> Customers, IReadOnlyList<SalesChoiceDto> Items, IReadOnlyList<SalesChoiceDto> Warehouses,
+    string? BaseCurrencyCode, IReadOnlyList<SalesCustomerChoiceDto> Customers, IReadOnlyList<SalesItemChoiceDto> Items, IReadOnlyList<SalesChoiceDto> Warehouses,
     IReadOnlyList<SalesChoiceDto> IncomeAccounts, IReadOnlyList<SalesTaxChoiceDto> TaxCodes);
 
 internal static class QuoteMappings

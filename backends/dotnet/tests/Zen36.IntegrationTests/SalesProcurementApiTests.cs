@@ -415,7 +415,9 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
         await Expect(await m.PostAsJsonAsync("/api/v1/sales/price-lists", new { code = "RETAIL", name = "Retail", currencyCode = "KES", isDefault = true }, Ct), HttpStatusCode.Created);
         await Expect(await m.PostAsJsonAsync("/api/v1/sales/price-lists", new { code = "TRADE", name = "Trade", currencyCode = "KES", isDefault = true }, Ct), HttpStatusCode.Created);
         await Expect(await m.PutAsJsonAsync("/api/v1/sales/price-lists/RETAIL", new { name = "Retail", isDefault = true, isActive = true }, Ct), HttpStatusCode.OK); // takes the default back
+        await Expect(await m.PutAsJsonAsync("/api/v1/inv/items/PAPER/selling", new { taxCode = "V16" }, Ct), HttpStatusCode.OK);
         var choices = await Expect(await m.GetAsync("/api/v1/sales/choices", Ct), HttpStatusCode.OK);
+        Assert.Equal("V16", choices.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("code").GetString() == "PAPER").GetProperty("taxCode").GetString());
         Assert.Equal(("KES", "KES"), (choices.GetProperty("baseCurrencyCode").GetString(), choices.GetProperty("customers")[0].GetProperty("currencyCode").GetString()));
         Assert.All(["items", "warehouses", "incomeAccounts", "taxCodes"], list => Assert.NotEqual(0, choices.GetProperty(list).GetArrayLength()));
         var prices = await Expect(await m.PostAsJsonAsync("/api/v1/sales/price-lists/RETAIL/prices", new

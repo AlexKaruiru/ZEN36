@@ -87,12 +87,15 @@ public final class SalesDtos {
 
     public record SalesChoiceDto(String code, String name, boolean isActive) { }
 
+    /** taxCode: the tax it is normally sold with; a form fills it in. */
+    public record SalesItemChoiceDto(String code, String name, boolean isActive, String taxCode) { }
+
     public record SalesCustomerChoiceDto(String code, String name, String currencyCode, boolean isActive) { }
 
     public record SalesTaxChoiceDto(String code, String name, BigDecimal rate) { }
 
     /** Items, warehouses and customers also when no longer in use: old records still name them. */
-    public record SalesChoicesDto(String baseCurrencyCode, List<SalesCustomerChoiceDto> customers, List<SalesChoiceDto> items, List<SalesChoiceDto> warehouses,
+    public record SalesChoicesDto(String baseCurrencyCode, List<SalesCustomerChoiceDto> customers, List<SalesItemChoiceDto> items, List<SalesChoiceDto> warehouses,
                            List<SalesChoiceDto> incomeAccounts, List<SalesTaxChoiceDto> taxCodes) { }
 
     /** Every line has an income account; a stock line also has an item code. unitPrice: Before the discount. */

@@ -97,9 +97,10 @@ interface DocumentLinesProps {
   };
 }
 
+/** One row per line needs a wide window: the menu takes its part of it. */
 const grids = {
-  plain: "lg:grid-cols-[2fr_1.6fr_5rem_8rem_8rem_2.25rem]",
-  discount: "lg:grid-cols-[2fr_1.6fr_5rem_8rem_5rem_8rem_2.25rem]",
+  plain: "xl:grid-cols-[2fr_1.6fr_5rem_8rem_8rem_2.25rem]",
+  discount: "xl:grid-cols-[2fr_1.6fr_5rem_8rem_5rem_8rem_2.25rem]",
 };
 
 /** The lines of an invoice, bill or order: what, which account, how many, price, tax; with totals. */
@@ -137,13 +138,13 @@ export function DocumentLines({
       },
     ]);
   };
-  const label = "lg:[&>label]:sr-only";
+  const label = "xl:[&>label]:sr-only";
   const nameLabel = msg(target ? "ledger.journal.description" : "doc.line");
   const targetLabel = target?.label ?? msg("ledger.col.account");
 
   return (
     <div>
-      <div className={`mb-1.5 hidden gap-3 font-medium text-sm lg:grid ${grid}`} aria-hidden>
+      <div className={`mb-1.5 hidden gap-3 font-medium text-sm xl:grid ${grid}`} aria-hidden>
         {(target ? [targetLabel, nameLabel] : [nameLabel, targetLabel]).map((text) => (
           <span key={text}>{text}</span>
         ))}
@@ -152,18 +153,18 @@ export function DocumentLines({
         {discount && <span className="text-right">{msg("doc.discount")}</span>}
         <span>{msg("doc.tax")}</span>
       </div>
-      <ul className="space-y-4 lg:space-y-2">
+      <ul className="space-y-4 xl:space-y-2">
         {lines.map((line, i) => (
           <li
             key={line.key}
-            className={`grid grid-cols-2 gap-3 border-line border-b pb-4 lg:border-0 lg:pb-0 ${grid}`}
+            className={`grid grid-cols-2 gap-3 border-line border-b pb-4 xl:border-0 xl:pb-0 ${grid}`}
           >
             {target && (
-              <Field label={targetLabel} required className={`col-span-2 lg:col-span-1 ${label}`}>
+              <Field label={targetLabel} required className={`col-span-2 xl:col-span-1 ${label}`}>
                 {target.render(line, (patch) => update(line.key, patch))}
               </Field>
             )}
-            <Field label={nameLabel} required className={`col-span-2 lg:col-span-1 ${label}`}>
+            <Field label={nameLabel} required className={`col-span-2 xl:col-span-1 ${label}`}>
               <Input
                 value={line.description}
                 maxLength={200}
@@ -171,7 +172,7 @@ export function DocumentLines({
               />
             </Field>
             {!target && (
-              <Field label={targetLabel} required className={`col-span-2 lg:col-span-1 ${label}`}>
+              <Field label={targetLabel} required className={`col-span-2 xl:col-span-1 ${label}`}>
                 <AccountSelect
                   by="code"
                   type={accountType}
@@ -213,7 +214,7 @@ export function DocumentLines({
             <Button
               variant="ghost"
               size="icon"
-              className="justify-self-end self-end"
+              className="justify-self-end self-end xl:self-start"
               aria-label={msg("ledger.journal.removeLine", { line: i + 1 })}
               disabled={lines.length === 1}
               onClick={() => onChange(lines.filter((l) => l.key !== line.key))}

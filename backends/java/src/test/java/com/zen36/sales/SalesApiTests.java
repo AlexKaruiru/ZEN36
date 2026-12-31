@@ -108,7 +108,13 @@ class SalesApiTests extends ApiTest {
     }
 
     private void orderChecks() throws Exception {
+        expect(200, "maker", "PUT", "inv/items/PAPER/selling", "{'taxCode':'V16'}");
         var choices = get("sales/choices").body();
+        for (var item : choices.path("items")) {
+            if (item.path("code").asString().equals("PAPER")) {
+                assertEquals("V16", item.path("taxCode").asString());
+            }
+        }
         assertEquals(List.of("KES", "KES"), List.of(choices.path("baseCurrencyCode").asString(), choices.path("customers").get(0).path("currencyCode").asString()));
         for (var list : List.of("items", "warehouses", "incomeAccounts", "taxCodes")) {
             assertTrue(choices.path(list).size() > 0, list);

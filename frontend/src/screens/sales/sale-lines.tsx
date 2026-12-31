@@ -231,8 +231,10 @@ export function SaleLines({
   onChange: () => void;
 }) {
   const { data: choices } = useChoices();
-  const itemName = (target: string) =>
-    choices?.items.find((i) => i.code === splitTarget(target).itemCode)?.name ?? "";
+  const itemOf = (target: string) => choices?.items.find((i) => i.code === splitTarget(target).itemCode);
+  const itemName = (target: string) => itemOf(target)?.name ?? "";
+  /** The tax the item is normally sold with, while that can still be used. */
+  const itemTax = (target: string) => choices?.taxCodes.find((t) => t.code === itemOf(target)?.taxCode)?.code;
   const { prices } = of;
   const usual = (line: DraftLine) => {
     const { itemCode } = splitTarget(line.accountCode);
@@ -287,6 +289,7 @@ export function SaleLines({
               onChange={(accountCode) =>
                 change({
                   accountCode,
+                  taxCode: itemTax(accountCode) ?? line.taxCode,
                   // The item's name, unless the user typed something of their own.
                   ...((!line.description || line.description === itemName(line.accountCode)) && {
                     description: itemName(accountCode),

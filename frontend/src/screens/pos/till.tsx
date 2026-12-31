@@ -256,7 +256,7 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
           </div>
         )}
         {matches.length === 0 && <EmptyState title={msg("till.noItems")} />}
-        <ul className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto p-0.5 sm:grid-cols-3 lg:max-h-none xl:grid-cols-4">
+        <ul className="grid max-h-[45dvh] grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2 overflow-y-auto p-0.5 lg:max-h-none">
           {matches.slice(0, shown).map((item) => (
             <li key={item.code}>
               <ItemTile item={item} onClick={() => setLines(addItem(lines, item))} />
@@ -362,7 +362,7 @@ function ItemTile({ item, onClick }: { item: TillItem; onClick: () => void }) {
       className="flex h-full min-h-24 w-full flex-col justify-between gap-2 rounded-lg border border-line bg-surface p-3 text-left transition-colors hover:border-primary hover:bg-primary-soft"
     >
       <span className="min-w-0">
-        <span className="line-clamp-2 font-medium text-sm">{item.name}</span>
+        <span className="line-clamp-2 break-words font-medium text-sm">{item.name}</span>
         <span className="text-muted text-xs">{item.code}</span>
       </span>
       <span className="flex flex-wrap items-center justify-between gap-1">

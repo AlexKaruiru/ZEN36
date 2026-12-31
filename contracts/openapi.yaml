@@ -15064,6 +15064,14 @@ components:
         code: { type: string }
         name: { type: string }
         isActive: { type: boolean }
+    SalesItemChoiceDto:
+      type: object
+      required: [code, name, isActive, taxCode]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+        taxCode: { type: [string, "null"], description: "The tax it is normally sold with. A form fills it in; the user can choose another." }
     SalesCustomerChoiceDto:
       type: object
       required: [code, name, currencyCode, isActive]
@@ -15086,7 +15094,7 @@ components:
       properties:
         baseCurrencyCode: { type: [string, "null"] }
         customers: { type: array, items: { $ref: "#/components/schemas/SalesCustomerChoiceDto" } }
-        items: { type: array, items: { $ref: "#/components/schemas/SalesChoiceDto" } }
+        items: { type: array, items: { $ref: "#/components/schemas/SalesItemChoiceDto" } }
         warehouses: { type: array, items: { $ref: "#/components/schemas/SalesChoiceDto" } }
         incomeAccounts: { type: array, items: { $ref: "#/components/schemas/SalesChoiceDto" } }
         taxCodes: { type: array, items: { $ref: "#/components/schemas/SalesTaxChoiceDto" } }

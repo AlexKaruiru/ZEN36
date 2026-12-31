@@ -94,7 +94,7 @@ const lists = {
   "GET /api/v1/sales/choices": {
     baseCurrencyCode: "KES",
     customers: [{ code: "C1", name: "Hill Hotel", currencyCode: "KES", isActive: true }],
-    items: [{ code: "SODA", name: "Soda 500ml", isActive: true }],
+    items: [{ code: "SODA", name: "Soda 500ml", isActive: true, taxCode: "V16" }],
     warehouses: [{ code: "SHOP", name: "Shop floor", isActive: true }],
     incomeAccounts: [
       { code: "4000", name: "Sales", isActive: true },

@@ -465,6 +465,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | SA-13 | An own income account per stock line (the form uses one for all; the API can), search beyond the newest 500 | open | open | open |
 | SA-14 | Reserved stock is respected by deliveries only: a till sale, a manual issue or a transfer can still take it (the delivery then waits, with the reason) | open | – | open |
 | SA-15 | Credit is checked when the order is approved, not again at delivery; a receipt not yet matched to an invoice is not counted as paid | open | – | open |
+| SA-16 | A stock item's own tax was not filled in on quotes and sales orders (seen in the browser trial) | done 2026-12-31 | done 2026-12-31 | done 2026-12-31 |
 
 **Point of sale (pos)** · Java: 16 of 16 routes
 
