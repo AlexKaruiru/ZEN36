@@ -49,6 +49,21 @@ public sealed class CreateStockDocumentRequestValidator : AbstractValidator<Crea
     }
 }
 
+public sealed class CreateArrivalRequestValidator : AbstractValidator<CreateArrivalRequest>
+{
+    public CreateArrivalRequestValidator()
+    {
+        RuleFor(x => x.WarehouseCode).MaximumLength(30);
+        RuleFor(x => x.Notes).MaximumLength(500);
+        RuleFor(x => x.Lines).NotEmpty().Must(l => l is null || l.Count <= StockDocument.MaxLines);
+        RuleForEach(x => x.Lines).NotNull().ChildRules(line =>
+        {
+            line.RuleFor(l => l.ItemCode).NotEmpty().MaximumLength(30);
+            line.RuleForEach(l => l.Batches).NotNull();
+        });
+    }
+}
+
 internal static class ValidationExtensions
 {
     public static Error ToError(this ValidationResult result) =>

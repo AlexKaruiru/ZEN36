@@ -32,7 +32,8 @@ public sealed class StockService(
     IClock clock,
     IApprovalPolicy approvals,
     IOptionsMonitor<InventoryOptions> options,
-    IValidator<CreateStockDocumentRequest> validator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IStockCosting, IInventoryCatalog, IInventoryList, IStockOnHand, IItemSelling
+    IValidator<CreateStockDocumentRequest> validator,
+    IValidator<CreateArrivalRequest> arrivalValidator) : IStockService, IStockReceiving, IStockIssuing, IStockTakeBack, IStockSendBack, IStockCosting, IInventoryCatalog, IInventoryList, IStockOnHand, IItemSelling
 {
     public const string SourceModule = "inv";
 
@@ -53,9 +54,9 @@ public sealed class StockService(
 
     private async Task<Result<StockDocumentDto>> SaveAsync(Guid? correctId, CreateStockDocumentRequest request, CancellationToken cancellationToken)
     {
-        if (request.Kind == StockDocumentKind.CostChange)
+        if (request.Kind is StockDocumentKind.CostChange or StockDocumentKind.Arrival)
         {
-            return InvErrors.CostChangeInvalid;
+            return request.Kind == StockDocumentKind.Arrival ? InvErrors.TravelsInvalid : InvErrors.CostChangeInvalid;
         }
 
         var needed = request.Kind switch
@@ -263,7 +264,7 @@ public sealed class StockService(
         (await items.ListAsync(true, cancellationToken)).OrderBy(i => i.Code, StringComparer.Ordinal).Select(i => new InventoryItemInfo(i.Code, i.Name, i.Unit, i.IsActive, i.TracksBatches, i.Weight)).ToList();
 
     public async Task<IReadOnlyList<InventoryWarehouseInfo>> ListWarehousesAsync(CancellationToken cancellationToken) =>
-        (await warehouses.ListAsync(cancellationToken)).OrderBy(w => w.Code, StringComparer.Ordinal).Select(w => new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive)).ToList();
+        (await warehouses.ListAsync(cancellationToken)).Where(w => !w.IsTransit).OrderBy(w => w.Code, StringComparer.Ordinal).Select(w => new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive)).ToList();
 
     async Task<IReadOnlyList<StockOnHandInfo>> IStockOnHand.ListAsync(string warehouseCode, CancellationToken cancellationToken)
     {
@@ -284,7 +285,7 @@ public sealed class StockService(
     }
 
     public async Task<InventoryWarehouseInfo?> GetWarehouseAsync(string code, CancellationToken cancellationToken) =>
-        await warehouses.GetAsync(Normalize(code), false, cancellationToken) is { } w ? new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive) : null;
+        await warehouses.GetAsync(Normalize(code), false, cancellationToken) is { IsTransit: false } w ? new InventoryWarehouseInfo(w.Code, w.Name, w.IsActive) : null;
 
     private async Task<Result<StockDocument>> CreateCoreAsync(
         CreateStockDocumentRequest request, StockSource? source, CancellationToken cancellationToken, Guid? correctId = null)
@@ -365,7 +366,7 @@ public sealed class StockService(
             var number = existing?.Number ?? $"{prefix}-{await unitOfWork.NextNumberAsync(prefix, ct):D6}";
             var created = StockDocument.Create(
                 number, request.Kind, request.Date, warehouse, toWarehouse, request.ContraAccountCode, request.Reference, request.Notes, lines,
-                sendsBack: source is { Reverses: true });
+                sendsBack: source is { Reverses: true }, transit: request.Travels ? await TransitAsync(ct) : null);
             if (created.IsFailure)
             {
                 return created.Error;
@@ -408,6 +409,101 @@ public sealed class StockService(
             var posted = await PostIfApprovedAsync(document, ct);
             return posted.IsFailure ? posted.Error : document;
         }, cancellationToken);
+    }
+
+    /// <summary>Made once, when the first transfer travels.</summary>
+    private async Task<Warehouse> TransitAsync(CancellationToken ct)
+    {
+        await unitOfWork.LockAsync("inv.transit_warehouse", ct);
+        if (await warehouses.GetTransitAsync(ct) is { } known)
+        {
+            return known;
+        }
+
+        var code = "IN-TRANSIT";
+        for (var i = 2; await warehouses.GetAsync(code, false, ct) is not null; i++)
+        {
+            code = $"IN-TRANSIT-{i}"; // the company has a warehouse of this name
+        }
+
+        var transit = Warehouse.Transit(code);
+        warehouses.Add(transit);
+        await unitOfWork.SaveChangesAsync(ct);
+        return transit;
+    }
+
+    public async Task<Result<StockDocumentDto>> ArriveAsync(CreateArrivalRequest request, CancellationToken cancellationToken)
+    {
+        var validation = await arrivalValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return validation.ToError();
+        }
+
+        return await unitOfWork.InTransactionAsync<StockDocumentDto>(async ct =>
+        {
+            await unitOfWork.LockAsync<StockDocument>([request.TransferId], ct); // two arrivals at one moment do not both take what is left
+            if (await stock.GetDocumentAsync(request.TransferId, false, ct) is not { } transfer)
+            {
+                return InvErrors.DocumentNotFound(request.TransferId);
+            }
+
+            var code = string.IsNullOrWhiteSpace(request.WarehouseCode) ? transfer.ToWarehouseCode ?? transfer.WarehouseCode : request.WarehouseCode;
+            if (await warehouses.GetAsync(Normalize(code), false, ct) is not { } warehouse)
+            {
+                return InvErrors.WarehouseNotFound(code);
+            }
+
+            var prefix = StockDocument.Prefix(StockDocumentKind.Arrival);
+            var created = StockDocument.Arrive(
+                $"{prefix}-{await unitOfWork.NextNumberAsync(prefix, ct):D6}", request.Date, transfer, warehouse, request.Notes, OnTheWay.Of(transfer, await ArrivalsAsync(transfer.Id, ct)),
+                request.Lines.Select(l => new ArrivalLineSpec(
+                    Normalize(l.ItemCode), l.Quantity, l.Missing, l.Batches?.Select(b => new ArrivalBatch(b.Batch, null, b.Quantity, b.Missing)).ToList())).ToList());
+            if (created.IsFailure)
+            {
+                return created.Error;
+            }
+
+            var arrival = created.Value;
+            arrival.ApplyApprovalPolicy(approvals, arrival.RecordType, currentUser, clock.UtcNow);
+            stock.Add(arrival);
+            await unitOfWork.SaveChangesAsync(ct);
+            var posted = await PostIfApprovedAsync(arrival, ct);
+            return posted.IsFailure ? posted.Error : arrival.ToDto();
+        }, cancellationToken);
+    }
+
+    /// <summary>All but the rejected ones.</summary>
+    private async Task<List<StockDocument>> ArrivalsAsync(Guid transferId, CancellationToken ct) =>
+        (await stock.GetReversalsAsync(transferId, ct)).Where(a => a.Kind == StockDocumentKind.Arrival && a.Status != ApprovalStatus.Rejected).ToList();
+
+    public async Task<IReadOnlyList<OnTheWayDto>> OnTheWayAsync(CancellationToken cancellationToken)
+    {
+        var transfers = await stock.ListTravellingAsync(cancellationToken);
+        var byId = (await items.GetManyAsync(transfers.SelectMany(t => t.Lines).Select(l => l.ItemId).Distinct().ToList(), cancellationToken)).ToDictionary(i => i.Id);
+        var rows = new List<OnTheWayDto>();
+        foreach (var transfer in transfers)
+        {
+            rows.Add(transfer.ToOnTheWay(await ArrivalsAsync(transfer.Id, cancellationToken), byId));
+        }
+
+        return rows;
+    }
+
+    public async Task<Result<OnTheWayDto>> OnTheWayAsync(Guid transferId, CancellationToken cancellationToken)
+    {
+        if (await stock.GetDocumentAsync(transferId, false, cancellationToken) is not { } transfer)
+        {
+            return InvErrors.DocumentNotFound(transferId);
+        }
+
+        if (!transfer.Travels || !transfer.IsPosted)
+        {
+            return InvErrors.NotTravelling(transfer.Number);
+        }
+
+        var byId = (await items.GetManyAsync(transfer.Lines.Select(l => l.ItemId).ToList(), cancellationToken)).ToDictionary(i => i.Id);
+        return transfer.ToOnTheWay(await ArrivalsAsync(transferId, cancellationToken), byId);
     }
 
     public Task<Result<StockDocumentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken) =>
@@ -487,11 +583,11 @@ public sealed class StockService(
 
         await unitOfWork.LockAsync(PostingLock, ct);
         var itemIds = document.Lines.Select(l => l.ItemId).ToList();
-        List<Guid> warehouseIds = document.ToWarehouseId is { } to ? [document.WarehouseId, to] : [document.WarehouseId];
+        var warehouseIds = new[] { document.WarehouseId, document.ToWarehouseId, document.TransitWarehouseId }.OfType<Guid>().ToList();
         var byId = (await items.GetManyAsync(itemIds, ct)).ToDictionary(i => i.Id);
         var balances = (await stock.GetBalancesAsync(itemIds, warehouseIds, ct)).ToDictionary(b => (b.ItemId, b.WarehouseId));
 
-        var planned = StockPlan.Create(document, byId, balances, options.CurrentValue.AmountDecimals);
+        var planned = StockPlan.Create(document, byId, balances, options.CurrentValue.AmountDecimals, await LeftOnTheWayAsync(document, ct));
         if (planned.IsFailure)
         {
             return planned.Error;
@@ -527,6 +623,12 @@ public sealed class StockService(
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
     }
+
+    /// <summary>For an arrival: what is there to come in, now that nothing else posts.</summary>
+    private async Task<IReadOnlyList<OnTheWay>?> LeftOnTheWayAsync(StockDocument document, CancellationToken ct) =>
+        document.Kind == StockDocumentKind.Arrival && await stock.GetDocumentAsync(document.ReversesId!.Value, false, ct) is { } transfer
+            ? OnTheWay.Of(transfer, (await ArrivalsAsync(transfer.Id, ct)).Where(a => a.IsPosted))
+            : null;
 
     private async Task<Result<BatchPlan>> PlanBatchesAsync(StockDocument document, Dictionary<Guid, Item> byId, List<Guid> warehouseIds, CancellationToken ct)
     {

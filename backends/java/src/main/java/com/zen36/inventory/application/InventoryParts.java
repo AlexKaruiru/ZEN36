@@ -58,7 +58,7 @@ class InventoryParts implements ModuleParts {
 
         @Override
         public List<Choice> list() {
-            return store.list(Warehouse.class, "select w from Warehouse w where w.isActive = true order by w.code").stream().map(w -> new Choice(w.getCode(), w.getName(), null)).toList();
+            return store.list(Warehouse.class, "select w from Warehouse w where w.isActive = true and w.isTransit = false order by w.code").stream().map(w -> new Choice(w.getCode(), w.getName(), null)).toList();
         }
     }
 }

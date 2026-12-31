@@ -55,6 +55,28 @@ public sealed class StockDocumentsController(IStockService stock) : ApiControlle
     private ActionResult<T> Respond<T>(SharedKernel.Result<T> result) => result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
 }
 
+/// <summary>Goods on the way between warehouses, and their arrival. An arrival is a stock document: it is read, approved and rejected as one.</summary>
+[Route("inv")]
+public sealed class ArrivalsController(IStockService stock) : ApiControllerBase
+{
+    [RequirePermission("inv.stock.view")]
+    [HttpGet("on-the-way")]
+    public async Task<ActionResult<IReadOnlyList<OnTheWayDto>>> List(CancellationToken cancellationToken) => Ok(await stock.OnTheWayAsync(cancellationToken));
+
+    /// <summary>One transfer, also when everything has arrived.</summary>
+    [RequirePermission("inv.stock.view")]
+    [HttpGet("on-the-way/{transferId:guid}")]
+    public async Task<ActionResult<OnTheWayDto>> Get(Guid transferId, CancellationToken cancellationToken) => OkOrProblem(await stock.OnTheWayAsync(transferId, cancellationToken));
+
+    [RequirePermission("inv.receipts.edit")]
+    [HttpPost("arrivals")]
+    public async Task<ActionResult<StockDocumentDto>> Create(CreateArrivalRequest request, CancellationToken cancellationToken)
+    {
+        var result = await stock.ArriveAsync(request, cancellationToken);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ToProblem(result.Error);
+    }
+}
+
 [Route("inv")]
 public sealed class StockReportsController(IStockService stock, IInventorySetupService setup) : ApiControllerBase
 {

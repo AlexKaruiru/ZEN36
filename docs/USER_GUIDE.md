@@ -291,6 +291,15 @@ What is in which store, what it cost and when to order again.
 1. Stock documents, New: receive, issue, move or count.
 2. Another person approves. Quantity and value change at that moment.
 
+### Send goods to another warehouse or branch
+
+1. Stock documents, New, Move stock. At **They arrive** choose "Later, by lorry or courier". Put the lorry's number in the reference.
+2. Another person approves. The goods leave the first warehouse and are on the way: nobody can sell or issue them.
+3. When the lorry comes: **Goods on the way**, open the transfer. Enter what came in and what is missing or broken; "Everything came in" fills it in for you.
+4. Another person approves the arrival. What came in goes into the warehouse, and what is missing is written off.
+5. What you do not enter stays on the way, for the next lorry.
+6. Refused goods: choose "Back to" the warehouse they came from.
+
 ### Offers to customers
 
 1. Offers, New. Give the name that customers read on the receipt, and choose the kind: a percentage off, an amount off, several for one price (3 for 100), or buy some and get more (buy 2, get 1 free).

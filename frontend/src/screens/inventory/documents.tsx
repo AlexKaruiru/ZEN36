@@ -115,7 +115,7 @@ export default function StockDocumentsScreen() {
                   onChange={(e) => setKind(e.target.value as AnyStockKind | "")}
                 >
                   <option value="">{msg("stock.allKinds")}</option>
-                  {[...allKinds, "CostChange" as const].map((k) => (
+                  {[...allKinds, "Arrival" as const, "CostChange" as const].map((k) => (
                     <option key={k} value={k}>
                       {msg(`stock.kinds.${k}`)}
                     </option>

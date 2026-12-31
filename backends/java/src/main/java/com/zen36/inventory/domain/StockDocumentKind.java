@@ -18,7 +18,10 @@ public enum StockDocumentKind {
     Count("SC"),
 
     /** Costs added to goods received earlier (landed cost); no quantity moves. Made only by another module. */
-    CostChange("SV");
+    CostChange("SV"),
+
+    /** Goods of a transfer that travels come in; what is missing is written off to the item's adjustment account. */
+    Arrival("SA");
 
     private final String prefix;
 

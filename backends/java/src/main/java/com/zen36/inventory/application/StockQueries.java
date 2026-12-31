@@ -133,7 +133,7 @@ public class StockQueries implements InventoryCatalog {
     @Override
     public WarehouseInfo warehouse(String code) {
         var warehouse = store.byCode(Warehouse.class, code(code));
-        return warehouse == null ? null : info(warehouse);
+        return warehouse == null || warehouse.isTransit() ? null : info(warehouse);
     }
 
     // Sorted here: the database sorts "a-b" and "ab" by its own language, other modules' lists do not.
@@ -142,7 +142,7 @@ public class StockQueries implements InventoryCatalog {
 
     @Override
     public List<WarehouseInfo> allWarehouses() {
-        return store.list(Warehouse.class, "select w from Warehouse w").stream().map(StockQueries::info).sorted(Comparator.comparing(WarehouseInfo::code)).toList();
+        return store.list(Warehouse.class, "select w from Warehouse w where w.isTransit = false").stream().map(StockQueries::info).sorted(Comparator.comparing(WarehouseInfo::code)).toList();
     }
 
     @Override

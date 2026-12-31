@@ -10,6 +10,9 @@ public interface IWarehouseRepository
 
     Task<Warehouse?> GetAsync(string code, bool track, CancellationToken cancellationToken);
 
+    /// <summary>The one that holds goods on the way; null until the first transfer travels.</summary>
+    Task<Warehouse?> GetTransitAsync(CancellationToken cancellationToken);
+
     Task<bool> HasStockAsync(Guid warehouseId, CancellationToken cancellationToken);
 
     void Add(Warehouse warehouse);
@@ -64,7 +67,10 @@ public interface IStockRepository
 
     Task<IReadOnlyList<BatchBalance>> GetBatchBalancesAsync(IReadOnlyCollection<Guid> batchIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken);
 
-    /// <summary>With their lines: what already came back, or went back, of a document.</summary>
+    /// <summary>With their lines: transfers of which goods are still on the way, oldest first.</summary>
+    Task<IReadOnlyList<StockDocument>> ListTravellingAsync(CancellationToken cancellationToken);
+
+    /// <summary>With their lines: what already came back, went back or arrived of a document.</summary>
     Task<IReadOnlyList<StockDocument>> GetReversalsAsync(Guid documentId, CancellationToken cancellationToken);
 
     void Add(StockBatch batch);
@@ -151,6 +157,12 @@ public interface IStockService
     Task<Result<StockDocumentDto>> CreateAsync(CreateStockDocumentRequest request, CancellationToken cancellationToken);
 
     Task<Result<StockDocumentDto>> CorrectAsync(Guid id, CreateStockDocumentRequest request, CancellationToken cancellationToken);
+
+    Task<Result<StockDocumentDto>> ArriveAsync(CreateArrivalRequest request, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<OnTheWayDto>> OnTheWayAsync(CancellationToken cancellationToken);
+
+    Task<Result<OnTheWayDto>> OnTheWayAsync(Guid transferId, CancellationToken cancellationToken);
 
     Task<Result<StockDocumentDto>> ApproveAsync(Guid id, ApprovalDecisionRequest? request, CancellationToken cancellationToken);
 

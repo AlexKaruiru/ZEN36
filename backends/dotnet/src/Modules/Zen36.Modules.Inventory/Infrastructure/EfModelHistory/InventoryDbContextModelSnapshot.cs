@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231044728_AddOffers";
+    public override string LastMigrationId => "20261231060608_AddGoodsOnTheWay";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -755,6 +755,10 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("total_value");
 
+                b.Property<Guid?>("TransitWarehouseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("transit_warehouse_id");
+
                 b.Property<DateTimeOffset?>("VerifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("verified_at");
@@ -798,6 +802,10 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ToWarehouseId")
                     .HasDatabaseName("ix_stock_documents_to_warehouse_id");
 
+                b.HasIndex("TransitWarehouseId")
+                    .HasDatabaseName("ix_stock_documents_transit_warehouse_id")
+                    .HasFilter("transit_warehouse_id IS NOT NULL");
+
                 b.HasIndex("WarehouseId")
                     .HasDatabaseName("ix_stock_documents_warehouse_id");
 
@@ -811,6 +819,8 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_stock_documents_posted", "posted_at IS NULL OR total_value IS NOT NULL");
 
                         t.HasCheckConstraint("ck_stock_documents_transfer", "(kind = 'Transfer') = (to_warehouse_id IS NOT NULL) AND (to_warehouse_id IS NULL OR to_warehouse_id <> warehouse_id)");
+
+                        t.HasCheckConstraint("ck_stock_documents_transit", "(transit_warehouse_id IS NULL OR kind IN ('Transfer', 'Arrival')) AND (kind <> 'Arrival' OR (transit_warehouse_id IS NOT NULL AND reverses_id IS NOT NULL))");
                     });
             });
 
@@ -838,6 +848,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("ItemId")
                     .HasColumnType("uuid")
                     .HasColumnName("item_id");
+
+                b.Property<decimal>("Missing")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("missing");
 
                 b.Property<decimal>("Quantity")
                     .HasPrecision(19, 4)
@@ -871,7 +886,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("stock_document_lines", "inv", t =>
                     {
-                        t.HasCheckConstraint("ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0) AND (added_cost IS NULL OR added_cost >= 0)");
+                        t.HasCheckConstraint("ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0) AND (added_cost IS NULL OR added_cost >= 0) AND missing >= 0");
                     });
             });
 
@@ -895,6 +910,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("line_id");
 
+                b.Property<decimal>("Missing")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("missing");
+
                 b.Property<decimal>("Quantity")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
@@ -909,7 +929,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("stock_document_line_batches", "inv", t =>
                     {
-                        t.HasCheckConstraint("ck_stock_document_line_batches_quantity", "quantity >= 0");
+                        t.HasCheckConstraint("ck_stock_document_line_batches_quantity", "quantity >= 0 AND missing >= 0");
                     });
             });
 
@@ -1013,6 +1033,10 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
 
+                b.Property<bool>("IsTransit")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_transit");
+
                 b.Property<DateTimeOffset?>("ModifiedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("modified_at");
@@ -1034,6 +1058,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Code")
                     .IsUnique()
                     .HasDatabaseName("ix_warehouses_code");
+
+                b.HasIndex("IsTransit")
+                    .IsUnique()
+                    .HasDatabaseName("ix_warehouses_is_transit")
+                    .HasFilter("is_transit");
 
                 b.ToTable("warehouses", "inv");
             });
@@ -1262,6 +1291,12 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ToWarehouseId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_stock_documents_warehouses_to_warehouse_id");
+
+                b.HasOne("Zen36.Modules.Inventory.Domain.Warehouse", null)
+                    .WithMany()
+                    .HasForeignKey("TransitWarehouseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_stock_documents_warehouses_transit_warehouse_id");
 
                 b.HasOne("Zen36.Modules.Inventory.Domain.Warehouse", null)
                     .WithMany()

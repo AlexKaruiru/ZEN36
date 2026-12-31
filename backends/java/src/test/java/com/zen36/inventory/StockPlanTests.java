@@ -46,7 +46,7 @@ class StockPlanTests {
 
     private StockDocument post(StockDocument document) {
         document.autoApprove("checker", "test");
-        var plan = new StockPlan(document, Map.of(paper.getId(), new ItemAccounts(paper.getId(), "PAPER", "1400", "5900", false)), balances, 2);
+        var plan = new StockPlan(document, Map.of(paper.getId(), new ItemAccounts(paper.getId(), "PAPER", "1400", "5900", false)), balances, 2, List.of());
         journal = plan.journalLines().stream().map(l -> l.account() + " " + plain(l.debit()) + " " + plain(l.credit())).toList();
         assertEquals(0, plan.journalLines().stream().map(l -> l.debit().subtract(l.credit())).reduce(BigDecimal.ZERO, BigDecimal::add).signum());
         plan.apply(journal.isEmpty() ? null : UUID.randomUUID(), saved -> {

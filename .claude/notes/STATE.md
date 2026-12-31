@@ -3,9 +3,9 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Start here (2026-12-31):** offers (FD-06) and shipments (WD-01) are done on .NET, Java and the screens, and both were clicked through in the browser on `zen36_dev`. Offers live in Inventory; `OfferEngine` is a pure function in C#, Java and TypeScript, and all three run `contracts/offer-cases.json`. A shipment (`proc.shipments`) names its orders, papers, dates and expected costs; receipts and landed costs point to it, and it reminds before the free days end. Next: WD-02 (goods on the way): written on .NET and Java, not compiled yet. **From now on every new screen is clicked through on `zen36_dev` before its commit.**
+- **Start here (2026-12-31):** offers (FD-06), shipments (WD-01) and goods on the way (WD-02) are done on .NET, Java and the screens, and all were clicked through in the browser on `zen36_dev`. Offers live in Inventory; `OfferEngine` is a pure function in C#, Java and TypeScript, and all three run `contracts/offer-cases.json`. A shipment (`proc.shipments`) names its orders, papers, dates and expected costs; receipts and landed costs point to it, and it reminds before the free days end. A transfer may travel: its goods stand in a warehouse of the system (`IN-TRANSIT`, `is_transit`) until arrivals (`inv.arrival`) take them out at the value they left with; `OnTheWay` works out what is left. Next: stage 3 of docs/INDUSTRY_PLAN.md. **From now on every new screen is clicked through on `zen36_dev` before its commit.**
   - Still to try in the browser: a foreign order on `zen36_dev`. It needs US dollar with an approved rate, a supplier in dollars and an account for exchange differences (`Ledger:RealizedFxAccountCode`); **ask the user before adding the account**.
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: FD-03 (landed cost, foreign orders into stock) is done; FD-06 (offers) is done; WD-01 (shipments) is done; open: WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: FD-03 (landed cost, foreign orders into stock) is done; FD-06 (offers) is done; WD-01 (shipments) and WD-02 (goods on the way) are done, so stage 2 is finished; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -238,8 +238,9 @@ on the home page. `WaitingApprovals` (Infrastructure.Common) reads the pending r
 records from before notifications. A new kind of record: give its `ApprovalNotice` `about`, `amount` and, when a pending one can be over (cancelled leave), `waits`.
 Approval that is not an `ApprovableEntity` (project time, core banking access) registers an `IWaitingSource`. The decision is made on the record's own screen.
 
-## Progress score (71 / 100 on 2026-12-30)
+## Progress score (72 / 100 on 2026-12-31)
 
+Changed 2026-12-31, 71 to 72: Procurement 72 to 75 (landed cost, foreign orders, shipments), Sales 74 to 76 (credit control, reserved stock, offers), Point of sale 69 to 71 (offers at the till), Inventory 78 to 79 (batches, goods on the way), HR 77 to 78 (staff contracts, suspension, coming back). All built on both backends; a foreign order was not tried in the browser.
 Changed 2026-12-30, later: Inventory 68 to 72 and Point of sale 65 to 69 (groups, packs, barcodes, fixed prices built on both backends and tried).
 Changed 2026-12-30: Point of sale 62 to 65 (receipts reach the VAT return and the eTIMS queue, safe scanning, blind cash-up), Operations 45 to 48 (lists from Excel and from other systems). The average moved by less than one point: the faults were found by reading, and the score had not known of them.
 
@@ -258,11 +259,11 @@ Judged from the open list below, the test suites and the browser trials, not fro
 | Receivables and payables | 78% | no withholding tax on payments, no payment runs |
 | Cash and bank | 75% | foreign-currency bank accounts; one statement line to several entries |
 | Fixed assets | 75% | part-month depreciation, partial disposal, maintenance |
-| Inventory | 78% | basics missing: buying in packs, serial numbers |
-| Procurement | 72% | no requisitions or quotations from suppliers; no price tolerance |
-| Sales | 74% | no deposits or pro-forma, no price rules |
-| Point of sale | 69% | one oversold item holds back the shift's stock (RT-03), no refund after cash-up, no offline tills |
-| HR, leave, attendance, payroll | 77% | no bank file, loans or KRA upload files; an accountant has not checked a month |
+| Inventory | 79% | basics missing: buying in packs, serial numbers |
+| Procurement | 75% | no requisitions or quotations from suppliers; no price tolerance |
+| Sales | 76% | no deposits or pro-forma |
+| Point of sale | 71% | one oversold item holds back the shift's stock (RT-03), no refund after cash-up, no offline tills |
+| HR, leave, attendance, payroll | 78% | no bank file, loans or KRA upload files; an accountant has not checked a month |
 | Tax | 64% | live eTIMS and iTax files (outside: KRA) |
 | CRM | 68% | correcting details, customer or order from a won deal |
 | Documents (EDMS) | 70% | no permission per folder; most modules cannot attach yet |
@@ -416,6 +417,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | IN-13 | Serial numbers: one number per piece (phones, machines), with warranty and who has it | open | open | open |
 | IN-14 | Switch an item that has stock to batches (today its stock must be counted down to nothing first), and correct a wrong expiry date (today: count that batch out and in under another number) | open | open | open |
 | IN-15 | Choose the batch on a delivery, a return and at the till (today: first to expire goes, a return goes back to the batches it left from). A sale at the till is not traced to a customer | open | open | open |
+| IN-16 | Goods on the way (WD-02), left over: correct an arrival that waits (today: reject it and enter it again); a reminder when goods are on the way too long | open | open | open |
 | IN-06 | Posting uses one module-wide lock: revisit (per-item locks) if volume grows | open | – | open |
 | IN-07 | Print a count sheet or document, make a purchase order from the reorder list with its items filled in, search beyond the newest 500 documents, item categories, barcode, batches and expiry dates, balances as at a past date, stock per branch | – | open | – |
 | IN-08 | Lines and stock card rows made in the same millisecond come back in any order (ids of `Guid.CreateVersion7` are random within it): a transfer can show "in" before "out" | open | – | done 2026-12-29 |
@@ -966,7 +968,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | FD-09 | Costs flow into projects. Purchases, stock issues and pay reach the project by themselves | open | open | open |
 | FD-10 | Start by sector. Choosing a sector at onboarding switches on its modules, loads its accounts, roles and words | open | open | open |
 | WD-01 | Import file: order, shipment, documents, clearing costs, arrival, landed cost per item. Left over: WD-07 | done 2026-12-31 | done 2026-12-31 | done 2026-12-31 |
-| WD-02 | Goods on the way: stock in transit between branches, received with differences | open | open | open |
+| WD-02 | Goods on the way: stock in transit between branches, received with differences. Left over: IN-16 | done 2026-12-31 | done 2026-12-31 | done 2026-12-31 |
 | WD-03 | Van sales: load a van, sell and collect on the route, return and settle at night. Works on a phone, without a signal | open | open | open |
 | WD-04 | Routes and customer visits, order taking by the sales person | open | open | open |
 | WD-05 | Margin per customer, item and sales person; commission | open | open | open |

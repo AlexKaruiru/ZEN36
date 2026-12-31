@@ -207,6 +207,29 @@ public final class InventoryControllers {
         }
     }
 
+    /** Goods on the way between warehouses, and their arrival. An arrival is a stock document: it is read, approved and rejected as one. */
+    @RestController
+    @RequestMapping("/api/v1/inv")
+    public static class Arrivals {
+
+        private final StockService stock;
+
+        public Arrivals(StockService stock) { this.stock = stock; }
+
+        @GetMapping("/on-the-way")
+        @RequirePermission("inv.stock.view")
+        public List<OnTheWayDto> list() { return stock.onTheWay(); }
+
+        @GetMapping("/on-the-way/{transferId}")
+        @RequirePermission("inv.stock.view")
+        public OnTheWayDto get(@PathVariable UUID transferId) { return stock.onTheWay(transferId); }
+
+        @PostMapping("/arrivals")
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("inv.receipts.edit")
+        public StockDocumentDto create(@Valid @RequestBody CreateArrivalRequest request) { return stock.arrive(request); }
+    }
+
     @RestController
     @RequestMapping("/api/v1/inv")
     public static class StockReports {

@@ -12,13 +12,15 @@ export type OfferRequest = Schemas["SaveOfferRequest"];
 export type Warehouse = Schemas["WarehouseDto"];
 export type StockAccount = Schemas["StockAccountDto"];
 export type AnyStockKind = Schemas["StockDocumentKind"];
-/** Those entered in Inventory; a cost change comes from a landed cost in Procurement. */
-export type StockKind = Exclude<AnyStockKind, "CostChange">;
+/** Those with a form of their own; a cost change comes from Procurement, an arrival from goods on the way. */
+export type StockKind = Exclude<AnyStockKind, "CostChange" | "Arrival">;
 export type StockDocument = Schemas["StockDocumentDto"];
 export type StockBalance = Schemas["StockBalanceDto"];
 export type StockMove = Schemas["StockMoveDto"];
 export type BatchOnHand = Schemas["BatchOnHandDto"];
 export type BatchMove = Schemas["BatchMoveDto"];
+export type OnTheWay = Schemas["OnTheWayDto"];
+export type OnTheWayLine = Schemas["OnTheWayLineDto"];
 export type ReorderRow = Schemas["ReorderRowDto"];
 
 const items = "/v1/inv/items";
@@ -81,6 +83,14 @@ export const stockApi = {
   batchMoves: (itemCode: string, batch: string) =>
     get<BatchMove[]>(`/v1/inv/batch-moves${query({ itemCode, batch })}`),
   reorder: () => get<ReorderRow[]>("/v1/inv/reorder"),
+
+  /** Sent to another warehouse and not all received, oldest first. */
+  onTheWay: () => get<OnTheWay[]>("/v1/inv/on-the-way"),
+  /** Also when everything has arrived. */
+  onTheWayOf: (transferId: string) => get<OnTheWay>(`/v1/inv/on-the-way/${transferId}`),
+  /** A stock document: it is read and approved as one. */
+  arrive: (request: Schemas["CreateArrivalRequest"]) =>
+    send<StockDocument>("POST", "/v1/inv/arrivals", request),
 
   /** The newest 500. */
   documents: (kind?: AnyStockKind) => get<StockDocument[]>(`${documents}${query({ kind })}`),

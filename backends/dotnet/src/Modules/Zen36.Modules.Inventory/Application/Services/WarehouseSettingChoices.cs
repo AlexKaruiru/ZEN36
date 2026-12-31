@@ -8,5 +8,5 @@ internal sealed class WarehouseSettingChoices(IInventorySetupService setup) : IS
     public SettingKind Kind => SettingKind.Warehouse;
 
     public async Task<IReadOnlyList<SettingChoice>> ListAsync(CancellationToken cancellationToken) =>
-        [.. (await setup.ListWarehousesAsync(cancellationToken)).Where(w => w.IsActive).Select(w => new SettingChoice(w.Code, w.Name))];
+        [.. (await setup.ListWarehousesAsync(cancellationToken)).Where(w => w is { IsActive: true, IsTransit: false }).Select(w => new SettingChoice(w.Code, w.Name))];
 }

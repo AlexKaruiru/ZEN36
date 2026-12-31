@@ -282,7 +282,7 @@ public static class NotificationText
         ["fin.ar_credit_note"] = "Credit note", ["fin.ap_debit_note"] = "Debit note", ["fin.ar_refund"] = "Refund to customer", ["fin.ap_refund"] = "Refund from supplier",
         ["fin.budget"] = "Budget", ["fin.exchange_rate"] = "Exchange rate", ["fin.tax_code"] = "Tax code", ["fin.posting_rule"] = "Posting rule",
         ["fa.asset"] = "Asset", ["fa.depreciation_run"] = "Depreciation run", ["fa.adjustment"] = "Asset change", ["fa.disposal"] = "Asset disposal",
-        ["inv.receipt"] = "Stock receipt", ["inv.issue"] = "Stock issue", ["inv.transfer"] = "Stock transfer", ["inv.count"] = "Stock count",
+        ["inv.receipt"] = "Stock receipt", ["inv.issue"] = "Stock issue", ["inv.transfer"] = "Stock transfer", ["inv.arrival"] = "Arrival", ["inv.count"] = "Stock count",
         ["proc.purchase_order"] = "Purchase order", ["proc.goods_receipt"] = "Goods receipt", ["proc.return"] = "Return to supplier", ["proc.landed_cost"] = "Landed cost", ["inv.offer"] = "Offer", ["hr.leave_request"] = "Leave", ["sales.quote"] = "Quote", ["sales.sales_order"] = "Sales order", ["sales.delivery"] = "Delivery", ["sales.return"] = "Return from customer",
         ["hr.payroll_run"] = "Payroll run", ["legal.contract"] = "Contract",
     };

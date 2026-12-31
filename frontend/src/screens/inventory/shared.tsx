@@ -5,12 +5,13 @@ export const paths = {
   items: "/inv/items",
   documents: "/inv/stock-documents",
   offers: "/inv/offers",
+  onTheWay: "/inv/on-the-way",
 };
 
 export const batchPath = (b: { itemCode: string; batch: string }) =>
   `/inv/batches/${encodeURIComponent(b.itemCode)}/${encodeURIComponent(b.batch)}`;
 
-/** The four kinds of stock document, each with its own permission. */
+/** The kinds of stock document with a form of their own, each with its own permission. */
 export const kinds = {
   Receipt: { icon: ArrowDownToLine, permission: "inv.receipts.edit", path: `${paths.documents}/new/receipt` },
   Issue: { icon: ArrowUpFromLine, permission: "inv.issues.edit", path: `${paths.documents}/new/issue` },

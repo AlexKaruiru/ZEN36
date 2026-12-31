@@ -86,6 +86,23 @@ public static class InvErrors
 
     public static Error WarehouseHasStock(string code) => Error.Rule("inv.warehouse_has_stock", $"Warehouse {code} has stock and cannot be deactivated.");
 
+    public static Error WarehouseIsTransit(string code) =>
+        Error.Rule("inv.warehouse_is_transit", $"{code} holds goods on the way between warehouses: it cannot be chosen or deactivated.");
+
+    public static readonly Error TravelsInvalid = Error.Validation("inv.travels_invalid", "Only a transfer can travel and be received on arrival.");
+
+    public static Error NotTravelling(string number) => Error.Rule("inv.not_travelling", $"{number} has no goods on the way.");
+
+    public static Error ArrivalWarehouse(string from, string to) => Error.Rule("inv.arrival_warehouse", $"These goods arrive in {to}, or go back to {from}.");
+
+    public static Error ArrivalTooEarly(string number, DateOnly sent) => Error.Rule("inv.arrival_too_early", $"{number} left on {sent:yyyy-MM-dd}: its goods cannot arrive before that.");
+
+    public static readonly Error ArrivalInvalid = Error.Validation(
+        "inv.arrival_invalid", "Give each item once with what came in, what is missing or both: 0 or more, with at most 4 decimals. Batches add up to their item.");
+
+    public static Error ArrivalTooMuch(string item, decimal left) =>
+        Error.Rule("inv.arrival_too_much", $"Item {item}: only {left:0.####} is still on the way. Enter what is over with a stock count.");
+
     public static Error DocumentNotFound(Guid id) => Error.NotFound("inv.document_not_found", $"Stock document {id} was not found.");
 
     public static Error UnitCostRequired(string item) => Error.Validation("inv.unit_cost_required", $"Item {item}: receipts need a unit cost.");

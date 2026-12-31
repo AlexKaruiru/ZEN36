@@ -7,6 +7,7 @@ import static com.zen36.sharedkernel.Checks.orZero;
 
 import com.zen36.infrastructure.auditing.ApprovalDecisionRequest;
 import com.zen36.infrastructure.auditing.ApprovalPolicy;
+import com.zen36.infrastructure.auditing.ApprovalStatus;
 import com.zen36.infrastructure.persistence.DocumentNumbers;
 import com.zen36.infrastructure.persistence.OwnTransaction;
 import com.zen36.infrastructure.persistence.Store;
@@ -34,10 +35,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -113,6 +116,68 @@ public class StockService implements StockMovements {
             }
             postIfApproved(document);
         });
+    }
+
+    // ---- Goods on the way
+
+    public StockDocumentDto arrive(CreateArrivalRequest r) {
+        var transfer = found(store.lock(StockDocument.class, r.transferId()), r.transferId()); // two arrivals at one moment do not both take what is left
+        var to = transfer.getToWarehouseCode() == null ? transfer.getWarehouseCode() : transfer.getToWarehouseCode();
+        var warehouse = warehouse(clean(r.warehouseCode()) == null ? to : r.warehouseCode());
+        var prefix = StockDocumentKind.Arrival.prefix();
+        var arrival = StockDocument.arrive(numbers.next("inv", prefix, prefix), r.date(), transfer, warehouse, r.notes(), OnTheWay.of(transfer, arrivals(transfer.getId())),
+            r.lines().stream().map(ArrivalLineRequest::toLine).toList());
+        approvals.apply(arrival, arrival.getKind().recordType());
+        store.add(arrival);
+        store.flush();
+        postIfApproved(arrival);
+        return StockDocumentDto.of(arrival);
+    }
+
+    /** Transfers of which goods are still on the way, oldest first. */
+    @Transactional(readOnly = true)
+    public List<OnTheWayDto> onTheWay() {
+        return store.top(StockDocument.class, LIST_LIMIT, "select d from StockDocument d where d.kind = ?1 and d.transitWarehouseId is not null and d.postedAt is not null"
+            + " and (select sum(l.quantity) from StockDocumentLine l where l.document = d) > (select coalesce(sum(l.quantity + l.missing), 0) from StockDocumentLine l"
+            + " where l.document.reversesId = d.id and l.document.postedAt is not null) order by d.date, d.number", StockDocumentKind.Transfer).stream().map(this::onTheWay).toList();
+    }
+
+    /** One transfer, also when everything has arrived. */
+    @Transactional(readOnly = true)
+    public OnTheWayDto onTheWay(UUID transferId) {
+        var transfer = found(store.find(StockDocument.class, transferId), transferId);
+        if (!transfer.isTravels() || !transfer.isPosted()) {
+            throw InvErrors.notTravelling(transfer.getNumber()).toException();
+        }
+        return onTheWay(transfer);
+    }
+
+    private OnTheWayDto onTheWay(StockDocument transfer) {
+        var items = store.list(Item.class, "select i from Item i where i.id in ?1", transfer.getLines().stream().map(StockDocumentLine::getItemId).toList());
+        return OnTheWayDto.of(transfer, arrivals(transfer.getId()), items.stream().collect(Collectors.toMap(Item::getId, i -> i)));
+    }
+
+    /** All but the rejected ones. */
+    private List<StockDocument> arrivals(UUID transferId) {
+        return store.list(StockDocument.class, "select d from StockDocument d where d.reversesId = ?1 and d.kind = ?2 and d.status <> ?3 order by d.number", transferId, StockDocumentKind.Arrival,
+            ApprovalStatus.Rejected);
+    }
+
+    /** Made once, when the first transfer travels. */
+    private Warehouse transit() {
+        numbers.lock("inv.transit_warehouse");
+        var known = store.first(Warehouse.class, "select w from Warehouse w where w.isTransit = true");
+        if (known != null) {
+            return known;
+        }
+        var code = "IN-TRANSIT";
+        for (var i = 2; store.byCode(Warehouse.class, code) != null; i++) {
+            code = "IN-TRANSIT-" + i; // the company has a warehouse of this name
+        }
+        var transit = Warehouse.transit(code);
+        store.add(transit);
+        store.flush();
+        return transit;
     }
 
     // ---- For other modules
@@ -297,6 +362,9 @@ public class StockService implements StockMovements {
         }
         var number = existing != null ? existing.getNumber() : numbers.next("inv", r.kind().prefix(), r.kind().prefix());
         var entered = StockDocument.create(number, r.kind(), r.date(), warehouse, to, r.contraAccountCode(), r.reference(), r.notes(), lines, origin != null && origin.reversesId() != null);
+        if (r.travels()) {
+            entered.travelThrough(transit());
+        }
         if (existing != null) {
             existing.correct(entered, store::flush);
             store.flush(); // before it can be approved by policy: lines change only while it waits
@@ -331,13 +399,13 @@ public class StockService implements StockMovements {
         }
         numbers.lock(POSTING_LOCK);
         var itemIds = document.getLines().stream().map(StockDocumentLine::getItemId).toList();
-        var warehouseIds = document.getToWarehouseId() == null ? List.of(document.getWarehouseId()) : List.of(document.getWarehouseId(), document.getToWarehouseId());
+        var warehouseIds = Stream.of(document.getWarehouseId(), document.getToWarehouseId(), document.getTransitWarehouseId()).filter(Objects::nonNull).toList();
         // Asked for again: an item read before the lock may have got other accounts since.
         var items = store.list(ItemAccounts.class, "select new com.zen36.inventory.domain.StockPlan$ItemAccounts(i.id, i.code, i.inventoryAccountCode, i.adjustmentAccountCode, i.tracksBatches)"
             + " from Item i where i.id in ?1", itemIds).stream().collect(Collectors.toMap(ItemAccounts::id, i -> i));
         var balances = store.list(StockBalance.class, "select b from StockBalance b where b.itemId in ?1 and b.warehouseId in ?2", itemIds, warehouseIds).stream()
             .collect(Collectors.toMap(b -> new Place(b.getItemId(), b.getWarehouseId()), b -> b));
-        var plan = new StockPlan(document, items, balances, options.get().amountDecimals());
+        var plan = new StockPlan(document, items, balances, options.get().amountDecimals(), leftOnTheWay(document));
         var batches = planBatches(document, items, warehouseIds);
         UUID journal = null;
         if (!plan.journalLines().isEmpty()) {
@@ -357,6 +425,12 @@ public class StockService implements StockMovements {
         plan.apply(journal, store::add);
         batches.apply(store::add);
         store.flush();
+    }
+
+    /** For an arrival: what is there to come in, now that nothing else posts. */
+    private List<OnTheWay> leftOnTheWay(StockDocument document) {
+        return document.getKind() != StockDocumentKind.Arrival ? List.of()
+            : OnTheWay.of(store.find(StockDocument.class, document.getReversesId()), arrivals(document.getReversesId()).stream().filter(StockDocument::isPosted).toList());
     }
 
     private BatchPlan planBatches(StockDocument document, Map<UUID, ItemAccounts> items, List<UUID> warehouseIds) {
@@ -405,6 +479,7 @@ public class StockService implements StockMovements {
             case Transfer -> "inv.transfers.edit";
             case Count -> "inv.counts.edit";
             case CostChange -> throw InvErrors.COST_CHANGE_INVALID.toException();
+            case Arrival -> throw InvErrors.TRAVELS_INVALID.toException();
         };
         if (!CurrentUser.get().has(needed)) {
             throw Error.forbidden("auth.permission_required", "You need the permission " + needed + ".").toException();

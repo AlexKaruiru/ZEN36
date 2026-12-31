@@ -19,6 +19,8 @@ internal sealed class EfWarehouseRepository(InventoryDbContext db) : IWarehouseR
         return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
     }
 
+    public Task<Warehouse?> GetTransitAsync(CancellationToken cancellationToken) => db.Warehouses.AsNoTracking().FirstOrDefaultAsync(w => w.IsTransit, cancellationToken);
+
     public Task<bool> HasStockAsync(Guid warehouseId, CancellationToken cancellationToken) =>
         db.Balances.AnyAsync(b => b.WarehouseId == warehouseId && b.Quantity != 0, cancellationToken);
 
@@ -99,6 +101,12 @@ internal sealed class EfStockRepository(InventoryDbContext db) : IStockRepositor
     public async Task<IReadOnlyList<BatchBalance>> GetBatchBalancesAsync(
         IReadOnlyCollection<Guid> batchIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken) =>
         await db.BatchBalances.Where(h => batchIds.Contains(h.BatchId) && warehouseIds.Contains(h.WarehouseId)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StockDocument>> ListTravellingAsync(CancellationToken cancellationToken) =>
+        await Full.AsNoTracking()
+            .Where(d => d.Kind == StockDocumentKind.Transfer && d.TransitWarehouseId != null && d.PostedAt != null
+                && d.Lines.Sum(l => l.Quantity) > (db.Documents.Where(a => a.ReversesId == d.Id && a.PostedAt != null).SelectMany(a => a.Lines).Sum(l => (decimal?)(l.Quantity + l.Missing)) ?? 0))
+            .OrderBy(d => d.Date).ThenBy(d => d.Number).Take(500).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<StockDocument>> GetReversalsAsync(Guid documentId, CancellationToken cancellationToken) =>
         await Full.AsNoTracking().Where(d => d.ReversesId == documentId).ToListAsync(cancellationToken);

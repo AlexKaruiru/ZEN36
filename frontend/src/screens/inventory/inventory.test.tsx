@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fakeBackend, pick, show } from "@/test/harness";
+import ArrivalScreen from "./arrival";
 import BatchScreen from "./batch";
 import BatchesScreen from "./batches";
 import StockDocumentScreen from "./document";
@@ -12,6 +13,7 @@ import StockDocumentsScreen from "./documents";
 import ItemScreen from "./item";
 import ItemGroupsScreen from "./item-groups";
 import ItemsScreen from "./items";
+import OnTheWayScreen from "./on-the-way";
 
 const open = vi.fn();
 let permissions: string[] = [];
@@ -104,6 +106,7 @@ const lists = {
   "GET /api/v1/inv/warehouses": [
     { id: "w1", code: "MAIN", name: "Main store", isActive: true },
     { id: "w2", code: "SHOP", name: "Shop floor", isActive: true },
+    { id: "w3", code: "IN-TRANSIT", name: "On the way", isActive: true, isTransit: true },
   ],
   "GET /api/v1/inv/accounts": [
     { code: "1200", name: "Inventory", type: "Asset" },
@@ -169,14 +172,17 @@ it("moves stock to another warehouse, without cost or account", async () => {
   await user.click(screen.getByRole("combobox", { name: /To warehouse/ }));
   await waitFor(() => expect(screen.getByRole("option", { name: /Shop floor/ })).toBeVisible());
   expect(screen.queryByRole("option", { name: /Main store/ })).toBeNull();
+  expect(screen.queryByRole("option", { name: /On the way/ })).toBeNull(); // the system's own
   await user.keyboard("shop{Enter}");
   await pick(user, item(), "paper");
   await user.type(field(/^Quantity/), "5");
+  await user.selectOptions(screen.getByRole("combobox", { name: /They arrive/ }), "later");
   await user.click(screen.getByRole("button", { name: "Save transfer" }));
   await waitFor(() => expect(open).toHaveBeenCalled());
   expect(sent(create)).toMatchObject({
     toWarehouseCode: "SHOP",
     contraAccountCode: null,
+    travels: true,
     lines: [{ itemCode: "PAPER", quantity: 5, unitCost: null }],
   });
 });
@@ -471,4 +477,120 @@ it("lists what expires first and traces a batch to who got it", async () => {
   show(<BatchScreen />);
   expect((await screen.findAllByText("Highland Dairy")).length).toBeGreaterThan(0);
   expect(await screen.findByText("10 pkt")).toBeVisible();
+});
+
+const wayLine = { unit: "pkt", arrived: 0, missing: 0, waiting: 0, batches: [] };
+const onTheWay = {
+  transferId: "t1",
+  number: "ST-000004",
+  date: "2026-12-20",
+  warehouseCode: "MAIN",
+  toWarehouseCode: "SHOP",
+  reference: "KDA 123A",
+  notes: null,
+  value: 6750,
+  lines: [
+    { ...wayLine, itemCode: "PAPER", itemName: "Printing paper", sent: 40, left: 40 },
+    {
+      ...wayLine,
+      itemCode: "MILK",
+      itemName: "Milk",
+      sent: 15,
+      left: 15,
+      batches: [
+        { batch: "A", expiryDate: "2027-01-10", quantity: 10 },
+        { batch: "B", expiryDate: "2027-02-10", quantity: 5 },
+      ],
+    },
+  ],
+  arrivals: [] as unknown[],
+};
+const arrive = "POST /api/v1/inv/arrivals";
+
+it("lists what is on the way and opens it", async () => {
+  const user = userEvent.setup();
+  answers({ ...lists, "GET /api/v1/inv/on-the-way": [onTheWay] });
+  show(<OnTheWayScreen />);
+  const table = within(await screen.findByRole("table"));
+  expect(table.getByText("Printing paper: 40 pkt, Milk: 15 pkt")).toBeVisible();
+  await waitFor(() => expect(table.getByText("Main store → Shop floor")).toBeVisible());
+  await user.click(table.getByText("ST-000004"));
+  expect(open).toHaveBeenCalledWith("/inv/on-the-way/t1");
+});
+
+it("receives a part, with what is missing, and names the batches", async () => {
+  const user = userEvent.setup();
+  permissions = ["inv.receipts.edit"];
+  params = { id: "t1" };
+  answers({ ...lists, "GET /api/v1/inv/on-the-way/t1": onTheWay, [arrive]: { ...document, id: "a1" } });
+  show(<ArrivalScreen />);
+  const save = await screen.findByRole("button", { name: "Save arrival" });
+  expect(save).toBeDisabled(); // nothing typed
+  const box = (name: RegExp) => screen.getByRole("textbox", { name });
+  await user.type(box(/^Came in now: Printing paper/), "30");
+  await user.type(box(/^Missing now: Printing paper/), "11");
+  expect(screen.getByText("Only 40 to come")).toBeVisible();
+  await user.clear(box(/^Missing now: Printing paper/));
+  await user.type(box(/^Missing now: Printing paper/), "2");
+  await user.click(screen.getByRole("button", { name: "Choose the batches" }));
+  await user.type(box(/^Came in now: Milk B/), "4");
+  await user.type(box(/^Missing now: Milk B/), "1");
+  expect(box(/^Came in now: Milk$/)).toHaveValue("4");
+  await user.click(save);
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/inv/stock-documents/a1"));
+  expect(sent(arrive)).toMatchObject({
+    transferId: "t1",
+    warehouseCode: "SHOP",
+    lines: [
+      { itemCode: "PAPER", quantity: 30, missing: 2, batches: null },
+      { itemCode: "MILK", quantity: 4, missing: 1, batches: [{ batch: "B", quantity: 4, missing: 1 }] },
+    ],
+  });
+});
+
+it("turns everything back in one go; who may not receive only looks", async () => {
+  const user = userEvent.setup();
+  permissions = ["inv.receipts.edit"];
+  params = { id: "t1" };
+  answers({ ...lists, "GET /api/v1/inv/on-the-way/t1": onTheWay, [arrive]: { ...document, id: "a1" } });
+  const { unmount } = show(<ArrivalScreen />);
+  await user.click(await screen.findByRole("button", { name: "Everything came in" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: /Into warehouse/ }), "MAIN");
+  await user.click(screen.getByRole("button", { name: "Save arrival" }));
+  await waitFor(() => expect(open).toHaveBeenCalled());
+  expect(sent(arrive)).toMatchObject({
+    warehouseCode: "MAIN",
+    lines: [
+      { itemCode: "PAPER", quantity: 40, missing: 0, batches: null },
+      { itemCode: "MILK", quantity: 15, missing: 0, batches: null },
+    ],
+  });
+  unmount();
+  permissions = [];
+  show(<ArrivalScreen />);
+  expect(await screen.findByText("Printing paper")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Save arrival" })).toBeNull();
+});
+
+it("shows an arrival with what is missing and leads to its transfer; it is not corrected", async () => {
+  const user = userEvent.setup();
+  permissions = ["inv.receipts.edit", "inv.documents.approve"];
+  params = { id: "a1" };
+  const [line] = document.lines;
+  answers({
+    ...lists,
+    "GET /api/v1/inv/stock-documents/a1": {
+      ...document,
+      id: "a1",
+      number: "SA-000001",
+      kind: "Arrival",
+      transferId: "t1",
+      lines: [{ ...line, quantity: 30, missing: 2 }],
+    },
+  });
+  show(<StockDocumentScreen />);
+  expect(await screen.findByRole("columnheader", { name: /Missing/ })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Correct" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Goods on the way" }));
+  expect(open).toHaveBeenCalledWith("/inv/on-the-way/t1");
 });

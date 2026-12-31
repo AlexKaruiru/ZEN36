@@ -168,7 +168,7 @@ class InventoryApiTests extends ApiTest {
         // Every kind has its own permission.
         var service = context.getBean(StockService.class);
         var request = new CreateStockDocumentRequest(StockDocumentKind.Count, LocalDate.of(2026, 12, 7), "WH1", null, null, null, null,
-            List.of(new StockDocumentLineRequest("INK", BigDecimal.ONE, null, null)));
+            List.of(new StockDocumentLineRequest("INK", BigDecimal.ONE, null, null)), false);
         CurrentUser.set(new Caller("receiver", Set.of("inv.receipts.edit"), null, null));
         try {
             assertEquals("auth.permission_required", assertThrows(DomainException.class, () -> service.create(request)).error().code());

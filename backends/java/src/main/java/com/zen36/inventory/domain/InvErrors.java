@@ -90,6 +90,28 @@ public final class InvErrors {
 
     public static Error warehouseInactive(String code) { return Error.rule("inv.warehouse_inactive", "Warehouse " + code + " is inactive."); }
 
+    public static Error warehouseIsTransit(String code) {
+        return Error.rule("inv.warehouse_is_transit", code + " holds goods on the way between warehouses: it cannot be chosen or deactivated.");
+    }
+
+    public static final Error TRAVELS_INVALID = Error.validation("inv.travels_invalid", "Only a transfer can travel and be received on arrival.");
+
+    public static Error notTravelling(String number) { return Error.rule("inv.not_travelling", number + " has no goods on the way."); }
+
+    public static Error arrivalWarehouse(String from, String to) { return Error.rule("inv.arrival_warehouse", "These goods arrive in " + to + ", or go back to " + from + "."); }
+
+    public static Error arrivalTooEarly(String number, java.time.LocalDate sent) {
+        return Error.rule("inv.arrival_too_early", number + " left on " + sent + ": its goods cannot arrive before that.");
+    }
+
+    public static final Error ARRIVAL_INVALID = Error.validation("inv.arrival_invalid",
+        "Give each item once with what came in, what is missing or both: 0 or more, with at most 4 decimals. Batches add up to their item.");
+
+    public static Error arrivalTooMuch(String item, java.math.BigDecimal left) {
+        return Error.rule("inv.arrival_too_much", "Item " + item + ": only " + (left.signum() == 0 ? "0" : left.stripTrailingZeros().toPlainString())
+            + " is still on the way. Enter what is over with a stock count.");
+    }
+
     public static Error warehouseHasStock(String code) { return Error.rule("inv.warehouse_has_stock", "Warehouse " + code + " has stock and cannot be deactivated."); }
 
     public static Error documentNotFound(UUID id) { return Error.notFound("inv.document_not_found", "Stock document " + id + " was not found."); }

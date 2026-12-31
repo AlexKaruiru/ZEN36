@@ -14,6 +14,7 @@ internal sealed class WarehouseConfiguration : IEntityTypeConfiguration<Warehous
         b.Property(x => x.Code).HasMaxLength(30).IsRequired();
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.HasIndex(x => x.Code).IsUnique();
+        b.HasIndex(x => x.IsTransit).IsUnique().HasFilter("is_transit");
     }
 }
 
@@ -135,6 +136,7 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         {
             t.HasCheckConstraint("ck_stock_documents_transfer", "(kind = 'Transfer') = (to_warehouse_id IS NOT NULL) AND (to_warehouse_id IS NULL OR to_warehouse_id <> warehouse_id)");
             t.HasCheckConstraint("ck_stock_documents_contra", "(kind IN ('Receipt', 'Issue', 'CostChange')) = (contra_account_code IS NOT NULL)");
+            t.HasCheckConstraint("ck_stock_documents_transit", "(transit_warehouse_id IS NULL OR kind IN ('Transfer', 'Arrival')) AND (kind <> 'Arrival' OR (transit_warehouse_id IS NOT NULL AND reverses_id IS NOT NULL))");
             t.HasCheckConstraint("ck_stock_documents_posted", "posted_at IS NULL OR total_value IS NOT NULL");
         });
         b.HasKey(x => x.Id);
@@ -148,6 +150,7 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         b.Property(x => x.TotalValue).HasPrecision(19, 4);
         b.Property(x => x.PostingError).HasMaxLength(StockDocument.PostingErrorMaxLength);
         b.Ignore(x => x.IsPosted);
+        b.Ignore(x => x.Travels);
         b.Ignore(x => x.ReadyToPost);
         b.Ignore(x => x.RecordType);
         b.Property(x => x.SourceKey).HasMaxLength(100);
@@ -160,6 +163,8 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         b.HasIndex(x => new { x.Kind, x.Date });
         b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.ToWarehouseId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.TransitWarehouseId).HasFilter("transit_warehouse_id IS NOT NULL");
+        b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.TransitWarehouseId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.DocumentId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -170,13 +175,14 @@ internal sealed class StockDocumentLineConfiguration : IEntityTypeConfiguration<
     public void Configure(EntityTypeBuilder<StockDocumentLine> b)
     {
         b.ToTable("stock_document_lines", t => t.HasCheckConstraint(
-            "ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0) AND (added_cost IS NULL OR added_cost >= 0)"));
+            "ck_stock_document_lines_amounts", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (value IS NULL OR value >= 0) AND (added_cost IS NULL OR added_cost >= 0) AND missing >= 0"));
         b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: lines added to a saved parent are inserts
         b.HasKey(x => x.Id);
         b.Property(x => x.ItemCode).HasMaxLength(30).IsRequired();
         b.Property(x => x.Quantity).HasPrecision(19, 4);
         b.Property(x => x.UnitCost).HasPrecision(19, 6);
         b.Property(x => x.AddedCost).HasPrecision(19, 4);
+        b.Property(x => x.Missing).HasPrecision(19, 4);
         b.Property(x => x.QuantityChange).HasPrecision(19, 4);
         b.Property(x => x.Value).HasPrecision(19, 4);
         b.HasIndex(x => new { x.DocumentId, x.ItemId }).IsUnique();
@@ -191,11 +197,12 @@ internal sealed class StockDocumentLineBatchConfiguration : IEntityTypeConfigura
 {
     public void Configure(EntityTypeBuilder<StockDocumentLineBatch> b)
     {
-        b.ToTable("stock_document_line_batches", t => t.HasCheckConstraint("ck_stock_document_line_batches_quantity", "quantity >= 0"));
+        b.ToTable("stock_document_line_batches", t => t.HasCheckConstraint("ck_stock_document_line_batches_quantity", "quantity >= 0 AND missing >= 0"));
         b.Property(x => x.Id).ValueGeneratedNever();
         b.HasKey(x => x.Id);
         b.Property(x => x.Code).HasMaxLength(StockBatch.CodeMaxLength).IsRequired();
         b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.Property(x => x.Missing).HasPrecision(19, 4);
         b.HasIndex(x => new { x.LineId, x.Code }).IsUnique();
     }
 }

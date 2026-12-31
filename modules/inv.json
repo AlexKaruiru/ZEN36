@@ -11,6 +11,7 @@
     { "id": "inv.offers", "label": "menu.inv.offers", "route": "/inv/offers" },
     { "id": "inv.warehouses", "label": "menu.inv.warehouses", "route": "/inv/warehouses" },
     { "id": "inv.documents", "label": "menu.inv.documents", "route": "/inv/stock-documents" },
+    { "id": "inv.on-the-way", "label": "menu.inv.onTheWay", "route": "/inv/on-the-way" },
     { "id": "inv.balances", "label": "menu.inv.balances", "route": "/inv/balances" },
     { "id": "inv.batches", "label": "menu.inv.batches", "route": "/inv/batches" },
     { "id": "inv.reorder", "label": "menu.inv.reorder", "route": "/inv/reorder" }

@@ -56,6 +56,10 @@ public class StockDocument extends ApprovableEntity {
     @Column(name = "to_warehouse_code", length = 30)
     private String toWarehouseCode;
 
+    /** Set for a transfer whose goods travel, and for its arrivals: where they are kept in between. */
+    @Column(name = "transit_warehouse_id")
+    private UUID transitWarehouseId;
+
     @Column(name = "contra_account_code", length = 20)
     private String contraAccountCode;
 
@@ -91,7 +95,7 @@ public class StockDocument extends ApprovableEntity {
     @Column(name = "party", length = 200)
     private String party;
 
-    /** The earlier document whose goods come back or go back. */
+    /** The earlier document whose goods come back or go back; for an arrival the transfer. */
     @Column(name = "reverses_id")
     private UUID reversesId;
 
@@ -134,7 +138,61 @@ public class StockDocument extends ApprovableEntity {
         return document;
     }
 
+    /** Only a transfer. Its goods are kept there until they are received on arrival. */
+    public void travelThrough(Warehouse transit) {
+        if (kind != StockDocumentKind.Transfer) {
+            throw InvErrors.TRAVELS_INVALID.toException();
+        }
+        transitWarehouseId = transit.getId();
+    }
+
+    /** Goods of a transfer come in. They may come in parts, and go back to where they left. left: what no other arrival has, waiting ones included. */
+    public static StockDocument arrive(String number, LocalDate date, StockDocument transfer, Warehouse warehouse, String notes, List<OnTheWay> left, List<OnTheWay.Line> lines) {
+        if (!transfer.isTravels() || !transfer.isPosted()) {
+            throw InvErrors.notTravelling(transfer.number).toException();
+        }
+        if (!warehouse.getId().equals(transfer.toWarehouseId) && !warehouse.getId().equals(transfer.warehouseId)) {
+            throw InvErrors.arrivalWarehouse(transfer.warehouseCode, transfer.toWarehouseCode).toException();
+        }
+        if (!warehouse.isActive()) {
+            throw InvErrors.warehouseInactive(warehouse.getCode()).toException();
+        }
+        if (date.isBefore(transfer.date)) {
+            throw InvErrors.arrivalTooEarly(transfer.number, transfer.date).toException();
+        }
+        if (longer(clean(notes), 500)) {
+            throw InvErrors.REFERENCE_TOO_LONG.toException();
+        }
+        if (lines.isEmpty() || lines.size() > MAX_LINES || lines.stream().map(OnTheWay.Line::itemCode).distinct().count() != lines.size()) {
+            throw InvErrors.LINES_REQUIRED.toException();
+        }
+        var arrival = new StockDocument();
+        arrival.number = number;
+        arrival.kind = StockDocumentKind.Arrival;
+        arrival.date = date;
+        arrival.warehouseId = warehouse.getId();
+        arrival.warehouseCode = warehouse.getCode();
+        arrival.transitWarehouseId = transfer.transitWarehouseId;
+        arrival.reference = transfer.number;
+        arrival.notes = clean(notes);
+        arrival.reversesId = transfer.getId();
+        for (var line : lines) {
+            if (line.quantity().signum() < 0 || line.missing().signum() < 0 || line.gone().signum() == 0 || !fits(line.quantity(), 4) || !fits(line.missing(), 4)) {
+                throw InvErrors.ARRIVAL_INVALID.toException();
+            }
+            var from = left.stream().filter(l -> l.itemCode().equals(line.itemCode())).findFirst().orElse(null);
+            if (from == null || line.gone().compareTo(from.quantity()) > 0) {
+                throw InvErrors.arrivalTooMuch(line.itemCode(), from == null ? BigDecimal.ZERO : from.quantity()).toException();
+            }
+            arrival.lines.add(new StockDocumentLine(arrival, from, line));
+        }
+        return arrival;
+    }
+
     private static void checkWarehouses(StockDocumentKind kind, Warehouse warehouse, Warehouse to) {
+        if (warehouse.isTransit() || to != null && to.isTransit()) {
+            throw InvErrors.warehouseIsTransit(warehouse.isTransit() ? warehouse.getCode() : to.getCode()).toException();
+        }
         if (!warehouse.isActive()) {
             throw InvErrors.warehouseInactive(warehouse.getCode()).toException();
         }
@@ -187,6 +245,7 @@ public class StockDocument extends ApprovableEntity {
         warehouseCode = copy.warehouseCode;
         toWarehouseId = copy.toWarehouseId;
         toWarehouseCode = copy.toWarehouseCode;
+        transitWarehouseId = copy.transitWarehouseId;
         contraAccountCode = copy.contraAccountCode;
         reference = copy.reference;
         notes = copy.notes;
@@ -209,6 +268,14 @@ public class StockDocument extends ApprovableEntity {
     public String getParty() { return party; }
 
     public UUID getReversesId() { return reversesId; }
+
+    /** A transfer that is received on arrival. */
+    public boolean isTravels() { return kind == StockDocumentKind.Transfer && transitWarehouseId != null; }
+
+    public UUID getTransitWarehouseId() { return transitWarehouseId; }
+
+    /** Where a transfer puts the goods first. */
+    UUID transferTarget() { return transitWarehouseId != null ? transitWarehouseId : toWarehouseId; }
 
     public boolean isPosted() { return postedAt != null; }
 

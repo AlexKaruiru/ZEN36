@@ -19,6 +19,9 @@ public enum StockDocumentKind
 
     /// <summary>Costs added to goods received earlier (landed cost); no quantity moves. Made only by another module.</summary>
     CostChange,
+
+    /// <summary>Goods of a transfer that travels come in; what is missing is written off to the item's adjustment account.</summary>
+    Arrival,
 }
 
 /// <summary>
@@ -51,6 +54,9 @@ public sealed class StockDocument : ApprovableEntity
 
     public string? ToWarehouseCode { get; private set; }
 
+    /// <summary>Set for a transfer whose goods travel, and for its arrivals: where they are kept in between.</summary>
+    public Guid? TransitWarehouseId { get; private set; }
+
     public string? ContraAccountCode { get; private set; }
 
     public string? Reference { get; private set; }
@@ -70,7 +76,7 @@ public sealed class StockDocument : ApprovableEntity
     /// <summary>Customer it went to or supplier it came from, when another module moved the stock: what a recall asks for.</summary>
     public string? Party { get; private set; }
 
-    /// <summary>The earlier document whose goods come back or go back.</summary>
+    /// <summary>The earlier document whose goods come back or go back; for an arrival the transfer.</summary>
     public Guid? ReversesId { get; private set; }
 
     /// <summary>Set when another module created it (e.g. "proc:grn:&lt;id&gt;"); unique, so a retry finds it.</summary>
@@ -82,6 +88,12 @@ public sealed class StockDocument : ApprovableEntity
     public IReadOnlyList<StockDocumentLine> Lines => _lines;
 
     public bool IsPosted => PostedAt is not null;
+
+    /// <summary>A transfer that is received on arrival.</summary>
+    public bool Travels => Kind == StockDocumentKind.Transfer && TransitWarehouseId is not null;
+
+    /// <summary>Where a transfer puts the goods first.</summary>
+    internal Guid? TransferTargetId => TransitWarehouseId ?? ToWarehouseId;
 
     public bool ReadyToPost => Status == ApprovalStatus.Approved && !IsPosted;
 
@@ -95,13 +107,24 @@ public sealed class StockDocument : ApprovableEntity
         StockDocumentKind.Issue => "SI",
         StockDocumentKind.Transfer => "ST",
         StockDocumentKind.CostChange => "SV",
+        StockDocumentKind.Arrival => "SA",
         _ => "SC",
     };
 
     public static Result<StockDocument> Create(
         string number, StockDocumentKind kind, DateOnly date, Warehouse warehouse, Warehouse? toWarehouse, string? contraAccount,
-        string? reference, string? notes, IReadOnlyList<StockLineSpec> lines, bool sendsBack = false)
+        string? reference, string? notes, IReadOnlyList<StockLineSpec> lines, bool sendsBack = false, Warehouse? transit = null)
     {
+        if (warehouse.IsTransit || toWarehouse is { IsTransit: true })
+        {
+            return InvErrors.WarehouseIsTransit(warehouse.IsTransit ? warehouse.Code : toWarehouse!.Code);
+        }
+
+        if (transit is not null && kind != StockDocumentKind.Transfer)
+        {
+            return InvErrors.TravelsInvalid;
+        }
+
         if (!warehouse.IsActive)
         {
             return InvErrors.WarehouseInactive(warehouse.Code);
@@ -149,6 +172,7 @@ public sealed class StockDocument : ApprovableEntity
             WarehouseCode = warehouse.Code,
             ToWarehouseId = toWarehouse?.Id,
             ToWarehouseCode = toWarehouse?.Code,
+            TransitWarehouseId = transit?.Id,
             ContraAccountCode = needsContra ? contraAccount!.Trim() : null,
             Reference = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim(),
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
@@ -199,6 +223,80 @@ public sealed class StockDocument : ApprovableEntity
         return document;
     }
 
+    /// <summary>Goods of a transfer come in. They may come in parts, and go back to where they left.</summary>
+    /// <param name="left">What no other arrival has, waiting ones included.</param>
+    public static Result<StockDocument> Arrive(
+        string number, DateOnly date, StockDocument transfer, Warehouse warehouse, string? notes, IReadOnlyList<OnTheWay> left, IReadOnlyList<ArrivalLineSpec> lines)
+    {
+        if (!transfer.Travels || !transfer.IsPosted)
+        {
+            return InvErrors.NotTravelling(transfer.Number);
+        }
+
+        if (warehouse.Id != transfer.ToWarehouseId && warehouse.Id != transfer.WarehouseId)
+        {
+            return InvErrors.ArrivalWarehouse(transfer.WarehouseCode, transfer.ToWarehouseCode!);
+        }
+
+        if (!warehouse.IsActive)
+        {
+            return InvErrors.WarehouseInactive(warehouse.Code);
+        }
+
+        if (date < transfer.Date)
+        {
+            return InvErrors.ArrivalTooEarly(transfer.Number, transfer.Date);
+        }
+
+        if (notes?.Trim().Length > 500)
+        {
+            return InvErrors.ReferenceTooLong;
+        }
+
+        if (lines.Count is 0 or > MaxLines || lines.Select(l => l.ItemCode).Distinct().Count() != lines.Count)
+        {
+            return InvErrors.LinesRequired;
+        }
+
+        var arrival = new StockDocument
+        {
+            Number = number,
+            Kind = StockDocumentKind.Arrival,
+            Date = date,
+            WarehouseId = warehouse.Id,
+            WarehouseCode = warehouse.Code,
+            TransitWarehouseId = transfer.TransitWarehouseId,
+            Reference = transfer.Number,
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+            ReversesId = transfer.Id,
+        };
+        foreach (var line in lines)
+        {
+            if (!Fits(line.Quantity) || !Fits(line.Missing) || line.Quantity + line.Missing == 0)
+            {
+                return InvErrors.ArrivalInvalid;
+            }
+
+            var from = left.FirstOrDefault(l => l.ItemCode == line.ItemCode);
+            if (from is null || line.Quantity + line.Missing > from.Quantity)
+            {
+                return InvErrors.ArrivalTooMuch(line.ItemCode, from?.Quantity ?? 0);
+            }
+
+            var batches = from.BatchesOf(line);
+            if (batches.IsFailure)
+            {
+                return batches.Error;
+            }
+
+            arrival._lines.Add(new StockDocumentLine(arrival.Id, from, line, batches.Value));
+        }
+
+        return arrival;
+    }
+
+    private static bool Fits(decimal quantity) => quantity >= 0 && decimal.Round(quantity, 4) == quantity;
+
     /// <summary>Takes over everything but the number and the kind from a freshly checked copy, while this one still waits for approval.</summary>
     public Result Correct(StockDocument copy)
     {
@@ -218,6 +316,7 @@ public sealed class StockDocument : ApprovableEntity
         WarehouseCode = copy.WarehouseCode;
         ToWarehouseId = copy.ToWarehouseId;
         ToWarehouseCode = copy.ToWarehouseCode;
+        TransitWarehouseId = copy.TransitWarehouseId;
         ContraAccountCode = copy.ContraAccountCode;
         Reference = copy.Reference;
         Notes = copy.Notes;
@@ -273,6 +372,16 @@ public sealed class StockDocumentLine : Entity
         _batches.AddRange(batches.Select(b => new StockDocumentLineBatch(Id, b)));
     }
 
+    internal StockDocumentLine(Guid documentId, OnTheWay from, ArrivalLineSpec line, IReadOnlyList<ArrivalBatch> batches)
+    {
+        DocumentId = documentId;
+        ItemId = from.ItemId;
+        ItemCode = from.ItemCode;
+        Quantity = line.Quantity;
+        Missing = line.Missing;
+        _batches.AddRange(batches.Select(b => new StockDocumentLineBatch(Id, new BatchQuantity(b.Code, b.ExpiryDate, b.Quantity), b.Missing)));
+    }
+
     internal void MoveTo(Guid documentId) => DocumentId = documentId;
 
     public Guid DocumentId { get; private set; }
@@ -284,6 +393,9 @@ public sealed class StockDocumentLine : Entity
     /// <summary>Moved quantity; for a count, the counted quantity.</summary>
     public decimal Quantity { get; private set; }
 
+    /// <summary>Arrival: left with the transfer and will not come any more.</summary>
+    public decimal Missing { get; private set; }
+
     /// <summary>For an issue only when goods go back to a supplier: what the supplier charged. They leave at average cost.</summary>
     public decimal? UnitCost { get; private set; }
 
@@ -293,7 +405,7 @@ public sealed class StockDocumentLine : Entity
     /// <summary>Signed change in the (source) warehouse; set when posted. For a count: counted minus on hand.</summary>
     public decimal? QuantityChange { get; private set; }
 
-    /// <summary>Value moved, unsigned; set when posted.</summary>
+    /// <summary>Value moved, unsigned; set when posted. For an arrival with that of what is missing.</summary>
     public decimal? Value { get; private set; }
 
     /// <summary>As entered; filled in when posted if what expires first was taken.</summary>
@@ -312,7 +424,8 @@ public sealed class StockDocumentLineBatch : Entity
 {
     private StockDocumentLineBatch() { } // EF Core
 
-    internal StockDocumentLineBatch(Guid lineId, BatchQuantity batch) => (LineId, Code, ExpiryDate, Quantity) = (lineId, batch.Code, batch.ExpiryDate, batch.Quantity);
+    internal StockDocumentLineBatch(Guid lineId, BatchQuantity batch, decimal missing = 0) =>
+        (LineId, Code, ExpiryDate, Quantity, Missing) = (lineId, batch.Code, batch.ExpiryDate, batch.Quantity, missing);
 
     public Guid LineId { get; private set; }
 
@@ -321,6 +434,9 @@ public sealed class StockDocumentLineBatch : Entity
     public DateOnly? ExpiryDate { get; private set; }
 
     public decimal Quantity { get; private set; }
+
+    /// <summary>Arrival: of this batch, will not come any more.</summary>
+    public decimal Missing { get; private set; }
 
     public BatchQuantity ToQuantity() => new(Code, ExpiryDate, Quantity);
 }

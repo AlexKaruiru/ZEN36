@@ -149,6 +149,17 @@ public sealed class BatchPlan
         foreach (var line in document.Lines)
         {
             var item = items[line.ItemId];
+            if (document.Kind == StockDocumentKind.Arrival)
+            {
+                var arrived = plan.Arrive(line, item);
+                if (arrived.IsFailure)
+                {
+                    return arrived.Error;
+                }
+
+                continue;
+            }
+
             // Again: the item may have been switched to batches, or back, since the document was entered.
             var given = BatchRules.Check(document.Kind, document.Date, item, line.Quantity, line.Batches.Select(b => b.ToQuantity()).ToList(), document.ReversesId is not null);
             if (given.IsFailure)
@@ -227,6 +238,27 @@ public sealed class BatchPlan
         }
     }
 
+    private Result Arrive(StockDocumentLine line, Item item)
+    {
+        foreach (var one in line.Batches)
+        {
+            var batch = _batches.GetValueOrDefault((item.Id, one.Code));
+            var held = batch is null ? 0 : _balances.GetValueOrDefault((batch.Id, _document.TransitWarehouseId!.Value))?.Quantity ?? 0;
+            if (held < one.Quantity + one.Missing)
+            {
+                return InvErrors.ArrivalTooMuch($"{item.Code} batch {one.Code}", held);
+            }
+
+            _moves.Add((batch!, _document.TransitWarehouseId!.Value, -(one.Quantity + one.Missing)));
+            if (one.Quantity > 0)
+            {
+                _moves.Add((batch!, _document.WarehouseId, one.Quantity));
+            }
+        }
+
+        return Result.Success();
+    }
+
     private Result Take(StockDocumentLine line, Item item, IReadOnlyList<BatchQuantity> given)
     {
         if (given.Count == 0)
@@ -269,7 +301,7 @@ public sealed class BatchPlan
     private void Out(StockBatch batch, decimal quantity)
     {
         _moves.Add((batch, _document.WarehouseId, -quantity));
-        if (_document.ToWarehouseId is { } to)
+        if (_document.TransferTargetId is { } to)
         {
             _moves.Add((batch, to, quantity));
         }

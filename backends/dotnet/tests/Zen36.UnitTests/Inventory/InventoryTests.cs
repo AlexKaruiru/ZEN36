@@ -31,7 +31,7 @@ public sealed class InventoryTests
     }
 
     private StockService Stock => new(
-        store, store, [], store, store, ledger, ledger, store, new User("checker"), new Clock(), policy, new Options(), new CreateStockDocumentRequestValidator());
+        store, store, [], store, store, ledger, ledger, store, new User("checker"), new Clock(), policy, new Options(), new CreateStockDocumentRequestValidator(), new CreateArrivalRequestValidator());
 
     private static CreateStockDocumentRequest Doc(StockDocumentKind kind, decimal quantity, decimal? unitCost = null, string? contra = null, string? to = null, int day = 0) =>
         new(kind, Day.AddDays(day), "MAIN", to, contra, null, null, [new StockDocumentLineRequest("paper", quantity, unitCost)]);
@@ -105,6 +105,34 @@ public sealed class InventoryTests
         Assert.Single(ledger.Calls); // only the receipt
         Assert.Equal((6m, 15m), (Balance().Quantity, Balance().Value));
         Assert.Equal((4m, 10m), (Balance("SHOP").Quantity, Balance("SHOP").Value));
+    }
+
+    [Fact]
+    public async Task Goods_on_the_way_keep_the_value_they_left_with_and_what_is_missing_is_written_off()
+    {
+        await PostedAsync(Doc(StockDocumentKind.Receipt, 3m, 10m, "2100"));
+        var cheap = await PostedAsync(Doc(StockDocumentKind.Transfer, 3m, to: "SHOP") with { Travels = true });
+        await PostedAsync(Doc(StockDocumentKind.Receipt, 3m, 20m, "2100"));
+        var dear = await PostedAsync(Doc(StockDocumentKind.Transfer, 3m, to: "SHOP") with { Travels = true });
+        Assert.Equal(6m, Balance("IN-TRANSIT").Quantity);
+        Assert.DoesNotContain(store.Balances, b => b.WarehouseId == store.Warehouses.Single(w => w.Code == "SHOP").Id);
+
+        async Task<Result<StockDocumentDto>> Arrive(StockDocumentDto transfer, decimal quantity, decimal missing) =>
+            await Stock.ArriveAsync(new CreateArrivalRequest(transfer.Id, Day, null, null, [new ArrivalLineRequest("paper", quantity, missing)]), CancellationToken.None);
+
+        Assert.Equal(60m, (await Arrive(dear, 3m, 0m)).Value.TotalValue); // not the average of what is on the way
+        Assert.Equal((3m, 60m), (Balance("SHOP").Quantity, Balance("SHOP").Value));
+
+        var journals = ledger.Calls.Count;
+        Assert.Null((await Arrive(cheap, 1m, 0m)).Value.JournalId);
+        Assert.Equal("inv.arrival_too_much", (await Arrive(cheap, 1m, 2m)).Error.Code);
+        Assert.Equal("inv.arrival_invalid", (await Arrive(cheap, 0m, 0m)).Error.Code);
+        Assert.Equal(20m, (await Arrive(cheap, 1m, 1m)).Value.TotalValue);
+        Assert.Equal(journals + 1, ledger.Calls.Count);
+        Assert.Equal([("5900", 10m, 0m), ("1400", 0m, 10m)], ledger.Calls[^1].Lines.Select(l => (l.AccountCode, l.Debit, l.Credit)));
+        Assert.Equal((0m, 0m), (Balance("IN-TRANSIT").Quantity, Balance("IN-TRANSIT").Value));
+        Assert.Equal((5m, 80m), (Balance("SHOP").Quantity, Balance("SHOP").Value));
+        Assert.Equal("inv.warehouse_is_transit", (await Stock.CreateAsync(Doc(StockDocumentKind.Transfer, 1m, to: "IN-TRANSIT"), CancellationToken.None)).Error.Code);
     }
 
     [Fact]
@@ -295,6 +323,11 @@ public sealed class InventoryTests
 
         Task<Warehouse?> IWarehouseRepository.GetAsync(string code, bool track, CancellationToken cancellationToken) => Task.FromResult(Warehouses.SingleOrDefault(w => w.Code == code));
 
+        public Task<Warehouse?> GetTransitAsync(CancellationToken cancellationToken) => Task.FromResult(Warehouses.SingleOrDefault(w => w.IsTransit));
+
+        public Task<IReadOnlyList<StockDocument>> ListTravellingAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StockDocument>>(Documents.Where(d => d.Travels && d.IsPosted).ToList());
+
         Task<bool> IWarehouseRepository.HasStockAsync(Guid warehouseId, CancellationToken cancellationToken) => Task.FromResult(Balances.Any(b => b.WarehouseId == warehouseId && b.Quantity != 0));
 
         public void Add(Warehouse warehouse) => Warehouses.Add(warehouse);
@@ -335,7 +368,8 @@ public sealed class InventoryTests
         public Task<IReadOnlyList<BatchBalance>> GetBatchBalancesAsync(IReadOnlyCollection<Guid> batchIds, IReadOnlyCollection<Guid> warehouseIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<BatchBalance>>([]);
 
-        public Task<IReadOnlyList<StockDocument>> GetReversalsAsync(Guid documentId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<StockDocument>>([]);
+        public Task<IReadOnlyList<StockDocument>> GetReversalsAsync(Guid documentId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StockDocument>>(Documents.Where(d => d.ReversesId == documentId).ToList());
 
         public void Add(StockBatch batch) => throw new NotSupportedException();
 

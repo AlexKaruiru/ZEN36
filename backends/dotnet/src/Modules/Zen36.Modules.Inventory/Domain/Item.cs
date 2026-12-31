@@ -31,6 +31,11 @@ public sealed class Warehouse : AuditableEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>Not a place: holds what left one warehouse and did not arrive at the other yet. The system makes it, once, and nobody can name it in a document.</summary>
+    public bool IsTransit { get; private set; }
+
+    public static Warehouse Transit(string code) => new() { Code = code, Name = "On the way", IsTransit = true };
+
     public static Result<Warehouse> Create(string code, string name)
     {
         var normalized = Codes.Normalize(code);
@@ -50,6 +55,11 @@ public sealed class Warehouse : AuditableEntity
         if (!Codes.NameOk(name))
         {
             return InvErrors.NameRequired;
+        }
+
+        if (IsTransit && !isActive)
+        {
+            return InvErrors.WarehouseIsTransit(Code);
         }
 
         Name = name.Trim();

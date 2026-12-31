@@ -43,8 +43,8 @@ public final class StockPlan {
     /** Net per account: positive is a debit. */
     private final Map<String, BigDecimal> accounts = new TreeMap<>();
 
-    /** balances: of these items in the document's warehouses; new ones are added to it when the plan is applied. */
-    public StockPlan(StockDocument document, Map<UUID, ItemAccounts> items, Map<Place, StockBalance> balances, int decimals) {
+    /** balances: of these items in the document's warehouses; new ones are added to it when the plan is applied. onTheWay: for an arrival, what is there to come in. */
+    public StockPlan(StockDocument document, Map<UUID, ItemAccounts> items, Map<Place, StockBalance> balances, int decimals, List<OnTheWay> onTheWay) {
         this.document = document;
         this.balances = balances;
         this.decimals = decimals;
@@ -60,6 +60,7 @@ public final class StockPlan {
                 case Transfer -> transfer(line, item, held);
                 case Count -> count(line, item, held);
                 case CostChange -> addCost(line, item, held);
+                case Arrival -> arrive(line, item, onTheWay.stream().filter(l -> l.itemId().equals(item.id())).findFirst().orElse(null));
             }
         }
     }
@@ -115,10 +116,28 @@ public final class StockPlan {
     }
 
     private void transfer(StockDocumentLine line, ItemAccounts item, StockBalance held) {
-        heldAt(item, document.getToWarehouseId(), document.getToWarehouseCode()); // for its date
+        if (!document.isTravels()) {
+            heldAt(item, document.getToWarehouseId(), document.getToWarehouseCode()); // for its date
+        }
         var value = outValue(item, held, line.getQuantity());
         move(line, item, line.getQuantity().negate(), value);
-        changes.add(new Change(new Place(item.id(), document.getToWarehouseId()), line.getQuantity(), value));
+        changes.add(new Change(new Place(item.id(), document.transferTarget()), line.getQuantity(), value));
+    }
+
+    private void arrive(StockDocumentLine line, ItemAccounts item, OnTheWay left) {
+        var gone = line.getQuantity().add(line.getMissing());
+        if (left == null || gone.compareTo(left.quantity()) > 0) { // another arrival was posted since
+            throw InvErrors.arrivalTooMuch(item.code(), left == null ? ZERO : left.quantity()).toException();
+        }
+        var value = share(left.value(), gone, left.quantity());
+        var lost = share(value, line.getMissing(), gone);
+        lines.put(line.getId(), new Posted(line.getQuantity(), value));
+        changes.add(new Change(new Place(item.id(), document.getTransitWarehouseId()), gone.negate(), value.negate()));
+        if (line.getQuantity().signum() > 0) {
+            changes.add(new Change(new Place(item.id(), document.getWarehouseId()), line.getQuantity(), value.subtract(lost)));
+        }
+        post(item.adjustmentAccount(), lost);
+        post(item.inventoryAccount(), lost.negate());
     }
 
     private void count(StockDocumentLine line, ItemAccounts item, StockBalance held) {
@@ -170,12 +189,15 @@ public final class StockPlan {
     }
 
     private BigDecimal outValue(ItemAccounts item, StockBalance held, BigDecimal quantity) {
-        var left = held.getQuantity().compareTo(quantity);
-        if (left < 0) {
+        if (held.getQuantity().compareTo(quantity) < 0) {
             throw InvErrors.insufficientStock(item.code(), document.getWarehouseCode(), held.getQuantity(), quantity).toException();
         }
-        // Taking everything takes all the value, so no rounding crumbs are left behind.
-        return left == 0 ? held.getValue() : held.getValue().min(round(held.getValue().multiply(quantity).divide(held.getQuantity(), MathContext.DECIMAL128)));
+        return share(held.getValue(), quantity, held.getQuantity());
+    }
+
+    /** Taking everything takes all the value, so no rounding crumbs are left behind. */
+    private BigDecimal share(BigDecimal value, BigDecimal part, BigDecimal whole) {
+        return part.compareTo(whole) == 0 ? value : value.min(round(value.multiply(part).divide(whole, MathContext.DECIMAL128)));
     }
 
     private BigDecimal round(BigDecimal amount) { return amount.setScale(decimals, RoundingMode.HALF_UP); }

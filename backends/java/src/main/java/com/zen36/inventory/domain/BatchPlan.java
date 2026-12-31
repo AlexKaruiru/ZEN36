@@ -42,6 +42,10 @@ public final class BatchPlan {
         held.forEach(b -> balances.put(new Place(b.getBatchId(), b.getWarehouseId()), b));
         for (var line : document.getLines()) {
             var item = items.get(line.getItemId());
+            if (document.getKind() == StockDocumentKind.Arrival) {
+                arrive(line, item);
+                continue;
+            }
             // Again: the item may have been switched to batches, or back, since the document was entered.
             var given = BatchRules.check(document.getKind(), document.getDate(), item.code(), item.tracksBatches(), line.getQuantity(), line.batches(), document.getReversesId() != null);
             if (item.tracksBatches() && document.getKind() != StockDocumentKind.CostChange) {
@@ -50,7 +54,7 @@ public final class BatchPlan {
                     case Receipt -> given.forEach(b -> moves.add(new Move(batch(item, b), document.getWarehouseId(), b.quantity())));
                     case Count -> count(item, given);
                     case Issue, Transfer -> take(line, item, given);
-                    case CostChange -> { }
+                    case CostChange, Arrival -> { }
                 }
             }
         }
@@ -79,6 +83,21 @@ public final class BatchPlan {
                 moves.add(new Move(batch, document.getWarehouseId(), difference));
             }
         });
+    }
+
+    private void arrive(StockDocumentLine line, ItemAccounts item) {
+        for (var one : line.arrived()) {
+            var batch = batches.get(new Key(item.id(), one.code()));
+            var balance = batch == null ? null : balances.get(new Place(batch.getId(), document.getTransitWarehouseId()));
+            var held = balance == null ? ZERO : balance.getQuantity();
+            if (held.compareTo(one.gone()) < 0) {
+                throw InvErrors.arrivalTooMuch(item.code() + " batch " + one.code(), held).toException();
+            }
+            moves.add(new Move(batch, document.getTransitWarehouseId(), one.gone().negate()));
+            if (one.quantity().signum() > 0) {
+                moves.add(new Move(batch, document.getWarehouseId(), one.quantity()));
+            }
+        }
     }
 
     private void take(StockDocumentLine line, ItemAccounts item, List<BatchQuantity> given) {
@@ -116,8 +135,8 @@ public final class BatchPlan {
 
     private void out(StockBatch batch, BigDecimal quantity) {
         moves.add(new Move(batch, document.getWarehouseId(), quantity.negate()));
-        if (document.getToWarehouseId() != null) {
-            moves.add(new Move(batch, document.getToWarehouseId(), quantity));
+        if (document.transferTarget() != null) {
+            moves.add(new Move(batch, document.transferTarget(), quantity));
         }
     }
 

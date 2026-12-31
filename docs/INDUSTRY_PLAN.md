@@ -60,7 +60,7 @@ No new module at first: this is Sales, Procurement and Inventory at full strengt
 | ID | What | Size |
 |---|---|---|
 | WD-01 | Done 2026-12-31. Import file: order, shipment, documents, clearing costs, arrival, landed cost per item | M |
-| WD-02 | Goods on the way: stock in transit between branches, received with differences | M |
+| WD-02 | Done 2026-12-31. Goods on the way: stock in transit between branches, received with differences | M |
 | WD-03 | Van sales: load a van, sell and collect on the route, return and settle at night. Works on a phone, without a signal | L |
 | WD-04 | Routes and customer visits, order taking by the sales person | M |
 | WD-05 | Margin per customer, item and sales person; commission | M |

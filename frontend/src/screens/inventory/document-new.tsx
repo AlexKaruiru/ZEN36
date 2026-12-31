@@ -6,7 +6,7 @@ import { useDocumentForm } from "@/components/documents/correct";
 import { StockAccountSelect, useBalances, WarehouseSelect } from "@/components/inventory/pickers";
 import { ProblemMessage } from "@/components/problem-message";
 import { QueryState } from "@/components/query-state";
-import { Button, Card, CardBody, CardFooter, Field, Input } from "@/components/ui";
+import { Button, Card, CardBody, CardFooter, Field, Input, Select } from "@/components/ui";
 import { useSubmit } from "@/components/use-submit";
 import { useScreenTab } from "@/components/workspace/workspace";
 import { type StockDocument, type StockKind, stockApi } from "@/lib/api/inventory/stock";
@@ -26,7 +26,10 @@ export function CorrectStockScreen() {
   const document = useQuery({ queryKey: ["inv", "document", id], queryFn: () => stockApi.document(id) });
   return (
     <QueryState query={document}>
-      {(d) => d.kind !== "CostChange" && <NewStockDocument kind={d.kind} correcting={d} />}
+      {({ kind, ...d }) =>
+        kind !== "CostChange" &&
+        kind !== "Arrival" && <NewStockDocument kind={kind} correcting={{ ...d, kind }} />
+      }
     </QueryState>
   );
 }
@@ -38,6 +41,7 @@ const blank = () => ({
   accountCode: "",
   reference: "",
   notes: "",
+  travels: false,
 });
 
 const draftOf = (d: StockDocument): ReturnType<typeof blank> => ({
@@ -47,6 +51,7 @@ const draftOf = (d: StockDocument): ReturnType<typeof blank> => ({
   accountCode: d.contraAccountCode ?? "",
   reference: d.reference ?? "",
   notes: d.notes ?? "",
+  travels: d.travels,
 });
 const linesOf = (d: StockDocument) =>
   d.lines.map((l, i) => ({
@@ -89,6 +94,7 @@ function NewStockDocument({ kind, correcting }: { kind: StockKind; correcting?: 
       contraAccountCode: kind === "Receipt" || kind === "Issue" ? accountCode : null,
       reference: document.reference || null,
       notes: document.notes || null,
+      travels: kind === "Transfer" && document.travels,
       lines: lines.map((l) => ({
         itemCode: l.itemCode,
         quantity: parseAmount(l.quantity),
@@ -134,6 +140,20 @@ function NewStockDocument({ kind, correcting }: { kind: StockKind; correcting?: 
                     except={[warehouseCode]}
                     onChange={(next) => set({ toWarehouseCode: next })}
                   />
+                </Field>
+              )}
+              {kind === "Transfer" && (
+                <Field
+                  label={msg("way.when")}
+                  hint={msg(document.travels ? "way.when.laterHint" : "way.when.nowHint")}
+                >
+                  <Select
+                    value={document.travels ? "later" : "now"}
+                    onChange={(e) => set({ travels: e.target.value === "later" })}
+                  >
+                    <option value="now">{msg("way.when.now")}</option>
+                    <option value="later">{msg("way.when.later")}</option>
+                  </Select>
                 </Field>
               )}
               {(kind === "Receipt" || kind === "Issue") && (

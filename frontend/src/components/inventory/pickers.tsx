@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AccountCodeSelect } from "@/components/ledger/account-select";
 import { Combobox } from "@/components/ui";
-import { type BalanceFilter, type BatchFilter, stockApi } from "@/lib/api/inventory/stock";
+import { type BalanceFilter, type BatchFilter, stockApi, type Warehouse } from "@/lib/api/inventory/stock";
 import type { AccountType } from "@/lib/api/types";
 import { msg } from "@/lib/i18n/msg";
 
@@ -11,6 +11,10 @@ import { msg } from "@/lib/i18n/msg";
 export const useItems = () => useQuery({ queryKey: ["inv", "items"], queryFn: stockApi.items });
 export const useWarehouses = () =>
   useQuery({ queryKey: ["inv", "warehouses"], queryFn: stockApi.warehouses });
+const own = (all: Warehouse[]) => all.filter((w) => !w.isTransit);
+/** Without the one that holds goods on the way: that one is the system's. */
+export const useOwnWarehouses = () =>
+  useQuery({ queryKey: ["inv", "warehouses"], queryFn: stockApi.warehouses, select: own });
 export const useItemGroups = () => useQuery({ queryKey: ["inv", "groups"], queryFn: stockApi.groups });
 /** Names of accounts, for people who may not see the ledger (a storekeeper). */
 export const useStockAccounts = () => useQuery({ queryKey: ["inv", "accounts"], queryFn: stockApi.accounts });
@@ -35,7 +39,7 @@ interface PickerProps {
 
 /** `value` is the warehouse's code. */
 export function WarehouseSelect({ except = [], ...props }: PickerProps) {
-  const { data = [], isLoading } = useWarehouses();
+  const { data = [], isLoading } = useOwnWarehouses();
   return (
     <Combobox
       options={data

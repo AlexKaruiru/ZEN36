@@ -24,7 +24,8 @@ public sealed class StockPlan
             .Select(a => (a.Key, a.Value > 0 ? a.Value : 0m, a.Value < 0 ? -a.Value : 0m)).ToList();
 
     public static Result<StockPlan> Create(
-        StockDocument document, IReadOnlyDictionary<Guid, Item> items, IReadOnlyDictionary<(Guid Item, Guid Warehouse), StockBalance> balances, int decimals)
+        StockDocument document, IReadOnlyDictionary<Guid, Item> items, IReadOnlyDictionary<(Guid Item, Guid Warehouse), StockBalance> balances, int decimals,
+        IReadOnlyList<OnTheWay>? onTheWay = null)
     {
         var plan = new StockPlan(document);
         foreach (var line in document.Lines)
@@ -73,7 +74,7 @@ public sealed class StockPlan
                 case StockDocumentKind.Transfer:
                 {
                     var target = balances.GetValueOrDefault((item.Id, document.ToWarehouseId!.Value));
-                    if (target?.LastMoveDate is { } targetLast && targetLast > document.Date)
+                    if (!document.Travels && target?.LastMoveDate is { } targetLast && targetLast > document.Date)
                     {
                         return InvErrors.BackDated(item.Code, document.ToWarehouseCode!, targetLast);
                     }
@@ -85,7 +86,7 @@ public sealed class StockPlan
                     }
 
                     plan.Add(line, item, document.WarehouseId, -line.Quantity, value.Value);
-                    plan._changes.Add(new Change(item.Id, document.ToWarehouseId.Value, line.Quantity, value.Value));
+                    plan._changes.Add(new Change(item.Id, document.TransferTargetId!.Value, line.Quantity, value.Value));
                     break;
                 }
 
@@ -117,6 +118,29 @@ public sealed class StockPlan
                         plan._lines[line.Id] = (0m, 0m);
                     }
 
+                    break;
+                }
+
+                case StockDocumentKind.Arrival:
+                {
+                    var left = onTheWay?.FirstOrDefault(l => l.ItemId == item.Id);
+                    var gone = line.Quantity + line.Missing;
+                    if (left is null || gone > left.Quantity) // another arrival was posted since
+                    {
+                        return InvErrors.ArrivalTooMuch(item.Code, left?.Quantity ?? 0);
+                    }
+
+                    var value = Share(left.Value, gone, left.Quantity, decimals);
+                    var lost = Share(value, line.Missing, gone, decimals);
+                    plan._lines[line.Id] = (line.Quantity, value);
+                    plan._changes.Add(new Change(item.Id, document.TransitWarehouseId!.Value, -gone, value));
+                    if (line.Quantity > 0)
+                    {
+                        plan._changes.Add(new Change(item.Id, document.WarehouseId, line.Quantity, value - lost));
+                    }
+
+                    plan.Post(item.AdjustmentAccountCode, lost);
+                    plan.Post(item.InventoryAccountCode, -lost);
                     break;
                 }
 
@@ -177,9 +201,11 @@ public sealed class StockPlan
             return InvErrors.InsufficientStock(item.Code, warehouse, onHand, quantity);
         }
 
-        // Taking everything takes all the value, so no rounding crumbs are left behind.
-        return quantity == onHand ? held : Math.Min(held, Round(held * quantity / onHand, decimals));
+        return Share(held, quantity, onHand, decimals);
     }
+
+    /// <summary>Taking everything takes all the value, so no rounding crumbs are left behind.</summary>
+    private static decimal Share(decimal value, decimal part, decimal whole, int decimals) => part == whole ? value : Math.Min(value, Round(value * part / whole, decimals));
 
     private static decimal Round(decimal amount, int decimals) => decimal.Round(amount, decimals, MidpointRounding.AwayFromZero);
 

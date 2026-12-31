@@ -19,7 +19,19 @@ public class Warehouse extends AuditableEntity {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    /** Not a place: holds what left one warehouse and did not arrive at the other yet. The system makes it, once, and nobody can name it in a document. */
+    @Column(name = "is_transit", nullable = false)
+    private boolean isTransit;
+
     protected Warehouse() { }
+
+    public static Warehouse transit(String code) {
+        var warehouse = new Warehouse();
+        warehouse.code = code;
+        warehouse.name = "On the way";
+        warehouse.isTransit = true;
+        return warehouse;
+    }
 
     public static Warehouse create(String code, String name) {
         var warehouse = new Warehouse();
@@ -33,6 +45,9 @@ public class Warehouse extends AuditableEntity {
         if (Checks.unfit(name, 200)) {
             throw InvErrors.NAME_REQUIRED.toException();
         }
+        if (isTransit && !active) {
+            throw InvErrors.warehouseIsTransit(code).toException();
+        }
         this.name = name.trim();
         isActive = active;
     }
@@ -42,4 +57,6 @@ public class Warehouse extends AuditableEntity {
     public String getName() { return name; }
 
     public boolean isActive() { return isActive; }
+
+    public boolean isTransit() { return isTransit; }
 }

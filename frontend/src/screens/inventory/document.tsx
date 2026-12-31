@@ -9,8 +9,8 @@ import { useItems, useStockAccounts, useWarehouseNames } from "@/components/inve
 import { JournalLink } from "@/components/ledger/links";
 import { PostAgain, PostingAlert, PostingBadge } from "@/components/posting";
 import { QueryState } from "@/components/query-state";
-import { Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
-import { useCan, useScreenTab } from "@/components/workspace/workspace";
+import { Button, Card, CardBody, type Column, DataTable, Facts, PageHeader } from "@/components/ui";
+import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { type StockDocument, stockApi } from "@/lib/api/inventory/stock";
 import { batchText } from "@/lib/batches";
 import { approvalLines, markOf } from "@/lib/documents/approval";
@@ -35,6 +35,7 @@ function DocumentPage({ document }: { document: StockDocument }) {
   const { data: items = [] } = useItems();
   const { data: accounts = [] } = useStockAccounts();
   const names = useWarehouseNames();
+  const { open } = useWorkspace();
   const seesLedger = useCan("fin.accounts.view");
   const byCode = new Map(items.map((i) => [i.code, i]));
   const contra = document.contraAccountCode;
@@ -58,7 +59,7 @@ function DocumentPage({ document }: { document: StockDocument }) {
     { accessorKey: "itemCode", header: msg("ledger.col.code") },
     {
       accessorKey: "quantity",
-      header: msg(isCount ? "stock.counted" : "doc.quantity"),
+      header: msg(isCount ? "stock.counted" : kind === "Arrival" ? "way.arrived" : "doc.quantity"),
       meta: { numeric: true },
       cell: ({ row: { original: l } }) =>
         `${formatNumber(l.quantity)} ${byCode.get(l.itemCode)?.unit ?? ""}`.trim(),
@@ -69,6 +70,14 @@ function DocumentPage({ document }: { document: StockDocument }) {
       id: "batches",
       accessorFn: (l) => l.batches.map(batchText).join("; "),
       header: msg("batch.many"),
+    });
+  }
+  if (document.lines.some((l) => l.missing > 0)) {
+    columns.push({
+      accessorKey: "missing",
+      header: msg("way.missing"),
+      meta: { numeric: true },
+      cell: ({ row: { original: l } }) => formatNumber(l.missing),
     });
   }
   if (isCount) {
@@ -86,6 +95,8 @@ function DocumentPage({ document }: { document: StockDocument }) {
   if (document.postedAt)
     columns.push(amount("value", msg("stock.value"), isCount ? lineValue : (l) => l.value));
 
+  const effect = document.travels ? "way.approve" : (`stock.approve.${kind}` as const);
+  const travelled = document.travels && document.postedAt ? document.id : document.transferId;
   const warehouse = (code: string | null) => code && (names.get(code) ?? code);
   const asPaper = (): Doc => ({
     title: msg(`stock.kind.${kind}`),
@@ -97,6 +108,7 @@ function DocumentPage({ document }: { document: StockDocument }) {
         value: warehouse(document.warehouseCode),
       },
       { label: msg("stock.to"), value: warehouse(document.toWarehouseCode) },
+      { label: msg("way.when"), value: document.travels && msg("way.when.later") },
       { label: msg("ledger.journal.date"), value: document.date },
       { label: msg("ledger.journal.reference"), value: document.reference },
       ...approvalLines(document),
@@ -123,7 +135,12 @@ function DocumentPage({ document }: { document: StockDocument }) {
         actions={
           <>
             <PreviewButton of={asPaper} />
-            {kind !== "CostChange" && (
+            {travelled && (
+              <Button variant="secondary" onClick={() => open(`${paths.onTheWay}/${travelled}`)}>
+                {msg("way.show")}
+              </Button>
+            )}
+            {kind !== "CostChange" && kind !== "Arrival" && (
               <CorrectButton
                 record={document}
                 permission={kinds[kind].permission}
@@ -134,7 +151,7 @@ function DocumentPage({ document }: { document: StockDocument }) {
               name={document.number}
               record={document}
               permission="inv.documents.approve"
-              effect={msg(`stock.approve.${kind}`)}
+              effect={msg(effect)}
               approve={(remarks) => stockApi.decideDocument(document, "approve", remarks)}
               reject={(remarks) => stockApi.decideDocument(document, "reject", remarks)}
               refresh={refresh}
@@ -164,6 +181,7 @@ function DocumentPage({ document }: { document: StockDocument }) {
                     document.toWarehouseCode &&
                     (names.get(document.toWarehouseCode) ?? document.toWarehouseCode),
                 },
+                { label: msg("way.when"), value: document.travels && msg("way.when.later") },
                 { label: msg("ledger.journal.date"), value: formatDate(document.date) },
                 {
                   label: msg(

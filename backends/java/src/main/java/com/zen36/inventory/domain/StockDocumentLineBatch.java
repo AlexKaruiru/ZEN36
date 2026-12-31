@@ -29,7 +29,16 @@ public class StockDocumentLineBatch {
     @Column(name = "quantity", nullable = false, precision = 19, scale = 4)
     private BigDecimal quantity;
 
+    /** Arrival: of this batch, will not come any more. */
+    @Column(name = "missing", nullable = false, precision = 19, scale = 4)
+    private BigDecimal missing = BigDecimal.ZERO;
+
     protected StockDocumentLineBatch() { }
+
+    StockDocumentLineBatch(StockDocumentLine line, OnTheWay.Batch batch) {
+        this(line, new BatchQuantity(batch.code(), batch.expiryDate(), batch.quantity()));
+        missing = batch.missing();
+    }
 
     StockDocumentLineBatch(StockDocumentLine line, BatchQuantity batch) {
         this.line = line;
@@ -37,6 +46,8 @@ public class StockDocumentLineBatch {
         expiryDate = batch.expiryDate();
         quantity = batch.quantity();
     }
+
+    OnTheWay.Batch toArrived() { return new OnTheWay.Batch(code, expiryDate, quantity, missing); }
 
     BatchQuantity toQuantity() { return new BatchQuantity(code, expiryDate, quantity); }
 }

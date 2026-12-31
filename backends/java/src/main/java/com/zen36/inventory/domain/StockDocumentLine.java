@@ -43,7 +43,11 @@ public class StockDocumentLine {
     @Column(name = "quantity_change", precision = 19, scale = 4)
     private BigDecimal quantityChange;
 
-    /** Value moved, unsigned; set when posted. */
+    /** Arrival: left with the transfer and will not come any more. */
+    @Column(name = "missing", nullable = false, precision = 19, scale = 4)
+    private BigDecimal missing = BigDecimal.ZERO;
+
+    /** Value moved, unsigned; set when posted. For an arrival with that of what is missing. */
     @Column(name = "value", precision = 19, scale = 4)
     private BigDecimal value;
 
@@ -63,6 +67,15 @@ public class StockDocumentLine {
         batches.forEach(this::addBatch);
     }
 
+    StockDocumentLine(StockDocument document, OnTheWay from, OnTheWay.Line line) {
+        this.document = document;
+        itemId = from.itemId();
+        itemCode = from.itemCode();
+        quantity = line.quantity();
+        missing = line.missing();
+        from.batchesOf(line).forEach(b -> batches.add(new StockDocumentLineBatch(this, b)));
+    }
+
     /** Moved from a checked copy to the document that is corrected. */
     StockDocumentLine of(StockDocument other) {
         document = other;
@@ -73,6 +86,9 @@ public class StockDocumentLine {
 
     /** What expires first at the top. */
     public List<BatchQuantity> batches() { return batches.stream().map(StockDocumentLineBatch::toQuantity).sorted(BatchQuantity.FIRST_EXPIRED).toList(); }
+
+    /** Of an arrival. */
+    List<OnTheWay.Batch> arrived() { return batches.stream().map(StockDocumentLineBatch::toArrived).toList(); }
 
     void setPosted(BigDecimal change, BigDecimal moved) {
         quantityChange = change;
@@ -90,6 +106,8 @@ public class StockDocumentLine {
     public BigDecimal getUnitCost() { return unitCost; }
 
     public BigDecimal getAddedCost() { return addedCost; }
+
+    public BigDecimal getMissing() { return missing; }
 
     public BigDecimal getQuantityChange() { return quantityChange; }
 
