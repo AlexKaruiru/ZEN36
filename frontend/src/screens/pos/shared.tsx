@@ -26,6 +26,7 @@ export const asPosted = (shift: Shift) => ({
 
 export function ShiftBadge({ shift }: { shift: Shift }) {
   if (shift.status === "Open") return <Badge tone="primary">{msg("shift.open")}</Badge>;
+  if (shift.status === "Counting") return <Badge tone="warning">{msg("shift.toCount")}</Badge>;
   return <PostingBadge record={asPosted(shift)} done={msg("shift.closed")} />;
 }
 
@@ -41,6 +42,33 @@ export function Difference({ variance }: { variance: number | null | undefined }
     <span className={variance < 0 ? "text-danger" : "text-warning"}>
       {msg(variance < 0 ? "shift.short" : "shift.over", { amount: formatMoney(Math.abs(variance)) })}
     </span>
+  );
+}
+
+/** Frees the till for the next cashier; the drawer goes along and is counted later. */
+export function CountLaterDialog({
+  shift,
+  onClose,
+  onDone,
+}: {
+  shift: Shift;
+  onClose: () => void;
+  onDone?: () => void;
+}) {
+  return (
+    <ActionDialog
+      open
+      onClose={onClose}
+      title={msg("shift.endOne", { till: shift.tillCode })}
+      description={msg("shift.endBody")}
+      submitLabel={msg("shift.end")}
+      action={() => posApi.endSelling(shift.id)}
+      refresh={[["pos"]]}
+      onDone={() => {
+        toast.success(msg("shift.isEnded", { till: shift.tillCode, number: shift.number }));
+        onDone?.();
+      }}
+    />
   );
 }
 

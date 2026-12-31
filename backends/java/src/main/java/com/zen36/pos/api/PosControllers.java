@@ -12,7 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/** The 20 point-of-sale routes of the contract, the same as the controllers of Zen36.Modules.Pos. */
+/** The 21 point-of-sale routes of the contract, the same as the controllers of Zen36.Modules.Pos. */
 public final class PosControllers {
 
     private PosControllers() { }
@@ -87,6 +87,11 @@ public final class PosControllers {
         @RequirePermission("pos.shifts.open")
         @ResponseStatus(HttpStatus.CREATED)
         public ShiftDto open(@Valid @RequestBody OpenShiftRequest request) { return shifts.open(request); }
+
+        /** No more sales; the till is free for the next shift and the drawer is counted later. */
+        @PostMapping("/{id}/end-selling")
+        @RequirePermission("pos.shifts.close")
+        public ShiftDto endSelling(@PathVariable UUID id) { return shifts.endSelling(id); }
 
         /** Cash-up: counted cash against expected, then one journal and one stock issue for the shift. */
         @PostMapping("/{id}/close")

@@ -35,6 +35,8 @@ export const posApi = {
   shifts: (openOnly = false) => get<Shift[]>(`${shifts}${query({ openOnly })}`),
   shift: (id: string) => get<Shift>(`${shifts}/${id}`),
   openShift: (request: Schemas["OpenShiftRequest"]) => send<Shift>("POST", shifts, request),
+  /** Frees the till; the drawer is counted later with closeShift. */
+  endSelling: (id: string) => send<Shift>("POST", `${shifts}/${id}/end-selling`, {}),
   closeShift: (id: string, request: Schemas["CloseShiftRequest"]) =>
     send<Shift>("POST", `${shifts}/${id}/close`, request),
   /** Once more to the ledger and stock, after either refused. */

@@ -121,6 +121,14 @@ public class ShiftService {
         return ShiftDto.of(shift, List.of());
     }
 
+    /** Ends selling, so that the next cashier can open the till; the drawer is counted later. */
+    public ShiftDto endSelling(UUID id) {
+        var shift = usable(store.lock(Shift.class, id), id);
+        shift.endSelling();
+        store.flush();
+        return ShiftDto.of(shift, salesOf(shift), countsBlind(shift));
+    }
+
     /** Cash-up: what was counted against what is expected. {@link #post} comes after it, once this is saved: a refusal there leaves the shift closed. */
     public void close(UUID id, CloseShiftRequest r) {
         var shift = usable(store.lock(Shift.class, id), id);
@@ -131,14 +139,14 @@ public class ShiftService {
     /** One journal and one stock issue at cost for a closed shift; again after a refusal, never twice. */
     public ShiftDto post(UUID id) {
         var shift = found(store.lock(Shift.class, id), id);
-        if (shift.isOpen()) {
+        if (!shift.isClosed()) {
             throw PosErrors.shiftNotClosed(shift.getNumber()).toException();
         }
         var sales = salesOf(shift);
         if (!shift.isPosted()) {
             var done = sales.stream().filter(PosSale::isCompleted).toList();
             var till = store.find(Till.class, shift.getTillId());
-            var date = BusinessTime.dayOf(shift.getClosedAt());
+            var date = BusinessTime.dayOf(shift.getEndedAt() == null ? shift.getClosedAt() : shift.getEndedAt());
             var errors = new ArrayList<String>();
             if (shift.getJournalNumber() == null) {
                 postJournal(shift, till, done, date, errors);
@@ -335,7 +343,7 @@ public class ShiftService {
         return sale;
     }
 
-    private static boolean countsBlind(Shift shift) { return shift.isOpen() && !seesAll(); }
+    private static boolean countsBlind(Shift shift) { return !shift.isClosed() && !seesAll(); }
 
     private static boolean seesAll() { return CurrentUser.get().has(ALL_SHIFTS); }
 

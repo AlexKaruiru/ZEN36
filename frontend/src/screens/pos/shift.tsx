@@ -28,7 +28,15 @@ import { posApi, type Sale, type Shift } from "@/lib/api/pos/pos";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { shiftPaper } from "./papers";
-import { asPosted, CloseShiftDialog, Difference, moneyOrNot, Receipt, ShiftBadge } from "./shared";
+import {
+  asPosted,
+  CloseShiftDialog,
+  CountLaterDialog,
+  Difference,
+  moneyOrNot,
+  Receipt,
+  ShiftBadge,
+} from "./shared";
 
 const columns: Column<Sale>[] = [
   { accessorKey: "number", header: msg("sale.receipt"), meta: { primary: true } },
@@ -76,7 +84,9 @@ function ShiftPage({ shift }: { shift: Shift }) {
   const { setTitle } = useScreenTab();
   const canClose = useCan("pos.shifts.close");
   const canVoid = useCan("pos.sales.void") && shift.status === "Open";
-  const [doing, setDoing] = useState<{ what: "close" } | { what: "show" | "void"; sale: Sale } | null>(null);
+  const [doing, setDoing] = useState<
+    { what: "close" | "end" } | { what: "show" | "void"; sale: Sale } | null
+  >(null);
   const sales = useQuery({
     queryKey: ["pos", "shift", shift.id, "sales"],
     queryFn: () => posApi.shiftSales(shift.id),
@@ -97,7 +107,14 @@ function ShiftPage({ shift }: { shift: Shift }) {
           <>
             <PreviewButton of={() => shiftPaper(shift)} />
             {canClose && shift.status === "Open" && (
-              <Button onClick={() => setDoing({ what: "close" })}>{msg("shift.close")}</Button>
+              <Button variant="secondary" onClick={() => setDoing({ what: "end" })}>
+                {msg("shift.end")}
+              </Button>
+            )}
+            {canClose && shift.status !== "Closed" && (
+              <Button onClick={() => setDoing({ what: "close" })}>
+                {msg(shift.status === "Open" ? "shift.close" : "shift.countNow")}
+              </Button>
             )}
             <PostAgain
               record={asPosted(shift)}
@@ -121,6 +138,10 @@ function ShiftPage({ shift }: { shift: Shift }) {
                 { label: msg("till.one"), value: shift.tillCode },
                 { label: msg("shift.cashier"), value: shift.cashier },
                 { label: msg("shift.openedAt"), value: formatDateTime(shift.openedAt) },
+                {
+                  label: msg("shift.endedAt"),
+                  value: shift.endedAt !== shift.closedAt && shift.endedAt && formatDateTime(shift.endedAt),
+                },
                 { label: msg("shift.closedAt"), value: shift.closedAt && formatDateTime(shift.closedAt) },
                 { label: msg("shift.gross"), value: moneyOrNot(shift.grossSales) },
                 { label: msg("sale.taxIncluded"), value: moneyOrNot(shift.taxTotal) },
@@ -177,6 +198,7 @@ function ShiftPage({ shift }: { shift: Shift }) {
         </Section>
       </div>
 
+      {doing?.what === "end" && <CountLaterDialog shift={shift} onClose={close} />}
       {doing?.what === "close" && <CloseShiftDialog shift={shift} onClose={close} />}
       {doing?.what === "show" && (
         <Dialog

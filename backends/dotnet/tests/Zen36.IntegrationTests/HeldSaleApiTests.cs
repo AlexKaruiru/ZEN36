@@ -94,13 +94,31 @@ public sealed class HeldSaleApiTests(PostgresApiFixture fixture) : IClassFixture
         Assert.Equal(0, (await Send(HttpMethod.Get, one, null)).GetProperty("salesCount").GetInt32());
 
         using var scope = fixture.Factory.Services.CreateScope();
+
+        // Selling ends on till 1: the next cashier opens it at once and takes over what was held, the drawer is counted later.
+        var left = (await Send(HttpMethod.Post, one + "/held", Basket("d", null))).GetProperty("id").GetGuid();
+        var ended = await Send(HttpMethod.Post, one + "/end-selling", null);
+        Assert.Equal("Counting", ended.GetProperty("status").GetString());
+        await Send(HttpMethod.Post, one + "/end-selling", null);
+        await Send(HttpMethod.Post, one + "/held", Basket("e", null), HttpStatusCode.UnprocessableEntity, "pos.shift_closed");
+        await Send(HttpMethod.Post, one + "/post", null, HttpStatusCode.UnprocessableEntity, "pos.shift_not_closed");
+        var next = (await Created("pos/shifts", new { tillCode = "T1", cashier = "maker", openingFloat = 0m })).GetProperty("id").GetGuid();
+        Assert.Equal(next, (await Send(HttpMethod.Get, "pos/shifts?tillCode=T1&openOnly=true", null)).EnumerateArray().Single().GetProperty("id").GetGuid());
+        await Send(HttpMethod.Post, $"pos/shifts/{next}/held/{left}/recall", null);
+        var closed = await Send(HttpMethod.Post, one + "/close", new { countedCash = 0m });
+        Assert.Equal("Closed", closed.GetProperty("status").GetString());
+        Assert.Equal(ended.GetProperty("endedAt").GetDateTimeOffset(), closed.GetProperty("endedAt").GetDateTimeOffset(), TimeSpan.FromMilliseconds(1));
+        await Send(HttpMethod.Post, one + "/end-selling", null, HttpStatusCode.UnprocessableEntity, "pos.shift_closed");
+        await Send(HttpMethod.Post, $"pos/shifts/{next}/end-selling", null);
+
         await using var db = NpgsqlDataSource.Create(scope.ServiceProvider.GetRequiredService<PosDbContext>().Database.GetConnectionString()!);
         await using (var who = db.CreateCommand($"SELECT ended_by FROM pos.held_sales WHERE id = '{third}'"))
         {
             Assert.Equal("maker", await who.ExecuteScalarAsync(Ct));
         }
 
-        foreach (var sql in new[] { "DELETE FROM pos.held_sales", "UPDATE pos.held_sale_lines SET quantity = 1", $"UPDATE pos.held_sales SET note = 'x' WHERE id = '{third}'" })
+        foreach (var sql in new[] { "DELETE FROM pos.held_sales", "UPDATE pos.held_sale_lines SET quantity = 1", $"UPDATE pos.held_sales SET note = 'x' WHERE id = '{third}'",
+                     $"UPDATE pos.shifts SET status = 'Open' WHERE id = '{next}'", $"UPDATE pos.shifts SET ended_at = now() WHERE id = '{next}'" })
         {
             await using var command = db.CreateCommand(sql);
             await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync(Ct));

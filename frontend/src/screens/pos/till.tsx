@@ -47,7 +47,15 @@ import {
 import { HeldSalesDialog, HoldDialog, useHeldSales } from "./held-sales";
 import { OpenShift } from "./open-shift";
 import { type Paid, PayDialog } from "./pay-dialog";
-import { beforeOffers, CloseShiftDialog, paths, Receipt, useMethods, useTills } from "./shared";
+import {
+  beforeOffers,
+  CloseShiftDialog,
+  CountLaterDialog,
+  paths,
+  Receipt,
+  useMethods,
+  useTills,
+} from "./shared";
 
 /** More would only slow a phone down; searching finds the rest. */
 const shown = 60;
@@ -86,7 +94,7 @@ function Sell({
 }) {
   const { open } = useWorkspace();
   const canClose = useCan("pos.shifts.close");
-  const [closing, setClosing] = useState(false);
+  const [closing, setClosing] = useState<"now" | "later" | null>(null);
   const catalog = useQuery({
     queryKey: ["pos", "catalog", shift.tillCode],
     queryFn: () => posApi.catalog(shift.tillCode),
@@ -116,18 +124,30 @@ function Sell({
               {msg("shift.sales")}
             </Button>
             {canClose && (
-              <Button variant="secondary" onClick={() => setClosing(true)}>
-                {msg("shift.close")}
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => setClosing("later")}>
+                  {msg("shift.end")}
+                </Button>
+                <Button variant="secondary" onClick={() => setClosing("now")}>
+                  {msg("shift.close")}
+                </Button>
+              </>
             )}
           </div>
         }
       />
       <QueryState query={catalog}>{(c) => <Counter shift={shift} catalog={c} />}</QueryState>
-      {closing && (
+      {closing === "later" && (
+        <CountLaterDialog
+          shift={shift}
+          onClose={() => setClosing(null)}
+          onDone={() => open(`${paths.shifts}/${shift.id}`)}
+        />
+      )}
+      {closing === "now" && (
         <CloseShiftDialog
           shift={shift}
-          onClose={() => setClosing(false)}
+          onClose={() => setClosing(null)}
           onDone={(closed) => open(`${paths.shifts}/${closed.id}`)}
         />
       )}

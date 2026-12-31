@@ -7840,6 +7840,21 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ShiftDto" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/pos/shifts/{id}/end-selling:
+    post:
+      tags: [pos]
+      operationId: endShiftSelling
+      summary: No more sales; the till is free for the next shift and the drawer is counted later (close). Doing it twice changes nothing.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShiftDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/shifts/{id}/close:
     post:
       tags: [pos]
@@ -17203,7 +17218,8 @@ components:
       enum: [Cash, Card, Mobile, Voucher, Other]
     ShiftStatus:
       type: string
-      enum: [Open, Closed]
+      enum: [Open, Counting, Closed]
+      description: "Counting: selling has ended and the till is free; the drawer is still to be counted."
     SaleStatus:
       type: string
       enum: [Completed, Voided]
@@ -17323,7 +17339,7 @@ components:
         amount: { type: number }
     ShiftDto:
       type: object
-      description: While the shift is open, grossSales, taxTotal and cashTaken are null and payments is empty for a caller without pos.shifts.view_all, so that the drawer is counted blind.
+      description: Until the shift is closed, grossSales, taxTotal and cashTaken are null and payments is empty for a caller without pos.shifts.view_all, so that the drawer is counted blind.
       required: [id, number, tillCode, cashier, status, openedAt, openingFloat, salesCount, voidedCount, payments, posted]
       properties:
         id: { type: string, format: uuid }
@@ -17332,6 +17348,7 @@ components:
         cashier: { type: string }
         status: { $ref: "#/components/schemas/ShiftStatus" }
         openedAt: { type: string, format: date-time }
+        endedAt: { type: [string, "null"], format: date-time, description: When selling ended; the shift is booked on that day. }
         closedAt: { type: [string, "null"], format: date-time }
         openingFloat: { type: number }
         salesCount: { type: integer }

@@ -183,6 +183,31 @@ public sealed class PosService(
             return opened.Value.ToDto([]);
         }, cancellationToken);
 
+    /// <summary>Ends selling, so that the next cashier can open the till; the drawer is counted later.</summary>
+    public Task<Result<ShiftDto>> EndSellingAsync(Guid id, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync<ShiftDto>(async ct =>
+        {
+            await unitOfWork.LockAsync<Shift>([id], ct);
+            if (await store.GetShiftAsync(id, true, ct) is not { } shift)
+            {
+                return PosErrors.ShiftNotFound(id);
+            }
+
+            if (!MayUse(shift))
+            {
+                return PosErrors.ShiftNotYours(shift.Number);
+            }
+
+            var ended = shift.EndSelling(clock.UtcNow);
+            if (ended.IsFailure)
+            {
+                return ended.Error;
+            }
+
+            await unitOfWork.SaveChangesAsync(ct);
+            return shift.ToDto(await store.ListSalesAsync(id, ct), CountsBlind(shift));
+        }, cancellationToken);
+
     /// <summary>Cash-up: count, close, then post the shift (a posting refusal leaves the shift closed with PostingError; retry with RetryShiftPostingAsync).</summary>
     public async Task<Result<ShiftDto>> CloseShiftAsync(Guid id, CloseShiftRequest request, CancellationToken cancellationToken)
     {
@@ -447,7 +472,7 @@ public sealed class PosService(
 
             var till = (await store.ListTillsAsync(ct)).Single(t => t.Id == shift.TillId);
             var done = sales.Where(s => s.Status == SaleStatus.Completed).ToList();
-            var date = BusinessTime.DayOf(shift.ClosedAt!.Value);
+            var date = BusinessTime.DayOf((shift.EndedAt ?? shift.ClosedAt)!.Value);
             var key = $"pos:shift:{shift.Id}";
             var o = options.CurrentValue;
             var errors = new List<string>();
@@ -553,7 +578,7 @@ public sealed class PosService(
 
     private bool MayUse(Shift shift) => shift.IsOf(currentUser.UserName) || currentUser.HasPermission(AllShifts);
 
-    private bool CountsBlind(Shift shift) => shift.Status == ShiftStatus.Open && !currentUser.HasPermission(AllShifts);
+    private bool CountsBlind(Shift shift) => shift.Status != ShiftStatus.Closed && !currentUser.HasPermission(AllShifts);
 
     private async Task<bool> IsAssetAccountAsync(string code, CancellationToken ct) =>
         (await chart.GetAsync([code], ct)).SingleOrDefault(a => a.Code == code) is { IsActive: true, Type: "Asset" };

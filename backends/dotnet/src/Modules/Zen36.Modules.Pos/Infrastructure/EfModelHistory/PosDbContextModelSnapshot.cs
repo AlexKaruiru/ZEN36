@@ -16,7 +16,7 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231063753_AddHeldSales";
+    public override string LastMigrationId => "20261231070143_AddCountingLater";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -531,6 +531,10 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("created_by");
 
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
                 b.Property<decimal?>("ExpectedCash")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
@@ -617,6 +621,8 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("shifts", "pos", t =>
                     {
                         t.HasCheckConstraint("ck_shifts_closed", "(status = 'Closed') = (closed_at IS NOT NULL AND counted_cash IS NOT NULL AND expected_cash IS NOT NULL AND variance IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_shifts_ended", "status <> 'Counting' OR ended_at IS NOT NULL");
 
                         t.HasCheckConstraint("ck_shifts_float", "opening_float >= 0");
                     });

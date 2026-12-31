@@ -88,6 +88,8 @@ public interface IPosService
 
     Task<Result<ShiftDto>> OpenShiftAsync(OpenShiftRequest request, CancellationToken cancellationToken);
 
+    Task<Result<ShiftDto>> EndSellingAsync(Guid id, CancellationToken cancellationToken);
+
     Task<Result<ShiftDto>> CloseShiftAsync(Guid id, CloseShiftRequest request, CancellationToken cancellationToken);
 
     Task<Result<ShiftDto>> RetryShiftPostingAsync(Guid id, CancellationToken cancellationToken);

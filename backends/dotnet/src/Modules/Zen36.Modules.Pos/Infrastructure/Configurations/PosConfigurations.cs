@@ -40,6 +40,7 @@ internal sealed class ShiftConfiguration : IEntityTypeConfiguration<Shift>
         b.ToTable("shifts", t =>
         {
             t.HasCheckConstraint("ck_shifts_float", "opening_float >= 0");
+            t.HasCheckConstraint("ck_shifts_ended", "status <> 'Counting' OR ended_at IS NOT NULL");
             t.HasCheckConstraint("ck_shifts_closed", "(status = 'Closed') = (closed_at IS NOT NULL AND counted_cash IS NOT NULL AND expected_cash IS NOT NULL AND variance IS NOT NULL)");
         });
         b.HasKey(x => x.Id);

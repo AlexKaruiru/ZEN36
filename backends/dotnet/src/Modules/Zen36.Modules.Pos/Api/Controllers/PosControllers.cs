@@ -79,6 +79,11 @@ public sealed class ShiftsController(IPosService pos) : PosControllerBase
     public async Task<ActionResult<ShiftDto>> Open(OpenShiftRequest request, CancellationToken cancellationToken) =>
         Created(await pos.OpenShiftAsync(request, cancellationToken));
 
+    /// <summary>No more sales; the till is free for the next shift and the drawer is counted later.</summary>
+    [RequirePermission("pos.shifts.close")]
+    [HttpPost("{id:guid}/end-selling")]
+    public async Task<ActionResult<ShiftDto>> EndSelling(Guid id, CancellationToken cancellationToken) => Respond(await pos.EndSellingAsync(id, cancellationToken));
+
     /// <summary>Cash-up: counted cash vs expected, then one journal and one stock issue for the shift.</summary>
     [RequirePermission("pos.shifts.close")]
     [HttpPost("{id:guid}/close")]

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -536,6 +536,41 @@ it("closes a shift by counting, without saying what should be there", async () =
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post again" }));
   await screen.findByText("SI-000004");
   expect(screen.queryByText("Stock: not enough SODA")).toBeNull();
+});
+
+it("frees the till now and has the drawer counted later", async () => {
+  const user = userEvent.setup();
+  const counting = {
+    ...shift,
+    status: "Counting" as const,
+    endedAt: "2026-12-24T15:00:00Z",
+    grossSales: null,
+  };
+  let now: Shift = shift;
+  answers({
+    ...setup,
+    [shiftsPath]: () => [now],
+    "GET /api/v1/pos/shifts/s1": () => now,
+    "GET /api/v1/pos/shifts/s1/sales": [sale],
+    "POST /api/v1/pos/shifts/s1/end-selling": () => {
+      now = counting;
+      return now;
+    },
+  });
+  show(<TillScreen />);
+  await user.click(await screen.findByRole("button", { name: "Count later" }));
+  const dialog = await screen.findByRole("dialog", { name: "Free till T1 and count later?" });
+  await user.click(within(dialog).getByRole("button", { name: "Count later" }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith("/pos/shifts/s1"));
+
+  cleanup();
+  permissions.push("pos.sales.void");
+  show(<ShiftScreen />);
+  expect(await screen.findByText("To count")).toBeInTheDocument();
+  expect(screen.getByText("Selling ended")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Count later" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Count the drawer" }));
+  expect(await screen.findByRole("dialog", { name: "Close SHIFT-000001?" })).toBeInTheDocument();
 });
 
 it("voids a sale with a reason, only for those who may and while the shift is open", async () => {

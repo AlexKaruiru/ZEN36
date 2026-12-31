@@ -514,6 +514,7 @@ A till for a shop, canteen or pharmacy counter.
 3. Give the change shown, print the receipt.
 4. A customer forgot something? **Hold** sets the basket aside, with a note such as "red jacket", and you serve the next one. **Held sales** brings it back, at this till or another one of the same shop, at the prices of that moment. **Discard** it when the customer left.
 5. At the end: close the shift and count the cash. Only then does the system show the difference.
+6. No time to count, and the next cashier is waiting? **Count later** frees the till at once. Take the drawer along; the shift stands under Shifts, "To count", until you count it.
 
 ## What the system makes sure of
 
@@ -525,7 +526,7 @@ A till for a shop, canteen or pharmacy counter.
 - Offers come off by themselves, before tax. Each line gets one offer, the one that saves most. A line whose price the cashier changed gets none.
 - The receipt shows the offer and what the customer saved, and keeps it when the offer changes later.
 - Every receipt of a closed shift goes into the VAT return and the eTIMS queue, on the day it was sold.
-- Stock and ledger are posted when the shift is closed.
+- Stock and ledger are posted when the shift is closed, on the day its selling ended, also when the drawer is counted the next morning.
 
 ## Papers, lists and reports
 

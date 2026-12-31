@@ -42,6 +42,10 @@ public class Shift extends AuditableEntity {
     @Column(name = "opening_float", nullable = false, precision = 19, scale = 4)
     private BigDecimal openingFloat = BigDecimal.ZERO;
 
+    /** When selling ended: the day it is booked on, also when the drawer is counted the next morning. Null on shifts closed before this was kept. */
+    @Column(name = "ended_at")
+    private OffsetDateTime endedAt;
+
     @Column(name = "closed_at")
     private OffsetDateTime closedAt;
 
@@ -99,8 +103,25 @@ public class Shift extends AuditableEntity {
         }
     }
 
+    /** Frees the till; the drawer is counted later, see {@link #close}. Doing it twice changes nothing. */
+    public void endSelling() {
+        checkNotClosed();
+        status = ShiftStatus.Counting;
+        if (endedAt == null) {
+            endedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        }
+    }
+
+    public boolean isClosed() { return status == ShiftStatus.Closed; }
+
+    private void checkNotClosed() {
+        if (isClosed()) {
+            throw PosErrors.shiftClosed(number).toException();
+        }
+    }
+
     public void close(BigDecimal counted, BigDecimal cashTaken, String note) {
-        checkOpen();
+        checkNotClosed();
         if (longer(clean(note), 500)) {
             throw PosErrors.TEXT_INVALID.toException();
         }
@@ -109,6 +130,7 @@ public class Shift extends AuditableEntity {
         }
         status = ShiftStatus.Closed;
         closedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        endedAt = endedAt == null ? closedAt : endedAt;
         expectedCash = openingFloat.add(cashTaken);
         countedCash = counted;
         variance = counted.subtract(expectedCash);
@@ -141,6 +163,8 @@ public class Shift extends AuditableEntity {
     public OffsetDateTime getOpenedAt() { return openedAt; }
 
     public BigDecimal getOpeningFloat() { return openingFloat; }
+
+    public OffsetDateTime getEndedAt() { return endedAt; }
 
     public OffsetDateTime getClosedAt() { return closedAt; }
 

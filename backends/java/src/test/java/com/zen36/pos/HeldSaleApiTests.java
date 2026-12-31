@@ -74,8 +74,24 @@ class HeldSaleApiTests extends ApiTest {
         var third = expect(200, "maker", "POST", one + "/held", basket("c", null, "2")).text("id");
         assertEquals("Discarded", expect(200, "maker", "POST", one + "/held/" + third + "/discard", null).text("status"));
         assertEquals(0, get(one).body().path("salesCount").intValue());
+        // Selling ends on till 1: the next cashier opens it at once and takes over what was held, the drawer is counted later.
+        var left = expect(200, "maker", "POST", one + "/held", basket("d", null, "2")).text("id");
+        var ended = expect(200, "maker", "POST", one + "/end-selling", null);
+        assertEquals("Counting", ended.text("status"));
+        expect(200, "maker", "POST", one + "/end-selling", null);
+        refused(422, "pos.shift_closed", "maker", "POST", one + "/held", basket("e", null, "2"));
+        refused(422, "pos.shift_not_closed", "maker", "POST", one + "/post", null);
+        var next = created("pos/shifts", "{'tillCode':'T1','cashier':'maker','openingFloat':0}").text("id");
+        var open = get("pos/shifts?tillCode=T1&openOnly=true").body();
+        assertEquals("1 " + next, open.size() + " " + open.get(0).path("id").stringValue());
+        expect(200, "maker", "POST", "pos/shifts/" + next + "/held/" + left + "/recall", null);
+        assertEquals("Closed", expect(200, "maker", "POST", one + "/close", "{'countedCash':0}").text("status"));
+        assertEquals("t", scalar("SELECT (ended_at < closed_at)::text::char(1) FROM pos.shifts WHERE id = '" + one.substring("pos/shifts/".length()) + "'"));
+        refused(422, "pos.shift_closed", "maker", "POST", one + "/end-selling", null);
+        expect(200, "maker", "POST", "pos/shifts/" + next + "/end-selling", null);
         assertEquals("maker", scalar("SELECT ended_by FROM pos.held_sales WHERE id = '" + third + "'"));
-        for (var sql : List.of("DELETE FROM pos.held_sales", "UPDATE pos.held_sale_lines SET quantity = 1", "UPDATE pos.held_sales SET note = 'x' WHERE id = '" + third + "'")) {
+        for (var sql : List.of("DELETE FROM pos.held_sales", "UPDATE pos.held_sale_lines SET quantity = 1", "UPDATE pos.held_sales SET note = 'x' WHERE id = '" + third + "'",
+            "UPDATE pos.shifts SET status = 'Open' WHERE id = '" + next + "'", "UPDATE pos.shifts SET ended_at = now() WHERE id = '" + next + "'")) {
             assertTrue(sqlRefused(sql), sql);
         }
     }

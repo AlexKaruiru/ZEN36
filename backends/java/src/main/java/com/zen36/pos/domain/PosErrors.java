@@ -50,7 +50,7 @@ public final class PosErrors {
 
     public static Error shiftClosed(String number) { return Error.rule("pos.shift_closed", "Shift " + number + " is closed."); }
 
-    public static Error shiftNotClosed(String number) { return Error.rule("pos.shift_not_closed", "Shift " + number + " is still open."); }
+    public static Error shiftNotClosed(String number) { return Error.rule("pos.shift_not_closed", "Shift " + number + " has not been counted and closed yet."); }
 
     public static Error saleNotFound(UUID id) { return Error.notFound("pos.sale_not_found", "Sale " + id + " was not found."); }
 

@@ -13,6 +13,7 @@ import { Difference, moneyOrNot, paths, ShiftBadge } from "./shared";
 const views = {
   all: () => true,
   open: (s: Shift) => s.status === "Open",
+  toCount: (s: Shift) => s.status === "Counting",
   difference: (s: Shift) => Boolean(s.variance),
   refused: (s: Shift) => s.status === "Closed" && !s.posted,
 };

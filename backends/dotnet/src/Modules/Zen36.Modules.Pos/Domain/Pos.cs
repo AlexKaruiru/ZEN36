@@ -43,7 +43,7 @@ public static class PosErrors
 
     public static Error ShiftClosed(string number) => Error.Rule("pos.shift_closed", $"Shift {number} is closed.");
 
-    public static Error ShiftNotClosed(string number) => Error.Rule("pos.shift_not_closed", $"Shift {number} is still open.");
+    public static Error ShiftNotClosed(string number) => Error.Rule("pos.shift_not_closed", $"Shift {number} has not been counted and closed yet.");
 
     public static Error SaleNotFound(Guid id) => Error.NotFound("pos.sale_not_found", $"Sale {id} was not found.");
 
@@ -152,6 +152,9 @@ public sealed class Till : AuditableEntity
 public enum ShiftStatus
 {
     Open,
+
+    /// <summary>Selling has ended and the till is free for the next shift; the drawer is still to be counted.</summary>
+    Counting,
     Closed,
 }
 
@@ -176,6 +179,9 @@ public sealed class Shift : AuditableEntity
     public decimal OpeningFloat { get; private set; }
 
     public ShiftStatus Status { get; private set; }
+
+    /// <summary>When selling ended: the day it is booked on, also when the drawer is counted the next morning. Null on shifts closed before this was kept.</summary>
+    public DateTimeOffset? EndedAt { get; private set; }
 
     public DateTimeOffset? ClosedAt { get; private set; }
 
@@ -213,6 +219,19 @@ public sealed class Shift : AuditableEntity
 
     public bool IsOf(string? userName) => string.Equals(Cashier, userName, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Frees the till; the drawer is counted later, see <see cref="Close"/>. Doing it twice changes nothing.</summary>
+    public Result EndSelling(DateTimeOffset now)
+    {
+        if (Status == ShiftStatus.Closed)
+        {
+            return PosErrors.ShiftClosed(Number);
+        }
+
+        Status = ShiftStatus.Counting;
+        EndedAt ??= now;
+        return Result.Success();
+    }
+
     public Result Close(decimal countedCash, decimal cashTaken, string? note, DateTimeOffset now)
     {
         if (Status == ShiftStatus.Closed)
@@ -232,6 +251,7 @@ public sealed class Shift : AuditableEntity
         }
 
         Status = ShiftStatus.Closed;
+        EndedAt ??= now;
         ClosedAt = now;
         ExpectedCash = OpeningFloat + cashTaken;
         CountedCash = countedCash;

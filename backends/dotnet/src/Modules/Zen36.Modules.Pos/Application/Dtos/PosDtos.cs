@@ -23,7 +23,7 @@ public sealed record PaymentTotalDto(string MethodCode, PaymentKind Kind, decima
 /// CashTaken are null, and Payments empty, while the shift is open for a caller who may not see every shift: the drawer is counted blind.
 /// </summary>
 public sealed record ShiftDto(
-    Guid Id, string Number, string TillCode, string Cashier, ShiftStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, decimal OpeningFloat,
+    Guid Id, string Number, string TillCode, string Cashier, ShiftStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? EndedAt, DateTimeOffset? ClosedAt, decimal OpeningFloat,
     int SalesCount, int VoidedCount, decimal? GrossSales, decimal? TaxTotal, decimal? CashTaken, IReadOnlyList<PaymentTotalDto> Payments,
     decimal? ExpectedCash, decimal? CountedCash, decimal? Variance, string? CloseNote, bool Posted, long? JournalNumber, string? StockIssueNumber, string? PostingError);
 
@@ -95,7 +95,7 @@ internal static class PosMappings
         var payments = done.SelectMany(x => x.Payments).GroupBy(p => (p.MethodCode, p.Kind))
             .Select(g => new PaymentTotalDto(g.Key.MethodCode, g.Key.Kind, g.Sum(p => p.Amount))).OrderBy(p => p.MethodCode).ToList();
         return new ShiftDto(
-            s.Id, s.Number, s.TillCode, s.Cashier, s.Status, s.OpenedAt, s.ClosedAt, s.OpeningFloat, done.Count, sales.Count - done.Count,
+            s.Id, s.Number, s.TillCode, s.Cashier, s.Status, s.OpenedAt, s.EndedAt, s.ClosedAt, s.OpeningFloat, done.Count, sales.Count - done.Count,
             blind ? null : done.Sum(x => x.Total), blind ? null : done.SelectMany(x => x.Lines).Sum(l => l.Tax), blind ? null : done.Sum(x => x.CashTaken),
             blind ? [] : payments, s.ExpectedCash, s.CountedCash, s.Variance, s.CloseNote, s.Posted,
             s.JournalNumber, s.StockIssueNumber, s.PostingError);

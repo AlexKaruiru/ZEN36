@@ -180,6 +180,28 @@ public sealed class PosTests
     }
 
     [Fact]
+    public async Task A_drawer_counted_the_next_morning_is_booked_on_the_day_selling_ended()
+    {
+        var shift = await OpenTillAsync();
+        Ok(await Service.CreateSaleAsync(Sale(shift.Id, "a", [Bread], new("CASH", 60m, null)), Ct));
+        var day = DateOnly.FromDateTime(clock.UtcNow.AddHours(3).DateTime);
+        var ended = Ok(await Service.EndSellingAsync(shift.Id, Ct));
+        Assert.Equal((ShiftStatus.Counting, clock.UtcNow), (ended.Status, ended.EndedAt));
+
+        var next = Ok(await Service.OpenShiftAsync(new("T1", "cashier1", 0m), Ct)); // the till is free
+        Assert.Equal("pos.shift_closed", (await Service.CreateSaleAsync(Sale(shift.Id, "b", [Bread], new("CASH", 60m, null)), Ct)).Error.Code);
+        Assert.Equal("pos.shift_closed", (await Service.VoidSaleAsync(store.Sales[0].Id, new("too late"), Ct)).Error.Code);
+        Assert.Equal(next.Id, Assert.Single(await Service.ListShiftsAsync("T1", true, Ct)).Id);
+
+        clock.Now = clock.Now.AddDays(1);
+        user.UserName = "cashier1";
+        Assert.Null(Ok(await Service.GetShiftAsync(shift.Id, Ct)).CashTaken); // still counted blind
+        var closed = Ok(await Service.CloseShiftAsync(shift.Id, new(1060m, null), Ct));
+        Assert.Equal((0m, true), (closed.Variance, closed.Posted));
+        Assert.Equal(day, Assert.Single(ledger.Journals).EntryDate);
+    }
+
+    [Fact]
     public async Task Till_catalog_has_the_stock_left_and_the_last_price()
     {
         var shift = await OpenTillAsync();
