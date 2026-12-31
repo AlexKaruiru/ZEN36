@@ -83,6 +83,10 @@ export function CloseShiftDialog({
   );
 }
 
+/** What the goods cost without offers. */
+export const beforeOffers = (sale: Sale) =>
+  Math.round(sale.lines.reduce((sum, l) => sum + l.gross + l.discount, 0) * 100) / 100;
+
 /** What was sold and how it was paid, as on the customer's slip. */
 export function Receipt({ sale }: { sale: Sale }) {
   const tax = sale.lines.reduce((sum, l) => sum + l.tax, 0);
@@ -99,6 +103,11 @@ export function Receipt({ sale }: { sale: Sale }) {
               <span className="text-muted tabular-nums">
                 {formatNumber(l.quantity)} × {formatMoney(l.unitPrice)}
               </span>
+              {l.discount > 0 && (
+                <span className="block text-success tabular-nums">
+                  {l.offerName} −{formatMoney(l.discount)}
+                </span>
+              )}
             </span>
             <span className="tabular-nums">{formatMoney(l.gross)}</span>
           </li>

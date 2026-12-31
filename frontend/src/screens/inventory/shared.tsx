@@ -4,6 +4,7 @@ import type { StockDocument, StockKind } from "@/lib/api/inventory/stock";
 export const paths = {
   items: "/inv/items",
   documents: "/inv/stock-documents",
+  offers: "/inv/offers",
 };
 
 export const batchPath = (b: { itemCode: string; batch: string }) =>

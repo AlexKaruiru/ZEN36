@@ -23,6 +23,7 @@ import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/works
 import { posApi, type Sale, type Shift, type TillCatalog } from "@/lib/api/pos/pos";
 import { formatMoney, formatNumber, parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import type { LineOffer } from "@/lib/offers/engine";
 import { soundRefused } from "@/lib/sound";
 import {
   addItem,
@@ -35,13 +36,15 @@ import {
   lineName,
   lineTotal,
   newReference,
+  offersFor,
   repack,
+  savedBy,
   type TillItem,
   unitsInBasket,
 } from "./basket";
 import { OpenShift } from "./open-shift";
 import { type Paid, PayDialog } from "./pay-dialog";
-import { CloseShiftDialog, paths, Receipt, useMethods, useTills } from "./shared";
+import { beforeOffers, CloseShiftDialog, paths, Receipt, useMethods, useTills } from "./shared";
 
 /** More would only slow a phone down; searching finds the rest. */
 const shown = 60;
@@ -84,6 +87,7 @@ function Sell({
   const catalog = useQuery({
     queryKey: ["pos", "catalog", shift.tillCode],
     queryFn: () => posApi.catalog(shift.tillCode),
+    refetchInterval: 5 * 60_000, // offers begin and end while the till is open
   });
   return (
     <>
@@ -139,11 +143,13 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
   const [unknown, setUnknown] = useState("");
   const [lines, setLines] = useState<BasketLine[]>([]);
   const [paying, setPaying] = useState(false);
-  const [sold, setSold] = useState<{ sale: Sale; expected: number } | null>(null);
+  const [sold, setSold] = useState<{ sale: Sale; expected: number; before: number } | null>(null);
   // One per basket, kept when a payment fails: sending it again never sells twice.
   const reference = useRef(newReference());
   const searchForm = useRef<HTMLFormElement>(null);
-  const total = basketTotal(lines);
+  const offers = offersFor(lines, catalog);
+  const saved = savedBy(offers);
+  const total = basketTotal(lines, offers);
   const [group, setGroup] = useState("");
   const groups = [...new Set(catalog.items.flatMap((i) => i.group ?? []))].sort();
   const found = findItems(catalog.items, search);
@@ -182,22 +188,28 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
   const change = (line: BasketLine, part: Partial<BasketLine>) =>
     setLines(lines.map((l) => (l === line ? { ...l, ...part } : l)));
   const sell = (paid: Paid) =>
-    posApi.sell({
-      shiftId: shift.id,
-      clientReference: reference.current,
-      soldAt: null,
-      ...paid,
-      lines: lines.map((l) => ({
-        itemCode: l.item.code,
-        pack: l.pack,
-        description: lineName(l).slice(0, 200),
-        quantity: parseAmount(l.quantity),
-        unitPrice: parseAmount(l.price),
-        taxCode: l.taxCode || null,
-      })),
-    });
+    posApi
+      .sell({
+        shiftId: shift.id,
+        clientReference: reference.current,
+        soldAt: null,
+        ...paid,
+        lines: lines.map((l) => ({
+          itemCode: l.item.code,
+          pack: l.pack,
+          description: lineName(l).slice(0, 200),
+          quantity: parseAmount(l.quantity),
+          unitPrice: parseAmount(l.price),
+          taxCode: l.taxCode || null,
+        })),
+      })
+      .catch((error) => {
+        // Perhaps an offer ended just now: with today's prices and offers the cashier sees the right total.
+        queries.invalidateQueries({ queryKey: ["pos", "catalog"] });
+        throw error;
+      });
   const done = (sale: Sale) => {
-    setSold({ sale, expected: total });
+    setSold({ sale, expected: total, before: basketTotal(lines) });
     setLines([]);
     reference.current = newReference();
     queries.invalidateQueries({ queryKey: ["pos"] });
@@ -268,6 +280,7 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
                 <BasketRow
                   key={lineKey(line)}
                   line={line}
+                  offer={offers[i] ?? null}
                   position={i + 1}
                   units={unitsInBasket(lines, line.item)}
                   taxCodes={catalog.taxCodes}
@@ -278,6 +291,12 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
               ))}
             </ul>
             <div className="sticky bottom-0 space-y-3 rounded-b-lg border-line border-t bg-surface p-4">
+              {saved > 0 && (
+                <p className="flex justify-between text-sm text-success tabular-nums">
+                  <span>{msg("till.saves")}</span>
+                  <span>{formatMoney(saved)}</span>
+                </p>
+              )}
               <p className="flex justify-between font-semibold text-xl tabular-nums" aria-live="polite">
                 <span>{msg("ledger.col.total")}</span>
                 <span>{Number.isNaN(total) ? "–" : formatMoney(total)}</span>
@@ -321,7 +340,12 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
       >
         {sold && (
           <div className="space-y-4">
-            {sold.sale.total !== sold.expected && <Alert tone="warning" title={msg("sale.earlier")} />}
+            {sold.sale.total !== sold.expected && (
+              <Alert
+                tone="warning"
+                title={msg(beforeOffers(sold.sale) === sold.before ? "sale.otherTotal" : "sale.earlier")}
+              />
+            )}
             <Receipt sale={sold.sale} />
           </div>
         )}
@@ -357,6 +381,7 @@ function ItemTile({ item, onClick }: { item: TillItem; onClick: () => void }) {
 
 function BasketRow({
   line,
+  offer,
   position,
   units,
   taxCodes,
@@ -365,6 +390,7 @@ function BasketRow({
   onRemove,
 }: {
   line: BasketLine;
+  offer: LineOffer | null;
   position: number;
   /** Of its item in the whole basket, in packs or not. */
   units: number;
@@ -374,7 +400,7 @@ function BasketRow({
   onRemove: () => void;
 }) {
   const { item } = line;
-  const total = lineTotal(line);
+  const total = lineTotal(line) - (offer?.discount ?? 0);
   const name = lineName(line);
   const mayChange = useCan("pos.prices.change");
   const locked = fixedPrice(line) !== null && !mayChange;
@@ -383,6 +409,11 @@ function BasketRow({
       <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 pt-1">
           <span className="block font-medium text-sm">{name}</span>
+          {offer && (
+            <span className="block text-success text-xs tabular-nums">
+              {offer.offer.name} −{formatMoney(offer.discount)}
+            </span>
+          )}
           {units > item.quantity && (
             <span className="text-warning text-xs">
               {item.quantity > 0

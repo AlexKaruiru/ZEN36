@@ -8,6 +8,7 @@
   "menus": [
     { "id": "inv.items", "label": "menu.inv.items", "route": "/inv/items" },
     { "id": "inv.item-groups", "label": "menu.inv.itemGroups", "route": "/inv/item-groups" },
+    { "id": "inv.offers", "label": "menu.inv.offers", "route": "/inv/offers" },
     { "id": "inv.warehouses", "label": "menu.inv.warehouses", "route": "/inv/warehouses" },
     { "id": "inv.documents", "label": "menu.inv.documents", "route": "/inv/stock-documents" },
     { "id": "inv.balances", "label": "menu.inv.balances", "route": "/inv/balances" },

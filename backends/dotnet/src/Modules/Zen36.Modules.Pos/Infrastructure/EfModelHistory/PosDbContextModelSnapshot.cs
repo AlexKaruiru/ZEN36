@@ -16,7 +16,7 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230062847_AddPacksAndListPrice";
+    public override string LastMigrationId => "20261231044744_AddOffersOnSales";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -247,6 +247,13 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("description");
 
+                b.Property<decimal>("Discount")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasDefaultValue(0m)
+                    .HasColumnName("discount");
+
                 b.Property<decimal>("Gross")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
@@ -271,6 +278,16 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("net");
+
+                b.Property<string>("OfferCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("offer_code");
+
+                b.Property<string>("OfferName")
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("offer_name");
 
                 b.Property<string>("OutputTaxAccountCode")
                     .HasMaxLength(20)
@@ -322,7 +339,7 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("sale_lines", "pos", t =>
                     {
-                        t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND pack_size > 0 AND unit_price >= 0 AND net + tax = gross");
+                        t.HasCheckConstraint("ck_sale_lines_amounts", "quantity > 0 AND pack_size > 0 AND unit_price >= 0 AND net + tax = gross AND gross >= 0 AND discount >= 0 AND (discount = 0) = (offer_code IS NULL)");
                     });
             });
 

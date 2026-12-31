@@ -1,6 +1,7 @@
 import type { PaymentKind, TillCatalog } from "@/lib/api/pos/pos";
 import { formatNumber, parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { applyOffers, type LineOffer, runsAt } from "@/lib/offers/engine";
 
 export type TillItem = TillCatalog["items"][number];
 
@@ -54,8 +55,45 @@ export function lineTotal(line: BasketLine): number {
   return quantity > 0 && decimals(quantity, 4) && decimals(price, 2) ? cents(quantity * price) : Number.NaN;
 }
 
+const isIncomplete = (line: BasketLine) => Number.isNaN(lineTotal(line));
+
+/** Whether the cashier sells at another price or tax than the fixed one: then no offer comes on top. */
+const isChanged = (line: BasketLine) => {
+  const fixed = fixedPrice(line);
+  return (
+    fixed !== null &&
+    (parseAmount(line.price) !== fixed ||
+      line.taxCode.toUpperCase() !== (line.item.taxCode ?? "").toUpperCase())
+  );
+};
+
+/** The offer each line gets now, or null; a line that is not complete gets none yet. */
+export function offersFor(
+  lines: BasketLine[],
+  { offers, utcOffset }: Pick<TillCatalog, "offers" | "utcOffset">,
+  now = new Date(),
+): (LineOffer | null)[] {
+  const open = lines.filter((l) => !isIncomplete(l) && !isChanged(l));
+  const applied = applyOffers(
+    offers.filter((o) => runsAt(o, now, utcOffset)),
+    open.map((l) => ({
+      itemCode: l.item.code,
+      groupCode: l.item.groupCode,
+      quantity: parseAmount(l.quantity),
+      unitPrice: parseAmount(l.price),
+      isPack: l.pack !== null,
+    })),
+  );
+  return lines.map((l) => applied[open.indexOf(l)] ?? null);
+}
+
+/** What offers take off in all. */
+export const savedBy = (offers: (LineOffer | null)[]) =>
+  cents(offers.reduce((sum, o) => sum + (o?.discount ?? 0), 0));
+
 /** NaN as long as any line is incomplete. */
-export const basketTotal = (lines: BasketLine[]) => cents(lines.reduce((sum, l) => sum + lineTotal(l), 0));
+export const basketTotal = (lines: BasketLine[], offers: (LineOffer | null)[] = []) =>
+  cents(lines.reduce((sum, l) => sum + lineTotal(l), 0) - savedBy(offers));
 
 /** One more of it when it is in the basket already. */
 export function addItem(lines: BasketLine[], item: TillItem, pack: string | null = null): BasketLine[] {

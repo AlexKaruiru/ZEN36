@@ -23,7 +23,7 @@ public sealed class PosTests
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    private PosService Service => new(store, store, ledger, ledger, ledger, inventory, inventory, inventory, user, clock, options);
+    private PosService Service => new(store, store, ledger, ledger, ledger, inventory, inventory, inventory, inventory, user, clock, options);
 
     private static T Ok<T>(Result<T> result)
     {
@@ -183,7 +183,7 @@ public sealed class PosTests
     public async Task Till_catalog_has_the_stock_left_and_the_last_price()
     {
         var shift = await OpenTillAsync();
-        var catalog = new TillCatalogService(store, inventory, inventory, ledger, clock);
+        var catalog = new TillCatalogService(store, inventory, inventory, inventory, ledger, clock);
         var before = Ok(await catalog.GetAsync("t1", Ct));
         Assert.Equal([("BREAD", 5m, null), ("SODA", 10m, null)], before.Items.Select(i => (i.Code, i.Quantity, i.LastPrice)).ToList());
 
@@ -200,7 +200,7 @@ public sealed class PosTests
     public async Task A_fixed_price_is_kept_unless_the_seller_may_change_it_and_a_pack_takes_its_units_from_stock()
     {
         var shift = await OpenTillAsync();
-        inventory.Soda = new("SODA", "Drinks", 58m, "VAT16", ["6161100"], [new("Crate", 6m, 330m, ["6161106"])]);
+        inventory.Soda = new("SODA", "DRINKS", "Drinks", 58m, "VAT16", ["6161100"], [new("Crate", 6m, 330m, ["6161106"])]);
         user.UserName = "cashier1"; // no permission to change prices
         Assert.Equal("pos.price_fixed", (await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2 with { UnitPrice = 50m }], new("CASH", 200m, null)), Ct)).Error.Code);
         Assert.Equal("pos.price_fixed", (await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2 with { TaxCode = null }], new("CASH", 200m, null)), Ct)).Error.Code);
@@ -209,7 +209,7 @@ public sealed class PosTests
         var crate = Ok(await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2 with { Quantity = 1m, UnitPrice = 330m, Pack = "crate" }, Bread], new("CASH", 400m, null)), Ct)).Sale;
         var line = crate.Lines[0];
         Assert.Equal(("Crate", 6m, 330m, null), (line.Pack, line.PackSize, line.Gross, line.ListPrice));
-        var soda = Ok(await new TillCatalogService(store, inventory, inventory, ledger, clock).GetAsync("T1", Ct)).Items.Single(i => i.Code == "SODA");
+        var soda = Ok(await new TillCatalogService(store, inventory, inventory, inventory, ledger, clock).GetAsync("T1", Ct)).Items.Single(i => i.Code == "SODA");
         Assert.Equal((4m, "Drinks", 58m, "VAT16", 330m), (soda.Quantity, soda.Group, soda.Price!.Value, soda.TaxCode, soda.Packs.Single().Price!.Value));
 
         user.UserName = "supervisor1";
@@ -217,6 +217,31 @@ public sealed class PosTests
         Assert.Equal(58m, cheaper.Lines[0].ListPrice);
         Ok(await Service.CloseShiftAsync(shift.Id, new(1440m, null), Ct));
         Assert.Equal([("BREAD", 1m), ("SODA", 7m)], inventory.Issues.Single().Lines.Select(l => (l.ItemCode, l.Quantity)).ToList());
+    }
+
+    [Fact]
+    public async Task An_offer_comes_off_before_tax_in_its_hours_and_not_on_a_changed_price()
+    {
+        var shift = await OpenTillAsync();
+        inventory.Soda = new("SODA", "DRINKS", "Drinks", 58m, "VAT16", [], []);
+        var now = TimeOnly.FromDateTime(BusinessTime.Local(clock.Now).DateTime);
+        OfferRule Half(string code, decimal percent) => new(code, "Happy hour", OfferKind.PercentOff, percent, null, null, [], ["DRINKS"]);
+        inventory.Offers.Add(new(Half("LATER", 90m), now.AddMinutes(1), null));
+        inventory.Offers.Add(new(Half("OVER", 90m), null, now));
+        inventory.Offers.Add(new(Half("NOW", 50m), now, null));
+
+        var sale = Ok(await Service.CreateSaleAsync(Sale(shift.Id, "a", [Soda2, Bread], new("CASH", 118m, null)), Ct)).Sale;
+        Assert.Equal((58m, 50m, 8m, 58m, "NOW", "Happy hour"),
+            (sale.Lines[0].Gross, sale.Lines[0].Net, sale.Lines[0].Tax, sale.Lines[0].Discount, sale.Lines[0].OfferCode, sale.Lines[0].OfferName));
+        Assert.Equal((118m, 0m, null), (sale.Total, sale.Lines[1].Discount, sale.Lines[1].OfferCode));
+
+        user.UserName = "supervisor1";
+        var changed = Ok(await Service.CreateSaleAsync(Sale(shift.Id, "b", [Soda2 with { UnitPrice = 50m }], new("CASH", 100m, null)), Ct)).Sale;
+        Assert.Equal((100m, null), (changed.Total, changed.Lines[0].OfferCode));
+
+        var catalog = Ok(await new TillCatalogService(store, inventory, inventory, inventory, ledger, clock).GetAsync("T1", Ct));
+        Assert.Equal(["LATER", "NOW", "OVER"], catalog.Offers.Select(o => o.Code));
+        Assert.Equal(180, catalog.UtcOffset);
     }
 
     private sealed class Store : IPosRepository, IPosUnitOfWork
@@ -336,12 +361,16 @@ public sealed class PosTests
         }
     }
 
-    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing, IStockOnHand, IItemSelling
+    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing, IStockOnHand, IItemSelling, IOffers
     {
-        public ItemSellingInfo Soda { get; set; } = new("SODA", null, null, null, [], []);
+        public List<OfferOfDay> Offers { get; } = [];
+
+        public Task<IReadOnlyList<OfferOfDay>> OnAsync(DateOnly day, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<OfferOfDay>>(Offers);
+
+        public ItemSellingInfo Soda { get; set; } = new("SODA", null, null, null, null, [], []);
 
         public Task<IReadOnlyList<ItemSellingInfo>> ListAsync(IReadOnlyCollection<string>? codes, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<ItemSellingInfo>>([Soda, new("BREAD", null, null, null, [], [])]);
+            Task.FromResult<IReadOnlyList<ItemSellingInfo>>([Soda, new("BREAD", null, null, null, null, [], [])]);
 
         public Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<StockOnHandInfo>>([new("BREAD", "Bread", "loaf", 5m), new("SODA", "Soda", "btl", 10m)]);

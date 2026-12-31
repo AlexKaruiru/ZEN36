@@ -291,6 +291,14 @@ What is in which store, what it cost and when to order again.
 1. Stock documents, New: receive, issue, move or count.
 2. Another person approves. Quantity and value change at that moment.
 
+### Offers to customers
+
+1. Offers, New. Give the name that customers read on the receipt, and choose the kind: a percentage off, an amount off, several for one price (3 for 100), or buy some and get more (buy 2, get 1 free).
+2. Choose what it is for: items, whole groups, or everything. Then the first and last day and, if you like, certain days of the week and hours.
+3. Another person approves. From the first day on the till takes it off by itself.
+4. A mistake: Stop. It ends at once, without approval, and does not come back; make a new one.
+5. A correction waits for approval again, and the offer does not run until then.
+
 ### Batches and expiry dates
 
 1. When goods come in, enter the batch number and expiry date from the box. Two batches in one delivery: Add batch. The one left without a quantity is the rest.
@@ -487,6 +495,8 @@ A till for a shop, canteen or pharmacy counter.
 - A cashier sees no totals of the shift before the drawer is counted; only someone who may see every shift does.
 - A scan sells only the item with exactly that code. An unknown code sounds a tone and adds nothing.
 - An item with a fixed price is sold at that price. Only people with the right "Point of sale, Prices, Change" can sell at another, and the receipt line keeps the fixed price beside it.
+- Offers come off by themselves, before tax. Each line gets one offer, the one that saves most. A line whose price the cashier changed gets none.
+- The receipt shows the offer and what the customer saved, and keeps it when the offer changes later.
 - Every receipt of a closed shift goes into the VAT return and the eTIMS queue, on the day it was sold.
 - Stock and ledger are posted when the shift is closed.
 
@@ -497,7 +507,7 @@ A till for a shop, canteen or pharmacy counter.
 
 ## Not there yet
 
-- Selling without a connection, price lists and promotions, refunds after the shift is closed.
+- Selling without a connection, price lists, refunds after the shift is closed.
 - M-Pesa is noted as a way of paying; it is not checked with Safaricom.
 
 # 8. HR and payroll

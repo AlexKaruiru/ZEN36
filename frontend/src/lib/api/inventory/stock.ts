@@ -6,6 +6,9 @@ type Schemas = components["schemas"];
 
 export type Item = Schemas["ItemDto"];
 export type ItemGroup = Schemas["ItemGroupDto"];
+export type Offer = Schemas["OfferDto"];
+export type OfferKind = Schemas["OfferKind"];
+export type OfferRequest = Schemas["SaveOfferRequest"];
 export type Warehouse = Schemas["WarehouseDto"];
 export type StockAccount = Schemas["StockAccountDto"];
 export type AnyStockKind = Schemas["StockDocumentKind"];
@@ -21,6 +24,7 @@ export type ReorderRow = Schemas["ReorderRowDto"];
 const items = "/v1/inv/items";
 const groups = "/v1/inv/item-groups";
 const warehouses = "/v1/inv/warehouses";
+const offers = "/v1/inv/offers";
 const documents = "/v1/inv/stock-documents";
 const one = (list: string, code: string) => `${list}/${encodeURIComponent(code)}`;
 
@@ -52,6 +56,16 @@ export const stockApi = {
   /** Oldest first, at most 5000. */
   moves: (code: string, filter: { warehouseCode: string; start: string; end: string }) =>
     get<StockMove[]>(`${one(items, code)}/moves${query(filter)}`),
+
+  /** Newest first. */
+  offers: () => get<Offer[]>(offers),
+  offer: (id: string) => get<Offer>(`${offers}/${id}`),
+  createOffer: (request: OfferRequest) => send<Offer>("POST", offers, request),
+  /** It waits for approval again, and does not run until then. */
+  correctOffer: (id: string, request: OfferRequest) => send<Offer>("PUT", `${offers}/${id}`, request),
+  decideOffer: ({ id, changedAt }: Seen, decision: "approve" | "reject", remarks: string | null) =>
+    send<Offer>("POST", `${offers}/${id}/${decision}`, { remarks, changedAt }),
+  stopOffer: (id: string) => send<Offer>("POST", `${offers}/${id}/stop`, {}),
 
   warehouses: () => get<Warehouse[]>(warehouses),
   createWarehouse: (request: Schemas["CreateWarehouseRequest"]) =>

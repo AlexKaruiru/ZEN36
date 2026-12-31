@@ -6,7 +6,7 @@ namespace Zen36.Modules.Inventory.Application.Dtos;
 public sealed record OfferDto(
     Guid Id, string Code, string Name, OfferKind Kind, decimal Value, int? Quantity, int? FreeQuantity, DateOnly FirstDay, DateOnly LastDay, IReadOnlyList<DayOfWeek> Days,
     TimeOnly? From, TimeOnly? To, IReadOnlyList<string> Items, IReadOnlyList<string> Groups, OfferState State, DateTimeOffset? StoppedAt, string? StoppedBy, string Status,
-    string? Maker, DateTimeOffset ChangedAt, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks);
+    string? ChangedBy, DateTimeOffset ChangedAt, string? VerifiedBy, DateTimeOffset? VerifiedAt, string? VerifierRemarks);
 
 /// <param name="Value">Percent, or money with tax: see the kind.</param>
 /// <param name="Quantity">From this many on; units in a set; units to buy.</param>

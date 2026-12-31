@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230110620_AddLandedCost";
+    public override string LastMigrationId => "20261231044728_AddOffers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -216,6 +216,9 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_items");
 
+                b.HasAlternateKey("Code")
+                    .HasName("ak_items_code");
+
                 b.HasIndex("Code")
                     .IsUnique()
                     .HasDatabaseName("ix_items_code");
@@ -352,6 +355,197 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("item_packs", "inv", t =>
                     {
                         t.HasCheckConstraint("ck_item_packs_amounts", "quantity > 0 AND (price IS NULL OR price > 0)");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.Offer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<int>("DaysMask")
+                    .HasColumnType("integer")
+                    .HasColumnName("days_mask");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<DateOnly>("FirstDay")
+                    .HasColumnType("date")
+                    .HasColumnName("first_day");
+
+                b.Property<int?>("FreeQuantity")
+                    .HasColumnType("integer")
+                    .HasColumnName("free_quantity");
+
+                b.Property<TimeOnly?>("FromTime")
+                    .HasColumnType("time without time zone")
+                    .HasColumnName("from_time");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<DateOnly>("LastDay")
+                    .HasColumnType("date")
+                    .HasColumnName("last_day");
+
+                b.Property<string>("Maker")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("maker");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("name");
+
+                b.Property<int?>("Quantity")
+                    .HasColumnType("integer")
+                    .HasColumnName("quantity");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("StoppedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("stopped_at");
+
+                b.Property<string>("StoppedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("stopped_by");
+
+                b.Property<TimeOnly?>("ToTime")
+                    .HasColumnType("time without time zone")
+                    .HasColumnName("to_time");
+
+                b.Property<decimal>("Value")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("value");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.Property<string>("VerifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("verified_by");
+
+                b.Property<string>("VerifierRemarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("verifier_remarks");
+
+                b.HasKey("Id")
+                    .HasName("pk_offers");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_offers_code");
+
+                b.HasIndex("LastDay")
+                    .HasDatabaseName("ix_offers_last_day");
+
+                b.ToTable("offers", "inv", t =>
+                    {
+                        t.HasCheckConstraint("ck_offers_quantities", "(kind = 'BuyGet') = (free_quantity IS NOT NULL) AND (kind IN ('PercentOff', 'AmountOff') OR quantity IS NOT NULL) AND (quantity IS NULL OR quantity > 0) AND (free_quantity IS NULL OR free_quantity > 0)");
+
+                        t.HasCheckConstraint("ck_offers_stopped", "(stopped_at IS NULL) = (stopped_by IS NULL)");
+
+                        t.HasCheckConstraint("ck_offers_time", "last_day >= first_day AND days_mask BETWEEN 1 AND 127 AND (from_time IS NULL OR to_time IS NULL OR to_time > from_time)");
+
+                        t.HasCheckConstraint("ck_offers_value", "value > 0 AND (kind IN ('AmountOff', 'SetPrice') OR value <= 100)");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.OfferScope", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("GroupCode")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("group_code");
+
+                b.Property<string>("ItemCode")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("item_code");
+
+                b.Property<Guid>("OfferId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("offer_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_offer_scopes");
+
+                b.HasIndex("GroupCode")
+                    .HasDatabaseName("ix_offer_scopes_group_code");
+
+                b.HasIndex("ItemCode")
+                    .HasDatabaseName("ix_offer_scopes_item_code");
+
+                b.HasIndex("OfferId", "GroupCode")
+                    .IsUnique()
+                    .HasDatabaseName("ix_offer_scopes_offer_id_group_code")
+                    .HasFilter("group_code IS NOT NULL");
+
+                b.HasIndex("OfferId", "ItemCode")
+                    .IsUnique()
+                    .HasDatabaseName("ix_offer_scopes_offer_id_item_code")
+                    .HasFilter("item_code IS NOT NULL");
+
+                b.ToTable("offer_scopes", "inv", t =>
+                    {
+                        t.HasCheckConstraint("ck_offer_scopes_one", "(item_code IS NULL) <> (group_code IS NULL)");
                     });
             });
 
@@ -1004,6 +1198,30 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_item_packs_items_item_id");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.OfferScope", b =>
+            {
+                b.HasOne("Zen36.Modules.Inventory.Domain.ItemGroup", null)
+                    .WithMany()
+                    .HasForeignKey("GroupCode")
+                    .HasPrincipalKey("Code")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_offer_scopes_item_groups_group_code");
+
+                b.HasOne("Zen36.Modules.Inventory.Domain.Item", null)
+                    .WithMany()
+                    .HasForeignKey("ItemCode")
+                    .HasPrincipalKey("Code")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_offer_scopes_items_item_code");
+
+                b.HasOne("Zen36.Modules.Inventory.Domain.Offer", null)
+                    .WithMany("Scopes")
+                    .HasForeignKey("OfferId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_offer_scopes_offers_offer_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockBalance", b =>
             {
                 b.HasOne("Zen36.Modules.Inventory.Domain.Item", null)
@@ -1109,6 +1327,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Barcodes");
 
                 b.Navigation("Packs");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Inventory.Domain.Offer", b =>
+            {
+                b.Navigation("Scopes");
             });
 
         modelBuilder.Entity("Zen36.Modules.Inventory.Domain.StockDocument", b =>

@@ -3219,6 +3219,122 @@ paths:
               schema: { $ref: "#/components/schemas/ItemGroupDto" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/offers:
+    get:
+      tags: [inventory]
+      operationId: listOffers
+      summary: "Offers to customers, newest first."
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OfferDto" } }
+    post:
+      tags: [inventory]
+      operationId: createOffer
+      summary: "Number OFF-nnnnnn. Runs from its first day once approved per policy inv.offer. A line of a sale gets one offer at most, the one that saves most; a set (SetPrice, BuyGet) takes its lines only when it saves more than they do by themselves. The cases in contracts/offer-cases.json say how."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveOfferRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/offers/{id}:
+    get:
+      tags: [inventory]
+      operationId: getOffer
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [inventory]
+      operationId: correctOffer
+      summary: "It waits for approval again and does not run until then. Not once it was stopped."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveOfferRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/offers/{id}/approve:
+    post:
+      tags: [inventory]
+      operationId: approveOffer
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/offers/{id}/reject:
+    post:
+      tags: [inventory]
+      operationId: rejectOffer
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/inv/offers/{id}/stop:
+    post:
+      tags: [inventory]
+      operationId: stopOffer
+      summary: "Ends an approved offer at once, without approval. It does not come back."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferDto" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/inv/items/{code}/selling:
     put:
       tags: [inventory]
@@ -7477,7 +7593,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PaymentMethodDto" }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/tills:
     get:
       tags: [pos]
@@ -7504,7 +7620,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TillDto" }
         "400": { name: code, in: path, required: true, schema: { type: string } }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
         "409": { name: code, in: path, required: true, schema: { type: string } }
         "422": { name: code, in: path, required: true, schema: { type: string } }
   /api/v1/pos/tills/{code}/active:
@@ -7524,7 +7640,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TillDto" }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/tills/{code}/catalog:
     get:
       tags: [pos]
@@ -7538,7 +7654,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TillCatalogDto" }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/shifts:
     get:
       tags: [pos]
@@ -7569,7 +7685,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ShiftDto" }
         "400": { name: code, in: path, required: true, schema: { type: string } }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
         "409": { name: code, in: path, required: true, schema: { type: string } }
   /api/v1/pos/shifts/{id}:
     get:
@@ -7584,7 +7700,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ShiftDto" }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/shifts/{id}/close:
     post:
       tags: [pos]
@@ -7604,7 +7720,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ShiftDto" }
         "400": { name: code, in: path, required: true, schema: { type: string } }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
         "422": { name: code, in: path, required: true, schema: { type: string } }
   /api/v1/pos/shifts/{id}/post:
     post:
@@ -7619,7 +7735,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ShiftDto" }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
         "422": { name: code, in: path, required: true, schema: { type: string } }
   /api/v1/pos/shifts/{id}/sales:
     get:
@@ -7633,7 +7749,7 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/SaleDto" } }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/sales:
     post:
       tags: [pos]
@@ -7651,7 +7767,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SaleDto" }
         "400": { name: code, in: path, required: true, schema: { type: string } }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
         "409": { name: code, in: path, required: true, schema: { type: string } }
         "422": { name: code, in: path, required: true, schema: { type: string } }
   /api/v1/pos/sales/{id}:
@@ -7666,7 +7782,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SaleDto" }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/sales/{id}/void:
     post:
       tags: [pos]
@@ -7686,7 +7802,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SaleDto" }
         "400": { name: code, in: path, required: true, schema: { type: string } }
-        "404": { name: code, in: path, required: true, schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
         "422": { name: code, in: path, required: true, schema: { type: string } }
   /api/v1/iam/auth/login:
     post:
@@ -14067,6 +14183,55 @@ components:
         code: { type: string }
         name: { type: string }
         isActive: { type: boolean }
+    OfferKind:
+      type: string
+      enum: [PercentOff, AmountOff, SetPrice, BuyGet]
+    OfferState:
+      type: string
+      enum: [Waiting, Rejected, Coming, Running, Ended, Stopped]
+    SaveOfferRequest:
+      type: object
+      required: [name, kind, value, firstDay, lastDay]
+      properties:
+        name: { type: string, maxLength: 60, description: "What the customer reads on the receipt." }
+        kind: { $ref: "#/components/schemas/OfferKind" }
+        value: { type: number, description: "Percent for PercentOff and BuyGet; else money, tax included." }
+        quantity: { type: [integer, "null"], description: "PercentOff and AmountOff: from this many on a line, null for any. SetPrice: units in a set. BuyGet: units to buy." }
+        freeQuantity: { type: [integer, "null"], description: "BuyGet only: units that get the percentage off, the cheapest." }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        days: { type: [array, "null"], items: { $ref: "#/components/schemas/WeekDay" }, description: "Days of the week it runs on. Empty: every day." }
+        from: { type: [string, "null"], format: time, description: "Shop time; null: from the start of the day." }
+        to: { type: [string, "null"], format: time, description: "Until just before; null: to the end of the day." }
+        items: { type: [array, "null"], items: { type: string }, description: "Codes of items; with the groups, what it is for. Both empty: everything." }
+        groups: { type: [array, "null"], items: { type: string }, description: "Codes of item groups." }
+    OfferDto:
+      type: object
+      required: [id, code, name, kind, value, quantity, freeQuantity, firstDay, lastDay, days, from, to, items, groups, state, stoppedAt, stoppedBy, status, changedBy, changedAt, verifiedBy, verifiedAt, verifierRemarks]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string, maxLength: 60, description: "What the customer reads on the receipt." }
+        kind: { $ref: "#/components/schemas/OfferKind" }
+        value: { type: number, description: "Percent for PercentOff and BuyGet; else money, tax included." }
+        quantity: { type: [integer, "null"], description: "PercentOff and AmountOff: from this many on a line, null for any. SetPrice: units in a set. BuyGet: units to buy." }
+        freeQuantity: { type: [integer, "null"], description: "BuyGet only: units that get the percentage off, the cheapest." }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        days: { type: array, items: { $ref: "#/components/schemas/WeekDay" }, description: "Days of the week it runs on." }
+        from: { type: [string, "null"], format: time, description: "Shop time; null: from the start of the day." }
+        to: { type: [string, "null"], format: time, description: "Until just before; null: to the end of the day." }
+        items: { type: array, items: { type: string }, description: "Codes of items; with the groups, what it is for. Both empty: everything." }
+        groups: { type: array, items: { type: string }, description: "Codes of item groups." }
+        state: { $ref: "#/components/schemas/OfferState" }
+        stoppedAt: { type: [string, "null"], format: date-time }
+        stoppedBy: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        changedBy: { type: [string, "null"] }
+        changedAt: { type: string, format: date-time }
+        verifiedBy: { type: [string, "null"] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        verifierRemarks: { type: [string, "null"] }
     CreateItemGroupRequest:
       type: object
       required: [code, name]
@@ -16656,7 +16821,7 @@ components:
         openShiftId: { type: [string, "null"], format: uuid }
     TillItemDto:
       type: object
-      required: [code, name, unit, quantity, lastPrice, lastTaxCode, group, price, taxCode, barcodes, packs]
+      required: [code, name, unit, quantity, lastPrice, lastTaxCode, groupCode, group, price, taxCode, barcodes, packs]
       properties:
         code: { type: string }
         name: { type: string }
@@ -16664,6 +16829,7 @@ components:
         quantity: { type: number }
         lastPrice: { type: [number, "null"], description: "Tax-inclusive; null when not sold in the last 90 days" }
         lastTaxCode: { type: [string, "null"] }
+        groupCode: { type: [string, "null"] }
         group: { type: [string, "null"], description: "Name of its item group." }
         price: { type: [number, "null"], description: "Fixed price of one unit, tax included; another price or tax needs pos.prices.change." }
         taxCode: { type: [string, "null"], description: "Goes with the fixed price." }
@@ -16684,12 +16850,28 @@ components:
         code: { type: string }
         name: { type: string }
         rate: { type: number }
+    TillOfferDto:
+      type: object
+      required: [code, name, kind, value, quantity, freeQuantity, items, groups, from, to]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/OfferKind" }
+        value: { type: number }
+        quantity: { type: [integer, "null"] }
+        freeQuantity: { type: [integer, "null"] }
+        items: { type: array, items: { type: string } }
+        groups: { type: array, items: { type: string } }
+        from: { type: [string, "null"], format: time }
+        to: { type: [string, "null"], format: time }
     TillCatalogDto:
       type: object
-      required: [items, taxCodes]
+      required: [items, taxCodes, offers, utcOffset]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/TillItemDto" } }
         taxCodes: { type: array, items: { $ref: "#/components/schemas/TillTaxCodeDto" } }
+        offers: { type: array, items: { $ref: "#/components/schemas/TillOfferDto" }, description: "Those of today. The till works out what a basket gets, and the server does it again at the time of the sale; the server is right." }
+        utcOffset: { type: integer, description: "Minutes the shop's clock is ahead of UTC, for the hours of an offer." }
     OpenShiftRequest:
       type: object
       required: [tillCode, cashier, openingFloat]
@@ -16771,7 +16953,7 @@ components:
         reason: { type: string, maxLength: 500 }
     SaleLineDto:
       type: object
-      required: [lineNo, itemCode, description, quantity, unitPrice, gross, net, tax, packSize]
+      required: [lineNo, itemCode, description, quantity, unitPrice, gross, net, tax, packSize, discount]
       properties:
         lineNo: { type: integer }
         itemCode: { type: string }
@@ -16785,6 +16967,9 @@ components:
         pack: { type: [string, "null"] }
         packSize: { type: number, description: "Units in one of what was sold; 1 without a pack." }
         listPrice: { type: [number, "null"], description: "The fixed price, when the cashier sold at another one." }
+        discount: { type: number, description: "Taken off by an offer, tax included; gross is what is left." }
+        offerCode: { type: [string, "null"] }
+        offerName: { type: [string, "null"] }
     SalePaymentDto:
       type: object
       required: [methodCode, kind, amount]

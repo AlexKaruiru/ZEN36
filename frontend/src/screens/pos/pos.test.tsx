@@ -83,6 +83,7 @@ const sale: Sale = {
       pack: null,
       packSize: 1,
       listPrice: null,
+      discount: 0,
     },
   ],
   payments: [{ methodCode: "CASH", kind: "Cash", amount: 200, reference: null }],
@@ -96,7 +97,7 @@ const till = {
   isActive: true,
   openShiftId: null as string | null,
 };
-const unpriced = { group: null, price: null, taxCode: null, barcodes: [], packs: [] };
+const unpriced = { groupCode: null, group: null, price: null, taxCode: null, barcodes: [], packs: [] };
 const soda = {
   ...unpriced,
   code: "SODA",
@@ -126,6 +127,8 @@ const setup = {
   "GET /api/v1/pos/tills/T1/catalog": {
     items: [bread, soda],
     taxCodes: [{ code: "V16", name: "VAT 16%", rate: 16 }],
+    offers: [],
+    utcOffset: 180,
   },
   "GET /api/v1/inv/warehouses": [{ id: "w1", code: "SHOP", name: "Shop floor", isActive: true }],
   "GET /api/v1/inv/accounts": [
@@ -310,7 +313,7 @@ it("sells by pack: a scanned crate, the price kept, units counted against the st
   };
   answers({
     ...setup,
-    "GET /api/v1/pos/tills/T1/catalog": { items: [bread, beer], taxCodes: [] },
+    "GET /api/v1/pos/tills/T1/catalog": { items: [bread, beer], taxCodes: [], offers: [], utcOffset: 180 },
     [shiftsPath]: [shift],
     [sellPath]: sale,
   });
@@ -364,6 +367,8 @@ it("shows one group at a time, and lets some people change a fixed price", async
     "GET /api/v1/pos/tills/T1/catalog": {
       items: [bread, { ...soda, group: "Drinks", price: 60, taxCode: "V16" }],
       taxCodes: [],
+      offers: [],
+      utcOffset: 180,
     },
     [shiftsPath]: [shift],
   });
@@ -565,4 +570,74 @@ it("shows a cashier no sums before the drawer is counted", async () => {
   });
   show(<ShiftScreen />);
   expect(await screen.findByText("What was sold is shown when the drawer has been counted.")).toBeVisible();
+});
+
+it("takes offers off by itself, but not off a price the cashier changed, and says so when the server found another total", async () => {
+  const user = userEvent.setup({ delay: null });
+  permissions.push("pos.prices.change");
+  const crisps = { ...unpriced, code: "CRISPS", name: "Crisps", unit: "pc", quantity: 20 };
+  const priced = {
+    ...crisps,
+    groupCode: "SNACKS",
+    group: "Snacks",
+    price: 50,
+    lastPrice: 50,
+    lastTaxCode: null,
+  };
+  const three = {
+    code: "OFF-000001",
+    name: "Three for 100",
+    kind: "SetPrice",
+    value: 100,
+    quantity: 3,
+    freeQuantity: null,
+    items: [],
+    groups: ["SNACKS"],
+    from: null,
+    to: null,
+  };
+  const over = { ...three, code: "OFF-000000", name: "Long ago", value: 1, to: "00:00:00" };
+  const line = {
+    ...sale.lines[0],
+    itemCode: "CRISPS",
+    description: "Crisps",
+    quantity: 3,
+    unitPrice: 50,
+    gross: 90,
+    discount: 60,
+    offerCode: "OFF-000002",
+    offerName: "Three for 90",
+  };
+  answers({
+    ...setup,
+    "GET /api/v1/pos/tills/T1/catalog": {
+      items: [priced],
+      taxCodes: [],
+      offers: [three, over],
+      utcOffset: 180,
+    },
+    [shiftsPath]: [shift],
+    [sellPath]: { ...sale, total: 90, change: 10, lines: [line] },
+  });
+  show(<TillScreen />);
+  const search = await screen.findByRole("searchbox");
+  const basket = screen.getByRole("region", { name: "Basket" });
+  await user.type(search, "crisps{Enter}crisps{Enter}");
+  expect(basket).toHaveTextContent("Total100.00");
+  expect(basket).not.toHaveTextContent("Offers take off");
+  await user.type(search, "crisps{Enter}");
+  expect(basket).toHaveTextContent("Three for 100 −50.00");
+  expect(basket).toHaveTextContent("Offers take off50.00Total100.00");
+
+  const price = screen.getByLabelText("Price of Crisps, with tax");
+  await user.clear(price);
+  await user.type(price, "49");
+  expect(basket).toHaveTextContent("Total147.00");
+  await user.clear(price);
+  await user.type(price, "50");
+  await user.click(screen.getByRole("button", { name: "Take payment" }));
+  await user.click(await screen.findByRole("button", { name: "Finish sale" }));
+  const receipt = await screen.findByRole("dialog", { name: "Change: 10.00" });
+  expect(receipt).toHaveTextContent("because an offer began or ended");
+  expect(receipt).toHaveTextContent("Three for 90 −60.00");
 });

@@ -3,6 +3,8 @@ import type { Doc } from "@/lib/documents/document";
 import { formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 
+const discountOf = (sale: Sale) => sale.lines.reduce((sum, l) => sum + l.discount, 0);
+
 /** The customer's slip, for a roll of 80 mm. */
 export const salePaper = (sale: Sale): Doc => ({
   title: msg("sale.receipt"),
@@ -22,12 +24,16 @@ export const salePaper = (sale: Sale): Doc => ({
         { label: msg("doc.unitPrice"), kind: "money" },
         { label: msg("doc.amount"), kind: "money" },
       ],
-      rows: sale.lines.map((l) => ({ cells: [l.description, l.quantity, l.unitPrice, l.gross] })),
+      rows: sale.lines.flatMap((l) => [
+        { cells: [l.description, l.quantity, l.unitPrice, l.gross + l.discount] },
+        ...(l.discount > 0 ? [{ cells: [l.offerName ?? "", null, null, -l.discount] }] : []),
+      ]),
     },
   ],
   sums: [
     { label: msg("ledger.col.total"), value: sale.total, strong: true },
     { label: msg("sale.taxIncluded"), value: sale.lines.reduce((sum, l) => sum + l.tax, 0) },
+    ...(discountOf(sale) > 0 ? [{ label: msg("sale.saved"), value: discountOf(sale) }] : []),
     ...sale.payments.map((p) => ({
       label: [p.methodCode, p.reference].filter(Boolean).join(" "),
       value: p.amount,

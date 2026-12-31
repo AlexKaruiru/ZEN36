@@ -20,4 +20,7 @@
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Banking\Zen36.Modules.Banking.csproj" />
     <ProjectReference Include="..\..\src\Modules\Zen36.Modules.Identity\Zen36.Modules.Identity.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)contracts/offer-cases.json" LogicalName="contracts/offer-cases.json" Link="offer-cases.json" />
+  </ItemGroup>
 </Project>
