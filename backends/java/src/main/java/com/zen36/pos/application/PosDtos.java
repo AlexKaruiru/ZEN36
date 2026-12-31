@@ -1,9 +1,11 @@
 package com.zen36.pos.application;
 
+import com.zen36.inventory.contracts.Offers.OfferKind;
 import com.zen36.pos.domain.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.TreeMap;
@@ -74,10 +76,10 @@ public final class PosDtos {
     public record VoidSaleRequest(String reason) { }
 
     public record SaleLineDto(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice, BigDecimal gross, BigDecimal net, BigDecimal tax,
-                           String taxCode, String pack, BigDecimal packSize, BigDecimal listPrice) {
+                           String taxCode, String pack, BigDecimal packSize, BigDecimal listPrice, BigDecimal discount, String offerCode, String offerName) {
         static SaleLineDto of(PosSaleLine l) {
             return new SaleLineDto(l.getLineNo(), l.getItemCode(), l.getDescription(), l.getQuantity(), l.getUnitPrice(), l.getGross(), l.getNet(), l.getTax(), l.getTaxCode(),
-                l.getPack(), l.getPackSize(), l.getListPrice());
+                l.getPack(), l.getPackSize(), l.getListPrice(), l.getDiscount(), l.getOfferCode(), l.getOfferName());
         }
     }
 
@@ -97,7 +99,7 @@ public final class PosDtos {
     }
 
     /** price: fixed price of one unit, tax included; taxCode goes with it. quantity: On hand in the till's warehouse, less what tills sold and have not issued yet; lastPrice: Tax-inclusive price of the latest sale; null when not sold recently. */
-    public record TillItemDto(String code, String name, String unit, BigDecimal quantity, BigDecimal lastPrice, String lastTaxCode, String group, BigDecimal price,
+    public record TillItemDto(String code, String name, String unit, BigDecimal quantity, BigDecimal lastPrice, String lastTaxCode, String groupCode, String group, BigDecimal price,
                               String taxCode, List<String> barcodes, List<TillPackDto> packs) { }
 
     /** quantity: units in one pack; price: of the whole pack, tax included. */
@@ -105,5 +107,10 @@ public final class PosDtos {
 
     public record TillTaxCodeDto(String code, String name, BigDecimal rate) { }
 
-    public record TillCatalogDto(List<TillItemDto> items, List<TillTaxCodeDto> taxCodes) { }
+    /** An offer of today, as Inventory keeps it: the till works out the basket itself, and the server again when it is sold. */
+    public record TillOfferDto(String code, String name, OfferKind kind, BigDecimal value, Integer quantity, Integer freeQuantity, List<String> items, List<String> groups, LocalTime from,
+                               LocalTime to) { }
+
+    /** utcOffset: minutes the shop's clock is ahead of UTC: the hours of an offer are the shop's. */
+    public record TillCatalogDto(List<TillItemDto> items, List<TillTaxCodeDto> taxCodes, List<TillOfferDto> offers, int utcOffset) { }
 }

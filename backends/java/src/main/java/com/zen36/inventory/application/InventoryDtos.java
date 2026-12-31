@@ -17,9 +17,6 @@ public final class InventoryDtos {
 
     private InventoryDtos() { }
 
-    /** changedAt: of the record as the checker saw it; refused when it was corrected since. Null: not checked. */
-    public record ApprovalDecisionRequest(String remarks, OffsetDateTime changedAt) { }
-
     /** type: Asset, Liability, Equity, Income or Expense. */
     public record StockAccountDto(String code, String name, String type) { }
 

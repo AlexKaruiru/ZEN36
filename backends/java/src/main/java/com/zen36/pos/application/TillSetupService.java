@@ -5,15 +5,19 @@ import static com.zen36.sharedkernel.Checks.code;
 import com.zen36.infrastructure.persistence.Store;
 import com.zen36.inventory.contracts.InventoryCatalog.SellingInfo;
 import com.zen36.inventory.contracts.InventoryCatalog;
+import com.zen36.inventory.contracts.Offers;
 import com.zen36.ledger.contracts.ChartOfAccounts;
 import com.zen36.ledger.contracts.TaxCalculator.TaxCodeInfo;
 import com.zen36.ledger.contracts.TaxCalculator;
 import com.zen36.pos.application.PosDtos.*;
 import com.zen36.pos.domain.*;
+import com.zen36.sharedkernel.BusinessTime;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,13 +34,15 @@ public class TillSetupService {
     private final Store store;
     private final ChartOfAccounts chart;
     private final InventoryCatalog catalog;
+    private final Offers offers;
     private final TaxCalculator taxes;
     private final JdbcClient jdbc;
 
-    TillSetupService(Store store, ChartOfAccounts chart, InventoryCatalog catalog, TaxCalculator taxes, JdbcClient jdbc) {
+    TillSetupService(Store store, ChartOfAccounts chart, InventoryCatalog catalog, Offers offers, TaxCalculator taxes, JdbcClient jdbc) {
         this.store = store;
         this.chart = chart;
         this.catalog = catalog;
+        this.offers = offers;
         this.taxes = taxes;
         this.jdbc = jdbc;
     }
@@ -133,12 +139,17 @@ public class TillSetupService {
              WHERE s.sold_at >= ? AND s.status = 'Completed' AND l.unit_price > 0 AND l.pack IS NULL ORDER BY l.item_code, s.sold_at DESC, l.line_no DESC
             """).param(Timestamp.from(Instant.now().minus(PRICE_MEMORY))).query(LastPrice.class).list().stream().collect(Collectors.toMap(LastPrice::itemCode, p -> p));
         var selling = catalog.selling(null).stream().collect(Collectors.toMap(SellingInfo::itemCode, s -> s));
+        var now = BusinessTime.local(OffsetDateTime.now());
+        var today = offers.on(now.toLocalDate()).stream().sorted(Comparator.comparing(o -> o.rule().code())).map(o -> {
+            var r = o.rule();
+            return new TillOfferDto(r.code(), r.name(), r.kind(), r.value(), r.quantity(), r.freeQuantity(), r.items(), r.groups(), o.from(), o.to());
+        }).toList();
         return new TillCatalogDto(catalog.onHand(till.getWarehouseCode()).stream().map(i -> {
             var last = prices.get(i.itemCode());
             var how = selling.get(i.itemCode());
             return new TillItemDto(i.itemCode(), i.itemName(), i.unit(), i.quantity().subtract(sold.getOrDefault(i.itemCode(), BigDecimal.ZERO)), last == null ? null : last.unitPrice(),
-                last != null && taxCodes.contains(last.taxCode()) ? last.taxCode() : null, how.groupName(), how.price(), how.taxCode(), how.barcodes(),
+                last != null && taxCodes.contains(last.taxCode()) ? last.taxCode() : null, how.groupCode(), how.groupName(), how.price(), how.taxCode(), how.barcodes(),
                 how.packs().stream().map(p -> new TillPackDto(p.name(), p.quantity(), p.price(), p.barcodes())).toList());
-        }).toList(), usable.stream().map(t -> new TillTaxCodeDto(t.code(), t.name(), t.rate())).toList());
+        }).toList(), usable.stream().map(t -> new TillTaxCodeDto(t.code(), t.name(), t.rate())).toList(), today, now.getOffset().getTotalSeconds() / 60);
     }
 }

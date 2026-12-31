@@ -93,6 +93,7 @@
         <includes>
           <include>modules/*.json</include>
           <include>contracts/imports.json</include>
+          <include>contracts/offer-cases.json</include>
         </includes>
       </resource>
     </resources>

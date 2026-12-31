@@ -29,7 +29,7 @@ public interface InventoryCatalog {
     List<SellingInfo> selling(Collection<String> codes);
 
     /** price: of one unit, tax included, in the base currency; null: no fixed price. barcodes: of one unit. */
-    record SellingInfo(String itemCode, String groupName, BigDecimal price, String taxCode, List<String> barcodes, List<PackInfo> packs) { }
+    record SellingInfo(String itemCode, String groupCode, String groupName, BigDecimal price, String taxCode, List<String> barcodes, List<PackInfo> packs) { }
 
     /** quantity: units in one pack. price: of the whole pack, tax included; worked out from the unit price when it has none of its own. */
     record PackInfo(String name, BigDecimal quantity, BigDecimal price, List<String> barcodes) { }

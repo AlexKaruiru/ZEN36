@@ -157,7 +157,7 @@ public class StockQueries implements InventoryCatalog {
     public List<SellingInfo> selling(Collection<String> codes) {
         var found = codes == null ? store.list(Item.class, "select i from Item i where i.isActive = true") : store.list(Item.class, "select i from Item i where i.isActive = true and i.code in ?1", codes);
         var groups = store.list(ItemGroup.class, "select g from ItemGroup g").stream().collect(Collectors.toMap(ItemGroup::getCode, ItemGroup::getName));
-        return found.stream().map(i -> new SellingInfo(i.getCode(), i.getGroupCode() == null ? null : groups.get(i.getGroupCode()), i.getPrice(), i.getTaxCode(), i.barcodesOf(null),
+        return found.stream().map(i -> new SellingInfo(i.getCode(), i.getGroupCode(), i.getGroupCode() == null ? null : groups.get(i.getGroupCode()), i.getPrice(), i.getTaxCode(), i.barcodesOf(null),
             i.getPacks().stream().sorted(Comparator.comparing(ItemPack::getQuantity))
                 .map(p -> new PackInfo(p.getName(), p.getQuantity(), p.priceWith(i.getPrice()), i.barcodesOf(p.getName()))).toList())).toList();
     }

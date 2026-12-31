@@ -2,9 +2,13 @@ package com.zen36.inventory.api;
 
 
 import com.zen36.infrastructure.api.RowImport;
+import com.zen36.infrastructure.auditing.ApprovalDecisionRequest;
 import com.zen36.infrastructure.security.RequirePermission;
 import com.zen36.inventory.application.InventoryDtos.*;
 import com.zen36.inventory.application.InventorySetupService;
+import com.zen36.inventory.application.OfferDtos.OfferDto;
+import com.zen36.inventory.application.OfferDtos.SaveOfferRequest;
+import com.zen36.inventory.application.OfferService;
 import com.zen36.inventory.application.StockQueries;
 import com.zen36.inventory.application.StockService;
 import com.zen36.inventory.domain.InvErrors;
@@ -16,7 +20,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** The 24 inv routes of the contract, the same as the controllers of Zen36.Modules.Inventory. */
+/** The inv routes of the contract, the same as the controllers of Zen36.Modules.Inventory. */
 public final class InventoryControllers {
 
     private InventoryControllers() { }
@@ -67,6 +71,46 @@ public final class InventoryControllers {
         @PutMapping("/{code}")
         @RequirePermission("inv.setup.edit")
         public ItemGroupDto update(@PathVariable String code, @Valid @RequestBody UpdateItemGroupRequest request) { return setup.updateGroup(code, request); }
+    }
+
+    /** Offers to customers, for a time. */
+    @RestController
+    @RequestMapping("/api/v1/inv/offers")
+    public static class OfferList {
+
+        private final OfferService offers;
+
+        public OfferList(OfferService offers) { this.offers = offers; }
+
+        @GetMapping
+        @RequirePermission("inv.stock.view")
+        public List<OfferDto> list() { return offers.list(); }
+
+        @GetMapping("/{id}")
+        @RequirePermission("inv.stock.view")
+        public OfferDto get(@PathVariable UUID id) { return offers.get(id); }
+
+        @PostMapping
+        @ResponseStatus(HttpStatus.CREATED)
+        @RequirePermission("inv.setup.edit")
+        public OfferDto create(@Valid @RequestBody SaveOfferRequest request) { return offers.create(request); }
+
+        /** It waits for approval again, and does not run until then. */
+        @PutMapping("/{id}")
+        @RequirePermission("inv.setup.edit")
+        public OfferDto correct(@PathVariable UUID id, @Valid @RequestBody SaveOfferRequest request) { return offers.correct(id, request); }
+
+        @PostMapping("/{id}/approve")
+        @RequirePermission("inv.documents.approve")
+        public OfferDto approve(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest request) { return offers.approve(id, request); }
+
+        @PostMapping("/{id}/reject")
+        @RequirePermission("inv.documents.approve")
+        public OfferDto reject(@PathVariable UUID id, @RequestBody(required = false) ApprovalDecisionRequest request) { return offers.reject(id, request); }
+
+        @PostMapping("/{id}/stop")
+        @RequirePermission("inv.setup.edit")
+        public OfferDto stop(@PathVariable UUID id) { return offers.stop(id); }
     }
 
     @RestController

@@ -5,6 +5,7 @@ import static com.zen36.sharedkernel.Checks.clean;
 import static com.zen36.sharedkernel.Checks.code;
 import static com.zen36.sharedkernel.Checks.orZero;
 
+import com.zen36.infrastructure.auditing.ApprovalDecisionRequest;
 import com.zen36.infrastructure.auditing.ApprovalPolicy;
 import com.zen36.infrastructure.persistence.DocumentNumbers;
 import com.zen36.infrastructure.persistence.OwnTransaction;
@@ -95,13 +96,13 @@ public class StockService implements StockMovements {
 
     public StockDocumentDto approve(UUID id, ApprovalDecisionRequest decision) {
         return change(id, document -> {
-            document.approve(CurrentUser.userName(), decision == null ? null : decision.remarks(), decision == null ? null : decision.changedAt());
+            ApprovalDecisionRequest.approve(document, decision);
             postIfApproved(document);
         });
     }
 
     public StockDocumentDto reject(UUID id, ApprovalDecisionRequest decision) {
-        return change(id, document -> document.reject(CurrentUser.userName(), decision == null ? null : decision.remarks(), decision == null ? null : decision.changedAt()));
+        return change(id, document -> ApprovalDecisionRequest.reject(document, decision));
     }
 
     /** Again, after the ledger refused it. */

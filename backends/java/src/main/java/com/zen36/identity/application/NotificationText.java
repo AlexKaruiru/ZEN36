@@ -19,6 +19,7 @@ final class NotificationText {
         Map.entry("fin.posting_rule", "Posting rule"), Map.entry("fa.asset", "Asset"), Map.entry("fa.depreciation_run", "Depreciation run"),
         Map.entry("fa.adjustment", "Asset change"), Map.entry("fa.disposal", "Asset disposal"), Map.entry("inv.receipt", "Stock receipt"),
         Map.entry("inv.issue", "Stock issue"), Map.entry("inv.transfer", "Stock transfer"), Map.entry("inv.count", "Stock count"),
+        Map.entry("inv.offer", "Offer"),
         Map.entry("proc.purchase_order", "Purchase order"), Map.entry("proc.goods_receipt", "Goods receipt"), Map.entry("proc.return", "Return to supplier"),
         Map.entry("proc.landed_cost", "Landed cost"),
         Map.entry("hr.leave_request", "Leave"), Map.entry("sales.quote", "Quote"), Map.entry("sales.sales_order", "Sales order"),

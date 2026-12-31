@@ -13,6 +13,10 @@ import com.zen36.inventory.contracts.InventoryCatalog.ItemInfo;
 import com.zen36.inventory.contracts.InventoryCatalog.PackInfo;
 import com.zen36.inventory.contracts.InventoryCatalog.SellingInfo;
 import com.zen36.inventory.contracts.InventoryCatalog;
+import com.zen36.inventory.contracts.OfferEngine;
+import com.zen36.inventory.contracts.Offers.OfferLine;
+import com.zen36.inventory.contracts.Offers.OfferOfDay;
+import com.zen36.inventory.contracts.Offers;
 import com.zen36.inventory.contracts.StockMovements.*;
 import com.zen36.inventory.contracts.StockMovements;
 import com.zen36.ledger.contracts.PostingService.PostJournalCommand;
@@ -43,7 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
  * journal (drawer cash, other payment accounts, revenue, output tax, cash over or short) and issues its stock once, both under the shift's own key, so
  * a refusal can be tried again.
  */
-// Not yet: refunds/returns after cash-up, discounts and price lists, customers on account (AR), cash drops/pay-outs, receipt printing templates, loyalty,
+// Not yet: refunds/returns after cash-up, price lists, customers on account (AR), cash drops/pay-outs, receipt printing templates, loyalty,
 // device registration for offline tills.
 @Service
 @Transactional
@@ -62,17 +66,19 @@ public class ShiftService {
     private final PostingService posting;
     private final TaxCalculator taxes;
     private final InventoryCatalog catalog;
+    private final Offers offers;
     private final StockMovements stock;
     private final OwnTransaction ownTransaction;
     private final Live<PosOptions> options;
 
-    ShiftService(Store store, DocumentNumbers numbers, PostingService posting, TaxCalculator taxes, InventoryCatalog catalog, StockMovements stock, OwnTransaction ownTransaction,
+    ShiftService(Store store, DocumentNumbers numbers, PostingService posting, TaxCalculator taxes, InventoryCatalog catalog, Offers offers, StockMovements stock, OwnTransaction ownTransaction,
                  Live<PosOptions> options) {
         this.store = store;
         this.numbers = numbers;
         this.posting = posting;
         this.taxes = taxes;
         this.catalog = catalog;
+        this.offers = offers;
         this.stock = stock;
         this.ownTransaction = ownTransaction;
         this.options = options;
@@ -240,7 +246,7 @@ public class ShiftService {
         if (shift.isOpen() && (soldAt.isBefore(shift.getOpenedAt()) || soldAt.isAfter(now.plus(CLOCK_SKEW)))) {
             throw PosErrors.saleTimeInvalid(shift.getNumber()).toException();
         }
-        var lines = lines(r.lines() == null ? List.of() : r.lines());
+        var lines = lines(r.lines() == null ? List.of() : r.lines(), soldAt);
         var payments = (r.payments() == null ? List.<SalePaymentRequest>of() : r.payments()).stream().map(this::payment).toList();
         var sale = PosSale.create(numbers.next("pos", "RCPT", "RCPT"), shift, reference, soldAt, r.customerName(), lines, payments);
         store.add(sale);
@@ -248,7 +254,7 @@ public class ShiftService {
         return new Sold(SaleDto.of(sale), true);
     }
 
-    private List<PosSaleLine> lines(List<SaleLineRequest> requests) {
+    private List<PosSaleLine> lines(List<SaleLineRequest> requests, OffsetDateTime soldAt) {
         var codes = requests.stream().map(l -> code(l.itemCode())).distinct().toList();
         var active = catalog.items(codes).stream().filter(ItemInfo::isActive).map(ItemInfo::code).collect(Collectors.toSet());
         var missing = codes.stream().filter(c -> !active.contains(c)).toList();
@@ -265,14 +271,32 @@ public class ShiftService {
             if (changed && !CurrentUser.get().has(CHANGE_PRICES)) {
                 throw PosErrors.priceFixed(item.itemCode(), price).toException();
             }
-            var line = new PosSaleLine(lines.size() + 1, r.itemCode(), r.description(), r.quantity(), r.unitPrice(), pack == null ? null : pack.name(),
-                pack == null ? BigDecimal.ONE : pack.quantity(), changed ? price : null);
-            if (clean(r.taxCode()) != null && line.getGross().signum() > 0) {
-                line.applyTax(taxes.calculate(r.taxCode().trim(), line.getGross(), true));
+            lines.add(new PosSaleLine(lines.size() + 1, r.itemCode(), r.description(), r.quantity(), r.unitPrice(), pack == null ? null : pack.name(),
+                pack == null ? BigDecimal.ONE : pack.quantity(), changed ? price : null));
+        }
+        applyOffers(lines, selling, soldAt);
+        for (var line : lines) {
+            var taxCode = clean(requests.get(line.getLineNo() - 1).taxCode());
+            if (taxCode != null && line.getGross().signum() > 0) {
+                line.applyTax(taxes.calculate(taxCode, line.getGross(), true));
             }
-            lines.add(line);
         }
         return lines;
+    }
+
+    /** The offers of the moment it was sold, also when the till sends it later. A price the cashier changed is the last word: no offer on top. */
+    private void applyOffers(List<PosSaleLine> lines, Map<String, SellingInfo> selling, OffsetDateTime soldAt) {
+        var time = BusinessTime.local(soldAt).toLocalTime();
+        var running = offers.on(BusinessTime.dayOf(soldAt)).stream().filter(o -> o.runsAt(time)).map(OfferOfDay::rule).toList();
+        var open = lines.stream().filter(l -> l.getListPrice() == null).toList();
+        var applied = OfferEngine.apply(running, open.stream()
+            .map(l -> new OfferLine(l.getItemCode(), selling.get(l.getItemCode()).groupCode(), l.getQuantity(), l.getUnitPrice(), l.getPack() != null)).toList());
+        for (var i = 0; i < open.size(); i++) {
+            var offer = applied.get(i);
+            if (offer != null) {
+                open.get(i).applyOffer(offer.offer().code(), offer.offer().name(), offer.discount());
+            }
+        }
     }
 
     /** Null for units. */

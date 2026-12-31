@@ -33,6 +33,21 @@ public final class InvErrors {
 
     public static Error groupExists(String code) { return Error.conflict("inv.group_exists", "Item group " + code + " already exists."); }
 
+    public static final Error OFFER_NAME_INVALID = Error.validation("inv.offer_name_invalid", "An offer needs a name of at most 60 characters: customers read it on the receipt.");
+
+    public static final Error OFFER_VALUE_INVALID = Error.validation("inv.offer_value_invalid",
+        "Give the value (above 0, at most 2 decimals, a percentage at most 100) and the quantities (whole, 1 to 1000; a set for one price has 2 or more).");
+
+    public static final Error OFFER_TIME_INVALID = Error.validation("inv.offer_time_invalid", "The last day cannot be before the first, and the hours must end after they begin.");
+
+    public static final Error OFFER_TOO_WIDE = Error.validation("inv.offer_too_wide", "An offer names at most 500 items and groups; use a group, or everything.");
+
+    public static Error offerNotFound(UUID id) { return Error.notFound("inv.offer_not_found", "Offer " + id + " was not found."); }
+
+    public static Error offerStopped(String code) { return Error.rule("inv.offer_stopped", "Offer " + code + " was stopped. Make a new one."); }
+
+    public static Error offerNotRunning(String code) { return Error.rule("inv.offer_not_running", "Offer " + code + " is not approved or was stopped already."); }
+
     public static Error taxCodeUnusable(String code) {
         return Error.rule("inv.tax_code_unusable", "Tax code " + code + " does not exist, is not approved or has no account for sales.");
     }

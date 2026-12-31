@@ -66,6 +66,17 @@ public class PosSaleLine {
     @Column(name = "list_price", precision = 19, scale = 4)
     private BigDecimal listPrice;
 
+    /** Taken off by an offer, with tax. */
+    @Column(name = "discount", nullable = false, precision = 19, scale = 4)
+    private BigDecimal discount = BigDecimal.ZERO;
+
+    @Column(name = "offer_code", length = 20)
+    private String offerCode;
+
+    /** As the customer read it that day. */
+    @Column(name = "offer_name", length = 60)
+    private String offerName;
+
     protected PosSaleLine() { }
 
     /** Gross = quantity x tax-inclusive unit price, rounded to cents; all of it net until a tax code splits it. */
@@ -85,6 +96,15 @@ public class PosSaleLine {
         this.packSize = packSize;
         this.listPrice = listPrice;
         gross = quantity.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
+        net = gross;
+    }
+
+    /** Before the tax is split. */
+    public void applyOffer(String code, String name, BigDecimal discount) {
+        offerCode = code;
+        offerName = name;
+        this.discount = discount;
+        gross = gross.subtract(discount);
         net = gross;
     }
 
@@ -118,6 +138,12 @@ public class PosSaleLine {
     public BigDecimal getPackSize() { return packSize; }
 
     public BigDecimal getListPrice() { return listPrice; }
+
+    public BigDecimal getDiscount() { return discount; }
+
+    public String getOfferCode() { return offerCode; }
+
+    public String getOfferName() { return offerName; }
 
     public BigDecimal getUnitPrice() { return unitPrice; }
 

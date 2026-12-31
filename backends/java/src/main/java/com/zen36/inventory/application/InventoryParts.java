@@ -9,11 +9,13 @@ import com.zen36.infrastructure.settings.SettingChoices;
 import com.zen36.infrastructure.settings.SettingDefinition;
 import com.zen36.infrastructure.settings.SettingKind;
 import com.zen36.infrastructure.settings.SettingOverrides;
+import com.zen36.inventory.domain.Offer;
 import com.zen36.inventory.domain.StockDocument;
 import com.zen36.inventory.domain.StockDocumentKind;
 import com.zen36.inventory.domain.Warehouse;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -32,12 +34,16 @@ class InventoryParts implements ModuleParts {
     public String code() { return "inv"; }
 
     @Override
-    public List<SettingDefinition> settings() { return Arrays.stream(StockDocumentKind.values()).filter(k -> k != StockDocumentKind.CostChange).map(k -> SettingDefinition.approval(k.recordType())).toList(); }
+    public List<SettingDefinition> settings() {
+        var documents = Arrays.stream(StockDocumentKind.values()).filter(k -> k != StockDocumentKind.CostChange).map(StockDocumentKind::recordType);
+        return Stream.concat(documents, Stream.of(Offer.RECORD_TYPE)).map(SettingDefinition::approval).toList();
+    }
 
     @Override
     public List<ApprovalNotice<?>> approvalNotices() {
         return List.of(ApprovalNotice.of(StockDocument.class, "inv.documents.approve", "/inv/stock-documents/:id", null, StockDocument::getNumber)
-            .typed(d -> d.getKind().recordType()).about(StockDocument::getWarehouseCode));
+            .typed(d -> d.getKind().recordType()).about(StockDocument::getWarehouseCode),
+            ApprovalNotice.of(Offer.class, "inv.documents.approve", "/inv/offers/:id", Offer.RECORD_TYPE, Offer::getCode).about(Offer::getName));
     }
 
     /** For settings that name a warehouse, such as a till's. */
