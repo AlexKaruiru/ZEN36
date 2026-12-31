@@ -73,6 +73,7 @@ function QuoteForm({ correcting }: { correcting?: SalesQuote }) {
       reference: quote.reference || null,
       notes: quote.notes || null,
       lines: lines.request(),
+      withOffers: lines.withOffers,
     };
     const saved = await (correcting ? quotesApi.correct(correcting.id, request) : quotesApi.create(request));
     setQuote(blank());

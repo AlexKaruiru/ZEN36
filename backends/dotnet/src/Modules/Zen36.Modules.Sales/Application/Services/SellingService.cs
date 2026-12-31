@@ -22,6 +22,7 @@ public sealed class SellingService(
     ISalesRepository store,
     IReceivablesService receivables,
     SaleLineChecks checks,
+    SaleOffers offers,
     OrderChecks orderChecks,
     IPriceService prices,
     IQuoteRepository quotes,
@@ -96,11 +97,28 @@ public sealed class SellingService(
                 }
             }
 
+            SalesQuote? quote = null;
+            if ((existing is null ? request.QuoteId : existing.QuoteId) is { } quoteId)
+            {
+                await unitOfWork.LockAsync<SalesQuote>([quoteId], ct);
+                quote = await quotes.GetAsync(quoteId, true, ct);
+                if (quote is null)
+                {
+                    return SalesErrors.QuoteNotFound(quoteId);
+                }
+            }
+
+            IReadOnlyList<OrderLineInput> lines = SaleLineChecks.Inputs(request.Lines, agreed);
+            if (request.WithOffers)
+            {
+                lines = quote is null ? await offers.TakeOffAsync(lines, customer.CurrencyCode, request.OrderDate, ct) : SaleOffers.AsQuoted(lines, quote);
+            }
+
             var number = existing?.Number ?? $"SO-{await unitOfWork.NextNumberAsync("SO", ct):D6}";
             var created = SalesOrder.Create(
                 number, customer.Code, customer.Name, customer.CurrencyCode, request.OrderDate, request.ExpectedDate, request.WarehouseCode,
                 request.Reference, request.Notes,
-                SaleLineChecks.Inputs(request.Lines, agreed),
+                lines,
                 options.CurrentValue.AmountDecimals);
             if (created.IsFailure)
             {
@@ -110,14 +128,8 @@ public sealed class SellingService(
             var order = existing ?? created.Value;
             if (existing is null)
             {
-                if (request.QuoteId is { } quoteId)
+                if (quote is not null)
                 {
-                    await unitOfWork.LockAsync<SalesQuote>([quoteId], ct);
-                    if (await quotes.GetAsync(quoteId, true, ct) is not { } quote)
-                    {
-                        return SalesErrors.QuoteNotFound(quoteId);
-                    }
-
                     var made = order.MadeFrom(quote, clock.Today);
                     if (made.IsFailure)
                     {

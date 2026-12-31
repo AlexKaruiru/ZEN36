@@ -89,7 +89,7 @@ export function QuoteBadge({ quote }: { quote: SalesQuote }) {
   return <Badge tone={quoteTones[state]}>{msg(`quote.state.${state}`)}</Badge>;
 }
 
-type PricedLine = Pick<Line, "basePrice" | "discountPercent" | "unitPrice" | "agreedPrice">;
+type PricedLine = Pick<Line, "basePrice" | "discountPercent" | "unitPrice" | "agreedPrice" | "offerName">;
 
 /** The price paid, how it came about, and what the customer usually pays when that is more. */
 export function priceColumn<L extends PricedLine>(): Column<L> {
@@ -105,6 +105,9 @@ export function priceColumn<L extends PricedLine>(): Column<L> {
           <span className="block text-muted text-xs">
             {msg("price.less", { price: formatMoney(l.basePrice), percent: l.discountPercent })}
           </span>
+        )}
+        {l.offerName && (
+          <span className="block text-muted text-xs">{msg("price.withOffer", { name: l.offerName })}</span>
         )}
         {l.agreedPrice !== null && l.unitPrice < l.agreedPrice && (
           <span className="block text-warning text-xs">

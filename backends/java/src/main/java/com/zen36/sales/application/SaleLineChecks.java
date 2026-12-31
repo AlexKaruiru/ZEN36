@@ -66,6 +66,6 @@ class SaleLineChecks {
     /** What the lines are entered as, each with what the customer normally pays. */
     static List<LinePrice.Input> inputs(List<OrderLineRequest> lines, PricesFor prices) {
         return lines.stream().map(l -> new LinePrice.Input(l.itemCode(), l.incomeAccountCode(), l.description(), l.quantity(), l.unitPrice(), l.taxCode(), orZero(l.discountPercent()),
-            prices.agreed(l.itemCode(), l.quantity()))).toList();
+            prices.agreed(l.itemCode(), l.quantity()), null)).toList();
     }
 }

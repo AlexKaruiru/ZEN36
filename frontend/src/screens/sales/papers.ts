@@ -21,7 +21,7 @@ function priced(lines: (SalesOrder | SalesQuote)["lines"]): Doc["tables"] {
       rows: lines.map((l) => ({
         cells: [
           l.itemCode,
-          l.description,
+          l.offerName ? `${l.description} (${msg("price.withOffer", { name: l.offerName })})` : l.description,
           l.quantity,
           l.basePrice,
           ...(discounts ? [l.discountPercent || null] : []),

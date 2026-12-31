@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Price lists, what was agreed with a customer, and the prices to propose. */
-// Not yet: prices for services (no item), promotions with an end, prices per unit of measure, prices with tax (point of sale), approval of price changes.
+// Not yet: prices for services (no item), prices per unit of measure, prices with tax (point of sale), approval of price changes.
 @Service
 @Transactional
 public class PriceService {
@@ -33,12 +33,14 @@ public class PriceService {
     private final Receivables receivables;
     private final InventoryCatalog catalog;
     private final ExchangeRates rates;
+    private final SaleOffers offers;
 
-    PriceService(Store store, Receivables receivables, InventoryCatalog catalog, ExchangeRates rates) {
+    PriceService(Store store, Receivables receivables, InventoryCatalog catalog, ExchangeRates rates, SaleOffers offers) {
         this.store = store;
         this.receivables = receivables;
         this.catalog = catalog;
         this.rates = rates;
+        this.offers = offers;
     }
 
     @Transactional(readOnly = true)
@@ -165,10 +167,12 @@ public class PriceService {
         if (customer == null && clean(customerCode) != null) {
             throw SalesErrors.customerNotFound(customerCode).toException();
         }
-        var prices = customer == null ? pricesFor(null, code(currencyCode), date) : pricesFor(customer.code(), customer.currencyCode(), date);
+        var currency = customer == null ? code(currencyCode) : customer.currencyCode();
+        var prices = pricesFor(customer == null ? null : customer.code(), currency, date);
         return new SalePricesDto(prices.list() == null ? null : prices.list().getCode(), prices.list() == null ? null : prices.list().getName(), prices.discountPercent(),
             prices.prices().stream().sorted(Comparator.comparing(ListPrice::getItemCode).thenComparing(ListPrice::getMinQuantity))
-                .map(p -> new SalePriceDto(p.getItemCode(), p.getMinQuantity(), p.getUnitPrice())).toList());
+                .map(p -> new SalePriceDto(p.getItemCode(), p.getMinQuantity(), p.getUnitPrice())).toList(),
+            offers.on(currency, date).stream().map(o -> new SaleOfferDto(o.code(), o.name(), o.kind(), o.value(), o.quantity(), o.freeQuantity(), o.items())).toList());
     }
 
     /** customerCode null: anybody. */

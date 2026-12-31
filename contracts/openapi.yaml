@@ -14671,6 +14671,7 @@ components:
         validUntil: { type: string, format: date, description: "The last day it can be accepted." }
         reference: { type: [string, "null"], maxLength: 50 }
         notes: { type: [string, "null"], maxLength: 500 }
+        withOffers: { type: boolean, default: false, description: "Takes off the offers of the day of the quote, on item lines at the price the customer normally pays." }
         lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/SalesOrderLineRequest" } }
     DeclineQuoteRequest:
       type: object
@@ -14684,7 +14685,7 @@ components:
         validUntil: { type: string, format: date }
     SalesQuoteLineDto:
       type: object
-      required: [lineNo, itemCode, incomeAccountCode, description, quantity, basePrice, discountPercent, unitPrice, agreedPrice, taxCode, net, tax]
+      required: [lineNo, itemCode, incomeAccountCode, description, quantity, basePrice, discountPercent, unitPrice, agreedPrice, taxCode, net, tax, offerCode, offerName]
       properties:
         lineNo: { type: integer }
         itemCode: { type: [string, "null"] }
@@ -14698,6 +14699,8 @@ components:
         taxCode: { type: [string, "null"] }
         net: { type: number }
         tax: { type: number }
+        offerCode: { type: [string, "null"], description: "An offer to customers that is in the unit price; null: none." }
+        offerName: { type: [string, "null"] }
     SalesQuoteDto:
       type: object
       required: [id, number, customerCode, customerName, currencyCode, quoteDate, validUntil, reference, notes, outcome, declineReason, orderId, orderNumber, netTotal, taxTotal, status, verifiedBy, verifiedAt, verifierRemarks, createdBy, createdAt, changedBy, changedAt, lines]
@@ -14875,12 +14878,24 @@ components:
         unitPrice: { type: number }
     SalePricesDto:
       type: object
-      required: [priceListCode, priceListName, discountPercent, prices]
+      required: [priceListCode, priceListName, discountPercent, prices, offers]
       properties:
         priceListCode: { type: [string, "null"] }
         priceListName: { type: [string, "null"] }
         discountPercent: { type: number, description: "Of the customer, for every line." }
         prices: { type: array, items: { $ref: "#/components/schemas/SalePriceDto" } }
+        offers: { type: array, items: { $ref: "#/components/schemas/SaleOfferDto" }, description: "Offers to customers on that day, but those for some hours. Empty in another currency than the base one. Only a help: the server works them out again when withOffers is asked." }
+    SaleOfferDto:
+      type: object
+      required: [code, name, kind, value, quantity, freeQuantity, items]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/OfferKind" }
+        value: { type: number, description: "Percent, or money with tax." }
+        quantity: { type: [integer, "null"] }
+        freeQuantity: { type: [integer, "null"] }
+        items: { type: array, items: { type: string }, description: "None: everything." }
     SalesOrderLineRequest:
       type: object
       required: [incomeAccountCode, description, quantity, unitPrice]
@@ -14904,10 +14919,11 @@ components:
         reference: { type: [string, "null"], maxLength: 50 }
         notes: { type: [string, "null"], maxLength: 500 }
         quoteId: { type: [string, "null"], format: uuid, description: "Made from this quote, which is then accepted. Not read when an order is corrected." }
+        withOffers: { type: boolean, default: false, description: "Takes off the offers of the day of the order, on item lines at the price the customer normally pays. Made from a quote: what was quoted, for the same item, quantity and price." }
         lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/SalesOrderLineRequest" } }
     SalesOrderLineDto:
       type: object
-      required: [lineNo, itemCode, incomeAccountCode, description, quantity, basePrice, discountPercent, unitPrice, agreedPrice, taxCode, net, delivered, invoiced, returned]
+      required: [lineNo, itemCode, incomeAccountCode, description, quantity, basePrice, discountPercent, unitPrice, agreedPrice, taxCode, net, delivered, invoiced, returned, offerCode, offerName]
       properties:
         lineNo: { type: integer }
         itemCode: { type: [string, "null"] }
@@ -14923,6 +14939,8 @@ components:
         delivered: { type: number }
         invoiced: { type: number }
         returned: { type: number, description: "Came back before it was invoiced; still to invoice = delivered - returned - invoiced." }
+        offerCode: { type: [string, "null"], description: "An offer to customers that is in the unit price; null: none." }
+        offerName: { type: [string, "null"] }
     ApproveSalesOrderRequest:
       type: object
       properties:

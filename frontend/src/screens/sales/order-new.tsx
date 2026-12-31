@@ -63,6 +63,7 @@ function OrderForm({ correcting, quote }: { correcting?: SalesOrder; quote?: Sal
   );
   const lines = useSaleLines({
     saved: (correcting ?? quote)?.lines,
+    quoted: Boolean(quote ?? correcting?.quoteId),
     customerCode: order.customerCode,
     date: order.orderDate,
   });
@@ -80,6 +81,7 @@ function OrderForm({ correcting, quote }: { correcting?: SalesOrder; quote?: Sal
       reference: order.reference || null,
       notes: order.notes || null,
       lines: lines.request(),
+      withOffers: lines.withOffers,
       quoteId: quote?.id ?? null,
     };
     const saved = await (correcting

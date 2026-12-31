@@ -43,7 +43,7 @@ Eight sectors look like eight products. They are not. Most of what they miss tod
 | FD-03 | **Landed cost and foreign orders into stock.** Done 2026-12-30. Freight, duty and clearing shared over the goods by value, weight or quantity | IN-05, PR-05 | Distribution, retail, factory | M |
 | FD-04 | **Analysis codes on ledger lines.** Department, project, fund or branch on every line, filled by the modules, in every report and budget | GL-06, PJ-09, BU-02 (part) | NGO, construction, services, hotel, farm, everyone's management | L |
 | FD-05 | **Credit control and reserved stock.** Done 2026-12-30. Limit and overdue check on orders, with an approved exception | SA-03, SA-06 | Distribution, hardware, factory | S |
-| FD-06 | **Price rules.** Done at the till 2026-12-31; quotes and sales orders are open. Promotions with dates, buy-X-get-Y, prices with tax included, one engine for Sales and the till | SA-01, PS-01 (part) | Retail, distribution, hotel, pharmacy | M |
+| FD-06 | **Price rules.** Done 2026-12-31. Promotions with dates, buy-X-get-Y, prices with tax included, one engine for Sales and the till | SA-01, PS-01 (part) | Retail, distribution, hotel, pharmacy | M |
 | FD-07 | **Withholding and retention.** Tax kept from supplier payments; part of a bill held back and released later | AP-02, TX-03, PJ-15 (part) | Construction, NGO, services, all larger firms | M |
 | FD-08 | **Recipes and production** (new shared module `mfg`): bill of materials, production order, output, wastage, cost | new | Factory, hotel kitchen, bakery and butchery in a supermarket, feed mixing | L |
 | FD-09 | **Costs flow into projects.** Purchases, stock issues and pay reach the project by themselves | PJ-08, PJ-14 | Construction, NGO, services, farm | S |

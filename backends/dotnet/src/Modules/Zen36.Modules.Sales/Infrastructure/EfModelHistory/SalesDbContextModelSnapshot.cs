@@ -16,7 +16,7 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230090945_AddCreditException";
+    public override string LastMigrationId => "20261231051201_AddOffersOnOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -719,6 +719,16 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("net");
 
+                b.Property<string>("OfferCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("offer_code");
+
+                b.Property<string>("OfferName")
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("offer_name");
+
                 b.Property<Guid>("OrderId")
                     .HasColumnType("uuid")
                     .HasColumnName("order_id");
@@ -961,6 +971,16 @@ partial class SalesDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("net");
+
+                b.Property<string>("OfferCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("offer_code");
+
+                b.Property<string>("OfferName")
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("offer_name");
 
                 b.Property<decimal>("Quantity")
                     .HasPrecision(19, 4)

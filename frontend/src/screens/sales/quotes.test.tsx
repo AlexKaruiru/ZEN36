@@ -61,6 +61,8 @@ const quote: SalesQuote = {
       discountPercent: 10,
       unitPrice: 85.5,
       agreedPrice: 90.25,
+      offerCode: null,
+      offerName: null,
       taxCode: "V16",
       net: 855,
       tax: 136.8,
@@ -87,6 +89,7 @@ const lists = {
       { itemCode: "SODA", minQuantity: 0, unitPrice: 100 },
       { itemCode: "SODA", minQuantity: 10, unitPrice: 95 },
     ],
+    offers: [],
   },
 };
 
@@ -147,6 +150,58 @@ it("quotes somebody who is not a customer yet", async () => {
     currencyCode: "KES",
     lines: [{ itemCode: null, incomeAccountCode: "4100", unitPrice: 1200 }],
   });
+});
+
+const soda = {
+  code: "OFF-000001",
+  name: "Soda week",
+  kind: "PercentOff",
+  value: 10,
+  quantity: null,
+  freeQuantity: null,
+  items: ["SODA"],
+};
+const offered = {
+  ...lists,
+  "GET /api/v1/sales/prices": { ...lists["GET /api/v1/sales/prices"], offers: [soda] },
+};
+
+it("takes off the offers of the day at the usual price only, and leaves it to the user", async () => {
+  const user = userEvent.setup();
+  answers({ ...offered, "POST /api/v1/sales/quotes": quote });
+  show(<NewQuoteScreen />);
+  await pick(user, await screen.findByRole("combobox", { name: /Customer/ }), "hill");
+  await pick(user, screen.getByRole("combobox", { name: /Stock item or account/ }), "soda");
+  expect(await screen.findByText("Soda week: 85.50 each")).toBeVisible(); // 100 less 5%, less 10%
+  const offers = screen.getByRole("checkbox", { name: "Take off the offers of the day" });
+  expect(offers).toBeChecked();
+  await user.click(offers);
+  expect(screen.queryByText(/Soda week/)).toBeNull();
+  await user.click(offers);
+  await user.type(box(/Discount/), "0"); // 50%
+  expect(screen.queryByText(/Soda week/)).toBeNull();
+  expect(screen.getByText("Usually 95.00")).toBeVisible();
+
+  await pick(user, screen.getByRole("combobox", { name: /Income account/ }), "4000");
+  await user.click(screen.getByRole("button", { name: "Save quote" }));
+  await waitFor(() => expect(sent("POST /api/v1/sales/quotes")).toMatchObject({ withOffers: true }));
+});
+
+it("keeps the offer of the quote on its order, also when it has ended", async () => {
+  const user = userEvent.setup();
+  params = { id: "q1" };
+  const [line] = quote.lines;
+  answers({
+    ...lists,
+    "GET /api/v1/sales/quotes/q1": {
+      ...quote,
+      lines: [{ ...line, unitPrice: 76.95, offerName: "Soda week" }],
+    },
+  });
+  show(<OrderFromQuoteScreen />);
+  expect(await screen.findByText("Soda week: 76.95 each")).toBeVisible();
+  await user.type(box(/Quantity/), "0"); // not what was quoted
+  expect(screen.queryByText(/Soda week/)).toBeNull();
 });
 
 it("makes an order with what was quoted, not with today's prices", async () => {

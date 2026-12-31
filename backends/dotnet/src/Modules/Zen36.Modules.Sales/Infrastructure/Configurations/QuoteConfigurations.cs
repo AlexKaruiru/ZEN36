@@ -50,6 +50,8 @@ internal sealed class SalesQuoteLineConfiguration : IEntityTypeConfiguration<Sal
         b.Property(x => x.UnitPrice).HasPrecision(19, 6);
         b.Property(x => x.AgreedPrice).HasPrecision(19, 6);
         b.Property(x => x.TaxCode).HasMaxLength(20);
+        b.Property(x => x.OfferCode).HasMaxLength(20);
+        b.Property(x => x.OfferName).HasMaxLength(60);
         b.Property(x => x.Net).HasPrecision(19, 4);
         b.Property(x => x.Tax).HasPrecision(19, 4);
         b.HasIndex(x => new { x.QuoteId, x.LineNo }).IsUnique();

@@ -56,15 +56,17 @@ export const afterDiscount = (price: number, percent: number) =>
   Math.round(price * (100 - percent) * 1e4) / 1e6;
 
 /** What the lines come to while typing. Only a help: the backend works out the amounts that count. */
-export function estimate(
-  lines: Pick<DraftLine, "quantity" | "unitPrice" | "taxCode" | "discount">[],
+export function estimate<L extends Pick<DraftLine, "quantity" | "unitPrice" | "taxCode" | "discount">>(
+  lines: L[],
   taxCodes: Pick<TaxCode, "code" | "rate">[],
+  reduced?: (line: L) => number | undefined,
 ) {
   const rates = new Map(taxCodes.map((t) => [t.code, t.rate]));
   let net = 0;
   let tax = 0;
   for (const l of lines) {
-    const price = afterDiscount(parseAmount(l.unitPrice) || 0, parseAmount(l.discount ?? "") || 0);
+    const price =
+      reduced?.(l) ?? afterDiscount(parseAmount(l.unitPrice) || 0, parseAmount(l.discount ?? "") || 0);
     const amount = cents((parseAmount(l.quantity) || 0) * price);
     net += amount;
     tax += cents((amount * (rates.get(l.taxCode) ?? 0)) / 100);
@@ -86,6 +88,8 @@ interface DocumentLinesProps {
   taxCodes?: Pick<TaxCode, "code" | "rate">[];
   /** A remark under the price of a line. */
   priceHint?: (line: DraftLine) => string | undefined;
+  /** The unit price when it is lower than typed, for an offer; for the totals. */
+  reduced?: (line: DraftLine) => number | undefined;
   /** Asks something else than an account, before the description: a stock item, say. */
   target?: {
     label: string;
@@ -107,6 +111,7 @@ export function DocumentLines({
   currency,
   discount,
   priceHint,
+  reduced,
   target,
   taxCodes: own,
 }: DocumentLinesProps) {
@@ -117,7 +122,7 @@ export function DocumentLines({
       t.isActive && t.status === "Approved" && (tax === "output" ? t.outputAccountCode : t.inputAccountCode),
   );
   const taxCodes = own ?? usable;
-  const totals = estimate(lines, taxCodes);
+  const totals = estimate(lines, taxCodes, reduced);
   const update = (key: number, patch: Partial<DraftLine>) =>
     onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const add = () => {

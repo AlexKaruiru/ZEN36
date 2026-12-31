@@ -7,10 +7,10 @@ using Zen36.SharedKernel;
 
 namespace Zen36.Modules.Sales.Application.Services;
 
-// Not yet: prices for services (no item), promotions with an end, prices per unit of measure, prices with tax (point of sale),
+// Not yet: prices for services (no item), prices per unit of measure, prices with tax (point of sale),
 // approval of price changes.
 public sealed class PriceService(
-    IPriceRepository store, ISalesUnitOfWork unitOfWork, IReceivablesService receivables, IInventoryCatalog catalog, IExchangeRateService rates, IClock clock) : IPriceService
+    IPriceRepository store, ISalesUnitOfWork unitOfWork, IReceivablesService receivables, IInventoryCatalog catalog, IExchangeRateService rates, SaleOffers offers, IClock clock) : IPriceService
 {
     private static string Norm(string? code) => (code ?? string.Empty).Trim().ToUpperInvariant();
 
@@ -211,7 +211,8 @@ public sealed class PriceService(
         var prices = await ForAsync(customer, currency, date, cancellationToken);
         return new SalePricesDto(
             prices.List?.Code, prices.List?.Name, prices.DiscountPercent,
-            prices.Prices.OrderBy(p => p.ItemCode, StringComparer.Ordinal).ThenBy(p => p.MinQuantity).Select(p => new SalePriceDto(p.ItemCode, p.MinQuantity, p.UnitPrice)).ToList());
+            prices.Prices.OrderBy(p => p.ItemCode, StringComparer.Ordinal).ThenBy(p => p.MinQuantity).Select(p => new SalePriceDto(p.ItemCode, p.MinQuantity, p.UnitPrice)).ToList(),
+            (await offers.ForAsync(currency, date, cancellationToken)).Select(o => new SaleOfferDto(o.Code, o.Name, o.Kind, o.Value, o.Quantity, o.FreeQuantity, o.Items)).ToList());
     }
 
     public async Task<PricesFor> ForAsync(string? customerCode, string currencyCode, DateOnly date, CancellationToken cancellationToken)

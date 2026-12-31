@@ -55,6 +55,7 @@ public sealed class SalesModule : IModule
         services.AddScoped<IQuoteRepository, EfQuoteRepository>();
         services.AddScoped<IPriceRepository, EfPriceRepository>();
         services.AddScoped<SaleLineChecks>();
+        services.AddScoped<SaleOffers>();
         services.AddScoped<OrderChecks>();
         services.AddScoped<IStockReservations, OrderReservations>();
         services.AddScoped<SalesChoicesService>();

@@ -1,11 +1,14 @@
+using Zen36.Modules.Inventory.Contracts;
 using Zen36.Modules.Sales.Domain;
 using Zen36.SharedKernel.Auditing;
 
 namespace Zen36.Modules.Sales.Application.Dtos;
 
 /// <param name="CustomerCode">Null: not a customer yet; then <c>CustomerName</c> and <c>CurrencyCode</c> say who and in what.</param>
+/// <param name="WithOffers">Takes off the offers of the day of the quote, on lines at the customer's normal price.</param>
 public sealed record CreateSalesQuoteRequest(
-    string? CustomerCode, string? CustomerName, string? CurrencyCode, DateOnly QuoteDate, DateOnly ValidUntil, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines);
+    string? CustomerCode, string? CustomerName, string? CurrencyCode, DateOnly QuoteDate, DateOnly ValidUntil, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines,
+    bool WithOffers = false);
 
 public sealed record DeclineQuoteRequest(string Reason);
 
@@ -13,7 +16,7 @@ public sealed record ExtendQuoteRequest(DateOnly ValidUntil);
 
 public sealed record SalesQuoteLineDto(
     int LineNo, string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal BasePrice, decimal DiscountPercent, decimal UnitPrice, decimal? AgreedPrice,
-    string? TaxCode, decimal Net, decimal Tax);
+    string? TaxCode, decimal Net, decimal Tax, string? OfferCode, string? OfferName);
 
 public sealed record SalesQuoteDto(
     Guid Id, string Number, string? CustomerCode, string CustomerName, string CurrencyCode, DateOnly QuoteDate, DateOnly ValidUntil, string? Reference, string? Notes,
@@ -43,8 +46,11 @@ public sealed record CustomerTermsDto(string CustomerCode, string? PriceListCode
 
 public sealed record SalePriceDto(string ItemCode, decimal MinQuantity, decimal UnitPrice);
 
+/// <param name="Value">Percent, or money with tax. <c>Items</c>: none for everything.</param>
+public sealed record SaleOfferDto(string Code, string Name, OfferKind Kind, decimal Value, int? Quantity, int? FreeQuantity, IReadOnlyCollection<string> Items);
+
 /// <summary>What to propose on a quote or order: the price for the highest quantity reached, less the discount.</summary>
-public sealed record SalePricesDto(string? PriceListCode, string? PriceListName, decimal DiscountPercent, IReadOnlyList<SalePriceDto> Prices);
+public sealed record SalePricesDto(string? PriceListCode, string? PriceListName, decimal DiscountPercent, IReadOnlyList<SalePriceDto> Prices, IReadOnlyList<SaleOfferDto> Offers);
 
 public sealed record SalesChoiceDto(string Code, string Name, bool IsActive);
 
@@ -64,7 +70,7 @@ internal static class QuoteMappings
         q.Outcome, q.DeclineReason, q.OrderId, q.OrderNumber, q.NetTotal, q.TaxTotal,
         q.Status, q.VerifiedBy, q.VerifiedAt, q.VerifierRemarks, q.CreatedBy, q.CreatedAt, q.Maker, q.ChangedAt,
         q.Lines.OrderBy(l => l.LineNo).Select(l => new SalesQuoteLineDto(
-            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.BasePrice, l.DiscountPercent, l.UnitPrice, l.AgreedPrice, l.TaxCode, l.Net, l.Tax)).ToList());
+            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.BasePrice, l.DiscountPercent, l.UnitPrice, l.AgreedPrice, l.TaxCode, l.Net, l.Tax, l.OfferCode, l.OfferName)).ToList());
 
     public static PriceListDto ToDto(this PriceList l, int customers) => new(l.Code, l.Name, l.CurrencyCode, l.IsDefault, l.IsActive, customers);
 

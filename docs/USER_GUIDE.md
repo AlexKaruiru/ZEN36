@@ -429,7 +429,7 @@ From a quote to an order, a delivery and an invoice.
 
 ### Quote to invoice
 
-1. Quotes, New: customer and items; the price comes from the list.
+1. Quotes, New: customer and items; the price comes from the list. **Take off the offers of the day** also gives the customer the offers that run on the date of the quote; the line names the offer.
 2. Accepted? Make the order from the quote.
 3. Another person approves the order. The order shows what the customer owes and which goods are not free yet.
 4. Deliveries, New: all or a part; stock goes down.
@@ -445,6 +445,8 @@ From a quote to an order, a delivery and an invoice.
 - Only delivered goods are invoiced, each once.
 - Whoever enters something cannot approve it. A correction makes the corrector the maker.
 - The order keeps the price of the day it was made.
+- An offer comes off only where the customer would pay the usual price: a price that was typed or bargained gets no second discount. Offers with hours are for the till only.
+- An order made from a quote keeps the offer that was quoted, also when the offer has ended since.
 - An order over the customer's credit limit, or for a customer who pays too late, cannot be approved. Someone with the right "Customer credit: Allow over the limit" can approve it with a reason, which stays on the order.
 - Stock is kept for approved orders: approved first, served first.
 - All three rules are in System settings: check credit, days an invoice may be late, keep stock.

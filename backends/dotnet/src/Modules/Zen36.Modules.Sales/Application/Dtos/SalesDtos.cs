@@ -26,14 +26,16 @@ public sealed record OrderLineRequest(
     string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal UnitPrice, string? TaxCode, decimal DiscountPercent = 0);
 
 /// <param name="QuoteId">Made from this quote, which is then accepted. Kept when the order is corrected.</param>
+/// <param name="WithOffers">Takes off the offers of the day of the order, on lines at the customer's normal price. Made from a quote: what was quoted.</param>
 public sealed record CreateSalesOrderRequest(
     string CustomerCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode, string? Reference, string? Notes, IReadOnlyList<OrderLineRequest> Lines,
-    Guid? QuoteId = null);
+    Guid? QuoteId = null, bool WithOffers = false);
 
 /// <param name="BasePrice">Before the discount; <c>UnitPrice</c> is after it.</param>
 /// <param name="AgreedPrice">What the customer pays by price list and terms; null: no price is kept.</param>
 public sealed record SalesOrderLineDto(
-    int LineNo, string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal BasePrice, decimal DiscountPercent, decimal UnitPrice, decimal? AgreedPrice, string? TaxCode, decimal Net, decimal Delivered, decimal Invoiced, decimal Returned);
+    int LineNo, string? ItemCode, string IncomeAccountCode, string Description, decimal Quantity, decimal BasePrice, decimal DiscountPercent, decimal UnitPrice, decimal? AgreedPrice, string? TaxCode, decimal Net, decimal Delivered, decimal Invoiced, decimal Returned,
+    string? OfferCode, string? OfferName);
 
 public sealed record SalesOrderDto(
     Guid Id, string Number, string CustomerCode, string CustomerName, string CurrencyCode, DateOnly OrderDate, DateOnly? ExpectedDate, string? WarehouseCode,
@@ -92,7 +94,7 @@ internal static class SalesMappings
         o.Id, o.Number, o.CustomerCode, o.CustomerName, o.CurrencyCode, o.OrderDate, o.ExpectedDate, o.WarehouseCode, o.Reference, o.Notes, o.QuoteId, o.QuoteNumber, o.State, o.NetTotal,
         o.Status, o.VerifiedBy, o.VerifiedAt, o.VerifierRemarks, o.CreatedBy, o.CreatedAt, o.Maker, o.ChangedAt,
         o.Lines.OrderBy(l => l.LineNo).Select(l => new SalesOrderLineDto(
-            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.BasePrice, l.DiscountPercent, l.UnitPrice, l.AgreedPrice, l.TaxCode, l.Net, l.Delivered, l.Invoiced, l.Returned)).ToList(),
+            l.LineNo, l.ItemCode, l.IncomeAccountCode, l.Description, l.Quantity, l.BasePrice, l.DiscountPercent, l.UnitPrice, l.AgreedPrice, l.TaxCode, l.Net, l.Delivered, l.Invoiced, l.Returned, l.OfferCode, l.OfferName)).ToList(),
         o.CreditException);
 
     public static DeliveryDto ToDto(this Delivery r) => new(

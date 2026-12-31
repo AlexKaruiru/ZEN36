@@ -241,6 +241,33 @@ class SalesApiTests extends ApiTest {
         return "{%s,'quoteDate':'%s','validUntil':'%s','lines':[%s]}".formatted(customer, today, today.plusDays(days), stockLine("PAPER", "20", "760", "'V16'", discount));
     }
 
+    /** 10% off at the customer's usual price of 722 (760 less 5%); the quote keeps it when the offer is stopped. */
+    private void offerOnQuoteAndOrder() throws Exception {
+        var offer = "inv/offers/" + created("inv/offers", "{'name':'Paper week','kind':'PercentOff','value':10,'firstDay':'%s','lastDay':'%s','items':['PAPER']}".formatted(today, today.plusDays(7))).text("id");
+        approve("checker", offer);
+        assertEquals("Paper week", get("sales/prices?customerCode=C1&date=" + today).body().path("offers").get(0).path("name").asString());
+        assertEquals(0, get("sales/prices?currencyCode=USD&date=" + today).body().path("offers").size());
+        var quoted = created(QUOTES, quote("'withOffers':true,'customerCode':'C1'", 2, "5"));
+        assertEquals("649.8 OFF-000001", priced(quoted));
+        assertNull(created(QUOTES, quote("'withOffers':true,'customerCode':'C1'", 2, "6")).body().path("lines").get(0).path("offerCode").asString(null)); // a price of its own
+        approve("checker", QUOTES + "/" + quoted.text("id"));
+        expect(200, "maker", "POST", offer + "/stop", null);
+
+        var order = "{'withOffers':true,'customerCode':'C1','orderDate':'%s','warehouseCode':'MAIN','quoteId':'%s','lines':[%s,%s]}".formatted(today, quoted.text("id"),
+            stockLine("PAPER", "20", "760", "'V16'", "5"), stockLine("PAPER", "21", "760", "'V16'", "5"));
+        var so = created(ORDERS, order);
+        assertEquals("649.8 OFF-000001", priced(so));
+        assertEquals("722", so.body().path("lines").get(1).path("unitPrice").decimalValue().stripTrailingZeros().toPlainString()); // not the quantity that was quoted
+        assertEquals("649.8 OFF-000001", priced(expect(200, "maker", "PUT", ORDERS + "/" + so.text("id"), order)));
+        assertTrue(sqlRefused("UPDATE sales.sales_order_lines SET offer_code = NULL, offer_name = NULL WHERE offer_code IS NOT NULL"));
+        expect(200, "checker", "POST", ORDERS + "/" + so.text("id") + "/reject", "{'remarks':'Only tried'}");
+    }
+
+    private static String priced(Reply r) {
+        var line = r.body().path("lines").get(0);
+        return line.path("unitPrice").decimalValue().stripTrailingZeros().toPlainString() + " " + line.path("offerCode").asString();
+    }
+
     private void quoteToOrder() throws Exception {
         refused(400, "sales.quote_needs_name", "maker", "POST", QUOTES, quote("'currencyCode':'KES'", 7, "0"));
         refused(400, "sales.valid_until_invalid", "maker", "POST", QUOTES, quote("'customerCode':'C1'", -1, "0"));
@@ -266,6 +293,8 @@ class SalesApiTests extends ApiTest {
         assertEquals(List.of(), context.getBean(QuoteService.class).due(today));
         assertEquals("Declined", expect(200, "maker", "POST", path + "/decline", "{'reason':'Bought elsewhere'}").text("outcome"));
         assertEquals(1, get(QUOTES + "?outcome=Declined").body().size());
+
+        offerOnQuoteAndOrder();
 
         // Somebody who is not a customer yet; the order goes to the customer made since.
         var visitor = created(QUOTES, quote("'customerName':'New Hope Academy','currencyCode':'kes'", 7, "0"));

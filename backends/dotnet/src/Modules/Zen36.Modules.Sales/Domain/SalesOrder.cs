@@ -340,11 +340,16 @@ public sealed class SalesOrderLine : Entity
 
     public decimal DiscountPercent { get; private set; }
 
-    /// <summary>What is paid for one: the price less the discount.</summary>
+    /// <summary>What is paid for one: the price less the discount and the offer.</summary>
     public decimal UnitPrice { get; private set; }
 
     /// <summary>What the customer pays by price list and terms on the day of the order, for the approver to compare; null: no price is kept for it.</summary>
     public decimal? AgreedPrice { get; private set; }
+
+    /// <summary>The offer in the unit price; the name as the customer read it that day.</summary>
+    public string? OfferCode { get; private set; }
+
+    public string? OfferName { get; private set; }
 
     public string? TaxCode { get; private set; }
 
@@ -380,6 +385,7 @@ public sealed class SalesOrderLine : Entity
         {
             OrderId = orderId, LineNo = lineNo, ItemCode = l.ItemCode, IncomeAccountCode = l.IncomeAccountCode, Description = l.Description, Quantity = l.Quantity,
             BasePrice = l.BasePrice, DiscountPercent = l.DiscountPercent, UnitPrice = l.UnitPrice, AgreedPrice = l.AgreedPrice, TaxCode = l.TaxCode, Net = l.Net,
+            OfferCode = l.OfferCode, OfferName = l.OfferName,
         };
     }
 

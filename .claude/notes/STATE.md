@@ -3,9 +3,9 @@
 Updated by `/zen-handoff`. Read this first on a new PC or in a new session.
 
 ## Now
-- **Start here (2026-12-31):** offers (FD-06) are done at the till on .NET, Java and the screens. Offers live in Inventory (`inv.offers`, `inv.offer_scopes`); `OfferEngine` is a pure function in C#, Java and TypeScript, and all three run `contracts/offer-cases.json`. Next: offers on quotes and sales orders (prices there are before tax), then WD-01 and WD-02.
+- **Start here (2026-12-31):** offers (FD-06) are done at the till and on quotes and sales orders, on .NET, Java and the screens. Offers live in Inventory (`inv.offers`, `inv.offer_scopes`); `OfferEngine` is a pure function in C#, Java and TypeScript, and all three run `contracts/offer-cases.json`. On quotes and orders (`SaleOffers`, flag `withOffers`) what comes off lowers the net price of the line; an order from a quote keeps the quoted offer. Next: WD-01, then WD-02.
   - Still to try in the browser: a foreign order on `zen36_dev`. It needs US dollar with an approved rate, a supplier in dollars and an account for exchange differences (`Ledger:RealizedFxAccountCode`); **ask the user before adding the account**.
-- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: FD-03 (landed cost, foreign orders into stock) is done; FD-06 (offers) is done at the till, WD-01, WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
+- **Next (from 2026-12-30):** industry stage 1: FD-01 is done (2026-12-30; left over: IN-02, IN-03, RT-02 in part), FD-02 is done for batches and expiry (serial numbers: IN-13), FD-05 (credit control, reserved stock) is done, so stage 1 is finished; stage 2: FD-03 (landed cost, foreign orders into stock) is done; FD-06 (offers) is done; open: WD-01, WD-02; staff contracts, suspension and coming back are done (HR-53 to HR-56). Branding per client (BR-01, BR-02) is done; starter sets per kind of shop (BR-03) are open. Import screen (MG-01) and imports by webhook (MG-09) are done. Data migration rows are now MG-.., because DM-.. is Documents.
 - **Date:** 2026-12-15, office PC (can build .NET; no npm, Docker, PostgreSQL or Java).
 - **Done:** `STARTING.md` written. First skeleton of everything:
   - contract v0.1;
@@ -450,7 +450,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | ID | Gap | .NET | Frontend | Java |
 |---|---|---|---|---|
 | SA-00 | The module itself: what .NET has today | done | done | done 2026-12-29 |
-| SA-01 | Prices: a discount on the whole order, prices for services (only stock items have one), promotions with an end date, prices with tax included, approval of a price change | open | open | open |
+| SA-01 | Prices: a discount on the whole order, prices for services (only stock items have one), approval of a price change (promotions with an end date: done with FD-06) | open | open | open |
 | SA-02 | Quotes: copy or new version of one, customer accepts on-line, quote from a CRM opportunity, making the customer from a quote | open | open | open |
 | SA-03 | Credit limit and overdue check when an order is approved; over it needs `sales.credit.override` and a reason, kept on the order | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | SA-04 | Invoice service lines without a delivery | open | open | open |
@@ -512,6 +512,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | RT-21 | Wines and spirits: ask the age before a sale, sale hours of the licence, deposit on returnable bottles and crates, a bottle also sold by the tot | open | open | open |
 | RT-22 | A sale sent later by a till that was offline gets the offers as they are when it arrives: one stopped or corrected in between is not found any more (needs: offline tills) | open | open | open |
 | RT-23 | Offers for some shops or customers only, buy one item and get another, a limit per customer, what an offer has cost | open | open | open |
+| RT-24 | Offers on quotes and orders in another currency: they are in the base currency only | open | open | open |
 | BR-01 | The client's name and logo in the menu, on the sign-in page and the browser tab (`GET iam/brand`, needs no sign-in) | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | BR-02 | The client's colour, chosen under Settings, Organisation, Logo, colour, address and PIN; each user may still choose another and go back to it | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | BR-03 | Starter sets per kind of shop (baby shop, wines and spirits, hardware, chemist): modules, menu, item groups, roles, words. Part of FD-10 | open | open | open |
@@ -958,7 +959,7 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | FD-03 | Landed cost and foreign orders into stock. Freight, duty and clearing shared over the goods by value, weight or quantity. Foreign orders are PR-05 | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
 | FD-04 | Analysis codes on ledger lines. Department, project, fund or branch on every line, filled by the modules, in every report and budget | open | open | open |
 | FD-05 | Credit control and reserved stock. Limit and overdue check on orders, with an approved exception | done 2026-12-30 | done 2026-12-30 | done 2026-12-30 |
-| FD-06 | Price rules. Promotions with dates, buy-X-get-Y, prices with tax included, one engine for Sales and the till. Still open: quotes and sales orders | part: at the till done 2026-12-31 | part: at the till done 2026-12-31 | part: at the till done 2026-12-31 |
+| FD-06 | Price rules. Promotions with dates, buy-X-get-Y, prices with tax included, one engine for Sales and the till. Left over: RT-22, RT-23, RT-24 | done 2026-12-31 | done 2026-12-31 | done 2026-12-31 |
 | FD-07 | Withholding and retention. Tax kept from supplier payments; part of a bill held back and released later | open | open | open |
 | FD-08 | Recipes and production (new shared module `mfg`): bill of materials, production order, output, wastage, cost | open | open | open |
 | FD-09 | Costs flow into projects. Purchases, stock issues and pay reach the project by themselves | open | open | open |

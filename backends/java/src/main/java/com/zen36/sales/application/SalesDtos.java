@@ -1,6 +1,7 @@
 package com.zen36.sales.application;
 
 import com.zen36.infrastructure.auditing.ApprovalStatus;
+import com.zen36.inventory.contracts.Offers.OfferKind;
 import com.zen36.sales.domain.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -19,17 +20,17 @@ public final class SalesDtos {
     /** customerCode: Null: not a customer yet; then CustomerName and CurrencyCode say who and in what. */
     public record CreateSalesQuoteRequest(@Size(max = 20) String customerCode, @Size(max = 200) String customerName, String currencyCode, @NotNull LocalDate quoteDate,
                            @NotNull LocalDate validUntil, @Size(max = 50) String reference, @Size(max = 500) String notes,
-                           @NotEmpty @Size(max = SalesOrder.MAX_LINES) List<@NotNull @Valid OrderLineRequest> lines) { }
+                           @NotEmpty @Size(max = SalesOrder.MAX_LINES) List<@NotNull @Valid OrderLineRequest> lines, Boolean withOffers) { }
 
     public record DeclineQuoteRequest(String reason) { }
 
     public record ExtendQuoteRequest(@NotNull LocalDate validUntil) { }
 
     public record SalesQuoteLineDto(int lineNo, String itemCode, String incomeAccountCode, String description, BigDecimal quantity, BigDecimal basePrice,
-                           BigDecimal discountPercent, BigDecimal unitPrice, BigDecimal agreedPrice, String taxCode, BigDecimal net, BigDecimal tax) {
+                           BigDecimal discountPercent, BigDecimal unitPrice, BigDecimal agreedPrice, String taxCode, BigDecimal net, BigDecimal tax, String offerCode, String offerName) {
         static SalesQuoteLineDto of(SalesQuoteLine l) {
             return new SalesQuoteLineDto(l.getLineNo(), l.getItemCode(), l.getIncomeAccountCode(), l.getDescription(), l.getQuantity(), l.getBasePrice(),
-                l.getDiscountPercent(), l.getUnitPrice(), l.getAgreedPrice(), l.getTaxCode(), l.getNet(), l.getTax());
+                l.getDiscountPercent(), l.getUnitPrice(), l.getAgreedPrice(), l.getTaxCode(), l.getNet(), l.getTax(), l.getOfferCode(), l.getOfferName());
         }
     }
 
@@ -78,8 +79,11 @@ public final class SalesDtos {
 
     public record SalePriceDto(String itemCode, BigDecimal minQuantity, BigDecimal unitPrice) { }
 
+    /** value: percent, or money with tax. items: none for everything. */
+    public record SaleOfferDto(String code, String name, OfferKind kind, BigDecimal value, Integer quantity, Integer freeQuantity, List<String> items) { }
+
     /** What to propose on a quote or order: the price for the highest quantity reached, less the discount. */
-    public record SalePricesDto(String priceListCode, String priceListName, BigDecimal discountPercent, List<SalePriceDto> prices) { }
+    public record SalePricesDto(String priceListCode, String priceListName, BigDecimal discountPercent, List<SalePriceDto> prices, List<SaleOfferDto> offers) { }
 
     public record SalesChoiceDto(String code, String name, boolean isActive) { }
 
@@ -118,18 +122,19 @@ public final class SalesDtos {
         }
     }
 
-    /** quoteId: Made from this quote, which is then accepted. Kept when the order is corrected. */
+    /** quoteId: Made from this quote, which is then accepted. Kept when the order is corrected. withOffers: takes off the offers of the day of the order; made from a quote, what was quoted. */
     public record CreateSalesOrderRequest(@NotBlank @Size(max = 20) String customerCode, @NotNull LocalDate orderDate, LocalDate expectedDate,
                            @Size(max = 30) String warehouseCode, @Size(max = 50) String reference, @Size(max = 500) String notes,
-                           @NotEmpty @Size(max = SalesOrder.MAX_LINES) List<@NotNull @Valid OrderLineRequest> lines, UUID quoteId) { }
+                           @NotEmpty @Size(max = SalesOrder.MAX_LINES) List<@NotNull @Valid OrderLineRequest> lines, UUID quoteId, Boolean withOffers) { }
 
     /** basePrice: Before the discount; UnitPrice is after it; agreedPrice: What the customer pays by price list and terms; null: no price is kept. */
     public record SalesOrderLineDto(int lineNo, String itemCode, String incomeAccountCode, String description, BigDecimal quantity, BigDecimal basePrice,
                            BigDecimal discountPercent, BigDecimal unitPrice, BigDecimal agreedPrice, String taxCode, BigDecimal net, BigDecimal delivered,
-                           BigDecimal invoiced, BigDecimal returned) {
+                           BigDecimal invoiced, BigDecimal returned, String offerCode, String offerName) {
         static SalesOrderLineDto of(SalesOrderLine l) {
             return new SalesOrderLineDto(l.getLineNo(), l.getItemCode(), l.getIncomeAccountCode(), l.getDescription(), l.getQuantity(), l.getBasePrice(),
-                l.getDiscountPercent(), l.getUnitPrice(), l.getAgreedPrice(), l.getTaxCode(), l.getNet(), l.getDelivered(), l.getInvoiced(), l.getReturned());
+                l.getDiscountPercent(), l.getUnitPrice(), l.getAgreedPrice(), l.getTaxCode(), l.getNet(), l.getDelivered(), l.getInvoiced(), l.getReturned(),
+                l.getOfferCode(), l.getOfferName());
         }
     }
 

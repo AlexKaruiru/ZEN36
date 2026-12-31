@@ -30,14 +30,16 @@ public sealed partial class SellingTests
     private readonly Quotes quotes = new();
     private readonly Prices prices = new();
 
-    private PriceService Pricing => new(prices, store, ledger, inventory, new Rates(), new Clock());
+    private PriceService Pricing => new(prices, store, ledger, inventory, new Rates(), Offers, new Clock());
+
+    private SaleOffers Offers => new(inventory, inventory, ledger, ledger);
 
     private SaleLineChecks Checks => new(inventory, ledger, ledger);
 
     private OrderChecks Orders => new(store, ledger, ledger, inventory, new Clock(), options);
 
     private SellingService Service => new(
-        store, ledger, Checks, Orders, Pricing, quotes, inventory, ledger, store, user, new Clock(), policy, options,
+        store, ledger, Checks, Offers, Orders, Pricing, quotes, inventory, ledger, store, user, new Clock(), policy, options,
         new CreateSalesOrderRequestValidator(), new CreateDeliveryRequestValidator(), new CreateSalesInvoiceRequestValidator());
 
     private static CreateSalesOrderRequest Order(string customer = "SHOP", string? warehouse = "MAIN", params OrderLineRequest[] lines) =>
@@ -257,8 +259,10 @@ public sealed partial class SellingTests
         Assert.Empty(await new OrderReservations(store, options).ListAsync(CancellationToken.None));
     }
 
-    private sealed class FakeLedger : IReceivablesService, IChartOfAccounts, ITaxService, ITaxCodeList
+    private sealed class FakeLedger : IReceivablesService, IChartOfAccounts, ITaxService, ITaxCodeList, IBaseCurrency
     {
+        public Task<string?> GetCodeAsync(CancellationToken cancellationToken) => Task.FromResult<string?>("KES");
+
         public CustomerCredit Credit { get; set; } = new(null, 0, 0, null);
 
         public Task<CustomerCredit?> GetCreditAsync(string customerCode, CancellationToken cancellationToken) => Task.FromResult<CustomerCredit?>(Credit);
@@ -299,8 +303,15 @@ public sealed partial class SellingTests
                 : Error.NotFound("ledger.tax_code_not_found", "no"));
     }
 
-    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing, IStockOnHand
+    private sealed class FakeInventory : IInventoryCatalog, IStockIssuing, IStockOnHand, IOffers, IItemSelling
     {
+        public List<OfferOfDay> Offers { get; } = [];
+
+        public Task<IReadOnlyList<OfferOfDay>> OnAsync(DateOnly day, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<OfferOfDay>>(Offers);
+
+        Task<IReadOnlyList<ItemSellingInfo>> IItemSelling.ListAsync(IReadOnlyCollection<string>? codes, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ItemSellingInfo>>([new ItemSellingInfo("PAPER", "OFFICE", "Office", null, null, [], [])]);
+
         public decimal OnHand { get; set; } = 100m;
 
         public Task<IReadOnlyList<StockOnHandInfo>> ListAsync(string warehouseCode, CancellationToken cancellationToken) =>

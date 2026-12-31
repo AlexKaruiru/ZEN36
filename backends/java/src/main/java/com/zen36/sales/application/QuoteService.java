@@ -40,18 +40,20 @@ public class QuoteService implements Reminders {
     private final DocumentNumbers numbers;
     private final PriceService prices;
     private final SaleLineChecks checks;
+    private final SaleOffers offers;
     private final Receivables receivables;
     private final TaxCalculator taxes;
     private final ExchangeRates rates;
     private final ApprovalPolicy approvals;
     private final Live<SalesOptions> options;
 
-    QuoteService(Store store, DocumentNumbers numbers, PriceService prices, SaleLineChecks checks, Receivables receivables, TaxCalculator taxes, ExchangeRates rates,
+    QuoteService(Store store, DocumentNumbers numbers, PriceService prices, SaleLineChecks checks, SaleOffers offers, Receivables receivables, TaxCalculator taxes, ExchangeRates rates,
                  ApprovalPolicy approvals, Live<SalesOptions> options) {
         this.store = store;
         this.numbers = numbers;
         this.prices = prices;
         this.checks = checks;
+        this.offers = offers;
         this.receivables = receivables;
         this.taxes = taxes;
         this.rates = rates;
@@ -77,10 +79,13 @@ public class QuoteService implements Reminders {
     private SalesQuote save(UUID correctId, CreateSalesQuoteRequest r) {
         var to = party(r);
         checks.check(r.lines());
-        var agreed = prices.pricesFor(to.customerCode(), to.currencyCode(), r.quoteDate());
+        var lines = SaleLineChecks.inputs(r.lines(), prices.pricesFor(to.customerCode(), to.currencyCode(), r.quoteDate()));
+        if (Boolean.TRUE.equals(r.withOffers())) {
+            lines = offers.takeOff(lines, to.currencyCode(), r.quoteDate());
+        }
         var existing = correctId == null ? null : found(store.lock(SalesQuote.class, correctId), correctId);
         var created = SalesQuote.create(existing != null ? existing.getNumber() : numbers.next("sales", "QUO", "QUO"), to, r.quoteDate(), r.validUntil(), r.reference(), r.notes(),
-            SaleLineChecks.inputs(r.lines(), agreed), options.get().amountDecimals());
+            lines, options.get().amountDecimals());
         created.setTax(l -> l.getTaxCode() == null ? BigDecimal.ZERO : taxes.calculate(l.getTaxCode(), l.getNet(), false).tax());
         var quote = existing != null ? existing : created;
         if (existing != null) {

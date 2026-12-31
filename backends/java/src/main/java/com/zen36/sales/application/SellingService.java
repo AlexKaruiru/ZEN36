@@ -47,6 +47,7 @@ public class SellingService {
     private final DocumentNumbers numbers;
     private final Receivables receivables;
     private final SaleLineChecks checks;
+    private final SaleOffers offers;
     private final OrderChecks orderChecks;
     private final PriceService prices;
     private final StockMovements stock;
@@ -55,12 +56,13 @@ public class SellingService {
     private final ApprovalPolicy approvals;
     private final Live<SalesOptions> options;
 
-    SellingService(Store store, DocumentNumbers numbers, Receivables receivables, SaleLineChecks checks, OrderChecks orderChecks, PriceService prices, StockMovements stock,
+    SellingService(Store store, DocumentNumbers numbers, Receivables receivables, SaleLineChecks checks, SaleOffers offers, OrderChecks orderChecks, PriceService prices, StockMovements stock,
                    ChartOfAccounts chart, OwnTransaction ownTransaction, ApprovalPolicy approvals, Live<SalesOptions> options) {
         this.store = store;
         this.numbers = numbers;
         this.receivables = receivables;
         this.checks = checks;
+        this.offers = offers;
         this.orderChecks = orderChecks;
         this.prices = prices;
         this.stock = stock;
@@ -91,16 +93,21 @@ public class SellingService {
         var customer = customer(receivables, r.customerCode());
         checks.check(r.lines());
         checks.checkWarehouse(r.lines(), r.warehouseCode());
-        var agreed = prices.pricesFor(customer.code(), customer.currencyCode(), r.orderDate());
         var existing = correctId == null ? null : lockOrder(correctId);
+        var quoteId = existing == null ? r.quoteId() : existing.getQuoteId();
+        var quote = quoteId == null ? null : QuoteService.found(store.lock(SalesQuote.class, quoteId), quoteId);
+        var lines = SaleLineChecks.inputs(r.lines(), prices.pricesFor(customer.code(), customer.currencyCode(), r.orderDate()));
+        if (Boolean.TRUE.equals(r.withOffers())) {
+            lines = quote == null ? offers.takeOff(lines, customer.currencyCode(), r.orderDate()) : SaleOffers.asQuoted(lines, quote);
+        }
         var created = SalesOrder.create(existing != null ? existing.getNumber() : numbers.next("sales", "SO", "SO"), customer,
-            new Terms(r.orderDate(), r.expectedDate(), r.warehouseCode(), r.reference(), r.notes(), SaleLineChecks.inputs(r.lines(), agreed)), options.get().amountDecimals());
+            new Terms(r.orderDate(), r.expectedDate(), r.warehouseCode(), r.reference(), r.notes(), lines), options.get().amountDecimals());
         var order = existing != null ? existing : created;
         if (existing != null) {
             existing.correct(created, store::flush);
             store.flush(); // before it can be approved by policy: lines change only while it waits
-        } else if (r.quoteId() != null) {
-            order.madeFrom(QuoteService.found(store.lock(SalesQuote.class, r.quoteId()), r.quoteId()), BusinessTime.today());
+        } else if (quote != null) {
+            order.madeFrom(quote, BusinessTime.today());
         }
         // Where nobody has to approve, an order the customer has no credit for still waits for someone who may allow it.
         lockCredit(order);

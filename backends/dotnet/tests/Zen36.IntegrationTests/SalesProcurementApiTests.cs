@@ -455,6 +455,18 @@ public sealed class SalesProcurementApiTests(PostgresApiFixture fixture) : IClas
         await Expect(await m.PostAsJsonAsync($"/api/v1/{path}/extend", new { validUntil = day.AddDays(30) }, Ct), HttpStatusCode.OK);
         await Expect(await m.PostAsJsonAsync($"/api/v1/{path}/decline", new { reason = "Bought elsewhere" }, Ct), HttpStatusCode.OK);
         Assert.True(await SqlRefused("UPDATE sales.sales_quotes SET outcome = 'Open', decline_reason = NULL"));
+
+        var offer = await Expect(await m.PostAsJsonAsync("/api/v1/inv/offers", new
+        {
+            name = "Paper week", kind = "PercentOff", value = 10m, firstDay = day, lastDay = day.AddDays(7), items = new[] { "PAPER" },
+        }, Ct), HttpStatusCode.Created);
+        await Approve($"inv/offers/{offer.GetProperty("id").GetGuid()}");
+        proposed = await Expect(await m.GetAsync($"/api/v1/sales/prices?customerCode=C1&date={day:yyyy-MM-dd}", Ct), HttpStatusCode.OK);
+        Assert.Equal("Paper week", proposed.GetProperty("offers")[0].GetProperty("name").GetString());
+        var sold = await Expect(await m.PostAsJsonAsync("/api/v1/sales/sales-orders", new { customerCode = "C1", orderDate = day, warehouseCode = "MAIN", withOffers = true, lines = Lines(5m) }, Ct), HttpStatusCode.Created);
+        var line = sold.GetProperty("lines")[0];
+        Assert.Equal((722m, 649.8m, "OFF-000001"), (line.GetProperty("agreedPrice").GetDecimal(), line.GetProperty("unitPrice").GetDecimal(), line.GetProperty("offerCode").GetString()));
+        Assert.True(await SqlRefused("UPDATE sales.sales_order_lines SET offer_code = NULL, offer_name = NULL WHERE offer_code IS NOT NULL"));
     }
 
     [Fact]

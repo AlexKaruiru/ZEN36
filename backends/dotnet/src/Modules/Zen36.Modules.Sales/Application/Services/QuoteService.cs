@@ -14,7 +14,7 @@ namespace Zen36.Modules.Sales.Application.Services;
 /// <summary>Quotes up to the customer's answer; the order made from one is entered through <see cref="SellingService"/>.</summary>
 // Not yet: versions of a quote (copy it), alternatives in one quote, acceptance by the customer on-line, quotes from a CRM opportunity.
 public sealed class QuoteService(
-    IQuoteRepository store, IPriceService prices, SaleLineChecks checks, IReceivablesService receivables, ITaxService taxes, IExchangeRateService rates, ISalesUnitOfWork unitOfWork,
+    IQuoteRepository store, IPriceService prices, SaleLineChecks checks, SaleOffers offers, IReceivablesService receivables, ITaxService taxes, IExchangeRateService rates, ISalesUnitOfWork unitOfWork,
     ICurrentUser currentUser, IClock clock, IApprovalPolicy approvals, IOptionsMonitor<SalesOptions> options, IValidator<CreateSalesQuoteRequest> validator) : IQuoteService
 {
     public async Task<IReadOnlyList<SalesQuoteDto>> ListAsync(QuoteOutcome? outcome, CancellationToken cancellationToken) =>
@@ -49,6 +49,12 @@ public sealed class QuoteService(
         }
 
         var agreed = await prices.ForAsync(code, currency, request.QuoteDate, cancellationToken);
+        IReadOnlyList<OrderLineInput> lines = SaleLineChecks.Inputs(request.Lines, agreed);
+        if (request.WithOffers)
+        {
+            lines = await offers.TakeOffAsync(lines, currency, request.QuoteDate, cancellationToken);
+        }
+
         return await unitOfWork.InTransactionAsync<SalesQuoteDto>(async ct =>
         {
             SalesQuote? existing = null;
@@ -64,7 +70,7 @@ public sealed class QuoteService(
 
             var number = existing?.Number ?? $"QUO-{await unitOfWork.NextNumberAsync("QUO", ct):D6}";
             var created = SalesQuote.Create(
-                number, code, name, currency, request.QuoteDate, request.ValidUntil, request.Reference, request.Notes, SaleLineChecks.Inputs(request.Lines, agreed),
+                number, code, name, currency, request.QuoteDate, request.ValidUntil, request.Reference, request.Notes, lines,
                 options.CurrentValue.AmountDecimals);
             if (created.IsFailure)
             {

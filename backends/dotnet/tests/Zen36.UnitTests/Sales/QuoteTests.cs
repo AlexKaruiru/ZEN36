@@ -1,3 +1,4 @@
+using Zen36.Modules.Inventory.Contracts;
 using Zen36.Modules.Ledger.Contracts;
 using Zen36.Modules.Sales.Application.Dtos;
 using Zen36.Modules.Sales.Application.Interfaces;
@@ -17,7 +18,7 @@ public sealed partial class SellingTests
     private static CancellationToken None => CancellationToken.None;
 
     private QuoteService Quoting => new(
-        quotes, Pricing, Checks, ledger, ledger, new Rates(), store, new User("checker"), new Clock(), policy, options, new CreateSalesQuoteRequestValidator());
+        quotes, Pricing, Checks, Offers, ledger, ledger, new Rates(), store, new User("checker"), new Clock(), policy, options, new CreateSalesQuoteRequestValidator());
 
     private static CreateSalesQuoteRequest Quote(string? customer = "SHOP", string? name = null, string? currency = null, decimal discount = 10m) => new(
         customer, name, currency, Today, Today.AddDays(14), null, null,
@@ -112,6 +113,27 @@ public sealed partial class SellingTests
         Assert.Equal("sales.decline_reason_required", (await Quoting.DeclineAsync(quote.Id, new DeclineQuoteRequest(" "), None)).Error.Code);
         Assert.True((await Quoting.DeclineAsync(quote.Id, new DeclineQuoteRequest("Too dear"), None)).IsSuccess);
         Assert.Equal("sales.quote_not_open", (await Service.CreateOrderAsync(Order() with { QuoteId = quote.Id }, None)).Error.Code);
+    }
+
+    [Fact]
+    public async Task An_offer_lowers_the_usual_price_and_a_quote_keeps_it()
+    {
+        await PricesAsync("RETAIL", true, (0, Day, 43.103448m)); // 50 with tax
+        static OfferOfDay Of(string code, string[] groups, TimeOnly? from = null) => new(new OfferRule(code, $"Three for 100 {code}", OfferKind.SetPrice, 100m, 3, null, [], groups), from, null);
+        inventory.Offers.AddRange([Of("OFF-1", ["OFFICE"]), Of("OFF-2", ["NOTHING"]), Of("OFF-3", [], new TimeOnly(17, 0))]);
+        Assert.Equal(["PAPER"], Assert.Single((await Pricing.ProposeAsync("SHOP", null, Day, None)).Value.Offers).Items);
+        Assert.Empty((await Pricing.ProposeAsync("USDCO", null, Day, None)).Value.Offers); // offers are in shillings
+
+        static OrderLineRequest Line(decimal quantity, decimal price) => new("PAPER", "4000", "A4 paper", quantity, price, "VAT16");
+        var quote = (await Quoting.CreateAsync(Quote() with { Lines = [Line(3m, 43.103448m), Line(3m, 40m)], WithOffers = true }, None)).Value;
+        Assert.Equal((28.735632m, "OFF-1", 86.21m), (quote.Lines[0].UnitPrice, quote.Lines[0].OfferCode, quote.Lines[0].Net)); // 100 with tax
+        Assert.Equal((40m, null), (quote.Lines[1].UnitPrice, quote.Lines[1].OfferCode)); // a price of its own
+        Assert.Null((await Quoting.CreateAsync(Quote() with { Lines = [Line(3m, 43.103448m)] }, None)).Value.Lines[0].OfferCode); // not asked for
+
+        inventory.Offers.Clear();
+        var order = (await Service.CreateOrderAsync(Order(lines: [Line(3m, 43.103448m), Line(2m, 43.103448m)]) with { QuoteId = quote.Id, WithOffers = true }, None)).Value;
+        Assert.Equal((28.735632m, "Three for 100 OFF-1"), (order.Lines[0].UnitPrice, order.Lines[0].OfferName));
+        Assert.Equal((43.103448m, null), (order.Lines[1].UnitPrice, order.Lines[1].OfferCode)); // another quantity than quoted
     }
 
     [Fact]

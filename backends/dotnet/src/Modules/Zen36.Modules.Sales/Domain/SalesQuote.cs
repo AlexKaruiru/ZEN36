@@ -216,6 +216,7 @@ public sealed class SalesQuoteLine : Entity
     {
         (QuoteId, LineNo, ItemCode, IncomeAccountCode, Description, Quantity) = (quoteId, lineNo, line.ItemCode, line.IncomeAccountCode, line.Description, line.Quantity);
         (BasePrice, DiscountPercent, UnitPrice, AgreedPrice, TaxCode, Net) = (line.BasePrice, line.DiscountPercent, line.UnitPrice, line.AgreedPrice, line.TaxCode, line.Net);
+        (OfferCode, OfferName) = (line.OfferCode, line.OfferName);
     }
 
     public Guid QuoteId { get; internal set; }
@@ -237,6 +238,11 @@ public sealed class SalesQuoteLine : Entity
     public decimal UnitPrice { get; private set; }
 
     public decimal? AgreedPrice { get; private set; }
+
+    /// <summary>The offer in the unit price; the name as the customer read it that day.</summary>
+    public string? OfferCode { get; private set; }
+
+    public string? OfferName { get; private set; }
 
     public string? TaxCode { get; private set; }
 
