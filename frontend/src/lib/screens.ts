@@ -1461,6 +1461,16 @@ const built: Screen[] = [
     component: lazy(() => import("@/screens/pos/payment-methods")),
   },
   {
+    path: "/pos/cash-reasons",
+    title: "menu.pos.cash_reasons",
+    icon: Coins,
+    module: "pos",
+    menu: true,
+    find: "find.pos.cash_reasons",
+    needs: ["pos.setup.manage"],
+    component: lazy(() => import("@/screens/pos/cash-reasons")),
+  },
+  {
     path: "/fa/assets",
     title: "menu.fa.assets",
     icon: Building2,

@@ -68,6 +68,9 @@ export const shiftPaper = (shift: Shift): Doc => ({
   sums: (
     [
       [msg("shift.float"), shift.openingFloat],
+      [msg("shift.cashIn"), shift.cashIn || null],
+      [msg("shift.cashOut"), shift.cashOut ? -shift.cashOut : null],
+      [msg("shift.cashTaken"), shift.expectedCash === null ? null : shift.cashTaken],
       [msg("shift.expected"), shift.expectedCash],
       [msg("shift.counted"), shift.countedCash],
       [msg("shift.difference"), shift.variance],

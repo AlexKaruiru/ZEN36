@@ -321,6 +321,23 @@ public sealed class PosTests
 
         public void Add(HeldSale held) => Held.Add(held);
 
+        public List<CashReason> Reasons { get; } = [];
+
+        public List<CashMovement> Movements { get; } = [];
+
+        public Task<IReadOnlyList<CashReason>> ListCashReasonsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CashReason>>(Reasons);
+
+        public Task<CashReason?> GetCashReasonAsync(string code, CancellationToken cancellationToken) => Task.FromResult(Reasons.SingleOrDefault(r => r.Code == code));
+
+        public void Add(CashReason reason) => Reasons.Add(reason);
+
+        public Task<IReadOnlyList<CashMovement>> ListCashMovementsAsync(Guid shiftId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<CashMovement>>(Movements.Where(m => m.ShiftId == shiftId).ToList());
+
+        public Task<CashMovement?> GetCashMovementAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Movements.SingleOrDefault(m => m.Id == id));
+
+        public void Add(CashMovement movement) => Movements.Add(movement);
+
         public Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<string, decimal>>(Sales.Where(s => s.Status == SaleStatus.Completed).SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).ToDictionary(g => g.Key, g => g.Sum(l => l.Units)));
 

@@ -27,6 +27,7 @@ import { useCan, useScreenTab } from "@/components/workspace/workspace";
 import { posApi, type Sale, type Shift } from "@/lib/api/pos/pos";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
+import { CashMoved, MoveCashDialog } from "./cash-movements";
 import { shiftPaper } from "./papers";
 import {
   asPosted,
@@ -85,7 +86,7 @@ function ShiftPage({ shift }: { shift: Shift }) {
   const canClose = useCan("pos.shifts.close");
   const canVoid = useCan("pos.sales.void") && shift.status === "Open";
   const [doing, setDoing] = useState<
-    { what: "close" | "end" } | { what: "show" | "void"; sale: Sale } | null
+    { what: "close" | "end" | "cash" } | { what: "show" | "void"; sale: Sale } | null
   >(null);
   const sales = useQuery({
     queryKey: ["pos", "shift", shift.id, "sales"],
@@ -107,9 +108,14 @@ function ShiftPage({ shift }: { shift: Shift }) {
           <>
             <PreviewButton of={() => shiftPaper(shift)} />
             {canClose && shift.status === "Open" && (
-              <Button variant="secondary" onClick={() => setDoing({ what: "end" })}>
-                {msg("shift.end")}
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => setDoing({ what: "cash" })}>
+                  {msg("cash.move")}
+                </Button>
+                <Button variant="secondary" onClick={() => setDoing({ what: "end" })}>
+                  {msg("shift.end")}
+                </Button>
+              </>
             )}
             {canClose && shift.status !== "Closed" && (
               <Button onClick={() => setDoing({ what: "close" })}>
@@ -162,6 +168,8 @@ function ShiftPage({ shift }: { shift: Shift }) {
               <Facts
                 items={[
                   { label: msg("shift.float"), value: formatMoney(shift.openingFloat) },
+                  { label: msg("shift.cashIn"), value: shift.cashIn > 0 && formatMoney(shift.cashIn) },
+                  { label: msg("shift.cashOut"), value: shift.cashOut > 0 && formatMoney(shift.cashOut) },
                   {
                     label: msg("shift.expected"),
                     value: typeof shift.expectedCash === "number" && formatMoney(shift.expectedCash),
@@ -181,6 +189,7 @@ function ShiftPage({ shift }: { shift: Shift }) {
             </CardBody>
           </Card>
         </Section>
+        <CashMoved shift={shift} />
         <Section title={msg("shift.sales")}>
           <QueryState query={sales}>
             {(rows) => (
@@ -198,6 +207,7 @@ function ShiftPage({ shift }: { shift: Shift }) {
         </Section>
       </div>
 
+      {doing?.what === "cash" && <MoveCashDialog shift={shift} onClose={close} />}
       {doing?.what === "end" && <CountLaterDialog shift={shift} onClose={close} />}
       {doing?.what === "close" && <CloseShiftDialog shift={shift} onClose={close} />}
       {doing?.what === "show" && (

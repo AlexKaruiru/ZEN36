@@ -1,6 +1,7 @@
 package com.zen36.pos.api;
 
 import com.zen36.infrastructure.security.RequirePermission;
+import com.zen36.pos.application.CashMovementService;
 import com.zen36.pos.application.HeldSaleService;
 import com.zen36.pos.application.PosDtos.*;
 import com.zen36.pos.application.ShiftService;
@@ -12,7 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/** The 21 point-of-sale routes of the contract, the same as the controllers of Zen36.Modules.Pos. */
+/** The 27 point-of-sale routes of the contract, the same as the controllers of Zen36.Modules.Pos. */
 public final class PosControllers {
 
     private PosControllers() { }
@@ -37,6 +38,50 @@ public final class PosControllers {
         @PostMapping("/{code}/active")
         @RequirePermission("pos.setup.manage")
         public PaymentMethodDto setActive(@PathVariable String code, @Valid @RequestBody SetActiveRequest request) { return setup.setMethodActive(code, request); }
+    }
+
+    /** Why cash goes into or out of a drawer other than by selling. */
+    @RestController
+    @RequestMapping("/api/v1/pos/cash-reasons")
+    public static class CashReasons {
+
+        private final CashMovementService cash;
+
+        public CashReasons(CashMovementService cash) { this.cash = cash; }
+
+        @GetMapping
+        @RequirePermission("pos.view")
+        public List<CashReasonDto> list() { return cash.reasons(); }
+
+        @PostMapping
+        @RequirePermission("pos.setup.manage")
+        @ResponseStatus(HttpStatus.CREATED)
+        public CashReasonDto create(@Valid @RequestBody CreateCashReasonRequest request) { return cash.createReason(request); }
+
+        @PostMapping("/{code}/active")
+        @RequirePermission("pos.setup.manage")
+        public CashReasonDto setActive(@PathVariable String code, @Valid @RequestBody SetActiveRequest request) { return cash.setReasonActive(code, request); }
+    }
+
+    @RestController
+    @RequestMapping("/api/v1/pos/shifts/{shiftId}/cash-movements")
+    public static class CashMovements {
+
+        private final CashMovementService cash;
+
+        public CashMovements(CashMovementService cash) { this.cash = cash; }
+
+        @GetMapping
+        @RequirePermission("pos.view")
+        public List<CashMovementDto> list(@PathVariable UUID shiftId) { return cash.list(shiftId); }
+
+        @PostMapping
+        @RequirePermission("pos.shifts.close")
+        public CashMovementDto record(@PathVariable UUID shiftId, @Valid @RequestBody RecordCashRequest request) { return cash.record(shiftId, request); }
+
+        @PostMapping("/{id}/void")
+        @RequirePermission("pos.sales.void")
+        public CashMovementDto undo(@PathVariable UUID shiftId, @PathVariable UUID id, @Valid @RequestBody VoidSaleRequest request) { return cash.undo(shiftId, id, request); }
     }
 
     @RestController

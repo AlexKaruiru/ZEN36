@@ -446,6 +446,7 @@ The one list of gaps (since 2026-12-29; it replaced "Pending (not done)"). How t
 | PR-14 | Landed cost: a posted one cannot be corrected or taken back (now: a stock count or a journal) | open | open | open |
 | PR-15 | Landed cost: the bill of the carrier or agent is entered by hand in payables against the landed cost account; nothing shows how much of that account is still waited for, per shipment | open | open | open |
 | PR-16 | Import duty and VAT worked out from the customs value and tariff code | open | open | open |
+| PR-18 | Type the total of a line instead of the price of one ("100 for 30,000"): the form works out the price of one, on orders, stock receipts and supplier invoices; the backends already keep 6 decimals | not needed | open | not needed |
 
 **Sales (sales)** · Java: 42 of 42 routes
 

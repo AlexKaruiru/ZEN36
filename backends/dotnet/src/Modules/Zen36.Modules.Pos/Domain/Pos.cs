@@ -18,6 +18,19 @@ public static class PosErrors
 
     public static Error HeldSaleNotFound(Guid id) => Error.NotFound("pos.held_sale_not_found", $"Held sale {id} was not found.");
 
+    public static readonly Error CashMovementVoided = Error.Rule("pos.cash_movement_voided", "This is already voided.");
+
+    public static Error CashMovementNotFound(Guid id) => Error.NotFound("pos.cash_movement_not_found", $"Cash movement {id} was not found.");
+
+    public static Error CashReasonNotFound(string code) => Error.NotFound("pos.cash_reason_not_found", $"Cash reason {code} was not found or is inactive.");
+
+    public static Error CashReasonExists(string code) => Error.Conflict("pos.cash_reason_exists", $"Cash reason {code} already exists.");
+
+    public static Error CashReasonAccountInvalid(string code) =>
+        Error.Rule("pos.cash_reason_account_invalid", $"GL account {code} must exist, be active and not be a till's own cash account.");
+
+    public static Error CashOverLimit(string reason, decimal limit) => Error.Rule("pos.cash_over_limit", $"At most {limit:0.00} at one time for \"{reason}\".");
+
     public static readonly Error CashAccountRule = Error.Validation("pos.cash_account_rule", "Cash methods use the till's cash account (no account); other methods need one.");
 
     public static Error Underpaid(decimal total, decimal paid) => Error.Rule("pos.underpaid", $"Paid {paid:0.00} is less than the total {total:0.00}.");
@@ -178,6 +191,11 @@ public sealed class Shift : AuditableEntity
 
     public decimal OpeningFloat { get; private set; }
 
+    /// <summary>Put into the drawer other than by selling, see <see cref="CashMovement"/>.</summary>
+    public decimal CashIn { get; private set; }
+
+    public decimal CashOut { get; private set; }
+
     public ShiftStatus Status { get; private set; }
 
     /// <summary>When selling ended: the day it is booked on, also when the drawer is counted the next morning. Null on shifts closed before this was kept.</summary>
@@ -219,6 +237,26 @@ public sealed class Shift : AuditableEntity
 
     public bool IsOf(string? userName) => string.Equals(Cashier, userName, StringComparison.OrdinalIgnoreCase);
 
+    /// <param name="amount">Negative: taken back.</param>
+    internal Result MoveCash(CashDirection direction, decimal amount)
+    {
+        if (Status != ShiftStatus.Open)
+        {
+            return PosErrors.ShiftClosed(Number);
+        }
+
+        if (direction == CashDirection.In)
+        {
+            CashIn += amount;
+        }
+        else
+        {
+            CashOut += amount;
+        }
+
+        return Result.Success();
+    }
+
     /// <summary>Frees the till; the drawer is counted later, see <see cref="Close"/>. Doing it twice changes nothing.</summary>
     public Result EndSelling(DateTimeOffset now)
     {
@@ -253,7 +291,7 @@ public sealed class Shift : AuditableEntity
         Status = ShiftStatus.Closed;
         EndedAt ??= now;
         ClosedAt = now;
-        ExpectedCash = OpeningFloat + cashTaken;
+        ExpectedCash = OpeningFloat + cashTaken + CashIn - CashOut;
         CountedCash = countedCash;
         Variance = countedCash - ExpectedCash;
         CloseNote = text;

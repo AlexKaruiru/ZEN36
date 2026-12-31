@@ -9,6 +9,7 @@
     { "id": "pos.till", "label": "menu.pos.till", "route": "/pos/till" },
     { "id": "pos.shifts", "label": "menu.pos.shifts", "route": "/pos/shifts" },
     { "id": "pos.tills", "label": "menu.pos.tills", "route": "/pos/tills" },
-    { "id": "pos.payment-methods", "label": "menu.pos.paymentMethods", "route": "/pos/payment-methods" }
+    { "id": "pos.payment-methods", "label": "menu.pos.paymentMethods", "route": "/pos/payment-methods" },
+    { "id": "pos.cash-reasons", "label": "menu.pos.cashReasons", "route": "/pos/cash-reasons" }
   ]
 }

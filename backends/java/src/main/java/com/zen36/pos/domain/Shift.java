@@ -42,6 +42,13 @@ public class Shift extends AuditableEntity {
     @Column(name = "opening_float", nullable = false, precision = 19, scale = 4)
     private BigDecimal openingFloat = BigDecimal.ZERO;
 
+    /** Put into the drawer other than by selling, see {@link CashMovement}. */
+    @Column(name = "cash_in", nullable = false, precision = 19, scale = 4)
+    private BigDecimal cashIn = BigDecimal.ZERO;
+
+    @Column(name = "cash_out", nullable = false, precision = 19, scale = 4)
+    private BigDecimal cashOut = BigDecimal.ZERO;
+
     /** When selling ended: the day it is booked on, also when the drawer is counted the next morning. Null on shifts closed before this was kept. */
     @Column(name = "ended_at")
     private OffsetDateTime endedAt;
@@ -103,6 +110,16 @@ public class Shift extends AuditableEntity {
         }
     }
 
+    /** A negative amount: taken back. */
+    void moveCash(CashDirection direction, BigDecimal amount) {
+        checkOpen();
+        if (direction == CashDirection.In) {
+            cashIn = cashIn.add(amount);
+        } else {
+            cashOut = cashOut.add(amount);
+        }
+    }
+
     /** Frees the till; the drawer is counted later, see {@link #close}. Doing it twice changes nothing. */
     public void endSelling() {
         checkNotClosed();
@@ -131,7 +148,7 @@ public class Shift extends AuditableEntity {
         status = ShiftStatus.Closed;
         closedAt = OffsetDateTime.now(ZoneOffset.UTC);
         endedAt = endedAt == null ? closedAt : endedAt;
-        expectedCash = openingFloat.add(cashTaken);
+        expectedCash = openingFloat.add(cashTaken).add(cashIn).subtract(cashOut);
         countedCash = counted;
         variance = counted.subtract(expectedCash);
         closeNote = clean(note);
@@ -163,6 +180,10 @@ public class Shift extends AuditableEntity {
     public OffsetDateTime getOpenedAt() { return openedAt; }
 
     public BigDecimal getOpeningFloat() { return openingFloat; }
+
+    public BigDecimal getCashIn() { return cashIn; }
+
+    public BigDecimal getCashOut() { return cashOut; }
 
     public OffsetDateTime getEndedAt() { return endedAt; }
 

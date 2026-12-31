@@ -44,7 +44,7 @@ public final class PosDtos {
      * Running (X) totals while open; the final (Z) figures once closed. Voided sales are counted apart. grossSales, taxTotal and cashTaken are null, and
      * payments empty, while the shift is open for a caller who may not see every shift: the drawer is counted blind.
      */
-    public record ShiftDto(UUID id, String number, String tillCode, String cashier, ShiftStatus status, OffsetDateTime openedAt, OffsetDateTime endedAt, OffsetDateTime closedAt, BigDecimal openingFloat, int salesCount, int voidedCount,
+    public record ShiftDto(UUID id, String number, String tillCode, String cashier, ShiftStatus status, OffsetDateTime openedAt, OffsetDateTime endedAt, OffsetDateTime closedAt, BigDecimal openingFloat, BigDecimal cashIn, BigDecimal cashOut, int salesCount, int voidedCount,
                            BigDecimal grossSales, BigDecimal taxTotal, BigDecimal cashTaken, List<PaymentTotalDto> payments, BigDecimal expectedCash, BigDecimal countedCash, BigDecimal variance,
                            String closeNote, boolean posted, Long journalNumber, String stockIssueNumber, String postingError) {
         static ShiftDto of(Shift s, List<PosSale> sales) { return of(s, sales, false); }
@@ -55,7 +55,7 @@ public final class PosDtos {
             var payments = new TreeMap<String, PaymentTotalDto>();
             done.stream().flatMap(d -> d.getPayments().stream()).forEach(p -> payments.merge(p.getMethodCode(), new PaymentTotalDto(p.getMethodCode(), p.getKind(), p.getAmount()),
                 (a, b) -> new PaymentTotalDto(a.methodCode(), a.kind(), a.amount().add(b.amount()))));
-            return new ShiftDto(s.getId(), s.getNumber(), s.getTillCode(), s.getCashier(), s.getStatus(), s.getOpenedAt(), s.getEndedAt(), s.getClosedAt(), s.getOpeningFloat(), done.size(),
+            return new ShiftDto(s.getId(), s.getNumber(), s.getTillCode(), s.getCashier(), s.getStatus(), s.getOpenedAt(), s.getEndedAt(), s.getClosedAt(), s.getOpeningFloat(), s.getCashIn(), s.getCashOut(), done.size(),
                 sales.size() - done.size(), blind ? null : sum(done.stream().map(PosSale::getTotal)),
                 blind ? null : sum(done.stream().flatMap(d -> d.getLines().stream()).map(PosSaleLine::getTax)), blind ? null : sum(done.stream().map(PosSale::cashTaken)),
                 blind ? List.of() : List.copyOf(payments.values()), s.getExpectedCash(), s.getCountedCash(), s.getVariance(), s.getCloseNote(), s.isPosted(),
@@ -74,6 +74,22 @@ public final class PosDtos {
                            List<@NotNull @Valid SalePaymentRequest> payments) { }
 
     public record VoidSaleRequest(String reason) { }
+
+    /** limit: the most at one time; null: any amount. */
+    public record CreateCashReasonRequest(String code, String name, @NotNull CashDirection direction, String accountCode, BigDecimal limit) { }
+
+    public record CashReasonDto(String code, String name, CashDirection direction, String accountCode, BigDecimal limit, boolean isActive) {
+        static CashReasonDto of(CashReason r) { return new CashReasonDto(r.getCode(), r.getName(), r.getDirection(), r.getAccountCode(), r.getLimit(), r.isActive()); }
+    }
+
+    /** clientReference: the till's own id; sending it again records nothing twice. */
+    public record RecordCashRequest(String clientReference, String reasonCode, @NotNull BigDecimal amount, String note) { }
+
+    public record CashMovementDto(UUID id, String reasonCode, String reason, CashDirection direction, BigDecimal amount, String note, String voidReason, OffsetDateTime at, String by) {
+        static CashMovementDto of(CashMovement m) {
+            return new CashMovementDto(m.getId(), m.getReasonCode(), m.getReasonName(), m.getDirection(), m.getAmount(), m.getNote(), m.getVoidReason(), m.getCreatedAt(), m.getCreatedBy());
+        }
+    }
 
     /** priceChanged: the cashier chose this price or tax over the item's fixed one. */
     public record HeldLine(String itemCode, String pack, @NotNull BigDecimal quantity, @NotNull BigDecimal unitPrice, String taxCode, boolean priceChanged) {

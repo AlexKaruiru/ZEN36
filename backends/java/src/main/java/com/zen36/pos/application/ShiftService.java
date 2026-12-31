@@ -208,6 +208,8 @@ public class ShiftService {
         var lines = sales.stream().flatMap(s -> s.getLines().stream()).toList();
         add(amounts, o.revenueAccountCode(), sum(lines.stream().map(PosSaleLine::getNet)).negate(), "Set Pos:RevenueAccountCode.", missing);
         lines.forEach(l -> add(amounts, l.getOutputTaxAccountCode(), l.getTax().negate(), "Tax code " + l.getTaxCode() + " has no output tax account.", missing));
+        CashMovementService.of(store, shift.getId()).stream().filter(m -> !m.isVoided())
+            .forEach(m -> add(amounts, m.getAccountCode(), m.getDirection() == CashDirection.Out ? m.getAmount() : m.getAmount().negate(), "Cash reason " + m.getReasonCode() + " has no account.", missing));
         add(amounts, o.cashOverShortAccountCode(), shift.getVariance().negate(), "Set Pos:CashOverShortAccountCode.", missing);
         return amounts.entrySet().stream().filter(a -> a.getValue().signum() != 0)
             .map(a -> new PostingLine(a.getKey(), a.getValue().max(BigDecimal.ZERO), a.getValue().negate().max(BigDecimal.ZERO), "POS " + shift.getNumber())).toList();

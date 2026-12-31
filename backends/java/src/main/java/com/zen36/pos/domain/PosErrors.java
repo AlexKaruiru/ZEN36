@@ -26,6 +26,20 @@ public final class PosErrors {
 
     public static Error heldSaleNotFound(UUID id) { return Error.notFound("pos.held_sale_not_found", "Held sale " + id + " was not found."); }
 
+    public static final Error CASH_MOVEMENT_VOIDED = Error.rule("pos.cash_movement_voided", "This is already voided.");
+
+    public static Error cashMovementNotFound(UUID id) { return Error.notFound("pos.cash_movement_not_found", "Cash movement " + id + " was not found."); }
+
+    public static Error cashReasonNotFound(String code) { return Error.notFound("pos.cash_reason_not_found", "Cash reason " + code + " was not found or is inactive."); }
+
+    public static Error cashReasonExists(String code) { return Error.conflict("pos.cash_reason_exists", "Cash reason " + code + " already exists."); }
+
+    public static Error cashReasonAccountInvalid(String code) {
+        return Error.rule("pos.cash_reason_account_invalid", "GL account " + code + " must exist, be active and not be a till's own cash account.");
+    }
+
+    public static Error cashOverLimit(String reason, BigDecimal limit) { return Error.rule("pos.cash_over_limit", "At most " + money(limit) + " at one time for \"" + reason + "\"."); }
+
     public static final Error CASH_ACCOUNT_RULE = Error.validation("pos.cash_account_rule", "Cash methods use the till's cash account (no account); other methods need one.");
 
     public static Error underpaid(BigDecimal total, BigDecimal paid) { return Error.rule("pos.underpaid", "Paid " + money(paid) + " is less than the total " + money(total) + "."); }

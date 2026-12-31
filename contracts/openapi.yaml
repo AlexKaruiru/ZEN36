@@ -7733,6 +7733,52 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PaymentMethodDto" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/pos/cash-reasons:
+    get:
+      tags: [pos]
+      operationId: listCashReasons
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CashReasonDto" } }
+    post:
+      tags: [pos]
+      operationId: createCashReason
+      summary: Why cash goes into or out of a drawer other than by selling. The account must be active and not a till's own cash account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCashReasonRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashReasonDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/pos/cash-reasons/{code}/active:
+    post:
+      tags: [pos]
+      operationId: setCashReasonActive
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetActiveRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashReasonDto" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/tills:
     get:
       tags: [pos]
@@ -7904,6 +7950,60 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/SaleDto" } }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/pos/shifts/{shiftId}/cash-movements:
+    get:
+      tags: [pos]
+      operationId: listCashMovements
+      parameters:
+        - { name: shiftId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CashMovementDto" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [pos]
+      operationId: recordCashMovement
+      summary: Changes what the drawer should hold; booked with the shift's journal. The same clientReference again returns the first one.
+      parameters:
+        - { name: shiftId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordCashRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashMovementDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/pos/shifts/{shiftId}/cash-movements/{id}/void:
+    post:
+      tags: [pos]
+      operationId: voidCashMovement
+      parameters:
+        - { name: shiftId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VoidSaleRequest" }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashMovementDto" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/pos/shifts/{shiftId}/held:
     get:
       tags: [pos]
@@ -17340,7 +17440,7 @@ components:
     ShiftDto:
       type: object
       description: Until the shift is closed, grossSales, taxTotal and cashTaken are null and payments is empty for a caller without pos.shifts.view_all, so that the drawer is counted blind.
-      required: [id, number, tillCode, cashier, status, openedAt, openingFloat, salesCount, voidedCount, payments, posted]
+      required: [id, number, tillCode, cashier, status, openedAt, openingFloat, cashIn, cashOut, salesCount, voidedCount, payments, posted]
       properties:
         id: { type: string, format: uuid }
         number: { type: string }
@@ -17351,6 +17451,8 @@ components:
         endedAt: { type: [string, "null"], format: date-time, description: When selling ended; the shift is booked on that day. }
         closedAt: { type: [string, "null"], format: date-time }
         openingFloat: { type: number }
+        cashIn: { type: number, description: Put into the drawer other than by selling. }
+        cashOut: { type: number }
         salesCount: { type: integer }
         voidedCount: { type: integer }
         grossSales: { type: [number, "null"] }
@@ -17392,6 +17494,49 @@ components:
         customerName: { type: [string, "null"], maxLength: 100 }
         lines: { type: array, items: { $ref: "#/components/schemas/SaleLineRequest" } }
         payments: { type: array, items: { $ref: "#/components/schemas/SalePaymentRequest" } }
+    CashDirection:
+      type: string
+      enum: [In, Out]
+    CreateCashReasonRequest:
+      type: object
+      required: [code, name, direction, accountCode]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 100 }
+        direction: { $ref: "#/components/schemas/CashDirection" }
+        accountCode: { type: string, maxLength: 20, description: Where it goes to or comes from. }
+        limit: { type: [number, "null"], description: "The most at one time; null: any amount." }
+    CashReasonDto:
+      type: object
+      required: [code, name, direction, accountCode, limit, isActive]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        direction: { $ref: "#/components/schemas/CashDirection" }
+        accountCode: { type: string }
+        limit: { type: [number, "null"] }
+        isActive: { type: boolean }
+    RecordCashRequest:
+      type: object
+      required: [clientReference, reasonCode, amount]
+      properties:
+        clientReference: { type: string, maxLength: 100, description: The till's own id of it. }
+        reasonCode: { type: string }
+        amount: { type: number }
+        note: { type: [string, "null"], maxLength: 200, description: Who got it or the number of the slip. }
+    CashMovementDto:
+      type: object
+      required: [id, reasonCode, reason, direction, amount, note, voidReason, at, by]
+      properties:
+        id: { type: string, format: uuid }
+        reasonCode: { type: string }
+        reason: { type: string }
+        direction: { $ref: "#/components/schemas/CashDirection" }
+        amount: { type: number }
+        note: { type: [string, "null"] }
+        voidReason: { type: [string, "null"], description: Filled when it was a mistake; it then counts for nothing. }
+        at: { type: string, format: date-time }
+        by: { type: string }
     HeldLine:
       type: object
       required: [itemCode, quantity, unitPrice, priceChanged]

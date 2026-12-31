@@ -35,6 +35,43 @@ public sealed class PaymentMethodsController(IPosService pos) : PosControllerBas
         Respond(await pos.SetMethodActiveAsync(code, request, cancellationToken));
 }
 
+/// <summary>Why cash goes into or out of a drawer other than by selling.</summary>
+[Route("pos/cash-reasons")]
+public sealed class CashReasonsController(ICashMovementService cash) : PosControllerBase
+{
+    [RequirePermission("pos.view")]
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<CashReasonDto>>> List(CancellationToken cancellationToken) => Ok(await cash.ListReasonsAsync(cancellationToken));
+
+    [RequirePermission("pos.setup.manage")]
+    [HttpPost]
+    public async Task<ActionResult<CashReasonDto>> Create(CreateCashReasonRequest request, CancellationToken cancellationToken) =>
+        Created(await cash.CreateReasonAsync(request, cancellationToken));
+
+    [RequirePermission("pos.setup.manage")]
+    [HttpPost("{code}/active")]
+    public async Task<ActionResult<CashReasonDto>> SetActive(string code, SetActiveRequest request, CancellationToken cancellationToken) =>
+        Respond(await cash.SetReasonActiveAsync(code, request, cancellationToken));
+}
+
+[Route("pos/shifts/{shiftId:guid}/cash-movements")]
+public sealed class CashMovementsController(ICashMovementService cash) : PosControllerBase
+{
+    [RequirePermission("pos.view")]
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<CashMovementDto>>> List(Guid shiftId, CancellationToken cancellationToken) => Respond(await cash.ListAsync(shiftId, cancellationToken));
+
+    [RequirePermission("pos.shifts.close")]
+    [HttpPost]
+    public async Task<ActionResult<CashMovementDto>> Record(Guid shiftId, RecordCashRequest request, CancellationToken cancellationToken) =>
+        Respond(await cash.RecordAsync(shiftId, request, cancellationToken));
+
+    [RequirePermission("pos.sales.void")]
+    [HttpPost("{id:guid}/void")]
+    public async Task<ActionResult<CashMovementDto>> Void(Guid shiftId, Guid id, VoidSaleRequest request, CancellationToken cancellationToken) =>
+        Respond(await cash.VoidAsync(shiftId, id, request, cancellationToken));
+}
+
 [Route("pos/tills")]
 public sealed class TillsController(IPosService pos, ITillCatalogService catalog) : PosControllerBase
 {

@@ -44,6 +44,19 @@ public interface IPosRepository
 
     void Add(HeldSale held);
 
+    Task<IReadOnlyList<CashReason>> ListCashReasonsAsync(CancellationToken cancellationToken);
+
+    Task<CashReason?> GetCashReasonAsync(string code, CancellationToken cancellationToken);
+
+    void Add(CashReason reason);
+
+    /// <summary>Of one shift, oldest first, the voided ones included.</summary>
+    Task<IReadOnlyList<CashMovement>> ListCashMovementsAsync(Guid shiftId, CancellationToken cancellationToken);
+
+    Task<CashMovement?> GetCashMovementAsync(Guid id, CancellationToken cancellationToken);
+
+    void Add(CashMovement movement);
+
     /// <summary>Sold from the warehouse but not issued from stock yet (that happens at cash-up), by item code.</summary>
     Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken);
 
@@ -114,6 +127,22 @@ public interface IHeldSaleService
     Task<Result<HeldSaleDto>> RecallAsync(Guid shiftId, Guid heldId, CancellationToken cancellationToken);
 
     Task<Result<HeldSaleDto>> DiscardAsync(Guid shiftId, Guid heldId, CancellationToken cancellationToken);
+}
+
+/// <summary>Cash into and out of a drawer other than by selling, and the reasons a cashier can pick.</summary>
+public interface ICashMovementService
+{
+    Task<IReadOnlyList<CashReasonDto>> ListReasonsAsync(CancellationToken cancellationToken);
+
+    Task<Result<CashReasonDto>> CreateReasonAsync(CreateCashReasonRequest request, CancellationToken cancellationToken);
+
+    Task<Result<CashReasonDto>> SetReasonActiveAsync(string code, SetActiveRequest request, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<CashMovementDto>>> ListAsync(Guid shiftId, CancellationToken cancellationToken);
+
+    Task<Result<CashMovementDto>> RecordAsync(Guid shiftId, RecordCashRequest request, CancellationToken cancellationToken);
+
+    Task<Result<CashMovementDto>> VoidAsync(Guid shiftId, Guid id, VoidSaleRequest request, CancellationToken cancellationToken);
 }
 
 public interface ITillCatalogService

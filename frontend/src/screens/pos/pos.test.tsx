@@ -17,6 +17,7 @@ import {
   settle,
   toHeld,
 } from "./basket";
+import CashReasonsScreen from "./cash-reasons";
 import PaymentMethodsScreen from "./payment-methods";
 import ShiftScreen from "./shift";
 import ShiftsScreen from "./shifts";
@@ -44,6 +45,8 @@ const shift: Shift = {
   openedAt: "2026-12-24T06:00:00Z",
   closedAt: null,
   openingFloat: 1000,
+  cashIn: 0,
+  cashOut: 0,
   salesCount: 1,
   voidedCount: 0,
   grossSales: 176,
@@ -536,6 +539,105 @@ it("closes a shift by counting, without saying what should be there", async () =
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post again" }));
   await screen.findByText("SI-000004");
   expect(screen.queryByText("Stock: not enough SODA")).toBeNull();
+});
+
+const safe = {
+  code: "SAFE",
+  name: "To the safe",
+  direction: "Out" as const,
+  accountCode: "1015",
+  limit: null,
+  isActive: true,
+};
+const tea = { ...safe, code: "TEA", name: "Milk for the tea", accountCode: "5300", limit: 500 };
+const drop = {
+  id: "m1",
+  reasonCode: "TEA",
+  reason: "Milk for the tea",
+  direction: "Out" as const,
+  amount: 120,
+  note: "Slip 7",
+  voidReason: null,
+  at: "2026-12-24T08:00:00Z",
+  by: "ann",
+};
+const movesPath = "/api/v1/pos/shifts/s1/cash-movements";
+
+it("takes cash out of the drawer for a reason, and is ready for the next scan", async () => {
+  const user = userEvent.setup();
+  answers({
+    ...setup,
+    [shiftsPath]: [shift],
+    "GET /api/v1/pos/cash-reasons": [safe, tea, { ...safe, code: "OLD", name: "Old", isActive: false }],
+    [`POST ${movesPath}`]: drop,
+  });
+  show(<TillScreen />);
+  await user.click(await screen.findByRole("button", { name: "Cash in or out" }));
+  const dialog = await screen.findByRole("dialog", { name: "Cash in or out" });
+  await within(dialog).findByRole("option", { name: "To the safe" });
+  expect(within(dialog).queryByRole("option", { name: "Old" })).toBeNull();
+  await user.selectOptions(within(dialog).getByRole("combobox"), "TEA");
+  expect(within(dialog).getByText("At most 500.00 at one time.")).toBeInTheDocument();
+  await user.type(within(dialog).getByLabelText(/^Amount/), "120");
+  await user.click(within(dialog).getByRole("button", { name: "Record" }));
+  await waitFor(() =>
+    expect(sent(`POST ${movesPath}`)).toMatchObject({ reasonCode: "TEA", amount: 120, note: null }),
+  );
+  expect(await screen.findByText("120.00 out: Milk for the tea.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("searchbox")).toHaveFocus());
+
+  // A basket would be lost with the shift.
+  await user.click(screen.getByRole("button", { name: /^Bread/ }));
+  await user.click(screen.getByRole("button", { name: "Count later" }));
+  expect(await screen.findByText("Finish, hold or empty the basket first.")).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("shows what went in and out of the drawer, and voids a mistake", async () => {
+  const user = userEvent.setup();
+  permissions.push("pos.sales.void");
+  answers({
+    "GET /api/v1/pos/shifts/s1": { ...shift, cashOut: 120 },
+    "GET /api/v1/pos/shifts/s1/sales": [],
+    [`GET ${movesPath}`]: [drop, { ...drop, id: "m2", amount: 900, voidReason: "Typed wrong" }],
+    [`POST ${movesPath}/m1/void`]: { ...drop, voidReason: "Twice" },
+  });
+  show(<ShiftScreen />);
+  const table = within(await screen.findByRole("table", { name: "Cash in and out" }));
+  expect(table.getByText("Typed wrong")).toBeInTheDocument();
+  await user.click(table.getByRole("button", { name: "Void Milk for the tea 120.00" }));
+  const dialog = await screen.findByRole("dialog", { name: "Void Milk for the tea, 120.00?" });
+  await user.type(within(dialog).getByRole("textbox"), "Twice");
+  await user.click(within(dialog).getByRole("button", { name: "Void" }));
+  await waitFor(() => expect(sent(`POST ${movesPath}/m1/void`)).toEqual({ reason: "Twice" }));
+});
+
+it("adds a reason for cash in or out", async () => {
+  const user = userEvent.setup();
+  answers({
+    "GET /api/v1/pos/cash-reasons": [safe],
+    "GET /api/v1/inv/accounts": [{ code: "5300", name: "Staff welfare", type: "Expense" }],
+    "POST /api/v1/pos/cash-reasons": tea,
+  });
+  show(<CashReasonsScreen />);
+  const table = within(await screen.findByRole("table", { name: "Cash in and out" }));
+  expect(table.getByText("Any amount")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "New reason" }));
+  const dialog = await screen.findByRole("dialog", { name: "New reason" });
+  await user.type(within(dialog).getByLabelText(/^Name/), "Milk for the tea");
+  await user.type(within(dialog).getByLabelText(/^Code/), "tea");
+  await pick(user, within(dialog).getByLabelText(/^Account/), "welfare");
+  await user.type(within(dialog).getByLabelText(/^At most/), "500");
+  await user.click(within(dialog).getByRole("button", { name: "Save reason" }));
+  await waitFor(() =>
+    expect(sent("POST /api/v1/pos/cash-reasons")).toEqual({
+      code: "TEA",
+      name: "Milk for the tea",
+      direction: "Out",
+      accountCode: "5300",
+      limit: 500,
+    }),
+  );
 });
 
 it("frees the till now and has the drawer counted later", async () => {

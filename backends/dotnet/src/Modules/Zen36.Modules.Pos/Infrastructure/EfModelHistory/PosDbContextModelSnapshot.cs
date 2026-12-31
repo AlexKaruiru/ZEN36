@@ -16,7 +16,7 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231070143_AddCountingLater";
+    public override string LastMigrationId => "20261231072559_AddCashMovements";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,166 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Zen36.Modules.Pos.Domain.CashMovement", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("account_code");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<string>("ClientReference")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("client_reference");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("direction");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("note");
+
+                b.Property<string>("ReasonCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("reason_code");
+
+                b.Property<string>("ReasonName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("reason_name");
+
+                b.Property<Guid>("ShiftId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shift_id");
+
+                b.Property<string>("VoidReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("void_reason");
+
+                b.HasKey("Id")
+                    .HasName("pk_cash_movements");
+
+                b.HasIndex("ShiftId", "ClientReference")
+                    .IsUnique()
+                    .HasDatabaseName("ix_cash_movements_shift_id_client_reference");
+
+                b.ToTable("cash_movements", "pos", t =>
+                    {
+                        t.HasCheckConstraint("ck_cash_movements_amount", "amount > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Pos.Domain.CashReason", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AccountCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("account_code");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("direction");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<decimal?>("Limit")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("limit");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_cash_reasons");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_cash_reasons_code");
+
+                b.ToTable("cash_reasons", "pos", t =>
+                    {
+                        t.HasCheckConstraint("ck_cash_reasons_limit", "\"limit\" > 0");
+                    });
+            });
 
         modelBuilder.Entity("Zen36.Modules.Pos.Domain.HeldSale", b =>
             {
@@ -501,6 +661,20 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<decimal>("CashIn")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasDefaultValue(0m)
+                    .HasColumnName("cash_in");
+
+                b.Property<decimal>("CashOut")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasDefaultValue(0m)
+                    .HasColumnName("cash_out");
+
                 b.Property<string>("Cashier")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -620,6 +794,8 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("shifts", "pos", t =>
                     {
+                        t.HasCheckConstraint("ck_shifts_cash_moved", "cash_in >= 0 AND cash_out >= 0");
+
                         t.HasCheckConstraint("ck_shifts_closed", "(status = 'Closed') = (closed_at IS NOT NULL AND counted_cash IS NOT NULL AND expected_cash IS NOT NULL AND variance IS NOT NULL)");
 
                         t.HasCheckConstraint("ck_shifts_ended", "status <> 'Counting' OR ended_at IS NOT NULL");
@@ -765,6 +941,16 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_audit_log_entity_type_entity_id");
 
                 b.ToTable("audit_log", "pos");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Pos.Domain.CashMovement", b =>
+            {
+                b.HasOne("Zen36.Modules.Pos.Domain.Shift", null)
+                    .WithMany()
+                    .HasForeignKey("ShiftId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_cash_movements_shifts_shift_id");
             });
 
         modelBuilder.Entity("Zen36.Modules.Pos.Domain.HeldSale", b =>

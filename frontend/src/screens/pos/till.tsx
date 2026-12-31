@@ -18,6 +18,7 @@ import {
   QuantityInput,
   SearchInput,
   Select,
+  toast,
 } from "@/components/ui";
 import { useCan, useScreenTab, useWorkspace } from "@/components/workspace/workspace";
 import { posApi, type Sale, type Shift, type TillCatalog } from "@/lib/api/pos/pos";
@@ -44,6 +45,7 @@ import {
   toHeld,
   unitsInBasket,
 } from "./basket";
+import { MoveCashDialog } from "./cash-movements";
 import { HeldSalesDialog, HoldDialog, useHeldSales } from "./held-sales";
 import { OpenShift } from "./open-shift";
 import { type Paid, PayDialog } from "./pay-dialog";
@@ -95,6 +97,11 @@ function Sell({
   const { open } = useWorkspace();
   const canClose = useCan("pos.shifts.close");
   const [closing, setClosing] = useState<"now" | "later" | null>(null);
+  const [movingCash, setMovingCash] = useState(false);
+  const [basketOpen, setBasketOpen] = useState(false);
+  /** What is in the basket would be lost with the shift. */
+  const end = (when: "now" | "later") =>
+    basketOpen ? toast.error(msg("till.basketFirst")) : setClosing(when);
   const catalog = useQuery({
     queryKey: ["pos", "catalog", shift.tillCode],
     queryFn: () => posApi.catalog(shift.tillCode),
@@ -125,10 +132,13 @@ function Sell({
             </Button>
             {canClose && (
               <>
-                <Button variant="secondary" onClick={() => setClosing("later")}>
+                <Button variant="secondary" onClick={() => setMovingCash(true)}>
+                  {msg("cash.move")}
+                </Button>
+                <Button variant="secondary" onClick={() => end("later")}>
                   {msg("shift.end")}
                 </Button>
-                <Button variant="secondary" onClick={() => setClosing("now")}>
+                <Button variant="secondary" onClick={() => end("now")}>
                   {msg("shift.close")}
                 </Button>
               </>
@@ -136,7 +146,10 @@ function Sell({
           </div>
         }
       />
-      <QueryState query={catalog}>{(c) => <Counter shift={shift} catalog={c} />}</QueryState>
+      <QueryState query={catalog}>
+        {(c) => <Counter shift={shift} catalog={c} away={movingCash} onBasket={setBasketOpen} />}
+      </QueryState>
+      {movingCash && <MoveCashDialog shift={shift} onClose={() => setMovingCash(false)} />}
       {closing === "later" && (
         <CountLaterDialog
           shift={shift}
@@ -156,7 +169,18 @@ function Sell({
 }
 
 /** Items to tap on one side, what the customer takes on the other. */
-function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
+function Counter({
+  shift,
+  catalog,
+  away,
+  onBasket,
+}: {
+  shift: Shift;
+  catalog: TillCatalog;
+  /** A dialog outside the counter is open. */
+  away: boolean;
+  onBasket: (hasLines: boolean) => void;
+}) {
   const { setUnsaved } = useScreenTab();
   const queries = useQueryClient();
   const methods = useMethods();
@@ -186,7 +210,10 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
   // A search looks everywhere: what was typed or scanned may be in another group.
   const matches = group && !search.trim() ? found.matches.filter((i) => i.group === group) : found.matches;
 
-  useEffect(() => setUnsaved(lines.length > 0), [setUnsaved, lines.length]);
+  useEffect(() => {
+    setUnsaved(lines.length > 0);
+    onBasket(lines.length > 0);
+  }, [setUnsaved, onBasket, lines.length]);
   const type = (text: string) => {
     if (!search) typingSince.current = performance.now();
     if (text) setUnknown("");
@@ -212,7 +239,7 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
     if (!window.matchMedia?.("(pointer: coarse)").matches)
       searchForm.current?.querySelector("input")?.focus();
   }, []);
-  const aside = holding || choosing;
+  const aside = holding || choosing || away;
   useEffect(() => {
     if (aside) return;
     const later = setTimeout(focusSearch); // after a dialog that closed gave the focus back

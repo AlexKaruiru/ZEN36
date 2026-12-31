@@ -66,6 +66,22 @@ internal sealed class EfPosRepository(PosDbContext db) : IPosRepository
 
     public void Add(HeldSale held) => db.HeldSales.Add(held);
 
+    public async Task<IReadOnlyList<CashReason>> ListCashReasonsAsync(CancellationToken cancellationToken) =>
+        await db.CashReasons.AsNoTracking().OrderBy(r => r.Code).ToListAsync(cancellationToken);
+
+    /// <summary>Tracked: activate/deactivate changes it.</summary>
+    public Task<CashReason?> GetCashReasonAsync(string code, CancellationToken cancellationToken) => db.CashReasons.FirstOrDefaultAsync(r => r.Code == code, cancellationToken);
+
+    public void Add(CashReason reason) => db.CashReasons.Add(reason);
+
+    public async Task<IReadOnlyList<CashMovement>> ListCashMovementsAsync(Guid shiftId, CancellationToken cancellationToken) =>
+        await db.CashMovements.AsNoTracking().Where(m => m.ShiftId == shiftId).OrderBy(m => m.CreatedAt).ToListAsync(cancellationToken);
+
+    /// <summary>Tracked: voiding changes it.</summary>
+    public Task<CashMovement?> GetCashMovementAsync(Guid id, CancellationToken cancellationToken) => db.CashMovements.FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+    public void Add(CashMovement movement) => db.CashMovements.Add(movement);
+
     public async Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken) =>
         await (
             from l in db.Set<PosSaleLine>()

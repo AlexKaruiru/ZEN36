@@ -14,7 +14,7 @@ namespace Zen36.Modules.Pos.Application.Services;
 /// reaches the ledger per receipt. Closing a shift posts one journal (drawer cash, other payment accounts, revenue,
 /// output tax, cash over/short) and issues the shift's stock once, both idempotent on the shift id, so a refusal can be retried.
 /// </summary>
-// Not yet: refunds/returns after cash-up, price lists, customers on account (AR), cash drops/pay-outs,
+// Not yet: refunds/returns after cash-up, price lists, customers on account (AR),
 // receipt printing templates, loyalty, device registration for offline tills.
 public sealed class PosService(
     IPosRepository store,
@@ -481,7 +481,7 @@ public sealed class PosService(
             long? journalNumber = null;
             if (!journalDone)
             {
-                var lines = JournalLines(shift, till, done, o, errors);
+                var lines = JournalLines(shift, till, done, await store.ListCashMovementsAsync(id, ct), o, errors);
                 if (errors.Count == 0)
                 {
                     if (lines.Count == 0)
@@ -538,7 +538,7 @@ public sealed class PosService(
             return shift.ToDto(sales);
         }, cancellationToken);
 
-    private static List<PostingLine> JournalLines(Shift shift, Till till, IReadOnlyList<PosSale> sales, PosOptions o, List<string> errors)
+    private static List<PostingLine> JournalLines(Shift shift, Till till, IReadOnlyList<PosSale> sales, IReadOnlyList<CashMovement> movements, PosOptions o, List<string> errors)
     {
         var amounts = new Dictionary<string, decimal>(); // + debit, - credit
         void Add(string? account, decimal amount, string missing)
@@ -568,6 +568,11 @@ public sealed class PosService(
         foreach (var g in lines.Where(l => l.Tax != 0).GroupBy(l => l.OutputTaxAccountCode))
         {
             Add(g.Key, -g.Sum(l => l.Tax), $"Tax code {g.First().TaxCode} has no output tax account.");
+        }
+
+        foreach (var m in movements.Where(m => !m.IsVoided))
+        {
+            Add(m.AccountCode, m.Direction == CashDirection.Out ? m.Amount : -m.Amount, $"Cash reason {m.ReasonCode} has no account.");
         }
 
         Add(o.CashOverShortAccountCode, -shift.Variance!.Value, "Set Pos:CashOverShortAccountCode.");

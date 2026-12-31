@@ -43,6 +43,7 @@ public sealed class PosModule : IModule
         services.AddScoped<IPosUnitOfWork, EfPosUnitOfWork>();
         services.AddScoped<IPosService, PosService>();
         services.AddScoped<IHeldSaleService, HeldSaleService>();
+        services.AddScoped<ICashMovementService, CashMovementService>();
         services.AddScoped<ITillCatalogService, TillCatalogService>();
         services.AddScoped<ITaxDocumentSource, TillTaxDocuments>();
 
