@@ -9,6 +9,8 @@ export type Till = Schemas["TillDto"];
 export type TillCatalog = Schemas["TillCatalogDto"];
 export type Shift = Schemas["ShiftDto"];
 export type Sale = Schemas["SaleDto"];
+export type HeldSale = Schemas["HeldSaleDto"];
+export type HeldLine = Schemas["HeldLine"];
 
 const methods = "/v1/pos/payment-methods";
 const tills = "/v1/pos/tills";
@@ -38,6 +40,15 @@ export const posApi = {
   /** Once more to the ledger and stock, after either refused. */
   postShift: (id: string) => send<Shift>("POST", `${shifts}/${id}/post`, {}),
   shiftSales: (id: string) => get<Sale[]>(`${shifts}/${id}/sales`),
+
+  /** Baskets set aside at any till of the same warehouse. */
+  held: (shiftId: string) => get<HeldSale[]>(`${shifts}/${shiftId}/held`),
+  hold: (shiftId: string, request: Schemas["HoldSaleRequest"]) =>
+    send<HeldSale>("POST", `${shifts}/${shiftId}/held`, request),
+  recall: (shiftId: string, id: string) =>
+    send<HeldSale>("POST", `${shifts}/${shiftId}/held/${id}/recall`, {}),
+  discardHeld: (shiftId: string, id: string) =>
+    send<HeldSale>("POST", `${shifts}/${shiftId}/held/${id}/discard`, {}),
 
   /** Sending the same clientReference again returns the first sale: safe to retry when the answer got lost. */
   sell: (request: Schemas["CreateSaleRequest"]) => send<Sale>("POST", sales, request),

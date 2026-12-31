@@ -16,6 +16,8 @@ public sealed class PosDbContext(DbContextOptions<PosDbContext> options) : Modul
 
     public DbSet<PosSale> Sales => Set<PosSale>();
 
+    public DbSet<HeldSale> HeldSales => Set<HeldSale>();
+
     internal DbSet<PosDocumentCounter> DocumentCounters => Set<PosDocumentCounter>();
 
     protected override string Schema => SchemaName;

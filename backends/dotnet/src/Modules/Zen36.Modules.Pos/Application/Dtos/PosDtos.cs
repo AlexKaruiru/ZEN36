@@ -38,6 +38,14 @@ public sealed record CreateSaleRequest(
 
 public sealed record VoidSaleRequest(string Reason);
 
+/// <param name="PriceChanged">The cashier chose this price or tax over the item's fixed one.</param>
+public sealed record HeldLine(string ItemCode, string? Pack, decimal Quantity, decimal UnitPrice, string? TaxCode, bool PriceChanged);
+
+/// <param name="ClientReference">The till's own id of the basket; sending it again holds nothing twice.</param>
+public sealed record HoldSaleRequest(string ClientReference, string? Note, IReadOnlyList<HeldLine> Lines);
+
+public sealed record HeldSaleDto(Guid Id, string TillCode, string? Note, HeldSaleStatus Status, DateTimeOffset HeldAt, string HeldBy, IReadOnlyList<HeldLine> Lines);
+
 public sealed record SaleLineDto(int LineNo, string ItemCode, string Description, decimal Quantity, decimal UnitPrice, decimal Gross, decimal Net, decimal Tax, string? TaxCode,
     string? Pack, decimal PackSize, decimal? ListPrice, decimal Discount, string? OfferCode, string? OfferName);
 
@@ -75,6 +83,10 @@ internal static class PosMappings
         s.Id, s.Number, s.ShiftId, s.ClientReference, s.SoldAt, s.CustomerName, s.Total, s.Change, s.Status, s.VoidReason, s.CreatedBy,
         s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineDto(l.LineNo, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.Gross, l.Net, l.Tax, l.TaxCode, l.Pack, l.PackSize, l.ListPrice, l.Discount, l.OfferCode, l.OfferName)).ToList(),
         s.Payments.Select(p => new SalePaymentDto(p.MethodCode, p.Kind, p.Amount, p.Reference)).ToList());
+
+    public static HeldSaleDto ToDto(this HeldSale h) => new(
+        h.Id, h.TillCode, h.Note, h.Status, h.CreatedAt, h.CreatedBy,
+        h.Lines.OrderBy(l => l.LineNo).Select(l => new HeldLine(l.ItemCode, l.Pack, l.Quantity, l.UnitPrice, l.TaxCode, l.PriceChanged)).ToList());
 
     /// <param name="blind">The caller has yet to count the drawer and is not told what should be in it.</param>
     public static ShiftDto ToDto(this Shift s, IReadOnlyList<PosSale> sales, bool blind = false)

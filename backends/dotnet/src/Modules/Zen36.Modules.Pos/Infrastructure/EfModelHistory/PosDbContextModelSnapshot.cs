@@ -16,7 +16,7 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231044744_AddOffersOnSales";
+    public override string LastMigrationId => "20261231063753_AddHeldSales";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,157 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Zen36.Modules.Pos.Domain.HeldSale", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("ClientReference")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("client_reference");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<string>("EndedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ended_by");
+
+                b.Property<Guid?>("EndedShiftId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ended_shift_id");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("note");
+
+                b.Property<Guid>("ShiftId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shift_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<string>("TillCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("till_code");
+
+                b.Property<string>("WarehouseCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("warehouse_code");
+
+                b.HasKey("Id")
+                    .HasName("pk_held_sales");
+
+                b.HasIndex("ClientReference")
+                    .IsUnique()
+                    .HasDatabaseName("ix_held_sales_client_reference");
+
+                b.HasIndex("EndedShiftId")
+                    .HasDatabaseName("ix_held_sales_ended_shift_id");
+
+                b.HasIndex("ShiftId")
+                    .HasDatabaseName("ix_held_sales_shift_id");
+
+                b.HasIndex("WarehouseCode", "Status")
+                    .HasDatabaseName("ix_held_sales_warehouse_code_status");
+
+                b.ToTable("held_sales", "pos", t =>
+                    {
+                        t.HasCheckConstraint("ck_held_sales_ended", "(status = 'Held') = (ended_shift_id IS NULL) AND (status = 'Held') = (ended_at IS NULL) AND (status = 'Held') = (ended_by IS NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Pos.Domain.HeldSaleLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("HeldSaleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("held_sale_id");
+
+                b.Property<string>("ItemCode")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("item_code");
+
+                b.Property<int>("LineNo")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_no");
+
+                b.Property<string>("Pack")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("pack");
+
+                b.Property<bool>("PriceChanged")
+                    .HasColumnType("boolean")
+                    .HasColumnName("price_changed");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("quantity");
+
+                b.Property<string>("TaxCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("tax_code");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("unit_price");
+
+                b.HasKey("Id")
+                    .HasName("pk_held_sale_lines");
+
+                b.HasIndex("HeldSaleId", "LineNo")
+                    .IsUnique()
+                    .HasDatabaseName("ix_held_sale_lines_held_sale_id_line_no");
+
+                b.ToTable("held_sale_lines", "pos", t =>
+                    {
+                        t.HasCheckConstraint("ck_held_sale_lines_amounts", "quantity > 0 AND unit_price >= 0");
+                    });
+            });
 
         modelBuilder.Entity("Zen36.Modules.Pos.Domain.PaymentMethod", b =>
             {
@@ -610,6 +761,32 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_log", "pos");
             });
 
+        modelBuilder.Entity("Zen36.Modules.Pos.Domain.HeldSale", b =>
+            {
+                b.HasOne("Zen36.Modules.Pos.Domain.Shift", null)
+                    .WithMany()
+                    .HasForeignKey("EndedShiftId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_held_sales_shifts_ended_shift_id");
+
+                b.HasOne("Zen36.Modules.Pos.Domain.Shift", null)
+                    .WithMany()
+                    .HasForeignKey("ShiftId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_held_sales_shifts_shift_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Pos.Domain.HeldSaleLine", b =>
+            {
+                b.HasOne("Zen36.Modules.Pos.Domain.HeldSale", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("HeldSaleId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_held_sale_lines_held_sales_held_sale_id");
+            });
+
         modelBuilder.Entity("Zen36.Modules.Pos.Domain.PosPayment", b =>
             {
                 b.HasOne("Zen36.Modules.Pos.Domain.PosSale", null)
@@ -648,6 +825,11 @@ partial class PosDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_shifts_tills_till_id");
+            });
+
+        modelBuilder.Entity("Zen36.Modules.Pos.Domain.HeldSale", b =>
+            {
+                b.Navigation("Lines");
             });
 
         modelBuilder.Entity("Zen36.Modules.Pos.Domain.PosSale", b =>

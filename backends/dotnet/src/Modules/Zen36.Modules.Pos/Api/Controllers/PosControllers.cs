@@ -96,6 +96,28 @@ public sealed class ShiftsController(IPosService pos) : PosControllerBase
     public async Task<ActionResult<IReadOnlyList<SaleDto>>> Sales(Guid id, CancellationToken cancellationToken) => Respond(await pos.ListSalesAsync(id, cancellationToken));
 }
 
+/// <summary>Baskets set aside at a till; the shift is the one that asks.</summary>
+[Route("pos/shifts/{shiftId:guid}/held")]
+public sealed class PosHeldSalesController(IHeldSaleService held) : PosControllerBase
+{
+    [RequirePermission("pos.sales.create")]
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<HeldSaleDto>>> List(Guid shiftId, CancellationToken cancellationToken) => Respond(await held.ListAsync(shiftId, cancellationToken));
+
+    [RequirePermission("pos.sales.create")]
+    [HttpPost]
+    public async Task<ActionResult<HeldSaleDto>> Hold(Guid shiftId, HoldSaleRequest request, CancellationToken cancellationToken) =>
+        Respond(await held.HoldAsync(shiftId, request, cancellationToken));
+
+    [RequirePermission("pos.sales.create")]
+    [HttpPost("{id:guid}/recall")]
+    public async Task<ActionResult<HeldSaleDto>> Recall(Guid shiftId, Guid id, CancellationToken cancellationToken) => Respond(await held.RecallAsync(shiftId, id, cancellationToken));
+
+    [RequirePermission("pos.sales.create")]
+    [HttpPost("{id:guid}/discard")]
+    public async Task<ActionResult<HeldSaleDto>> Discard(Guid shiftId, Guid id, CancellationToken cancellationToken) => Respond(await held.DiscardAsync(shiftId, id, cancellationToken));
+}
+
 [Route("pos/sales")]
 public sealed class PosSalesController(IPosService pos) : PosControllerBase
 {

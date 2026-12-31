@@ -20,6 +20,12 @@ public final class PosErrors {
 
     public static final Error SALE_EMPTY = Error.validation("pos.sale_empty", "A sale needs at least one line and one payment.");
 
+    public static final Error HELD_SALE_EMPTY = Error.validation("pos.held_sale_empty", "A held sale needs 1 to 500 lines.");
+
+    public static final Error HELD_SALE_GONE = Error.conflict("pos.held_sale_gone", "This sale was already recalled or discarded.");
+
+    public static Error heldSaleNotFound(UUID id) { return Error.notFound("pos.held_sale_not_found", "Held sale " + id + " was not found."); }
+
     public static final Error CASH_ACCOUNT_RULE = Error.validation("pos.cash_account_rule", "Cash methods use the till's cash account (no account); other methods need one.");
 
     public static Error underpaid(BigDecimal total, BigDecimal paid) { return Error.rule("pos.underpaid", "Paid " + money(paid) + " is less than the total " + money(total) + "."); }

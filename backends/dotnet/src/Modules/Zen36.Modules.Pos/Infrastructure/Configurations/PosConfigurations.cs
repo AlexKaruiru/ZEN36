@@ -129,6 +129,43 @@ internal sealed class PosPaymentConfiguration : IEntityTypeConfiguration<PosPaym
     }
 }
 
+internal sealed class HeldSaleConfiguration : IEntityTypeConfiguration<HeldSale>
+{
+    public void Configure(EntityTypeBuilder<HeldSale> b)
+    {
+        b.ToTable("held_sales", t => t.HasCheckConstraint("ck_held_sales_ended", "(status = 'Held') = (ended_shift_id IS NULL) AND (status = 'Held') = (ended_at IS NULL) AND (status = 'Held') = (ended_by IS NULL)"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.TillCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.WarehouseCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.ClientReference).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Note).HasMaxLength(100);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.EndedBy).HasMaxLength(100);
+        b.HasIndex(x => x.ClientReference).IsUnique();
+        b.HasIndex(x => new { x.WarehouseCode, x.Status });
+        b.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Shift>().WithMany().HasForeignKey(x => x.EndedShiftId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.HeldSaleId).OnDelete(DeleteBehavior.Restrict);
+        b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class HeldSaleLineConfiguration : IEntityTypeConfiguration<HeldSaleLine>
+{
+    public void Configure(EntityTypeBuilder<HeldSaleLine> b)
+    {
+        b.ToTable("held_sale_lines", t => t.HasCheckConstraint("ck_held_sale_lines_amounts", "quantity > 0 AND unit_price >= 0"));
+        b.Property(x => x.Id).ValueGeneratedNever(); // ids made in code: new rows on a tracked parent are inserts
+        b.HasKey(x => x.Id);
+        b.Property(x => x.ItemCode).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Pack).HasMaxLength(20);
+        b.Property(x => x.Quantity).HasPrecision(19, 4);
+        b.Property(x => x.UnitPrice).HasPrecision(19, 4);
+        b.Property(x => x.TaxCode).HasMaxLength(20);
+        b.HasIndex(x => new { x.HeldSaleId, x.LineNo }).IsUnique();
+    }
+}
+
 internal sealed class PosDocumentCounterConfiguration : IEntityTypeConfiguration<PosDocumentCounter>
 {
     public void Configure(EntityTypeBuilder<PosDocumentCounter> b)

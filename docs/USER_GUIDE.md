@@ -512,12 +512,14 @@ A till for a shop, canteen or pharmacy counter.
 1. Sell: open a shift with the cash that is in the drawer.
 2. Tap, search or scan items. A scanned crate is sold as a crate; on the line you can switch between single and pack. Choose how it is paid; several ways together are possible.
 3. Give the change shown, print the receipt.
-4. At the end: close the shift and count the cash. Only then does the system show the difference.
+4. A customer forgot something? **Hold** sets the basket aside, with a note such as "red jacket", and you serve the next one. **Held sales** brings it back, at this till or another one of the same shop, at the prices of that moment. **Discard** it when the customer left.
+5. At the end: close the shift and count the cash. Only then does the system show the difference.
 
 ## What the system makes sure of
 
 - A cashier sees and closes only their own shift.
 - A cashier sees no totals of the shift before the drawer is counted; only someone who may see every shift does.
+- A held sale is no sale: no receipt, no stock, no money. Only one till can take it back, and who held or discarded it stays on record.
 - A scan sells only the item with exactly that code. An unknown code sounds a tone and adds nothing.
 - An item with a fixed price is sold at that price. Only people with the right "Point of sale, Prices, Change" can sell at another, and the receipt line keeps the fixed price beside it.
 - Offers come off by themselves, before tax. Each line gets one offer, the one that saves most. A line whose price the cashier changed gets none.

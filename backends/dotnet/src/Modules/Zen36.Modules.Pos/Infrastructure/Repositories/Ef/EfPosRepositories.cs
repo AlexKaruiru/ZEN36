@@ -53,6 +53,19 @@ internal sealed class EfPosRepository(PosDbContext db) : IPosRepository
 
     public void Add(PosSale sale) => db.Sales.Add(sale);
 
+    public async Task<IReadOnlyList<HeldSale>> ListHeldAsync(string warehouseCode, CancellationToken cancellationToken) =>
+        await db.HeldSales.AsNoTracking().Include(h => h.Lines).Where(h => h.WarehouseCode == warehouseCode && h.Status == HeldSaleStatus.Held)
+            .OrderBy(h => h.CreatedAt).ToListAsync(cancellationToken);
+
+    /// <summary>Tracked: recalling or discarding changes it.</summary>
+    public Task<HeldSale?> GetHeldAsync(Guid id, CancellationToken cancellationToken) =>
+        db.HeldSales.Include(h => h.Lines).FirstOrDefaultAsync(h => h.Id == id, cancellationToken);
+
+    public Task<HeldSale?> FindHeldAsync(string clientReference, CancellationToken cancellationToken) =>
+        db.HeldSales.AsNoTracking().Include(h => h.Lines).FirstOrDefaultAsync(h => h.ClientReference == clientReference, cancellationToken);
+
+    public void Add(HeldSale held) => db.HeldSales.Add(held);
+
     public async Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken) =>
         await (
             from l in db.Set<PosSaleLine>()

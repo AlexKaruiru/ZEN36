@@ -75,6 +75,20 @@ public final class PosDtos {
 
     public record VoidSaleRequest(String reason) { }
 
+    /** priceChanged: the cashier chose this price or tax over the item's fixed one. */
+    public record HeldLine(String itemCode, String pack, @NotNull BigDecimal quantity, @NotNull BigDecimal unitPrice, String taxCode, boolean priceChanged) {
+        static HeldLine of(HeldSaleLine l) { return new HeldLine(l.getItemCode(), l.getPack(), l.getQuantity(), l.getUnitPrice(), l.getTaxCode(), l.isPriceChanged()); }
+    }
+
+    /** clientReference: the till's own id of the basket; sending it again holds nothing twice. */
+    public record HoldSaleRequest(String clientReference, String note, List<@NotNull @Valid HeldLine> lines) { }
+
+    public record HeldSaleDto(UUID id, String tillCode, String note, HeldSaleStatus status, OffsetDateTime heldAt, String heldBy, List<HeldLine> lines) {
+        static HeldSaleDto of(HeldSale h) {
+            return new HeldSaleDto(h.getId(), h.getTillCode(), h.getNote(), h.getStatus(), h.getCreatedAt(), h.getCreatedBy(), h.getLines().stream().map(HeldLine::of).toList());
+        }
+    }
+
     public record SaleLineDto(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice, BigDecimal gross, BigDecimal net, BigDecimal tax,
                            String taxCode, String pack, BigDecimal packSize, BigDecimal listPrice, BigDecimal discount, String offerCode, String offerName) {
         static SaleLineDto of(PosSaleLine l) {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShoppingBasket } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { PauseCircle, ShoppingBasket } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RemoveLine } from "@/components/line-buttons";
 import { QueryState } from "@/components/query-state";
 import {
@@ -37,11 +37,14 @@ import {
   lineTotal,
   newReference,
   offersFor,
+  recall,
   repack,
   savedBy,
   type TillItem,
+  toHeld,
   unitsInBasket,
 } from "./basket";
+import { HeldSalesDialog, HoldDialog, useHeldSales } from "./held-sales";
 import { OpenShift } from "./open-shift";
 import { type Paid, PayDialog } from "./pay-dialog";
 import { beforeOffers, CloseShiftDialog, paths, Receipt, useMethods, useTills } from "./shared";
@@ -143,6 +146,12 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
   const [unknown, setUnknown] = useState("");
   const [lines, setLines] = useState<BasketLine[]>([]);
   const [paying, setPaying] = useState(false);
+  const held = useHeldSales(shift.id).data ?? [];
+  const mayChangePrices = useCan("pos.prices.change");
+  const [holding, setHolding] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  /** Items of a recalled basket that are not sold any more. */
+  const [missing, setMissing] = useState<string[]>([]);
   const [sold, setSold] = useState<{ sale: Sale; expected: number; before: number } | null>(null);
   // One per basket, kept when a payment fails: sending it again never sells twice.
   const reference = useRef(newReference());
@@ -179,11 +188,16 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
     setSearch(""); // the next scan starts from nothing, whatever this one was
   };
   /** Ready for the next scan; not on touch screens, where the keyboard would cover the items. */
-  const focusSearch = () => {
+  const focusSearch = useCallback(() => {
     if (!window.matchMedia?.("(pointer: coarse)").matches)
       searchForm.current?.querySelector("input")?.focus();
-  };
-  useEffect(focusSearch, []);
+  }, []);
+  const aside = holding || choosing;
+  useEffect(() => {
+    if (aside) return;
+    const later = setTimeout(focusSearch); // after a dialog that closed gave the focus back
+    return () => clearTimeout(later);
+  }, [aside, focusSearch]);
 
   const change = (line: BasketLine, part: Partial<BasketLine>) =>
     setLines(lines.map((l) => (l === line ? { ...l, ...part } : l)));
@@ -208,10 +222,14 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
         queries.invalidateQueries({ queryKey: ["pos", "catalog"] });
         throw error;
       });
+  const startAnew = (next: BasketLine[] = [], gone: string[] = []) => {
+    setLines(next);
+    setMissing(gone);
+    reference.current = newReference();
+  };
   const done = (sale: Sale) => {
     setSold({ sale, expected: total, before: basketTotal(lines) });
-    setLines([]);
-    reference.current = newReference();
+    startAnew();
     queries.invalidateQueries({ queryKey: ["pos"] });
   };
   return (
@@ -267,6 +285,19 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
       </div>
 
       <Card aria-label={msg("till.basket")} className="lg:sticky lg:top-4">
+        {held.length > 0 && (
+          <div className="border-line border-b p-3">
+            <Button variant="secondary" size="sm" className="w-full" onClick={() => setChoosing(true)}>
+              <PauseCircle aria-hidden />
+              {msg("held.button", { count: held.length })}
+            </Button>
+          </div>
+        )}
+        {missing.length > 0 && (
+          <div className="p-3">
+            <Alert tone="warning" title={msg("held.missing", { items: missing.join(", ") })} />
+          </div>
+        )}
         {lines.length === 0 ? (
           <EmptyState
             icon={<ShoppingBasket aria-hidden />}
@@ -305,19 +336,53 @@ function Counter({ shift, catalog }: { shift: Shift; catalog: TillCatalog }) {
               {methods.data?.every((m) => !m.isActive) && (
                 <Alert tone="warning" title={msg("till.noMethods")} />
               )}
-              <Button
-                size="lg"
-                className="w-full"
-                disabled={!(total > 0) || !methods.data?.some((m) => m.isActive)}
-                onClick={() => setPaying(true)}
-              >
-                {msg("pay.start")}
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  disabled={Number.isNaN(total)}
+                  onClick={() => setHolding(true)}
+                >
+                  {msg("held.hold")}
+                </Button>
+                <Button
+                  size="lg"
+                  className="flex-1"
+                  disabled={!(total > 0) || !methods.data?.some((m) => m.isActive)}
+                  onClick={() => setPaying(true)}
+                >
+                  {msg("pay.start")}
+                </Button>
+              </div>
             </div>
           </>
         )}
       </Card>
 
+      {holding && (
+        <HoldDialog
+          shiftId={shift.id}
+          reference={reference.current}
+          lines={toHeld(lines)}
+          onClose={() => setHolding(false)}
+          onDone={() => startAnew()}
+        />
+      )}
+      {choosing && (
+        <HeldSalesDialog
+          shiftId={shift.id}
+          held={held}
+          catalog={catalog}
+          mayChangePrices={mayChangePrices}
+          basketIsEmpty={lines.length === 0}
+          onClose={() => setChoosing(false)}
+          onRecalled={(sale) => {
+            const basket = recall(sale.lines, catalog.items, mayChangePrices);
+            startAnew(basket.lines, basket.missing);
+            setChoosing(false);
+          }}
+        />
+      )}
       {paying && (
         <PayDialog
           total={total}

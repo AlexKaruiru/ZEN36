@@ -12,6 +12,12 @@ public static class PosErrors
 
     public static readonly Error SaleEmpty = Error.Validation("pos.sale_empty", "A sale needs at least one line and one payment.");
 
+    public static readonly Error HeldSaleEmpty = Error.Validation("pos.held_sale_empty", "A held sale needs 1 to 500 lines.");
+
+    public static readonly Error HeldSaleGone = Error.Conflict("pos.held_sale_gone", "This sale was already recalled or discarded.");
+
+    public static Error HeldSaleNotFound(Guid id) => Error.NotFound("pos.held_sale_not_found", $"Held sale {id} was not found.");
+
     public static readonly Error CashAccountRule = Error.Validation("pos.cash_account_rule", "Cash methods use the till's cash account (no account); other methods need one.");
 
     public static Error Underpaid(decimal total, decimal paid) => Error.Rule("pos.underpaid", $"Paid {paid:0.00} is less than the total {total:0.00}.");

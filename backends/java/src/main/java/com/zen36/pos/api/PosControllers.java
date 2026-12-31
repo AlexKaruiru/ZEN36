@@ -1,6 +1,7 @@
 package com.zen36.pos.api;
 
 import com.zen36.infrastructure.security.RequirePermission;
+import com.zen36.pos.application.HeldSaleService;
 import com.zen36.pos.application.PosDtos.*;
 import com.zen36.pos.application.ShiftService;
 import com.zen36.pos.application.TillSetupService;
@@ -11,7 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/** The 16 point-of-sale routes of the contract, the same as the controllers of Zen36.Modules.Pos. */
+/** The 20 point-of-sale routes of the contract, the same as the controllers of Zen36.Modules.Pos. */
 public final class PosControllers {
 
     private PosControllers() { }
@@ -103,6 +104,32 @@ public final class PosControllers {
         @GetMapping("/{id}/sales")
         @RequirePermission("pos.view")
         public List<SaleDto> sales(@PathVariable UUID id) { return shifts.sales(id); }
+    }
+
+    /** Baskets set aside at a till; the shift is the one that asks. */
+    @RestController
+    @RequestMapping("/api/v1/pos/shifts/{shiftId}/held")
+    public static class HeldSales {
+
+        private final HeldSaleService held;
+
+        public HeldSales(HeldSaleService held) { this.held = held; }
+
+        @GetMapping
+        @RequirePermission("pos.sales.create")
+        public List<HeldSaleDto> list(@PathVariable UUID shiftId) { return held.list(shiftId); }
+
+        @PostMapping
+        @RequirePermission("pos.sales.create")
+        public HeldSaleDto hold(@PathVariable UUID shiftId, @Valid @RequestBody HoldSaleRequest request) { return held.hold(shiftId, request); }
+
+        @PostMapping("/{id}/recall")
+        @RequirePermission("pos.sales.create")
+        public HeldSaleDto recall(@PathVariable UUID shiftId, @PathVariable UUID id) { return held.recall(shiftId, id); }
+
+        @PostMapping("/{id}/discard")
+        @RequirePermission("pos.sales.create")
+        public HeldSaleDto discard(@PathVariable UUID shiftId, @PathVariable UUID id) { return held.discard(shiftId, id); }
     }
 
     @RestController

@@ -35,6 +35,15 @@ public interface IPosRepository
 
     void Add(PosSale sale);
 
+    /// <summary>Still held at any till of the warehouse, oldest first.</summary>
+    Task<IReadOnlyList<HeldSale>> ListHeldAsync(string warehouseCode, CancellationToken cancellationToken);
+
+    Task<HeldSale?> GetHeldAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<HeldSale?> FindHeldAsync(string clientReference, CancellationToken cancellationToken);
+
+    void Add(HeldSale held);
+
     /// <summary>Sold from the warehouse but not issued from stock yet (that happens at cash-up), by item code.</summary>
     Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken);
 
@@ -91,6 +100,18 @@ public interface IPosService
     Task<Result<(SaleDto Sale, bool Created)>> CreateSaleAsync(CreateSaleRequest request, CancellationToken cancellationToken);
 
     Task<Result<SaleDto>> VoidSaleAsync(Guid id, VoidSaleRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>Baskets set aside; any till of the same warehouse can take one back.</summary>
+public interface IHeldSaleService
+{
+    Task<Result<IReadOnlyList<HeldSaleDto>>> ListAsync(Guid shiftId, CancellationToken cancellationToken);
+
+    Task<Result<HeldSaleDto>> HoldAsync(Guid shiftId, HoldSaleRequest request, CancellationToken cancellationToken);
+
+    Task<Result<HeldSaleDto>> RecallAsync(Guid shiftId, Guid heldId, CancellationToken cancellationToken);
+
+    Task<Result<HeldSaleDto>> DiscardAsync(Guid shiftId, Guid heldId, CancellationToken cancellationToken);
 }
 
 public interface ITillCatalogService

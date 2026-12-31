@@ -288,6 +288,17 @@ public sealed class PosTests
 
         public void Add(PosSale sale) => Sales.Add(sale);
 
+        public List<HeldSale> Held { get; } = [];
+
+        public Task<IReadOnlyList<HeldSale>> ListHeldAsync(string warehouseCode, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<HeldSale>>(Held.Where(h => h.WarehouseCode == warehouseCode && h.Status == HeldSaleStatus.Held).ToList());
+
+        public Task<HeldSale?> GetHeldAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Held.SingleOrDefault(h => h.Id == id));
+
+        public Task<HeldSale?> FindHeldAsync(string clientReference, CancellationToken cancellationToken) => Task.FromResult(Held.SingleOrDefault(h => h.ClientReference == clientReference));
+
+        public void Add(HeldSale held) => Held.Add(held);
+
         public Task<IReadOnlyDictionary<string, decimal>> SoldNotIssuedAsync(string warehouseCode, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<string, decimal>>(Sales.Where(s => s.Status == SaleStatus.Completed).SelectMany(s => s.Lines).GroupBy(l => l.ItemCode).ToDictionary(g => g.Key, g => g.Sum(l => l.Units)));
 

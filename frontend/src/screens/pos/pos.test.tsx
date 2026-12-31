@@ -13,7 +13,9 @@ import {
   isScan,
   likelyNotes,
   lineTotal,
+  recall,
   settle,
+  toHeld,
 } from "./basket";
 import PaymentMethodsScreen from "./payment-methods";
 import ShiftScreen from "./shift";
@@ -124,6 +126,7 @@ const methods = [
 const setup = {
   "GET /api/v1/pos/tills": [till],
   "GET /api/v1/pos/payment-methods": methods,
+  "GET /api/v1/pos/shifts/s1/held": [],
   "GET /api/v1/pos/tills/T1/catalog": {
     items: [bread, soda],
     taxCodes: [{ code: "V16", name: "VAT 16%", rate: 16 }],
@@ -290,6 +293,90 @@ it("sells: scan, price, payment, change; and sends a lost sale again under the s
   await user.click(await screen.findByRole("button", { name: "Finish sale" }));
   await screen.findByText("RCPT-000001 is sold.");
   expect(sent(sellPath).clientReference).not.toBe(first.clientReference);
+});
+
+it("sets a sale aside for the next customer and takes one back at today's price", async () => {
+  const user = userEvent.setup();
+  const heldPath = "GET /api/v1/pos/shifts/s1/held";
+  const line = { pack: null, taxCode: "V16", priceChanged: false };
+  const parked = {
+    id: "h1",
+    tillCode: "T2",
+    note: "Red jacket",
+    status: "Held",
+    heldAt: "2026-12-24T07:30:00Z",
+    heldBy: "ben",
+    lines: [
+      { ...line, itemCode: "SODA", quantity: 2, unitPrice: 50 },
+      { ...line, itemCode: "GHOST", quantity: 1, unitPrice: 10 },
+    ],
+  };
+  let gone = false;
+  const base = setup["GET /api/v1/pos/tills/T1/catalog"];
+  answers({
+    ...setup,
+    "GET /api/v1/pos/tills/T1/catalog": { ...base, items: [bread, { ...soda, price: 60, taxCode: "V16" }] },
+    [shiftsPath]: [shift],
+    [heldPath]: () => (gone ? [] : [parked]),
+    "POST /api/v1/pos/shifts/s1/held": { ...parked, id: "h2" },
+    "POST /api/v1/pos/shifts/s1/held/h1/recall": { ...parked, status: "Recalled" },
+    "POST /api/v1/pos/shifts/s1/held/h1/discard": () => {
+      gone = true;
+      return { ...parked, status: "Discarded" };
+    },
+  });
+  show(<TillScreen />);
+  await user.click(await screen.findByRole("button", { name: /^Soda/ }));
+
+  // With something in the basket none can be taken back: hold it first.
+  await user.click(await screen.findByRole("button", { name: "Held sales: 1" }));
+  let dialog = await screen.findByRole("dialog", { name: "Held sales" });
+  expect(dialog).toHaveTextContent("Finish or hold the sale in the basket");
+  expect(dialog).toHaveTextContent("120.00"); // 2 at today's 60, not the 50 of then
+  expect(within(dialog).getByRole("button", { name: "Take back" })).toBeDisabled();
+  await user.keyboard("{Escape}");
+
+  await user.click(screen.getByRole("button", { name: "Hold" }));
+  dialog = await screen.findByRole("dialog", { name: "Hold this sale" });
+  await user.type(within(dialog).getByRole("textbox"), "Blue cap");
+  await user.click(within(dialog).getByRole("button", { name: "Hold" }));
+  await screen.findByText("The basket is empty");
+  await waitFor(() => expect(screen.getByRole("searchbox")).toHaveFocus()); // the next scan must land there
+  expect(sent("POST /api/v1/pos/shifts/s1/held")).toEqual({
+    clientReference: expect.stringMatching(/^web-/),
+    note: "Blue cap",
+    lines: [
+      { itemCode: "SODA", pack: null, quantity: 1, unitPrice: 60, taxCode: "V16", priceChanged: false },
+    ],
+  });
+
+  await user.click(screen.getByRole("button", { name: "Held sales: 1" }));
+  await user.click(await screen.findByRole("button", { name: "Take back" }));
+  await screen.findByText("No longer sold here, so left out: GHOST");
+  expect(screen.getByRole("region", { name: "Basket" })).toHaveTextContent("Total120.00");
+  await user.click(screen.getByRole("button", { name: /^Remove/ }));
+
+  await user.click(screen.getByRole("button", { name: "Held sales: 1" }));
+  await user.click(await screen.findByRole("button", { name: "Discard" }));
+  dialog = await screen.findByRole("dialog", { name: "Discard this held sale?" });
+  await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+  await screen.findByText("No sale is held.");
+});
+
+it("keeps a price the cashier chose only for those who may choose one", () => {
+  const item = { ...soda, price: 60, taxCode: "V16" };
+  const held = toHeld([{ item, pack: null, quantity: "2", price: "55", taxCode: "V16" }]);
+  expect(held[0]).toMatchObject({ unitPrice: 55, priceChanged: true });
+  expect(recall(held, [item], true).lines[0]?.price).toBe("55.00");
+  expect(recall(held, [item], false).lines[0]?.price).toBe("60.00");
+  expect(recall(held, [soda], false).lines[0]?.price).toBe("55.00"); // no fixed price any more
+  expect(
+    recall(
+      held.map((h) => ({ ...h, pack: "Crate" })),
+      [item],
+      true,
+    ).missing,
+  ).toEqual(["SODA Crate"]);
 });
 
 it("sells by pack: a scanned crate, the price kept, units counted against the stock", async () => {

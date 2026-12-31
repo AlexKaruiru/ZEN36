@@ -340,7 +340,7 @@ public class ShiftService {
     private static boolean seesAll() { return CurrentUser.get().has(ALL_SHIFTS); }
 
     /** Found, and one this user may work on. */
-    private static Shift usable(Shift shift, UUID id) {
+    static Shift usable(Shift shift, UUID id) {
         if (!found(shift, id).isOf(CurrentUser.userName()) && !seesAll()) {
             throw PosErrors.shiftNotYours(shift.getNumber()).toException();
         }

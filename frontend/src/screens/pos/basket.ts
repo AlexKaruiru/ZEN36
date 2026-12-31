@@ -1,4 +1,4 @@
-import type { PaymentKind, TillCatalog } from "@/lib/api/pos/pos";
+import type { HeldLine, PaymentKind, TillCatalog } from "@/lib/api/pos/pos";
 import { formatNumber, parseAmount } from "@/lib/format";
 import { msg } from "@/lib/i18n/msg";
 import { applyOffers, type LineOffer, runsAt } from "@/lib/offers/engine";
@@ -112,6 +112,38 @@ export function repack(lines: BasketLine[], line: BasketLine, pack: string | nul
   if (!other) return lines.map((l) => (l === line ? newLine(line.item, pack, line.quantity) : l));
   const quantity = String((parseAmount(other.quantity) || 0) + (parseAmount(line.quantity) || 0));
   return lines.filter((l) => l !== line).map((l) => (l === other ? { ...l, quantity } : l));
+}
+
+/** The basket as it is kept while it is set aside; every line must be complete. */
+export const toHeld = (lines: BasketLine[]): HeldLine[] =>
+  lines.map((l) => ({
+    itemCode: l.item.code,
+    pack: l.pack,
+    quantity: parseAmount(l.quantity),
+    unitPrice: parseAmount(l.price),
+    taxCode: l.taxCode || null,
+    priceChanged: isChanged(l),
+  }));
+
+/**
+ * A held basket at today's prices; a price the cashier had chosen stays, if this cashier may do that.
+ * missing: items or packs no longer sold here.
+ */
+export function recall(held: HeldLine[], items: TillItem[], mayChangePrices: boolean) {
+  const lines: BasketLine[] = [];
+  const missing: string[] = [];
+  for (const h of held) {
+    const item = items.find((i) => i.code === h.itemCode);
+    const pack = h.pack ?? null;
+    if (!item || (pack !== null && !item.packs.some((p) => p.name === pack))) {
+      missing.push(pack === null ? h.itemCode : `${h.itemCode} ${pack}`);
+      continue;
+    }
+    const line = newLine(item, pack, String(h.quantity));
+    const keepsPrice = fixedPrice(line) === null || (h.priceChanged && mayChangePrices);
+    lines.push(keepsPrice ? { ...line, price: h.unitPrice.toFixed(2), taxCode: h.taxCode ?? "" } : line);
+  }
+  return { lines, missing };
 }
 
 /** exact: the code itself, or a barcode. Only this may be sold on a scan: part of another item's name is not that item. */

@@ -495,7 +495,8 @@ Shops and supermarkets (`docs/research/RETAIL_SUPERMARKET.md` has the reasons an
 | RT-01 | Till sales in the VAT return and the eTIMS queue | done 2026-12-30 | – | done 2026-12-30 |
 | RT-02 | Fixed price and tax class per item at the till; change only with the right `pos.prices.change`, kept on the receipt line (done). Still open: a supervisor's PIN at the till instead of the cashier's own right | part: done 2026-12-30 | part: done 2026-12-30 | part: done 2026-12-30 |
 | RT-03 | Oversold item: block only that line, let a supervisor correct the stock with a reason, post the rest (needs: Decision on TIS 6.29) | open | open | open |
-| RT-04 | Hold and recall a sale; free a till and count it later | open | open | open |
+| RT-04 | Hold and recall a sale (done: `pos.held_sales`, any till of the same warehouse, once). Still open: free a till and count it later | part: done 2026-12-31 | part: done 2026-12-31 | part: done 2026-12-31 |
+| RT-25 | A list for the manager of held sales that were discarded, per cashier: taking the cash and discarding the basket is a known trick (the records are kept already) | open | open | open |
 | RT-05 | Till speed and safe scanning: exact match only for scans, sound and clear message, no full reload after each sale | – | done 2026-12-30 (sale screen still loads its lists again after each sale) | – |
 | RT-06 | Scale labels: weight or price inside the barcode, rules per client (needs: FD-01) | open | open | open |
 | RT-07 | Shop box: VSCU, direct printing, drawer, customer display, scale (needs: Hardware to test, KRA) | open | open | open |
